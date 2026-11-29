@@ -176,8 +176,6 @@ textarea:focus-visible,
 /* ── Persistent gameplay loops workspace ───────────────────────────── */
 .loops-page {
   width: 100%;
-  max-width: 1500px;
-  margin: 0 auto;
   padding: 1.5rem;
 }
 

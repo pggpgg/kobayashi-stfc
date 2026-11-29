@@ -295,9 +295,7 @@ export default function FleetWorkspace() {
   return (
     <div
       style={{
-        maxWidth: 1280,
         width: "100%",
-        margin: "0 auto",
         padding: "1rem 1.25rem 2rem",
         display: "flex",
         flexDirection: "column",

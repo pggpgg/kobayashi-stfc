@@ -236,9 +236,7 @@ export default function Workspace() {
           display: "flex",
           flex: 1,
           minHeight: 0,
-          maxWidth: 1400,
           width: "100%",
-          alignSelf: "center",
         }}
       >
         <section

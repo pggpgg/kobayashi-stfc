@@ -394,7 +394,7 @@ export default function Sensitivity() {
   }, []);
 
   return (
-    <div style={{ padding: "1.5rem", maxWidth: 1100 }}>
+    <div style={{ padding: "1.5rem", width: "100%" }}>
       <h2 style={{ marginTop: 0 }}>Sensitivity analysis</h2>
       <p style={{ color: "var(--text-muted)", maxWidth: 800 }}>
         For a fixed scenario, perturb each in-game stat by one realistic step of
