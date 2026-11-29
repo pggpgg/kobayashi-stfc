@@ -1179,14 +1179,45 @@ export async function fetchForbiddenTechImported(
 export interface PlayerProfile {
   syndicate_level?: number | null;
   bonuses: Record<string, number>;
-  /** @deprecated Legacy field; ignored for combat — use equipped_* slots. */
+  /** @deprecated Legacy field. Use Fleet Loadouts. */
   forbidden_tech_override?: number[] | null;
-  /** @deprecated Legacy field; ignored for combat — use equipped_* slots. */
+  /** @deprecated Legacy field. Use Fleet Loadouts. */
   chaos_tech_override?: number[] | null;
-  /** STFC forbidden-tech slot (one fid or empty). Omitted/null = no forbidden tech bonuses. */
+  /** @deprecated Previous profile selection. Use Fleet Loadouts. */
   equipped_forbidden_fid?: number | null;
-  /** STFC chaos-tech slot (one fid or empty). Omitted/null = no chaos tech bonuses. */
+  /** @deprecated Previous profile selection. Use Fleet Loadouts. */
   equipped_chaos_fid?: number | null;
+}
+
+export type FleetLoadouts = components["schemas"]["FleetLoadouts"];
+export type FleetLoadoutChange = components["schemas"]["FleetLoadoutChange"];
+
+export async function fetchFleetLoadouts(
+  profileId?: string | null,
+  signal?: AbortSignal,
+): Promise<FleetLoadouts> {
+  const res = await fetch(`${API_BASE}/api/profile/fleet-loadouts`, {
+    headers: profileHeaders(profileId),
+    signal,
+  });
+  await checkOk(res);
+  return res.json();
+}
+
+export async function saveFleetLoadouts(
+  changes: FleetLoadoutChange[],
+  profileId?: string | null,
+): Promise<FleetLoadouts> {
+  const res = await fetch(`${API_BASE}/api/profile/fleet-loadouts`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      ...profileHeaders(profileId),
+    },
+    body: JSON.stringify({ changes }),
+  });
+  await checkOk(res);
+  return res.json();
 }
 
 /** Community mod persist timestamp (RFC3339) from `profiles/{id}/last_mod_sync.json`; null if never synced via mod. */

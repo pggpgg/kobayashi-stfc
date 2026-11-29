@@ -230,7 +230,8 @@ paths:
           description: Profile not found
     put:
       tags: [profile]
-      summary: Replace player profile JSON
+      summary: Replace player profile settings
+      description: Ship tech assignments are saved through Fleet Loadouts.
       security:
         - ApiKeyAuth: []
         - BearerAuth: []
@@ -256,6 +257,55 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ValidationErrorResponse"
+
+  /api/profile/fleet-loadouts:
+    get:
+      tags: [profile]
+      summary: Load synced ships, tech inventory, and per-ship assignments
+      parameters:
+        - $ref: "#/components/parameters/QueryProfile"
+        - $ref: "#/components/parameters/HeaderProfileId"
+      responses:
+        "200":
+          description: Fleet loadouts for the selected profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FleetLoadouts"
+    put:
+      tags: [profile]
+      summary: Apply tech slot edits atomically in the order supplied
+      description: Each equipped tech item is moved out of its previous slot in the profile.
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/QueryProfile"
+        - $ref: "#/components/parameters/HeaderProfileId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [changes]
+              properties:
+                changes:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/FleetLoadoutChange"
+      responses:
+        "200":
+          description: Updated fleet loadouts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FleetLoadouts"
+        "400":
+          description: Invalid ship, tech slot, inventory item, or request body
+        "500":
+          description: Profile storage error
 
   /api/profile/buildings-summary:
     get:
@@ -1573,6 +1623,73 @@ components:
             type: object
             additionalProperties: true
 
+    ShipTechSlot:
+      type: string
+      enum: [forbidden, chaos]
+    ShipTechLoadout:
+      type: object
+      required: [forbidden_fid, chaos_fid]
+      properties:
+        forbidden_fid:
+          type: [integer, "null"]
+        chaos_fid:
+          type: [integer, "null"]
+    FleetLoadoutChange:
+      type: object
+      additionalProperties: false
+      required: [psid, slot, fid]
+      properties:
+        psid:
+          type: string
+          description: Synced player ship ID as a decimal string
+        slot:
+          $ref: "#/components/schemas/ShipTechSlot"
+        fid:
+          type: [integer, "null"]
+          description: Synced tech ID. Null empties the slot.
+    FleetLoadouts:
+      type: object
+      required: [ships, inventory, legacy]
+      properties:
+        ships:
+          type: array
+          items:
+            type: object
+            required: [psid, ship_id, ship_name, tier, level, loadout]
+            properties:
+              psid:
+                type: string
+                description: Synced player ship ID as a decimal string
+              ship_id:
+                type: string
+                description: Canonical ship catalog ID
+              ship_name:
+                type: string
+              tier:
+                type: integer
+              level:
+                type: integer
+              loadout:
+                $ref: "#/components/schemas/ShipTechLoadout"
+        inventory:
+          type: array
+          items:
+            type: object
+            required: [fid, name, tier, level, slot]
+            properties:
+              fid:
+                type: integer
+              name:
+                type: string
+              tier:
+                type: integer
+              level:
+                type: integer
+              slot:
+                $ref: "#/components/schemas/ShipTechSlot"
+        legacy:
+          $ref: "#/components/schemas/ShipTechLoadout"
+          description: Previous profile selections awaiting manual assignment
     ForbiddenTechCatalogResponse:
       type: object
       required: [items]

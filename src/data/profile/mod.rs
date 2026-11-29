@@ -2,7 +2,7 @@
 //! Keys match engine/LCARS stats: weapon_damage, hull_hp, shield_hp, crit_chance, crit_damage, pierce,
 //! accuracy (scales ship AttackerStats for dodge mitigation), apex_shred, apex_barrier, isolytic_*, etc.
 //! Bonuses from equipped forbidden/chaos tech (by fid) are merged in when [merge_forbidden_tech_bonuses_into_profile] is used.
-//! Each ship has at most one forbidden slot and one chaos slot; see `equipped_forbidden_fid` / `equipped_chaos_fid`.
+//! Each owned ship has one forbidden slot and one chaos slot in `ship_tech_loadouts`.
 //! Synced `forbidden_tech.imported.json` supplies tier/level for optional scaling; combat uses only equipped fids.
 //! **Borg Alcove** ([`BORG_ALCOVE_FORBIDDEN_TECH_FID`]) is an exception: Voyager/NPC-gated combat stats use
 //! [`forbidden_tech_derived_attack_phase_seats`] and [`borg_alcove_hull_hp_bonus_fraction`] instead of flat `bonuses`.
@@ -26,7 +26,7 @@
 //! [`TITAN_A_FORTIFY_GATED_COMBAT_RESEARCH_RIDS`] and [`merge_research_bonuses_into_profile`].
 
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
@@ -41,6 +41,12 @@ use crate::data::research::{
 };
 
 mod forbidden_tech_special;
+mod ship_loadouts;
+
+pub use ship_loadouts::{
+    assign_ship_tech, owned_ship_for_loadout, resolve_effective_tech_fids, ShipTechLoadout,
+    ShipTechSlot,
+};
 
 pub use forbidden_tech_special::{
     borg_alcove_hull_hp_bonus_fraction, borg_operating_table_forbidden_tech_seats,
@@ -84,12 +90,15 @@ pub struct PlayerProfile {
     pub forbidden_tech_override: Option<Vec<i64>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chaos_tech_override: Option<Vec<i64>>,
-    /// STFC: one forbidden-tech slot on the ship. Omitted or unset = empty (no forbidden tech bonuses).
+    /// Previous profile-wide selection, retained so it can be assigned to a ship.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equipped_forbidden_fid: Option<i64>,
-    /// STFC: one chaos-tech slot. Omitted or unset = empty (no chaos tech bonuses).
+    /// Previous profile-wide selection, retained so it can be assigned to a ship.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equipped_chaos_fid: Option<i64>,
+    /// Equipped tech by stable synced player ship ID (PSID).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub ship_tech_loadouts: BTreeMap<i64, ShipTechLoadout>,
 }
 
 /// Catalog row classifies as forbidden lane (includes legacy empty `tech_type`).
@@ -313,6 +322,7 @@ pub fn validate_player_profile_payload(
         chaos_tech_override: profile.chaos_tech_override,
         equipped_forbidden_fid: profile.equipped_forbidden_fid,
         equipped_chaos_fid: profile.equipped_chaos_fid,
+        ship_tech_loadouts: profile.ship_tech_loadouts,
     })
 }
 
@@ -346,41 +356,6 @@ pub fn merge_forbidden_tech_bonuses_into_profile(
 ) {
     let fids: Vec<i64> = imported_ft.iter().map(|e| e.fid).collect();
     merge_tech_fids_into_profile(profile, &fids, catalog);
-}
-
-/// Resolves equipped forbidden/chaos tech fids for combat (merge + derived seats).
-/// Only `profile.equipped_forbidden_fid` / `equipped_chaos_fid` apply; legacy `*_override` and the full
-/// sync list are ignored for combat. `imported_ft` is retained for call-site compatibility (tier/level).
-pub fn resolve_effective_tech_fids(
-    profile: &PlayerProfile,
-    _imported_ft: &[ForbiddenTechEntry],
-    catalog: &ForbiddenChaosList,
-) -> Vec<i64> {
-    let by_fid: HashMap<i64, &ForbiddenChaosRecord> = catalog
-        .items
-        .iter()
-        .filter_map(|r| r.fid.map(|id| (id, r)))
-        .collect();
-
-    let mut out: Vec<i64> = Vec::new();
-
-    if let Some(fid) = profile.equipped_forbidden_fid {
-        if let Some(rec) = by_fid.get(&fid) {
-            if forbidden_chaos_record_is_forbidden_lane(rec) {
-                out.push(fid);
-            }
-        }
-    }
-
-    if let Some(fid) = profile.equipped_chaos_fid {
-        if let Some(rec) = by_fid.get(&fid) {
-            if forbidden_chaos_record_is_chaos_lane(rec) {
-                out.push(fid);
-            }
-        }
-    }
-
-    out
 }
 
 /// Merges bonuses from tech catalog into profile for the given fids.
@@ -6338,171 +6313,6 @@ mod tests {
             last_updated: None,
             items,
         }
-    }
-
-    #[test]
-    fn resolve_effective_tech_fids_empty_equip_means_no_fids() {
-        let catalog = tiny_catalog(vec![
-            ForbiddenChaosRecord {
-                fid: Some(10),
-                name: "F".into(),
-                tech_type: "forbidden".into(),
-                tier: None,
-                bonuses: vec![],
-            },
-            ForbiddenChaosRecord {
-                fid: Some(20),
-                name: "C".into(),
-                tech_type: "chaos".into(),
-                tier: None,
-                bonuses: vec![],
-            },
-        ]);
-        let imported = vec![
-            ForbiddenTechEntry {
-                fid: 10,
-                tier: 1,
-                level: 1,
-                shard_count: 0,
-            },
-            ForbiddenTechEntry {
-                fid: 20,
-                tier: 1,
-                level: 1,
-                shard_count: 0,
-            },
-        ];
-        let profile = PlayerProfile::default();
-        let fids = resolve_effective_tech_fids(&profile, &imported, &catalog);
-        assert!(fids.is_empty());
-    }
-
-    #[test]
-    fn resolve_effective_tech_fids_respects_equipped_slots() {
-        let catalog = tiny_catalog(vec![
-            ForbiddenChaosRecord {
-                fid: Some(10),
-                name: "F".into(),
-                tech_type: "forbidden".into(),
-                tier: None,
-                bonuses: vec![],
-            },
-            ForbiddenChaosRecord {
-                fid: Some(20),
-                name: "C".into(),
-                tech_type: "chaos".into(),
-                tier: None,
-                bonuses: vec![],
-            },
-        ]);
-        let imported = vec![ForbiddenTechEntry {
-            fid: 10,
-            tier: 1,
-            level: 1,
-            shard_count: 0,
-        }];
-        let profile = PlayerProfile {
-            equipped_forbidden_fid: Some(10),
-            equipped_chaos_fid: Some(20),
-            ..Default::default()
-        };
-        assert_eq!(
-            resolve_effective_tech_fids(&profile, &imported, &catalog),
-            vec![10, 20]
-        );
-    }
-
-    #[test]
-    fn resolve_effective_tech_fids_skips_unknown_fids() {
-        let catalog = tiny_catalog(vec![ForbiddenChaosRecord {
-            fid: Some(1),
-            name: "Only".into(),
-            tech_type: "forbidden".into(),
-            tier: None,
-            bonuses: vec![],
-        }]);
-        let imported = vec![ForbiddenTechEntry {
-            fid: 1,
-            tier: 1,
-            level: 1,
-            shard_count: 0,
-        }];
-        let profile = PlayerProfile {
-            equipped_forbidden_fid: Some(999),
-            ..Default::default()
-        };
-        assert_eq!(
-            resolve_effective_tech_fids(&profile, &imported, &catalog),
-            Vec::<i64>::new()
-        );
-    }
-
-    #[test]
-    fn resolve_effective_tech_fids_empty_tech_type_is_forbidden_lane() {
-        let catalog = tiny_catalog(vec![ForbiddenChaosRecord {
-            fid: Some(3),
-            name: "Legacy".into(),
-            tech_type: "".into(),
-            tier: None,
-            bonuses: vec![],
-        }]);
-        let imported = vec![ForbiddenTechEntry {
-            fid: 3,
-            tier: 1,
-            level: 1,
-            shard_count: 0,
-        }];
-        let profile = PlayerProfile {
-            equipped_forbidden_fid: Some(3),
-            ..Default::default()
-        };
-        assert_eq!(
-            resolve_effective_tech_fids(&profile, &imported, &catalog),
-            vec![3]
-        );
-    }
-
-    #[test]
-    fn resolve_effective_tech_fids_ignores_legacy_overrides() {
-        let catalog = tiny_catalog(vec![
-            ForbiddenChaosRecord {
-                fid: Some(1),
-                name: "F".into(),
-                tech_type: "forbidden".into(),
-                tier: None,
-                bonuses: vec![],
-            },
-            ForbiddenChaosRecord {
-                fid: Some(2),
-                name: "C".into(),
-                tech_type: "chaos".into(),
-                tier: None,
-                bonuses: vec![],
-            },
-        ]);
-        let imported = vec![
-            ForbiddenTechEntry {
-                fid: 1,
-                tier: 1,
-                level: 1,
-                shard_count: 0,
-            },
-            ForbiddenTechEntry {
-                fid: 2,
-                tier: 1,
-                level: 1,
-                shard_count: 0,
-            },
-        ];
-        let profile = PlayerProfile {
-            forbidden_tech_override: Some(vec![100]),
-            chaos_tech_override: Some(vec![200]),
-            ..Default::default()
-        };
-        assert_eq!(
-            resolve_effective_tech_fids(&profile, &imported, &catalog),
-            Vec::<i64>::new()
-        );
     }
 
     #[test]

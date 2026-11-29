@@ -17,6 +17,9 @@ vi.mock("./pages/LoopsWorkspace", () => ({
 vi.mock("./pages/RosterProfile", () => ({
   default: () => <div>RosterProfilePageMarker</div>,
 }));
+vi.mock("./pages/FleetLoadouts", () => ({
+  default: () => <div>FleetLoadoutsPageMarker</div>,
+}));
 vi.mock("./pages/DataMechanics", () => ({
   default: () => <div>DataMechanicsPageMarker</div>,
 }));
@@ -49,7 +52,7 @@ describe("App navigation", () => {
     expect(screen.getByText("WorkspacePageMarker")).toBeTruthy();
   });
 
-  it("navigates to Loops, Results Library, Roster, and Data via shell links", async () => {
+  it("navigates through the shell links", async () => {
     renderApp("/");
 
     fireEvent.click(screen.getByRole("link", { name: "Loops workspace" }));
@@ -65,6 +68,11 @@ describe("App navigation", () => {
     fireEvent.click(screen.getByRole("link", { name: "Roster & Profile" }));
     await waitFor(() => {
       expect(screen.getByText("RosterProfilePageMarker")).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("link", { name: "Fleet Loadouts" }));
+    await waitFor(() => {
+      expect(screen.getByText("FleetLoadoutsPageMarker")).toBeTruthy();
     });
 
     fireEvent.click(screen.getByRole("link", { name: "Data & Mechanics" }));

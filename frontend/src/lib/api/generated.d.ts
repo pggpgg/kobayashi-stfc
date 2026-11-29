@@ -533,7 +533,10 @@ export interface paths {
                 };
             };
         };
-        /** Replace player profile JSON */
+        /**
+         * Replace player profile settings
+         * @description Ship tech assignments are saved through Fleet Loadouts.
+         */
         put: {
             parameters: {
                 query?: {
@@ -570,6 +573,95 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["ValidationErrorResponse"];
                     };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/fleet-loadouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Load synced ships, tech inventory, and per-ship assignments */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Profile id (alternative to X-Profile-Id) */
+                    profile?: components["parameters"]["QueryProfile"];
+                };
+                header?: {
+                    "X-Profile-Id"?: components["parameters"]["HeaderProfileId"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Fleet loadouts for the selected profile */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FleetLoadouts"];
+                    };
+                };
+            };
+        };
+        /**
+         * Apply tech slot edits atomically in the order supplied
+         * @description Each equipped tech item is moved out of its previous slot in the profile.
+         */
+        put: {
+            parameters: {
+                query?: {
+                    /** @description Profile id (alternative to X-Profile-Id) */
+                    profile?: components["parameters"]["QueryProfile"];
+                };
+                header?: {
+                    "X-Profile-Id"?: components["parameters"]["HeaderProfileId"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        changes: components["schemas"]["FleetLoadoutChange"][];
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated fleet loadouts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FleetLoadouts"];
+                    };
+                };
+                /** @description Invalid ship, tech slot, inventory item, or request body */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Profile storage error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -2571,6 +2663,40 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
+        /** @enum {string} */
+        ShipTechSlot: "forbidden" | "chaos";
+        ShipTechLoadout: {
+            forbidden_fid: number | null;
+            chaos_fid: number | null;
+        };
+        FleetLoadoutChange: {
+            /** @description Synced player ship ID as a decimal string */
+            psid: string;
+            slot: components["schemas"]["ShipTechSlot"];
+            /** @description Synced tech ID. Null empties the slot. */
+            fid: number | null;
+        };
+        FleetLoadouts: {
+            ships: {
+                /** @description Synced player ship ID as a decimal string */
+                psid: string;
+                /** @description Canonical ship catalog ID */
+                ship_id: string;
+                ship_name: string;
+                tier: number;
+                level: number;
+                loadout: components["schemas"]["ShipTechLoadout"];
+            }[];
+            inventory: {
+                fid: number;
+                name: string;
+                tier: number;
+                level: number;
+                slot: components["schemas"]["ShipTechSlot"];
+            }[];
+            /** @description Previous profile selections awaiting manual assignment */
+            legacy: components["schemas"]["ShipTechLoadout"];
+        };
         ForbiddenTechCatalogResponse: {
             items: {
                 [key: string]: unknown;
@@ -2744,7 +2870,7 @@ export interface components {
             /** @description When true, enables additive Wave Defense context (`waves`) alongside the resolved target engagement type. */
             wave_defense?: boolean;
             /**
-             * @description Optional tactical overworld context for `CombatGameContext` conditions (defaults to `open_space`, or `station` when `enemy_type` is `pvp_station`). Unknown non-empty strings return HTTP 400.
+             * @description Optional tactical overworld context for `CombatGameContext` conditions (defaults to `open_space`). Unknown non-empty strings return HTTP 400.
              * @enum {string}
              */
             game_context?: "open_space" | "station" | "capture_node" | "mining_node" | "takeover";

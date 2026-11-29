@@ -314,6 +314,123 @@ async fn profile_put_accepts_and_canonicalizes_valid_payload() {
 
 #[serial_test::serial]
 #[tokio::test]
+async fn fleet_loadouts_transfer_both_slots_and_reject_partial_writes() {
+    let profile_id = format!("fleet-loadout-test-{}", uuid::Uuid::new_v4());
+    let dir = profile_data_dir(&profile_id);
+    struct Fixture(std::path::PathBuf);
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    std::fs::create_dir_all(&dir).unwrap();
+    let _fixture = Fixture(dir.clone());
+    const DAUNTLESS: &str = "9007199254740993";
+    const REALTA: &str = "9007199254740994";
+    const ARMOR: i64 = 482782456;
+    const CONDUIT: i64 = 258464522;
+    std::fs::write(
+        dir.join("ships.imported.json"),
+        format!(
+            r#"{{"ships":[{{"psid":{DAUNTLESS},"hull_id":754460943,"tier":6,"level":30}},
+               {{"psid":{REALTA},"hull_id":987222969,"tier":2,"level":5}}]}}"#,
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("forbidden_tech.imported.json"),
+        serde_json::to_vec(&serde_json::json!({"forbidden_tech":[
+            {"fid":ARMOR,"tier":4,"level":20},
+            {"fid":CONDUIT,"tier":2,"level":10}
+        ]}))
+        .unwrap(),
+    )
+    .unwrap();
+    let url = format!("/api/profile/fleet-loadouts?profile={profile_id}");
+    let general_url = format!("/api/profile?profile={profile_id}");
+    let legacy = route_request(
+        "PUT",
+        &general_url,
+        &serde_json::json!({"bonuses":{"weapon_damage":0.1},"equipped_forbidden_fid":ARMOR})
+            .to_string(),
+    )
+    .await;
+    assert_eq!(legacy.status_code, 200, "{}", legacy.body);
+    let get = route_request("GET", &url, "").await;
+    assert_eq!(get.status_code, 200, "{}", get.body);
+    let snapshot: serde_json::Value = serde_json::from_str(&get.body).unwrap();
+    assert_eq!(snapshot["legacy"]["forbidden_fid"], ARMOR);
+    assert!(snapshot["ships"][0]["loadout"]["forbidden_fid"].is_null());
+
+    let equip_both = |psid: &str| {
+        serde_json::json!({"changes":[
+            {"psid":psid,"slot":"forbidden","fid":ARMOR},
+            {"psid":psid,"slot":"chaos","fid":CONDUIT}
+        ]})
+        .to_string()
+    };
+    let first = route_request("PUT", &url, &equip_both(DAUNTLESS)).await;
+    assert_eq!(first.status_code, 200, "{}", first.body);
+    let profile_before = std::fs::read(dir.join("profile.json")).unwrap();
+    for bad in [
+        serde_json::json!({"psid":REALTA,"slot":"chaos","fid":ARMOR}),
+        serde_json::json!({"psid":REALTA,"slot":"chaos"}),
+        serde_json::json!({"psid":"999","slot":"chaos","fid":CONDUIT}),
+    ] {
+        let invalid = route_request(
+            "PUT",
+            &url,
+            &serde_json::json!({"changes":[
+                {"psid":REALTA,"slot":"forbidden","fid":ARMOR}, bad
+            ]})
+            .to_string(),
+        )
+        .await;
+        assert_eq!(invalid.status_code, 400, "{}", invalid.body);
+        assert_eq!(
+            std::fs::read(dir.join("profile.json")).unwrap(),
+            profile_before
+        );
+    }
+    let moved = route_request("PUT", &url, &equip_both(REALTA)).await;
+    assert_eq!(moved.status_code, 200, "{}", moved.body);
+    let snapshot: serde_json::Value = serde_json::from_str(&moved.body).unwrap();
+    let ships = snapshot["ships"].as_array().unwrap();
+    let find = |psid: &str| &ships.iter().find(|ship| ship["psid"] == psid).unwrap()["loadout"];
+    assert_eq!(
+        find(DAUNTLESS),
+        &serde_json::json!({"forbidden_fid":null,"chaos_fid":null})
+    );
+    assert_eq!(
+        find(REALTA),
+        &serde_json::json!({"forbidden_fid":ARMOR,"chaos_fid":CONDUIT})
+    );
+    assert!(snapshot["legacy"]["forbidden_fid"].is_null());
+
+    let save_profile =
+        route_request("PUT", &general_url, r#"{"bonuses":{"weapon_damage":0.2}}"#).await;
+    assert_eq!(save_profile.status_code, 200, "{}", save_profile.body);
+    let reloaded = route_request("GET", &url, "").await;
+    assert_eq!(reloaded.body, moved.body);
+    let cleared = route_request(
+        "PUT",
+        &url,
+        &serde_json::json!({"changes":[{"psid":REALTA,"slot":"chaos","fid":null}]}).to_string(),
+    )
+    .await;
+    assert_eq!(cleared.status_code, 200, "{}", cleared.body);
+    let profile: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("profile.json")).unwrap()).unwrap();
+    assert_eq!(
+        profile["ship_tech_loadouts"][REALTA]["forbidden_fid"],
+        ARMOR
+    );
+    assert!(profile["ship_tech_loadouts"][REALTA]["chaos_fid"].is_null());
+    assert_eq!(profile["bonuses"]["weapon_damage"], 0.2);
+}
+
+#[serial_test::serial]
+#[tokio::test]
 async fn simulate_rejects_body_over_cpu_json_limit_with_413() {
     const LIMIT: usize = 2 * 1024 * 1024;
     let app = build_router(test_registry().clone());

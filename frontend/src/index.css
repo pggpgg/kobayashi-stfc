@@ -173,6 +173,142 @@ textarea:focus-visible,
   }
 }
 
+.fleet-loadouts-page {
+  width: 100%;
+  max-width: 77rem;
+  padding: 1.5rem;
+}
+
+.fleet-loadouts-page h1 {
+  font-size: 1.6rem;
+  margin: 0 0 1rem;
+}
+
+.fleet-loadouts-page fieldset {
+  border: 0;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.fleet-loadouts-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.fleet-loadouts-table :is(th, td) {
+  padding: 0.7rem 0.45rem;
+  text-align: start;
+  border-bottom: 1px solid var(--border);
+}
+
+.fleet-loadouts-table :is(th, td):first-child {
+  width: 29%;
+  padding-inline-start: 0;
+}
+
+.fleet-loadouts-table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.fleet-loadouts-table thead th,
+.fleet-loadouts-table small,
+.fleet-loadouts-actions [role="status"],
+.fleet-loadouts-note {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.fleet-loadouts-table small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.fleet-loadouts-table select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.4rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text);
+  background: var(--surface);
+  color-scheme: dark;
+}
+
+.fleet-loadouts-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.85rem;
+  margin-top: 1rem;
+}
+
+.fleet-loadouts-actions button {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.fleet-loadouts-actions button:disabled {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.fleet-loadouts-mobile-label {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .fleet-loadouts-page {
+    padding: 0.85rem;
+  }
+
+  .fleet-loadouts-table,
+  .fleet-loadouts-table tbody {
+    display: block;
+  }
+
+  .fleet-loadouts-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .fleet-loadouts-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem 0.55rem;
+    padding: 0.65rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .fleet-loadouts-table :is(th, td) {
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .fleet-loadouts-table th:first-child {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+
+  .fleet-loadouts-mobile-label {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+}
+
 /* ── Persistent gameplay loops workspace ───────────────────────────── */
 .loops-page {
   width: 100%;

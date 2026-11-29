@@ -35,7 +35,7 @@ use crate::data::profile::{
     forbidden_tech_level_tier_scaling_enabled_from_env, infusion_modulator_forbidden_tech_seats,
     load_profile, merge_building_bonuses_from_sources, merge_research_bonuses_into_profile,
     merge_ship_setup_research_bonuses_into_profile, merge_tech_fids_into_profile_with_level_tier,
-    quantum_slipstream_forbidden_tech_round_start_seats,
+    owned_ship_for_loadout, quantum_slipstream_forbidden_tech_round_start_seats,
     replace_research_setup_bonuses_with_native_snapshot, research_derived_attack_phase_seats,
     research_levels_by_rid_from_import, resolve_effective_tech_fids,
     ship_class_gated_torpedo_family_derived_seats,
@@ -3082,6 +3082,18 @@ fn build_shared_scenario_data_standalone_for_profile(
         .to_string_lossy()
         .to_string();
     let mut profile = load_profile(&profile_path_str);
+    let ship_rec = resolve_ship(ship);
+    let equipped_ship = ship_rec.as_ref().and_then(|record| {
+        let ships_path = profile_path(pid, SHIPS_IMPORTED);
+        let imported_ships = import::load_imported_ships(&ships_path.to_string_lossy())?;
+        owned_ship_for_loadout(
+            &imported_ships,
+            &crate::data::ship::load_hull_id_registry(),
+            &record.id,
+            None,
+            None,
+        )
+    });
     let ft_entries = import::load_imported_forbidden_tech(&ft_path).unwrap_or_default();
     let mut forbidden_tech_derived_seats: Vec<CrewSeatContext> = Vec::new();
     let mut borg_alcove_hull_hp_bonus: Option<f64> = None;
@@ -3090,7 +3102,7 @@ fn build_shared_scenario_data_standalone_for_profile(
     let scale_by_level_tier = forbidden_tech_level_tier_scaling_enabled_from_env();
     let effective_fids: Vec<i64> = forbidden_catalog
         .as_ref()
-        .map(|c| resolve_effective_tech_fids(&profile, &ft_entries, c))
+        .map(|c| resolve_effective_tech_fids(&profile, equipped_ship, c))
         .unwrap_or_default();
     if let Some(ref catalog) = forbidden_catalog {
         if !effective_fids.is_empty() {
@@ -3151,7 +3163,6 @@ fn build_shared_scenario_data_standalone_for_profile(
         }
     }
 
-    let ship_rec = resolve_ship(ship);
     let hostile_rec = resolve_hostile(hostile);
     let combat_context = crate::data::officer_eligibility::resolve_combat_context_with_tactical(
         engagement_override.enemy_type,
@@ -3750,6 +3761,7 @@ fn load_defender_profile_for_pvp(
     defender_profile_id: &str,
     defender_ship_id: &str,
     defender_ship_grade: Option<u32>,
+    equipped_ship: Option<i64>,
 ) -> (PlayerProfile, f64, u32) {
     let pid = profile_index::resolve_profile_id_for_api(Some(defender_profile_id));
     let profile_path_str = profile_path(&pid, PROFILE_JSON)
@@ -3763,7 +3775,7 @@ fn load_defender_profile_for_pvp(
     let scale_by_level_tier = forbidden_tech_level_tier_scaling_enabled_from_env();
     let effective_fids: Vec<i64> = registry
         .forbidden_chaos_catalog()
-        .map(|c| resolve_effective_tech_fids(&profile, &ft_entries, c))
+        .map(|c| resolve_effective_tech_fids(&profile, equipped_ship, c))
         .unwrap_or_default();
     if let Some(catalog) = registry.forbidden_chaos_catalog() {
         if !effective_fids.is_empty() {
@@ -3920,11 +3932,21 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
             pvp_cfg.defender_ship_level,
             &defender_imported_ships,
         );
+        let equipped_ship = def_rec.as_ref().and_then(|record| {
+            owned_ship_for_loadout(
+                &defender_imported_ships,
+                registry.hull_id_registry(),
+                &record.id,
+                pvp_cfg.defender_ship_tier,
+                pvp_cfg.defender_ship_level,
+            )
+        });
         let (def_prof, ism, ismr) = load_defender_profile_for_pvp(
             registry,
             &pvp_cfg.defender_profile_id,
             &pvp_cfg.defender_ship,
             def_rec.as_ref().and_then(|s| s.grade),
+            equipped_ship,
         );
         (def_rec, Some(def_prof), ism, ismr)
     } else {
@@ -3952,13 +3974,22 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
     // 2) buildings (by bid) — contextualized by ops level + mode
     // 3) research (by rid) — requires research catalog
     let mut profile = load_profile(&profile_path_str);
+    let equipped_ship = ship_rec.as_ref().and_then(|record| {
+        owned_ship_for_loadout(
+            &imported_ships,
+            registry.hull_id_registry(),
+            &record.id,
+            ship_tier,
+            ship_level,
+        )
+    });
     let ft_entries = import::load_imported_forbidden_tech(&ft_path).unwrap_or_default();
     let mut forbidden_tech_derived_seats: Vec<CrewSeatContext> = Vec::new();
     let mut borg_alcove_hull_hp_bonus: Option<f64> = None;
     let scale_by_level_tier = forbidden_tech_level_tier_scaling_enabled_from_env();
     let effective_fids: Vec<i64> = registry
         .forbidden_chaos_catalog()
-        .map(|c| resolve_effective_tech_fids(&profile, &ft_entries, c))
+        .map(|c| resolve_effective_tech_fids(&profile, equipped_ship, c))
         .unwrap_or_default();
     if let Some(catalog) = registry.forbidden_chaos_catalog() {
         if !effective_fids.is_empty() {
@@ -4476,6 +4507,98 @@ mod tests {
     use uuid::Uuid;
 
     static SHARED_SCENARIO_RESEARCH_LOCK: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn ship_loadouts_feed_the_shared_simulation_and_optimizer_scenario() {
+        use crate::data::profile::{assign_ship_tech, ShipTechSlot};
+
+        struct Fixture(std::path::PathBuf);
+        impl Drop for Fixture {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+        let pid = format!("ship-loadout-scenario-{}", Uuid::new_v4());
+        let dir = profile_index::profile_data_dir(&pid);
+        fs::create_dir_all(&dir).unwrap();
+        let _fixture = Fixture(dir.clone());
+        fs::write(
+            dir.join(SHIPS_IMPORTED),
+            r#"{"ships":[
+                {"psid":101,"hull_id":754460943,"tier":6,"level":30},
+                {"psid":102,"hull_id":754460943,"tier":3,"level":15},
+                {"psid":201,"hull_id":987222969,"tier":2,"level":5}
+            ]}"#,
+        )
+        .unwrap();
+        fs::write(
+            dir.join(FORBIDDEN_TECH_IMPORTED),
+            r#"{"forbidden_tech":[
+                {"fid":482782456,"tier":4,"level":20},
+                {"fid":1024185972,"tier":1,"level":5}
+            ]}"#,
+        )
+        .unwrap();
+        let registry = DataRegistry::load().unwrap();
+        let scenario = |ship, tier, level| {
+            build_shared_scenario_data_from_registry(
+                &registry,
+                ship,
+                "3162073836",
+                Some(tier),
+                Some(level),
+                Some(&pid),
+                support_buffs::SupportBuffScenarioRequest::default(),
+                DefenderOpponent::Hostile,
+                None,
+                None,
+            )
+            .profile
+            .bonuses
+        };
+        let mut profile = PlayerProfile {
+            equipped_forbidden_fid: Some(482782456),
+            equipped_chaos_fid: Some(1024185972),
+            ..Default::default()
+        };
+        let save = |profile: &PlayerProfile| {
+            fs::write(dir.join(PROFILE_JSON), serde_json::to_vec(profile).unwrap()).unwrap();
+        };
+        save(&profile);
+        let dauntless = scenario("uss_dauntless", 6, 30);
+        let lower_copy = scenario("uss_dauntless", 3, 15);
+        let realta = scenario("realta", 2, 5);
+        assert!(!dauntless.contains_key("hull_hp"));
+        assert!(!dauntless.contains_key("apex_barrier"));
+
+        let move_to = |profile: &mut PlayerProfile, psid| {
+            assign_ship_tech(
+                &mut profile.ship_tech_loadouts,
+                psid,
+                ShipTechSlot::Forbidden,
+                Some(482782456),
+            );
+            assign_ship_tech(
+                &mut profile.ship_tech_loadouts,
+                psid,
+                ShipTechSlot::Chaos,
+                Some(1024185972),
+            );
+            save(profile);
+        };
+        move_to(&mut profile, 101);
+        let equipped = scenario("uss_dauntless", 6, 30);
+        assert_eq!(equipped["hull_hp"], 1.0);
+        assert!(equipped["apex_barrier"] > 0.0);
+        assert_eq!(scenario("uss_dauntless", 3, 15), lower_copy);
+        assert_eq!(scenario("realta", 2, 5), realta);
+
+        move_to(&mut profile, 201);
+        assert_eq!(scenario("uss_dauntless", 6, 30), dauntless);
+        let equipped = scenario("realta", 2, 5);
+        assert_eq!(equipped["hull_hp"], 1.0);
+        assert!(equipped["apex_barrier"] > 0.0);
+    }
 
     #[test]
     fn hostile_hyperthermic_decay_respects_source_rounds() {
@@ -5164,7 +5287,7 @@ mod tests {
             );
             let def_grade = registered.ship_rec.as_ref().unwrap().grade;
             let (def_profile, _, _) =
-                load_defender_profile_for_pvp(registry.as_ref(), &pid, ship_id, def_grade);
+                load_defender_profile_for_pvp(registry.as_ref(), &pid, ship_id, def_grade, None);
             for profile in [&registered.profile, &def_profile] {
                 for stat in ["armor_piercing", "shield_piercing", "accuracy"] {
                     assert!(
@@ -6064,6 +6187,7 @@ mod tests {
                 &id,
                 ship,
                 registered.ship_rec.as_ref().and_then(|s| s.grade),
+                None,
             );
             for (stat, expected) in [
                 ("weapon_damage", 0.67),
@@ -6175,7 +6299,7 @@ mod tests {
         assert!((attacker.shield_health - ship.shield_health * 1.06).abs() < 1e-8);
 
         let (defender, _, _) =
-            load_defender_profile_for_pvp(registry.as_ref(), &id, "realta", None);
+            load_defender_profile_for_pvp(registry.as_ref(), &id, "realta", None, None);
         assert_eq!(defender.bonuses.get("dodge"), Some(&0.02));
         assert_eq!(defender.bonuses.get("hull_hp"), Some(&0.56));
         assert!(!defender.bonuses.contains_key("shield_hp"));

@@ -1,4 +1,5 @@
 mod execution;
+mod fleet_loadouts;
 mod pvp;
 mod requests;
 mod scenario_resolution;
@@ -11,6 +12,7 @@ pub use execution::{
     OptimizeJobStatus, OptimizeResponse, OptimizeStartResponse, OptimizeStatusError,
     OptimizeStatusResponse, ScenarioSummary,
 };
+pub use fleet_loadouts::{fleet_loadouts_get_payload, fleet_loadouts_put_payload};
 pub use requests::{
     chain_grind_params_from_request, parse_optimize_request_body, validate_request,
     ChainGrindRequest, DefenderOfficerCrewDto, OfficerGroupConstraintDto, OptimizeConstraintsDto,
@@ -2892,7 +2894,11 @@ pub fn profile_put_payload(
 ) -> Result<String, serde_json::Error> {
     let _transaction =
         crate::data::profile_index::profile_store_transaction().map_err(serde_json::Error::io)?;
-    let profile: PlayerProfile = serde_json::from_str(body)?;
+    let mut profile: PlayerProfile = serde_json::from_str(body)?;
+    let id = resolve_profile_id(profile_id);
+    let path = profile_path(&id, PROFILE_JSON);
+    // The fleet editor owns loadout writes. A stale profile form must not undo a transfer.
+    profile.ship_tech_loadouts = load_profile_from_path(&path)?.ship_tech_loadouts;
     let profile = validate_player_profile_payload(profile, registry.forbidden_chaos_catalog())
         .map_err(|issues| {
             serde_json::Error::io(std::io::Error::new(
@@ -2900,8 +2906,6 @@ pub fn profile_put_payload(
                 issues.join("; "),
             ))
         })?;
-    let id = resolve_profile_id(profile_id);
-    let path = profile_path(&id, PROFILE_JSON);
     let body = serde_json::to_string(&profile)?;
     crate::data::atomic_file::write_atomic(&path, body.as_bytes())
         .map_err(serde_json::Error::io)?;
