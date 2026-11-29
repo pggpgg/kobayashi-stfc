@@ -1,16 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import RosterProfileAttributesCard from "../components/RosterProfileAttributesCard";
 import RosterProfileBonusesTab from "../components/RosterProfileBonusesTab";
 import RosterProfileBuildingsSummary from "../components/RosterProfileBuildingsSummary";
 import RosterProfileImportTab from "../components/RosterProfileImportTab";
 import RosterProfileModSyncBanner from "../components/RosterProfileModSyncBanner";
 import RosterProfileResearchSummary from "../components/RosterProfileResearchSummary";
-import RosterProfileTechSlot from "../components/RosterProfileTechSlot";
 import { useProfile } from "../contexts/ProfileContext";
 import type {
   BuildingCombatSummary,
-  ForbiddenTechCatalogItem,
-  ForbiddenTechImportedResponse,
   ImportReport,
   PlayerProfile,
   ProfileEntry,
@@ -18,8 +15,6 @@ import type {
 } from "../lib/api";
 import {
   fetchBuildingCombatSummary,
-  fetchForbiddenTech,
-  fetchForbiddenTechImported,
   fetchModSyncStatus,
   fetchProfile,
   fetchResearchCombatSummary,
@@ -62,9 +57,6 @@ function RosterProfileEditor({
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileLoadError, setProfileLoadError] = useState<string | null>(null);
-  const [forbiddenTechCatalog, setForbiddenTechCatalog] = useState<
-    ForbiddenTechCatalogItem[]
-  >([]);
   const [buildingSummary, setBuildingSummary] =
     useState<BuildingCombatSummary | null>(null);
   const [buildingSummaryError, setBuildingSummaryError] = useState<
@@ -82,9 +74,6 @@ function RosterProfileEditor({
     undefined,
   );
   const [modSyncError, setModSyncError] = useState<string | null>(null);
-  const [forbiddenImported, setForbiddenImported] =
-    useState<ForbiddenTechImportedResponse | null>(null);
-
   useEffect(() => {
     let c = false;
     fetchProfile(activeProfileId)
@@ -100,32 +89,6 @@ function RosterProfileEditor({
       })
       .finally(() => {
         if (!c) setProfileLoading(false);
-      });
-    return () => {
-      c = true;
-    };
-  }, [activeProfileId]);
-
-  useEffect(() => {
-    let c = false;
-    fetchForbiddenTech()
-      .then((items) => {
-        if (!c) setForbiddenTechCatalog(items);
-      })
-      .catch(() => {});
-    return () => {
-      c = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let c = false;
-    fetchForbiddenTechImported(activeProfileId)
-      .then((r) => {
-        if (!c) setForbiddenImported(r);
-      })
-      .catch(() => {
-        if (!c) setForbiddenImported(null);
       });
     return () => {
       c = true;
@@ -252,30 +215,6 @@ function RosterProfileEditor({
     markProfileDirty();
   };
 
-  const catalogByFid = useMemo(() => {
-    const m = new Map<number, ForbiddenTechCatalogItem>();
-    for (const it of forbiddenTechCatalog) {
-      if (it.fid != null) m.set(Number(it.fid), it);
-    }
-    return m;
-  }, [forbiddenTechCatalog]);
-
-  const isForbiddenLane = (fid: number) => {
-    const c = catalogByFid.get(fid);
-    if (!c) return false;
-    const t = (c.tech_type ?? "").trim().toLowerCase();
-    return t === "" || t === "forbidden";
-  };
-
-  const isChaosLane = (fid: number) =>
-    catalogByFid.get(fid)?.tech_type?.trim().toLowerCase() === "chaos";
-
-  const forbiddenEquipOptions =
-    forbiddenImported?.forbidden_tech.filter((e) => isForbiddenLane(e.fid)) ??
-    [];
-  const chaosEquipOptions =
-    forbiddenImported?.forbidden_tech.filter((e) => isChaosLane(e.fid)) ?? [];
-
   const activeProfile = profiles.find((p) => p.id === activeProfileId);
 
   return (
@@ -372,50 +311,6 @@ function RosterProfileEditor({
             onResearchScenarioShipIdChange={setResearchScenarioShipId}
             researchScenarioHostileId={researchScenarioHostileId}
             onResearchScenarioHostileIdChange={setResearchScenarioHostileId}
-          />
-          <RosterProfileTechSlot
-            title="Forbidden tech slot"
-            description={
-              <>
-                Equip one item in your ship&apos;s forbidden-tech slot (STFC).
-                Options are restricted to rows in your mod-synced{" "}
-                <code>forbidden_tech.imported.json</code> that match the catalog
-                forbidden lane. Leave empty for no forbidden tech combat
-                bonuses.
-              </>
-            }
-            options={forbiddenEquipOptions}
-            catalogByFid={catalogByFid}
-            equippedFid={profile.equipped_forbidden_fid}
-            onChange={(fid) => {
-              setProfile((p) => ({ ...p, equipped_forbidden_fid: fid }));
-              markProfileDirty();
-            }}
-            emptyMessage={
-              <>
-                No forbidden-tech rows in sync inventory with a catalog match.
-                Push forbidden tech via the Community Mod or check{" "}
-                <code>forbidden_tech.imported.json</code>.
-              </>
-            }
-          />
-          <RosterProfileTechSlot
-            title="Chaos tech slot"
-            description={
-              <>
-                Equip one chaos-tech item (separate in-game slot). Options are
-                restricted to synced inventory rows that match catalog chaos
-                entries.
-              </>
-            }
-            options={chaosEquipOptions}
-            catalogByFid={catalogByFid}
-            equippedFid={profile.equipped_chaos_fid}
-            onChange={(fid) => {
-              setProfile((p) => ({ ...p, equipped_chaos_fid: fid }));
-              markProfileDirty();
-            }}
-            emptyMessage="No chaos-tech rows in sync inventory with a catalog match."
           />
           <button
             type="button"

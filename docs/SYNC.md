@@ -128,8 +128,10 @@ final combat stats.
   the root of the project.
 - **Forbidden tech (`ft` or `tech`).** The server merges each payload with `type: "ft"` or
   `type: "tech"` into `profiles/{id}/forbidden_tech.imported.json`, by `fid`. The mod uses
-  `"tech"`. To read the file, use `load_imported_forbidden_tech`. The server merges the
-  player state into the optimizer profile with `data/forbidden_chaos_tech.json`, by `fid`.
+  `"tech"`. This data gives the optimizer the list of owned tech and its levels.
+  Open **Fleet Loadouts** to assign Forbidden Tech and Chaos Tech to each synced ship.
+  If you assign an item to a different ship, the server removes it from the previous ship.
+  The simulator and optimizer use the saved assignments for the selected ship.
 - **Battlelogs.** For a payload with `type: "battlelogs"`, the server adds each element of
   the array to `profiles/{id}/battlelogs.imported.json`. It then keeps only the **50**
   objects that it received last, and drops the oldest objects first. It keeps each object

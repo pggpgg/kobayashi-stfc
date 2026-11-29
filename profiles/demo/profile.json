@@ -1,1 +1,9 @@
-{"bonuses":{},"equipped_chaos_fid":3838074426}
+{
+  "bonuses": {},
+  "ship_tech_loadouts": {
+    "2695636255756338625": {
+      "forbidden_fid": null,
+      "chaos_fid": 3838074426
+    }
+  }
+}

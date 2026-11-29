@@ -208,6 +208,10 @@ pub fn build_router(registry: Arc<DataRegistry>) -> Router {
         .route("/api/forbidden-tech", get(handle_forbidden_tech))
         .route("/api/profile", get(handle_profile_get))
         .route(
+            "/api/profile/fleet-loadouts",
+            get(handle_fleet_loadouts_get),
+        )
+        .route(
             "/api/profile/buildings-summary",
             get(handle_profile_buildings_summary),
         )
@@ -263,6 +267,10 @@ pub fn build_router(registry: Arc<DataRegistry>) -> Router {
 
     let api_profile_put = Router::new()
         .route("/api/profile", put(handle_profile_put))
+        .route(
+            "/api/profile/fleet-loadouts",
+            put(handle_fleet_loadouts_put),
+        )
         .layer(DefaultBodyLimit::max(BODY_LIMIT_PROFILE_PUT))
         .with_state(state.clone());
 
@@ -701,6 +709,37 @@ async fn handle_profile_put(
     match api::profile_put_payload(&body, profile_id.as_deref(), state.registry.as_ref()) {
         Ok(response) => ok_json(response).into_response(),
         Err(e) => error_json(StatusCode::BAD_REQUEST, &e.to_string()).into_response(),
+    }
+}
+
+async fn handle_fleet_loadouts_get(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<HashMap<String, String>>,
+) -> impl IntoResponse {
+    let profile_id = profile_id_from_request(&headers, &params);
+    match api::fleet_loadouts_get_payload(state.registry.as_ref(), profile_id.as_deref()) {
+        Ok(body) => ok_json(body).into_response(),
+        Err(e) => error_json(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()).into_response(),
+    }
+}
+
+async fn handle_fleet_loadouts_put(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<HashMap<String, String>>,
+    body: String,
+) -> impl IntoResponse {
+    let profile_id = profile_id_from_request(&headers, &params);
+    match api::fleet_loadouts_put_payload(state.registry.as_ref(), profile_id.as_deref(), &body) {
+        Ok(body) => ok_json(body).into_response(),
+        Err(e) => {
+            let status = match e.io_error_kind() {
+                None | Some(std::io::ErrorKind::InvalidInput) => StatusCode::BAD_REQUEST,
+                Some(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            };
+            error_json(status, &e.to_string()).into_response()
+        }
     }
 }
 

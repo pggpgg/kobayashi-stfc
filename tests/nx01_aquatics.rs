@@ -219,8 +219,9 @@ fn temporal_conduit_resolves_equipped_rank_and_tier_unlock() {
     use kobayashi::data::forbidden_chaos::{load_forbidden_chaos, DEFAULT_FORBIDDEN_CHAOS_PATH};
     use kobayashi::data::import::ForbiddenTechEntry;
     use kobayashi::data::profile::{
-        merge_tech_fids_into_profile_with_level_tier, resolve_effective_tech_fids,
-        temporal_conduit_chaos_tech_seats, PlayerProfile,
+        assign_ship_tech, merge_tech_fids_into_profile_with_level_tier,
+        resolve_effective_tech_fids, temporal_conduit_chaos_tech_seats, PlayerProfile,
+        ShipTechSlot,
     };
 
     let catalog = load_forbidden_chaos(DEFAULT_FORBIDDEN_CHAOS_PATH).unwrap();
@@ -232,10 +233,15 @@ fn temporal_conduit_resolves_equipped_rank_and_tier_unlock() {
         shard_count: 0,
     }];
     let mut profile = PlayerProfile::default();
-    let effective = resolve_effective_tech_fids(&profile, &imported, &catalog);
+    let effective = resolve_effective_tech_fids(&profile, Some(1), &catalog);
     assert!(temporal_conduit_chaos_tech_seats(&imported, &effective, &catalog).is_empty());
-    profile.equipped_chaos_fid = Some(fid);
-    let effective = resolve_effective_tech_fids(&profile, &imported, &catalog);
+    assign_ship_tech(
+        &mut profile.ship_tech_loadouts,
+        1,
+        ShipTechSlot::Chaos,
+        Some(fid),
+    );
+    let effective = resolve_effective_tech_fids(&profile, Some(1), &catalog);
     merge_tech_fids_into_profile_with_level_tier(
         &mut profile,
         &effective,

@@ -249,7 +249,9 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   `titan_a_max_fortification` direct stats as additive (`crit_damage_flat: 0.25`,
 ///   `weapon_damage_additive_pool: 2.5`) on `selected_ship` in both PvE and PvP. Live-verified
 ///   against 6 consecutive U.S.S. Dauntless vs L65 Harvester fights with Max Fortification.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 47;
+/// * 47 → 48 (2026-11): Resolve saved tech from the selected owned ship. Legacy profile-wide
+///   slots no longer grant combat bonuses, a change the profile-free canaries cannot detect.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 48;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
