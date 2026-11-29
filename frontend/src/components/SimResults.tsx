@@ -49,7 +49,7 @@ const EMPTY_SELECTED_ROWS: ReadonlySet<number> = new Set();
 
 const TABLE_CELL_PAD = "var(--space-6) var(--space-8)";
 const TABLE_NUM_PAD = "var(--space-6) var(--space-5)";
-const CREW_CELL_MAX_CH = 42;
+const CREW_CELL_MAX_CH = 72;
 
 /** Sticky header cell shared by every results-table column. */
 const thBase: CSSProperties = {
@@ -92,7 +92,7 @@ const styles = {
   tdCrew: {
     padding: TABLE_CELL_PAD,
     whiteSpace: "nowrap",
-    maxWidth: 360,
+    maxWidth: 560,
     overflow: "hidden",
     textOverflow: "ellipsis",
   },
