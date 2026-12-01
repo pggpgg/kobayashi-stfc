@@ -73,11 +73,12 @@ pub(crate) enum EffectStatKey {
     InfusionCapacitorSpike = 18,
     PolaronMitigation = 19,
     PolaronMitigationMultiplier = 20,
+    InfusionMitigation = 21,
 }
 
 /// Number of [`EffectStatKey`] variants. Kept in sync with the enum manually — a unit test below
 /// asserts every variant in [`EffectStatKey::ALL`] is present and that no index exceeds this.
-pub(crate) const EFFECT_STAT_KEY_COUNT: usize = 21;
+pub(crate) const EFFECT_STAT_KEY_COUNT: usize = 22;
 
 impl EffectStatKey {
     /// All variants in declaration order (matches discriminant). Used for trace iteration and
@@ -104,6 +105,7 @@ impl EffectStatKey {
         EffectStatKey::InfusionCapacitorSpike,
         EffectStatKey::PolaronMitigation,
         EffectStatKey::PolaronMitigationMultiplier,
+        EffectStatKey::InfusionMitigation,
     ];
 
     /// Discriminant as index into a fixed-size array.
@@ -197,6 +199,7 @@ impl EffectStatKey {
             EffectStatKey::InfusionCapacitorSpike => "infusion_capacitor_spike",
             EffectStatKey::PolaronMitigation => "polaron_mitigation",
             EffectStatKey::PolaronMitigationMultiplier => "polaron_mitigation_multiplier",
+            EffectStatKey::InfusionMitigation => "infusion_mitigation",
         }
     }
 }
@@ -598,13 +601,20 @@ impl EffectAccumulator {
             .composed_for(EffectStatKey::AttackerShieldMitigationBonus)
     }
 
-    pub(crate) fn composed_infusion_capacitors(&self) -> f64 {
-        self.stacks.composed_for(EffectStatKey::InfusionCapacitors)
+    pub(crate) fn infusion_damage_share(&self) -> f64 {
+        let points = self
+            .stacks
+            .composed_for(EffectStatKey::InfusionCapacitors)
+            .max(0.0);
+        let spike = self
+            .stacks
+            .composed_for(EffectStatKey::InfusionCapacitorSpike)
+            .max(0.0);
+        points * (1.0 + spike) / 100_000.0
     }
 
-    pub(crate) fn composed_infusion_capacitor_spike(&self) -> f64 {
-        self.stacks
-            .composed_for(EffectStatKey::InfusionCapacitorSpike)
+    pub(crate) fn composed_infusion_mitigation(&self) -> f64 {
+        self.stacks.composed_for(EffectStatKey::InfusionMitigation)
     }
 
     pub(crate) fn composed_polaron_mitigation(&self) -> f64 {
@@ -634,10 +644,9 @@ impl EffectAccumulator {
         self.compose_damage_channel(EffectStatKey::AttackPhaseDamage, pre_attack_damage)
     }
 
-    /// Attack-phase multipliers affect the isolytic base, but the flat
-    /// AttackPhaseDamage contribution currently represents conventional
-    /// piercing and must not amplify the isolytic leg.
-    pub(crate) fn compose_isolytic_base_damage(&self, unmitigated_damage: f64) -> f64 {
+    /// Isolytic and Infusion use the weapon roll with attack-phase multipliers.
+    /// The flat AttackPhaseDamage contribution represents conventional piercing.
+    pub(crate) fn compose_unmitigated_weapon_damage(&self, unmitigated_damage: f64) -> f64 {
         unmitigated_damage * (1.0 + self.attack_phase_damage_modifier_sum)
     }
 
@@ -984,6 +993,18 @@ impl EffectAccumulator {
                 }
                 return;
             }
+            if let AbilityEffect::InfusionMitigation(v) = effect {
+                if v.is_finite() {
+                    self.add_stack_flat_traced(
+                        EffectStatKey::InfusionMitigation,
+                        v,
+                        timing,
+                        source,
+                        "InfusionMitigation",
+                    );
+                }
+                return;
+            }
             if let AbilityEffect::PolaronMitigation(v) = effect {
                 if v.is_finite() {
                     self.add_stack_flat_traced(
@@ -1197,6 +1218,7 @@ impl EffectAccumulator {
                 | AbilityEffect::CritMitigationRating(_)
                 | AbilityEffect::InfusionCapacitors(_)
                 | AbilityEffect::InfusionCapacitorSpike(_)
+                | AbilityEffect::InfusionMitigation(_)
                 | AbilityEffect::PolaronMitigation(_)
                 | AbilityEffect::PolaronMitigationMultiplier(_)
                 | AbilityEffect::HostileLethalUnlessAttackerFaction { .. }
@@ -1425,6 +1447,7 @@ impl EffectAccumulator {
                 | AbilityEffect::CritMitigationRating(_)
                 | AbilityEffect::InfusionCapacitors(_)
                 | AbilityEffect::InfusionCapacitorSpike(_)
+                | AbilityEffect::InfusionMitigation(_)
                 | AbilityEffect::PolaronMitigation(_)
                 | AbilityEffect::PolaronMitigationMultiplier(_)
                 | AbilityEffect::HostileLethalUnlessAttackerFaction { .. }
@@ -1635,6 +1658,7 @@ impl EffectAccumulator {
                 | AbilityEffect::CritMitigationRating(_)
                 | AbilityEffect::InfusionCapacitors(_)
                 | AbilityEffect::InfusionCapacitorSpike(_)
+                | AbilityEffect::InfusionMitigation(_)
                 | AbilityEffect::PolaronMitigation(_)
                 | AbilityEffect::PolaronMitigationMultiplier(_)
                 | AbilityEffect::HostileLethalUnlessAttackerFaction { .. }
@@ -1826,6 +1850,7 @@ impl EffectAccumulator {
                 | AbilityEffect::CritMitigationRating(_)
                 | AbilityEffect::InfusionCapacitors(_)
                 | AbilityEffect::InfusionCapacitorSpike(_)
+                | AbilityEffect::InfusionMitigation(_)
                 | AbilityEffect::PolaronMitigation(_)
                 | AbilityEffect::PolaronMitigationMultiplier(_)
                 | AbilityEffect::HostileLethalUnlessAttackerFaction { .. }
@@ -2065,6 +2090,7 @@ impl EffectAccumulator {
                 | AbilityEffect::CritMitigationRating(_)
                 | AbilityEffect::InfusionCapacitors(_)
                 | AbilityEffect::InfusionCapacitorSpike(_)
+                | AbilityEffect::InfusionMitigation(_)
                 | AbilityEffect::PolaronMitigation(_)
                 | AbilityEffect::PolaronMitigationMultiplier(_)
                 | AbilityEffect::HostileLethalUnlessAttackerFaction { .. }
@@ -2319,6 +2345,7 @@ impl EffectAccumulator {
                 | AbilityEffect::CritMitigationRating(_)
                 | AbilityEffect::InfusionCapacitors(_)
                 | AbilityEffect::InfusionCapacitorSpike(_)
+                | AbilityEffect::InfusionMitigation(_)
                 | AbilityEffect::PolaronMitigation(_)
                 | AbilityEffect::PolaronMitigationMultiplier(_)
                 | AbilityEffect::HostileLethalUnlessAttackerFaction { .. }
@@ -2925,6 +2952,9 @@ pub(crate) fn scale_effect(effect: AbilityEffect, assimilated_active: bool) -> A
         }
         AbilityEffect::InfusionCapacitorSpike(v) => {
             AbilityEffect::InfusionCapacitorSpike(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
+        }
+        AbilityEffect::InfusionMitigation(v) => {
+            AbilityEffect::InfusionMitigation(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
         }
         AbilityEffect::PolaronMitigation(v) => {
             AbilityEffect::PolaronMitigation(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
@@ -3965,6 +3995,6 @@ mod tests {
             None,
         );
         assert!((acc.compose_attack_phase_damage(1000.0) - 1350.0).abs() < 1e-12);
-        assert!((acc.compose_isolytic_base_damage(1000.0) - 1300.0).abs() < 1e-12);
+        assert!((acc.compose_unmitigated_weapon_damage(1000.0) - 1300.0).abs() < 1e-12);
     }
 }

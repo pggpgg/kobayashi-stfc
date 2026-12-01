@@ -251,7 +251,9 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   against 6 consecutive U.S.S. Dauntless vs L65 Harvester fights with Max Fortification.
 /// * 47 → 48 (2026-11): Resolve saved tech from the selected owned ship. Legacy profile-wide
 ///   slots no longer grant combat bonuses, a change the profile-free canaries cannot detect.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 48;
+/// * 48 → 49: Preserve standard damage alongside Infusion, apply independent Infusion defense,
+///   and respect Polaron weapon immunities and native Planetfall encounter restrictions.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 49;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -859,6 +861,31 @@ fn canary_fight_summaries() -> Vec<String> {
     summaries.push(format!(
         "ac_infusion_inertial_diverters:dhull={:.6};dshield={:.6};",
         inf_res.defender_hull_remaining, inf_res.defender_shield_remaining
+    ));
+
+    let infusion_defense = CrewConfiguration {
+        seats: vec![canary_seat(
+            CrewSeat::Ship,
+            AbilityClass::ShipAbility,
+            TimingWindow::CombatBegin,
+            AbilityEffect::InfusionMitigation(50_000.0),
+        )],
+    };
+    let defended = crate::combat::simulate_combat_with_defender_faction_and_defender_crew(
+        &inf_att,
+        &inf_def,
+        &canary_config(1, 83),
+        &inf_crew,
+        crate::combat::OpponentFactionTag::Federation,
+        crate::combat::ShipType::Explorer,
+        crate::combat::ShipType::Battleship,
+        true,
+        false,
+        &infusion_defense,
+    );
+    summaries.push(format!(
+        "infusion_mitigation:dhull={:.6};dshield={:.6};",
+        defended.defender_hull_remaining, defended.defender_shield_remaining
     ));
 
     let mut pol_att = canary_combatant("canary_ad_attacker");
@@ -3277,7 +3304,10 @@ mod tests {
     #[test]
     fn canary_fights_are_not_degenerate() {
         let summaries = canary_fight_summaries();
-        assert_eq!(summaries.len(), 43, "expected forty-three canary fights");
+        assert_eq!(summaries.len(), 44);
+        assert!(summaries
+            .iter()
+            .any(|s| s == "infusion_mitigation:dhull=9500.000000;dshield=4700.000000;"));
         assert!(summaries.iter().any(|s| s.starts_with(
             "af_battle_type_and_pvp_defender_perspective:dmg=1250.000000;ahull=9400.000000;dhull=8750.000000;rounds=2;"
         )));

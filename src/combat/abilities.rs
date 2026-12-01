@@ -615,8 +615,7 @@ pub enum AbilityEffect {
     /// immunity to Hijacked D7 Class and DY-200-class **Dilithium Destabilization**
     /// ([`AbilityEffect::HostileLethalCombatBegin`]).
     DilithiumDestabilizationImmunity,
-    /// On shield break (attacker proc): chance to skip all defender counter-attacks for `delay_rounds`
-    /// combat rounds starting the round after the break (Uhura-style reload delay).
+    /// Delays conventional defender weapons for `delay_rounds` (e.g. Uhura on shield break).
     DefenderFireDelay {
         chance: f64,
         delay_rounds: u32,
@@ -655,13 +654,15 @@ pub enum AbilityEffect {
     /// you can take by 1%). Bypassed by [`crate::combat::WeaponType::Polaron`].
     CritMitigationRating(f64),
     /// Flat Infusion Capacitors (Planetfall officers, `[PRO] Infusion Modulator`).
-    /// Effective capacitors = `flat * (1 + spike)`. Every 1,000 capacitors converts 1% of
-    /// pre-mitigation standard weapon damage into Infusion Damage ∄, bypassing Standard Mitigation
+    /// Effective capacitors = `flat * (1 + spike)`. Every 1,000 capacitors adds 1% of
+    /// pre-mitigation standard weapon damage as Infusion Damage ∄, bypassing Standard Mitigation
     /// and Shields (direct to hull after Apex Barrier).
     InfusionCapacitors(f64),
     /// Additive percentage increase to total Infusion Capacitors from other sources
     /// (e.g. Planetfall Scotty bridge "Infusion Capacitor Amplification": 1.0 = +100% spike).
     InfusionCapacitorSpike(f64),
+    /// Flat protection against Infusion. Each 500 points adds 1% effective hull against it.
+    InfusionMitigation(f64),
     /// Flat Polaron Mitigation ∃ (e.g. Planetfall Ortegas bridge "Exploit Target").
     /// Effective Polaron Mitigation = `flat * (1 + multiplier)`. Every 500 Polaron Mitigation
     /// increases the damage you can take from Polaron Weapons ∃ by 1% (`1 / (1 + PM / 50_000)`).
@@ -1893,6 +1894,7 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
         AbilityEffect::CritMitigationRating(v) => *v = scale(*v),
         AbilityEffect::InfusionCapacitors(v) => *v = scale(*v),
         AbilityEffect::InfusionCapacitorSpike(v) => *v = scale(*v),
+        AbilityEffect::InfusionMitigation(v) => *v = scale(*v),
         AbilityEffect::PolaronMitigation(v) => *v = scale(*v),
         AbilityEffect::PolaronMitigationMultiplier(v) => *v = scale(*v),
         AbilityEffect::ShieldRegen(v) => *v = scale(*v),
@@ -2088,6 +2090,7 @@ pub fn scale_crew_captain_maneuver_effects(crew: &mut CrewConfiguration, multipl
             AbilityEffect::CritMitigationRating(v)
             | AbilityEffect::InfusionCapacitors(v)
             | AbilityEffect::InfusionCapacitorSpike(v)
+            | AbilityEffect::InfusionMitigation(v)
             | AbilityEffect::PolaronMitigation(v)
             | AbilityEffect::PolaronMitigationMultiplier(v) => *v *= multiplier,
             _ => {}

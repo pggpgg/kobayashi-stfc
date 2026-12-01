@@ -57,11 +57,12 @@ from HP actually removed on that hit:
 
 | Field | Meaning |
 | --- | --- |
-| `damage_after_apex` | Resolved weapon pool before shield routing and HP caps. |
+| `damage_after_apex` | All resolved weapon damage, including direct-to-hull Infusion, before shield routing and HP caps. |
+| `infusion_component` | Infusion assigned directly to hull after Infusion Mitigation and Apex. Present on hits with positive Infusion. |
 | `hull_damage` | Assigned hull share, including overkill. |
 | `shield_damage` | Shield HP removed, capped by shields remaining before the hit. |
 | `applied_weapon_damage` | Shield HP removed plus hull share capped by hull remaining before the hit. |
-| `applied_isolytic_damage` | Proportional isolytic share of applied weapon HP damage; equals all applied weapon damage under Isolytic Vulnerability. |
+| `applied_isolytic_damage` | Isolytic share of the HP removed by the standard and isolytic pool. Hull overkill is allocated proportionally across simultaneous damage types. |
 | `hull_overkill_damage` | Assigned hull damage beyond available hull HP. |
 | `discarded_shield_damage` | Shield assignment beyond available shield HP, discarded on that hit. |
 
@@ -84,6 +85,31 @@ the final Apex factor applies to their combined pool. This follows Scopely's
 [isolytic description](https://startrekfleetcommand.com/news/update-55-voyager-part-2/)
 and [Apex description](https://startrekfleetcommand.com/news/new-battle-stat-apex-barrier-modifier/).
 These modeled values do not by themselves reproduce the game's raw telemetry columns.
+
+### Infusion and hostile Polaron weapons
+
+Infusion adds damage to the full pre-mitigation standard hit. Add flat capacitor
+points, multiply by `1 + spike`, then divide by 100,000 to get the Infusion share.
+At 10,000 and 15,000 points with 10% spike, published shots added 11% and 16.5%
+to the same standard weapon calculation. Infusion bypasses ordinary mitigation
+and shields. At a net Infusion Mitigation rating of 29,000, the target takes
+`1 / (1 + 29,000 / 50,000)` of that extra damage. The engine retains its
+existing Apex and critical-hit treatment. The published sample does not isolate
+either interaction or a negative net rating. [Scopely's mechanics description](https://startrekfleetcommand.com/news/outbreak-battlelines-polaron-infusion/) and [Infusion battle-log measurements](https://stfc.phd/library/concept/infusion).
+
+Hostile Polaron weapons send their damage to hull. Their own mitigation rating
+uses the same divisor. With 50,000 Polaron Mitigation a ship takes half damage.
+On a mixed hostile, a conventional weapon can lose damage or miss a round from
+a crew effect while its Polaron weapons keep their damage and firing schedule.
+[Polaron battle-log measurements](https://stfc.phd/library/concept/polaron).
+
+Planetfall Uhura's native bridge ability `1843833845` adds 750, 1,000, 1,250,
+1,500 or 2,000 points at combat start. It requires an FKR ship of any grade or
+the U.S.S. Vengeance against an FKR hostile. Native attribute 15 contains battle
+types 2, 5 and 6. Her below-deck ability `4089845522` modifies Polaron Ion loot
+at launch. Group 17 of the 2026-12-01 static snapshot supplies the ability
+records. The snapshot digest is recorded in the [native officer catalog](../data/native_officer_core_stats.json).
+[Scopely's Planetfall crew guide](https://startrekfleetcommand.com/news/outbreak-battlelines-the-planetfall-crew/).
 
 ## Stack resolution (crew buffs)
 

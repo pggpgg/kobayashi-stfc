@@ -1,21 +1,21 @@
 {
   "schema_version": 1,
   "provenance": {
-    "static_cache_sha256": "b472e4460e3869cc8abb44e456a0873e3c5702ed6f3a9701b18d27938022f3cf",
+    "static_cache_sha256": "1fd8999f38f998ce4bdf4948577aad90c20e717e6ba11c12e2b209794ddbafe6",
     "reference_client_build": 272,
     "reference_metadata_sha256": "ab0ccdc3e9e09e59d16a13431e2a0722255a71d5ff373cc09d95a47cd130ca04",
     "reference_binary_sha256": "a5df6314bd78f15892a232a44e77cdcf2e3d20e9a6192f99120c0f3e52632274",
     "officer_specs_group": {
       "id": 7,
-      "payload_sha256": "4d2626feec9bb282a437aff0ee6a458624ff0c6f01c99e01d635fba45b8d0631",
-      "count": 302
+      "payload_sha256": "bbec07805ed9c4fae34c51b98c20fff91e62d31fcc0d274ddc38b43398e31f40",
+      "count": 306
     },
     "core_stat_specs_group": {
       "id": 18,
       "payload_sha256": "21aaaa53109a29a68383461506e998ce68fce0cafe133ad12ae9436758e235be",
       "count": 100
     },
-    "bound_upstream_count": 290,
+    "bound_upstream_count": 297,
     "upstream_binding_policy": "exact_utf8_lf_or_crlf_v1",
     "algorithm_verification_273": {
       "client_build": 273,
@@ -26,7 +26,7 @@
       "round_helper_address": "0x1816f7870",
       "round_helper_evidence_sha256": "16cc878ea19184d5ba28fe4bb57ccd5456dcc90576958ea04a55bbf48d9f08d9"
     },
-    "source_note": "Static definitions retained from client272 source evidence; cache copied2026-10-23. Conversion independently verified in client273. Each upstream binding contains exact LF and CRLF UTF-8 byte hashes derived from the same reviewed JSON content; mixed line endings are rejected. Runtime compares raw bytes without normalization. No player state. Runtime/server consumers remain separate evidence."
+    "source_note": "Public static definitions reviewed 2026-12-01. Group 7 adds the four Planetfall officers to the October snapshot. All 302 prior officer definitions and the complete growth group are byte-identical. The conversion uses the reference build 272 algorithm verified in build 273. Upstream bindings cover exact LF and CRLF UTF-8 bytes. Runtime compares the original bytes."
   },
   "officers": {
     "38768657": {
@@ -388,6 +388,20 @@
       "upstream_byte_bindings": {
         "lf_sha256": "baf6742155c5f396993d59724b0d565386ec26330f8a748bf6eba89e44821b96",
         "crlf_sha256": "98212ec328bb1c0fd5444a91be837bab9a82103f48e31c3e7d1bd6b0d82b280f"
+      }
+    },
+    "337016775": {
+      "id": 337016775,
+      "rarity": 4,
+      "weights": {
+        "attack": 8,
+        "defense": 14,
+        "health": 10
+      },
+      "source_sha256": "97b8199f8901cc861a6affba67ab368e7fb99b1b9ea0db97a77e997476804336",
+      "upstream_byte_bindings": {
+        "lf_sha256": "dcd7b57ed7c776e445a0999906316213e7a8519d9c48969d0088f3f10f3a225d",
+        "crlf_sha256": "ac87f2384100b3848e31d92c81550847a48abd008c05faf2a0f1b0f312435608"
       }
     },
     "339027623": {
@@ -1320,7 +1334,10 @@
         "health": 10
       },
       "source_sha256": "48c180d60f4aaf037c15ce20aa9f661c8c9a9054ce53e41372c7a048909825d4",
-      "upstream_byte_bindings": null
+      "upstream_byte_bindings": {
+        "lf_sha256": "5b90c84c245b794733fccb566f2ffbd0e02f51dcf2e6782815af2484567a3a0e",
+        "crlf_sha256": "ab00ccf30ccf69f2e761823d94383f07137394905a8a49c8147567767fcacdf4"
+      }
     },
     "1395454844": {
       "id": 1395454844,
@@ -1597,7 +1614,10 @@
         "health": 10
       },
       "source_sha256": "1fab45cc4d5301b395312b925f74a6d54f5d70e6c20cdc111a45d101ad53ac2c",
-      "upstream_byte_bindings": null
+      "upstream_byte_bindings": {
+        "lf_sha256": "7c96bc272991b257271150975546ff269254b70e607631fb15f5d9b6e83c092c",
+        "crlf_sha256": "97432db89a707db0ded74475446728ff450cc98b58c0eae5956c49c7bf6aee8e"
+      }
     },
     "1580157615": {
       "id": 1580157615,
@@ -1821,6 +1841,20 @@
       "upstream_byte_bindings": {
         "lf_sha256": "82685c201c7ca9010eed67972e4e595d42c7ab53f6a60cdb56262964f69c5244",
         "crlf_sha256": "e44203127a5d377c11d69906ab3a47fcb0ab7af42b51a118028142c02d3b2b68"
+      }
+    },
+    "1843096541": {
+      "id": 1843096541,
+      "rarity": 4,
+      "weights": {
+        "attack": 10,
+        "defense": 10,
+        "health": 12
+      },
+      "source_sha256": "cbd1bab817986ba16af56f2738f97894e32d44f61801a64ff0babeaf73cc082f",
+      "upstream_byte_bindings": {
+        "lf_sha256": "c3a814102c76894e64efad65bd3bc7e81b552a2d6346e0d8e86f9c20a6cf3970",
+        "crlf_sha256": "b0c8562875af77065c43158546fc6623f902f773c5dba26a09cc8698a37a0df2"
       }
     },
     "1848943130": {
@@ -2763,6 +2797,20 @@
       "source_sha256": "b0d74c1700956eba825bcdec6d1a20262c0b26236ae4ac20640d1096254af30a",
       "upstream_byte_bindings": null
     },
+    "2817471102": {
+      "id": 2817471102,
+      "rarity": 4,
+      "weights": {
+        "attack": 6,
+        "defense": 10,
+        "health": 16
+      },
+      "source_sha256": "506f7d63059e43bcbcb910e5924dd24fe47c4aae464529fc62ae0fcc3d4dca0a",
+      "upstream_byte_bindings": {
+        "lf_sha256": "461a096fb07e53ba537af3916b2811bf88e97164db5c0ae2020790c9dbbf6486",
+        "crlf_sha256": "5418d14cbdf0c31196745996030f447c991f4c783f8c1d1aa74415d3f1df0e5b"
+      }
+    },
     "2822661458": {
       "id": 2822661458,
       "rarity": 4,
@@ -3608,6 +3656,20 @@
         "crlf_sha256": "2b70768ee4105f00b1419bea0f9af60775b5575396d606e7b8186703f7d2ff58"
       }
     },
+    "3594355267": {
+      "id": 3594355267,
+      "rarity": 3,
+      "weights": {
+        "attack": 8,
+        "defense": 12,
+        "health": 8
+      },
+      "source_sha256": "6c3ee15f680d55b8082a5b3e921df3431e99cfd532b1c26bd22e6016db38b7e2",
+      "upstream_byte_bindings": {
+        "lf_sha256": "43353d755a62ab99a41f6fb3f7bfebf331c4e34f8e0985dcdcfea6906f185826",
+        "crlf_sha256": "07a2966f286f7cde8772c54c4efee8ab9c7c8cb4f804a51eaebf09ad31abfea3"
+      }
+    },
     "3594463469": {
       "id": 3594463469,
       "rarity": 3,
@@ -4163,7 +4225,10 @@
         "health": 8
       },
       "source_sha256": "253fbdb9d52de8907dc1c81b2f8b36f119451d940da2edad499c27f79387c1d2",
-      "upstream_byte_bindings": null
+      "upstream_byte_bindings": {
+        "lf_sha256": "50f66411d5e4a5b7d9af3d60314e0ba045eb009d4d7de4ce67a08ecff609e7ea",
+        "crlf_sha256": "c414325c5011f3d448650656ac919181a54dd67c2fc4fc324d709d869656b780"
+      }
     },
     "4219901626": {
       "id": 4219901626,

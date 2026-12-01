@@ -507,6 +507,22 @@ pub(crate) fn hostile_ability_effect_from_catalog(
                 non_counter_bonus: 0.5,
             })
         }
+        // Flat encounter ratings in points. Only a guaranteed, persistent combat-start
+        // effect can use this mapping. The catalog supplies the verified source and gates.
+        kind @ ("infusion_mitigation" | "infusion_capacitors")
+            if timing == TimingWindow::CombatBegin
+                && value.is_finite()
+                && value >= 0.0
+                && matches!(chance, 1.0 | 100.0)
+                && duration_rounds.is_none()
+                && round_interval.is_none() =>
+        {
+            if kind == "infusion_mitigation" {
+                Some(AbilityEffect::InfusionMitigation(value))
+            } else {
+                Some(AbilityEffect::InfusionCapacitors(value))
+            }
+        }
         "hostile_lethal_if_yuki_on_board" => {
             if timing != TimingWindow::CombatBegin {
                 return None;
