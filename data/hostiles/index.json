@@ -1,5 +1,5 @@
 {
-  "data_version": "stfcspace-hostiles-2026-11-23+native-vger-gorn-l62-2026-11-10",
+  "data_version": "stfcspace-hostiles-2026-11-30+native-vger-gorn-l62-2026-11-10",
   "source_note": "data.stfc.space hostile detail (cached under data/upstream/data-stfc-space/hostiles) Includes reviewed native-static L62 V'ger Gorn Hunter supplement; no data.stfc.space detail record is claimed.",
   "hostiles": [
     {
@@ -2952,7 +2952,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "184884427",
@@ -3083,7 +3086,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "197041369",
@@ -3807,7 +3813,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "233692876",
@@ -3942,7 +3951,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "241034898",
@@ -5865,7 +5877,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "375086937",
@@ -5914,7 +5929,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "378401141",
@@ -6097,7 +6115,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "387238339",
@@ -7147,7 +7168,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "457219269",
@@ -8868,7 +8892,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "565189938",
@@ -9444,7 +9471,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "606914713",
@@ -9832,7 +9862,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "632650858",
@@ -10138,7 +10171,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "651578349",
@@ -10190,7 +10226,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "655153147",
@@ -10613,7 +10652,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "684473820",
@@ -12365,7 +12407,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "797776599",
@@ -12772,7 +12817,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "817993205",
@@ -13320,7 +13368,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "847504626",
@@ -13352,7 +13403,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "849929714",
@@ -14124,7 +14178,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "892508452",
@@ -15023,7 +15080,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "950468025",
@@ -15555,7 +15615,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "980517887",
@@ -15695,7 +15758,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "987492652",
@@ -17051,7 +17117,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1062796688",
@@ -17144,7 +17213,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1072677179",
@@ -18495,7 +18567,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1152142248",
@@ -18819,7 +18894,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1174540836",
@@ -19196,7 +19274,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1201488419",
@@ -19448,7 +19529,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1215916806",
@@ -20141,7 +20225,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1261806705",
@@ -20547,7 +20634,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1283527750",
@@ -20825,7 +20915,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1306807635",
@@ -21341,7 +21434,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1344078281",
@@ -21746,7 +21842,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1365616028",
@@ -22142,7 +22241,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1388537887",
@@ -23074,7 +23176,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1442561380",
@@ -23334,7 +23439,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1457344372",
@@ -23609,7 +23717,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1478536552",
@@ -24197,7 +24308,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1511627275",
@@ -24388,7 +24502,10 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 78054,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1529268794",
@@ -25216,7 +25333,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1579239667",
@@ -25247,7 +25367,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1580471813",
@@ -25614,7 +25737,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1605479126",
@@ -25818,7 +25944,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1615633343",
@@ -26165,7 +26294,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1637013726",
@@ -26356,7 +26488,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1645922319",
@@ -26669,7 +26804,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1661429319",
@@ -27928,7 +28066,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1743696621",
@@ -28128,7 +28269,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "1753974311",
@@ -32421,7 +32565,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2009168119",
@@ -33687,7 +33834,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2090457092",
@@ -34167,7 +34317,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2124085457",
@@ -35030,7 +35183,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2187327490",
@@ -35252,7 +35408,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2199561174",
@@ -35607,7 +35766,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2223057037",
@@ -36528,7 +36690,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2279435937",
@@ -36767,7 +36932,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2294728931",
@@ -38667,7 +38835,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2400222204",
@@ -38892,7 +39063,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2417202220",
@@ -39661,7 +39835,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2475947219",
@@ -40767,7 +40944,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2533711986",
@@ -41050,7 +41230,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2548989353",
@@ -41634,7 +41817,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2577114229",
@@ -41665,7 +41851,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2578891593",
@@ -42784,7 +42973,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2643375484",
@@ -43062,7 +43254,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2658859800",
@@ -43268,7 +43463,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2672970851",
@@ -43916,7 +44114,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2710762668",
@@ -45638,7 +45839,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2823339464",
@@ -45734,7 +45938,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2830506803",
@@ -46914,7 +47121,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2909477505",
@@ -47140,7 +47350,10 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 78054,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2919086824",
@@ -47714,7 +47927,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "2953417756",
@@ -48537,7 +48753,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3006868849",
@@ -49143,7 +49362,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3044400084",
@@ -49407,7 +49629,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3059146517",
@@ -51441,7 +51666,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3173692193",
@@ -51941,7 +52169,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3205358672",
@@ -52249,7 +52480,10 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 78054,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3223534831",
@@ -53561,7 +53795,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3307318283",
@@ -54000,7 +54237,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3339770441",
@@ -54529,7 +54769,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3369458051",
@@ -55883,7 +56126,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3455891559",
@@ -58946,7 +59192,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3637158851",
@@ -61684,7 +61933,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3811130351",
@@ -61716,7 +61968,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 78052,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3812497056",
@@ -61726,7 +61981,10 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 78054,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3814389079",
@@ -62474,7 +62732,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3862357111",
@@ -62622,7 +62883,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3871489958",
@@ -63563,7 +63827,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3925331623",
@@ -63880,7 +64147,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3948382030",
@@ -64636,7 +64906,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3984725907",
@@ -64760,7 +65033,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "3990453631",
@@ -65621,7 +65897,10 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 78050,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "4049116469",
@@ -66219,7 +66498,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78051,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "4087916466",
@@ -67246,7 +67528,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "4156015417",
@@ -68115,7 +68400,10 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 78053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "augment_exile"
+      ]
     },
     {
       "id": "4206931764",
