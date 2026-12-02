@@ -108,6 +108,7 @@ export type LoopDefinition = {
   name: string;
   summary: string;
   progression: string;
+  research?: string;
   engagement: LoopEngagement;
   minOps?: number;
   shipPolicy: LoopShipPolicy;
@@ -115,6 +116,8 @@ export type LoopDefinition = {
   specialtyShipLabel?: string;
   goals: readonly LoopGoalId[];
   sourceUrl?: string;
+  /** Require a tagged, spawned target with positive catalog drops in every variant. */
+  farmingHostileTag?: string;
   hostileVariants?: readonly LoopHostileVariant[];
 } & (
   | {
@@ -132,6 +135,23 @@ export type LoopDefinition = {
 export const XINDI_AQUATIC_LOOP_ID = "xindi-aquatic";
 export const XINDI_AQUATIC_ENHANCED_LOOP_ID = "xindi-aquatic-enhanced";
 const XINDI_AQUATIC_ENHANCED_CRUISER = /xindi-aquatic enhanced cruiser/i;
+
+const GORN_HUNTER_VARIANTS: LoopHostileVariant[] = [
+  {
+    id: "acrocanth",
+    label: "Acrocanth (Battleship)",
+    hostilePatterns: [/^acrocanth$/i],
+  },
+  {
+    id: "macronyx",
+    label: "Macronyx (Interceptor)",
+    hostilePatterns: [/^macronyx$/i],
+  },
+  { id: "pteran", label: "Pteran (Explorer)", hostilePatterns: [/^pteran$/i] },
+];
+const GORN_HUNTER_PATTERNS = GORN_HUNTER_VARIANTS.flatMap(
+  (variant) => variant.hostilePatterns,
+);
 
 export function loopIdForSavedTarget(
   loopId: string,
@@ -198,8 +218,8 @@ export const FUTURE_PATTERN_EXEMPTIONS: Record<string, readonly number[]> = {
 
 /**
  * Ladders resolve against the installed hostile catalog. Name patterns include
- * new levels added to a family on refresh. System-specific ladders use exact
- * hostile IDs because the hostile list API omits spawn locations.
+ * new levels added to a family on refresh. Farming ladders can also require
+ * spawn and loot metadata. Hand-picked system ladders use exact hostile IDs.
  */
 export const LOOP_CATALOG: readonly LoopDefinition[] = [
   {
@@ -345,16 +365,29 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "gorn-hunters",
-    name: "Gorn Hunters",
-    summary: "Isolytic combat against Gorn Hunter hostiles.",
-    progression: "Isomatter refinery, artifacts, and Eviscerator upgrades",
+    name: "Gorn Eviscerator",
+    summary:
+      "Hunt Acrocanth, Macronyx, and Pteran from Pentasto (40) to Rioha (70). All three take only Isolytic Damage.",
+    progression:
+      "Refine Volatile Isomatter for officer shards, artifact pieces, and materials. Owning the Eviscerator unlocks Apex Isomatter exchanges for Eviscerator Parts, Apex Recruits, Apex Ship Parts, and Cephalocasque shards.",
+    research:
+      "Spend Eviscerator Parts on Volatile Augmentation (ship tier) and Volatile Optimization (R&D 46+) to earn more Volatile Isomatter, or on Eviscerator Warp Boost (R&D 40+) to reach farther systems.",
     engagement: "hostile",
     minOps: 40,
-    hostilePatterns: [/gorn hunter/i],
-    excludePatterns: [/lost gorn/i],
+    hostilePatterns: GORN_HUNTER_PATTERNS,
+    farmingHostileTag: "gorn_hunter",
+    hostileVariants: [
+      {
+        id: "all",
+        label: "All three Gorn Hunters",
+        hostilePatterns: GORN_HUNTER_PATTERNS,
+      },
+      ...GORN_HUNTER_VARIANTS,
+    ],
     shipPolicy: "recommended",
     specialtyShipIds: ["gorn_eviscerator"],
-    specialtyShipLabel: "Gorn Eviscerator (or another strong isolytic setup)",
+    specialtyShipLabel:
+      "The Eviscerator’s Hunt the Hunters adds Isolytic Damage and Rigorous Extraction boosts Apex Isomatter. Another ship with Isolytic Damage can hunt here. Axion Plasma powers the Eviscerator’s Spatial Rip.",
     goals: ALL_GOALS,
     sourceUrl:
       "https://startrekfleetcommand.com/news/a-new-threat-in-star-trek-fleet-command-the-gorn-hunter-hostiles/",
@@ -579,6 +612,15 @@ export function hostileMatchesLoop(
   loop: LoopDefinition,
 ): boolean {
   if (loop.hostileSystems) return loop.hostileSystems.has(hostile.id);
+  if (
+    loop.farmingHostileTag &&
+    !(
+      hostile.hostile_tags?.includes(loop.farmingHostileTag) &&
+      hostile.system_names?.length &&
+      hostile.has_loot
+    )
+  )
+    return false;
   const label = hostileLabel(hostile);
   if (loop.excludePatterns?.some((pattern) => pattern.test(label)))
     return false;

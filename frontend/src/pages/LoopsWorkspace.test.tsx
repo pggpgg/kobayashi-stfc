@@ -16,6 +16,41 @@ vi.mock("../lib/api", async (importOriginal) => {
     }),
     fetchHostiles: vi.fn().mockResolvedValue([
       {
+        id: "2147122864",
+        hostile_name: "Acrocanth",
+        level: 40,
+        ship_class: "battleship",
+        hostile_tags: ["gorn_hunter"],
+        system_names: ["Pentasto"],
+        warp: 70,
+        has_loot: true,
+        primary_resource_name: "Volatile Isomatter",
+      },
+      {
+        id: "4135534512",
+        hostile_name: "Macronyx",
+        level: 70,
+        ship_class: "interceptor",
+        hostile_tags: ["gorn_hunter"],
+        system_names: ["Rioha"],
+        warp: 1495,
+        has_loot: true,
+      },
+      {
+        id: "3292059899",
+        hostile_name: "Pteran",
+        level: 48,
+        ship_class: "explorer",
+        hostile_tags: ["gorn_hunter"],
+        has_loot: false,
+      },
+      {
+        id: "367296919",
+        hostile_name: "Gorn Hunter",
+        level: 71,
+        ship_class: "battleship",
+      },
+      {
         id: "actian-40",
         hostile_name: "Actian Instigator",
         level: 40,
@@ -77,6 +112,13 @@ vi.mock("../lib/api", async (importOriginal) => {
     fetchShips: vi.fn().mockResolvedValue([
       { id: "mantis", ship_name: "MANTIS", ship_class: "battleship" },
       { id: "saladin", ship_name: "SALADIN", ship_class: "interceptor" },
+      {
+        id: "gorn_eviscerator",
+        ship_name: "GORN EVISCERATOR",
+        ship_class: "interceptor",
+        tier: 7,
+        level: 35,
+      },
       {
         id: "uss_dauntless",
         ship_name: "USS Dauntless",
@@ -209,6 +251,36 @@ describe("LoopsWorkspace", () => {
     expect(handoff.getAttribute("data-ship")).toBe("uss_dauntless");
     expect(handoff.getAttribute("data-tier")).toBe("6");
     expect(handoff.getAttribute("data-level")).toBe("30");
+  });
+
+  it("opens the selected Gorn Hunting Pack target with the recommended Eviscerator", async () => {
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <Routes>
+            <Route path="/loops" element={<LoopsWorkspace />} />
+            <Route path="/" element={<WorkspaceStateProbe />} />
+          </Routes>
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Gorn Eviscerator" }));
+    await screen.findByText("Pentasto · W70 · Volatile Isomatter");
+    expect(screen.getByText("Rioha · W1495")).toBeTruthy();
+    expect(screen.queryByText("Gorn Hunter")).toBeNull();
+    expect(screen.queryByText("Pteran")).toBeNull();
+    const ship = screen.getByLabelText<HTMLSelectElement>("Ship to test");
+    expect(ship.disabled).toBe(false);
+    expect(ship.value).toBe("gorn_eviscerator");
+    fireEvent.change(screen.getByLabelText("Target hostile"), {
+      target: { value: "acrocanth" },
+    });
+    expect(screen.queryByText("Macronyx")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Optimize" }));
+    const target = await screen.findByText("handoff:gorn-hunters:2147122864");
+    expect(target.dataset.ship).toBe("gorn_eviscerator");
+    expect(target.dataset.tier).toBe("7");
+    expect(target.dataset.level).toBe("35");
   });
 
   it("asks before resetting the selected ladder and returns it to the first rung", async () => {
