@@ -1086,7 +1086,8 @@
       "sample_hostile_id": "1072466025",
       "sample_level": 56,
       "text_snippet": "augmented force\nthis ship increases its isolytic damage by {0:#.#%} at the start of combat.\n\nnot so wounded\nthis ship increases its apex barrier by 5000 at the start of combat.",
-      "effect_type": "isolytic_damage"
+      "effect_type": "isolytic_damage",
+      "overridden": true
     },
     "498088062": {
       "bucket": "armada_scope",
