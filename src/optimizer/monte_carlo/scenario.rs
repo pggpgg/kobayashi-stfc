@@ -31,11 +31,12 @@ use crate::data::profile::{
     apply_profile_piercing_to_attacker_stats,
     apply_profile_to_attacker_with_health_pool_and_target_weapon_bonus,
     apply_static_buffs_to_combatant, borg_alcove_hull_hp_bonus_fraction,
-    borg_operating_table_forbidden_tech_seats, forbidden_tech_derived_attack_phase_seats,
-    forbidden_tech_level_tier_scaling_enabled_from_env, infusion_modulator_forbidden_tech_seats,
-    load_profile, merge_building_bonuses_from_sources, merge_research_bonuses_into_profile,
-    merge_ship_setup_research_bonuses_into_profile, merge_tech_fids_into_profile_with_level_tier,
-    owned_ship_for_loadout, quantum_slipstream_forbidden_tech_round_start_seats,
+    borg_operating_table_forbidden_tech_seats, enaran_execution_post_chaos_tech_seats,
+    forbidden_tech_derived_attack_phase_seats, forbidden_tech_level_tier_scaling_enabled_from_env,
+    infusion_modulator_forbidden_tech_seats, load_profile, merge_building_bonuses_from_sources,
+    merge_research_bonuses_into_profile, merge_ship_setup_research_bonuses_into_profile,
+    merge_tech_fids_into_profile_with_level_tier, owned_ship_for_loadout,
+    quantum_slipstream_forbidden_tech_round_start_seats,
     replace_research_setup_bonuses_with_native_snapshot, research_derived_attack_phase_seats,
     research_levels_by_rid_from_import, resolve_effective_tech_fids,
     ship_class_gated_torpedo_family_derived_seats,
@@ -3132,6 +3133,11 @@ fn build_shared_scenario_data_standalone_for_profile(
                 &effective_fids,
                 catalog,
             ));
+            forbidden_tech_derived_seats.extend(enaran_execution_post_chaos_tech_seats(
+                &ft_entries,
+                &effective_fids,
+                catalog,
+            ));
             forbidden_tech_derived_seats.extend(silicon_based_parasites_chaos_tech_seats(
                 &ft_entries,
                 &effective_fids,
@@ -4015,6 +4021,11 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
                 ),
             );
             forbidden_tech_derived_seats.extend(temporal_conduit_chaos_tech_seats(
+                &ft_entries,
+                &effective_fids,
+                catalog,
+            ));
+            forbidden_tech_derived_seats.extend(enaran_execution_post_chaos_tech_seats(
                 &ft_entries,
                 &effective_fids,
                 catalog,

@@ -43,6 +43,19 @@ const INFUSION_MODULATOR_CRIT_DAMAGE_BUFF_ID: u64 = 2_136_167_773;
 /// Data ship id for U.S.S. Vengeance (`data/ships_extended/uss_vengeance.json`).
 pub const USS_VENGEANCE_SHIP_ID: &str = "uss_vengeance";
 
+/// Enaran Execution Post (chaos tech): Isolytic Damage for Gorn Eviscerator vs Gorn Hunters
+/// and RoundStart Burning chance (when Tal is not on bridge). Never merged flat.
+pub const ENARAN_EXECUTION_POST_CHAOS_TECH_FID: i64 = 3_838_074_426;
+const ENARAN_EXECUTION_POST_ISOLYTIC_DAMAGE_BUFF_ID: u64 = 801_611_551;
+const ENARAN_EXECUTION_POST_BURNING_BUFF_ID: u64 = 459_798_558;
+pub const GORN_EVISCERATOR_SHIP_ID: &str = "gorn_eviscerator";
+const GORN_HUNTER_FACTION_ID: i64 = 133_823_197;
+
+/// Corrupted Cybernetic Implant (forbidden tech): Hull HP unlocks at Tier 3 (`rank_curve`);
+/// Isolytic Damage and Weapon Damage apply only when attacking player Stations and are
+/// excluded from unconditional PvE flat merging.
+pub const CORRUPTED_CYBERNETIC_IMPLANT_FORBIDDEN_TECH_FID: i64 = 3_814_128_430;
+
 /// S31 Torpedo Pods — upstream copy is **Battleship**-scoped; hostile-only lines use [`AbilityCondition`]
 /// with [`AbilityCondition::DefenderIsNpcHostile`].
 pub const S31_TORPEDO_PODS_FORBIDDEN_TECH_FID: i64 = 473132032;
@@ -72,8 +85,9 @@ fn is_quantum_slipstream_forbidden_tech_fid(fid: i64) -> bool {
 }
 
 pub(crate) fn requires_native_rank_curve(fid: i64, stat: &str) -> bool {
-    is_quantum_slipstream_forbidden_tech_fid(fid)
-        && matches!(stat, "crit_chance" | "shield_hp" | "shield_mitigation")
+    (is_quantum_slipstream_forbidden_tech_fid(fid)
+        && matches!(stat, "crit_chance" | "shield_hp" | "shield_mitigation"))
+        || (fid == CORRUPTED_CYBERNETIC_IMPLANT_FORBIDDEN_TECH_FID && stat == "hull_hp")
 }
 
 /// Hull-class + hostile-gated "torpedo family" forbidden tech: catalog bonuses apply only when the resolved
@@ -102,12 +116,15 @@ pub(crate) fn skips_entire_flat_merge(fid: i64) -> bool {
         || fid == TEMPORAL_CONDUIT_FID
         || fid == SILICON_BASED_PARASITES_CHAOS_TECH_FID
         || fid == INFUSION_MODULATOR_FORBIDDEN_TECH_FID
+        || fid == ENARAN_EXECUTION_POST_CHAOS_TECH_FID
 }
 
 /// Bonuses that exist in the catalog for sync/scaling but must not become unconditional profile modifiers.
 #[inline]
 pub(crate) fn skip_forbidden_tech_profile_bonus_for_fid(fid: i64, stat: &str) -> bool {
-    stat == "shield_mitigation" && is_quantum_slipstream_forbidden_tech_fid(fid)
+    (stat == "shield_mitigation" && is_quantum_slipstream_forbidden_tech_fid(fid))
+        || (fid == CORRUPTED_CYBERNETIC_IMPLANT_FORBIDDEN_TECH_FID
+            && matches!(stat, "isolytic_damage" | "weapon_damage"))
 }
 
 /// How a forbidden/chaos catalog bonus row reaches combat (profile merge, timed seats, or scalars).
@@ -145,6 +162,12 @@ pub fn forbidden_tech_bonus_combat_route(
             "infusion_capacitors" | "weapon_damage" | "crit_damage" => {
                 Some(ForbiddenTechBonusCombatRoute::TimedSeat)
             }
+            _ => None,
+        };
+    }
+    if fid == ENARAN_EXECUTION_POST_CHAOS_TECH_FID {
+        return match stat {
+            "isolytic_damage" | "burning_chance" => Some(ForbiddenTechBonusCombatRoute::TimedSeat),
             _ => None,
         };
     }
@@ -788,6 +811,86 @@ pub fn infusion_modulator_forbidden_tech_seats(
                     boostable: false,
                     effect,
                     condition: Some(gate.clone()),
+                },
+                boosted: false,
+                officer_id: None,
+                contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+            })
+        })
+        .collect()
+}
+
+/// Enaran Execution Post (chaos tech): Isolytic Damage for Gorn Eviscerator vs Gorn Hunters
+/// (T1+) and RoundStart Burning for 2 rounds vs Hostiles/Armadas when Tal is not on bridge (T1+).
+/// Uses exact upstream 60-level rank curves; never flat-merged.
+pub fn enaran_execution_post_chaos_tech_seats(
+    imported: &[ForbiddenTechEntry],
+    effective_fids: &[i64],
+    catalog: &ForbiddenChaosList,
+) -> Vec<CrewSeatContext> {
+    if !effective_fids.contains(&ENARAN_EXECUTION_POST_CHAOS_TECH_FID) {
+        return Vec::new();
+    }
+    let Some(record) = catalog
+        .items
+        .iter()
+        .find(|row| row.fid == Some(ENARAN_EXECUTION_POST_CHAOS_TECH_FID))
+    else {
+        return Vec::new();
+    };
+    let equipped = imported
+        .iter()
+        .rev()
+        .find(|row| row.fid == ENARAN_EXECUTION_POST_CHAOS_TECH_FID);
+    record
+        .bonuses
+        .iter()
+        .filter_map(|bonus| {
+            let curve = bonus.rank_curve.as_ref()?;
+            let value =
+                forbidden_tech_bonus_value_for_imported_entry(bonus, record, equipped, false);
+            if !value.is_finite() || value <= 0.0 {
+                return None;
+            }
+            let (name, timing, effect, condition) = match (bonus.stat.as_str(), curve.buff_id) {
+                ("isolytic_damage", ENARAN_EXECUTION_POST_ISOLYTIC_DAMAGE_BUFF_ID) => (
+                    "Enaran Execution Post: Isolytic Damage",
+                    TimingWindow::CombatBegin,
+                    AbilityEffect::IsolyticDamageBonus(value),
+                    AbilityCondition::And(vec![
+                        AbilityCondition::AttackerShipIdIs(GORN_EVISCERATOR_SHIP_ID.to_string()),
+                        AbilityCondition::DefenderHullFactionIdIs(GORN_HUNTER_FACTION_ID),
+                    ]),
+                ),
+                ("burning_chance", ENARAN_EXECUTION_POST_BURNING_BUFF_ID) if value <= 1.0 => (
+                    "Enaran Execution Post: Burning",
+                    TimingWindow::RoundStart,
+                    AbilityEffect::Burning {
+                        chance: value,
+                        duration_rounds: 2,
+                    },
+                    AbilityCondition::And(vec![
+                        AbilityCondition::AttackerOfficerTalNotOnBridge,
+                        AbilityCondition::Or(vec![
+                            AbilityCondition::DefenderIsNpcHostile,
+                            AbilityCondition::EngagementIncludes(EnemyType::GroupArmadas),
+                            AbilityCondition::EngagementIncludes(EnemyType::SoloArmadas),
+                            AbilityCondition::EngagementIncludes(EnemyType::OutpostArmadas),
+                        ]),
+                    ]),
+                ),
+                _ => return None,
+            };
+            Some(CrewSeatContext {
+                seat: CrewSeat::Ship,
+                ability: Ability {
+                    weapon_scope: Default::default(),
+                    name: name.to_owned(),
+                    class: AbilityClass::ShipAbility,
+                    timing,
+                    boostable: false,
+                    effect,
+                    condition: Some(condition),
                 },
                 boosted: false,
                 officer_id: None,
@@ -1614,5 +1717,125 @@ mod tests {
             )
             .is_none()
         );
+    }
+
+    #[test]
+    fn enaran_execution_post_uses_rank_curve_and_gorn_gates_without_flat_leak() {
+        let catalog = crate::data::forbidden_chaos::load_forbidden_chaos(
+            crate::data::forbidden_chaos::DEFAULT_FORBIDDEN_CHAOS_PATH,
+        )
+        .expect("forbidden_chaos_tech catalog must load");
+        let fid = super::ENARAN_EXECUTION_POST_CHAOS_TECH_FID;
+        assert!(super::skips_entire_flat_merge(fid));
+
+        // Tier 12 Level 59 matches live L60 Acrocanth battlelogs:
+        // +90.0 Isolytic Damage (Gorn Eviscerator vs Gorn Hunters) and 0.85 2-round Burning.
+        let imported = vec![ForbiddenTechEntry {
+            fid,
+            tier: 12,
+            level: 59,
+            shard_count: 200,
+        }];
+        let effective = vec![fid];
+
+        // Flat profile merge must stay empty so Enaran never leaks to other ships/targets.
+        let mut profile = crate::data::profile::PlayerProfile::default();
+        crate::data::profile::merge_tech_fids_into_profile_with_level_tier(
+            &mut profile,
+            &effective,
+            &imported,
+            &catalog,
+            false,
+        );
+        assert_eq!(profile.bonuses.get("isolytic_damage"), None);
+
+        let seats = super::enaran_execution_post_chaos_tech_seats(&imported, &effective, &catalog);
+        assert_eq!(seats.len(), 2);
+
+        let iso_seat = seats
+            .iter()
+            .find(|s| matches!(s.ability.effect, AbilityEffect::IsolyticDamageBonus(_)))
+            .expect("isolytic damage seat");
+        assert_eq!(iso_seat.ability.timing, TimingWindow::CombatBegin);
+        assert!(matches!(
+            iso_seat.ability.effect,
+            AbilityEffect::IsolyticDamageBonus(v) if (v - 90.0).abs() < 1e-12
+        ));
+        assert_eq!(
+            iso_seat.ability.condition,
+            Some(AbilityCondition::And(vec![
+                AbilityCondition::AttackerShipIdIs(super::GORN_EVISCERATOR_SHIP_ID.to_string()),
+                AbilityCondition::DefenderHullFactionIdIs(super::GORN_HUNTER_FACTION_ID),
+            ]))
+        );
+
+        let burn_seat = seats
+            .iter()
+            .find(|s| matches!(s.ability.effect, AbilityEffect::Burning { .. }))
+            .expect("burning seat");
+        assert_eq!(burn_seat.ability.timing, TimingWindow::RoundStart);
+        assert!(matches!(
+            burn_seat.ability.effect,
+            AbilityEffect::Burning {
+                chance,
+                duration_rounds: 2
+            } if (chance - 0.85).abs() < 1e-12
+        ));
+        assert!(matches!(
+            burn_seat.ability.condition,
+            Some(AbilityCondition::And(ref parts))
+                if parts.first() == Some(&AbilityCondition::AttackerOfficerTalNotOnBridge)
+        ));
+    }
+
+    #[test]
+    fn corrupted_cybernetic_implant_gates_hull_at_tier3_and_skips_station_only_stats() {
+        let catalog = crate::data::forbidden_chaos::load_forbidden_chaos(
+            crate::data::forbidden_chaos::DEFAULT_FORBIDDEN_CHAOS_PATH,
+        )
+        .expect("forbidden_chaos_tech catalog must load");
+        let fid = super::CORRUPTED_CYBERNETIC_IMPLANT_FORBIDDEN_TECH_FID;
+        let effective = vec![fid];
+
+        // Tier 2 Level 10: Hull HP (Tier 3+) is 0; station-only iso/weapon_damage are skipped.
+        let t2_imported = vec![ForbiddenTechEntry {
+            fid,
+            tier: 2,
+            level: 10,
+            shard_count: 150,
+        }];
+        let mut t2_profile = crate::data::profile::PlayerProfile::default();
+        crate::data::profile::merge_tech_fids_into_profile_with_level_tier(
+            &mut t2_profile,
+            &effective,
+            &t2_imported,
+            &catalog,
+            false,
+        );
+        assert_eq!(
+            t2_profile.bonuses.get("hull_hp").copied().unwrap_or(0.0),
+            0.0
+        );
+        assert_eq!(t2_profile.bonuses.get("isolytic_damage"), None);
+        assert_eq!(t2_profile.bonuses.get("weapon_damage"), None);
+
+        // Tier 3 Level 10: Hull HP unlocks at 1.5; station-only iso/weapon_damage remain skipped.
+        let t3_imported = vec![ForbiddenTechEntry {
+            fid,
+            tier: 3,
+            level: 10,
+            shard_count: 150,
+        }];
+        let mut t3_profile = crate::data::profile::PlayerProfile::default();
+        crate::data::profile::merge_tech_fids_into_profile_with_level_tier(
+            &mut t3_profile,
+            &effective,
+            &t3_imported,
+            &catalog,
+            false,
+        );
+        assert!((t3_profile.bonuses.get("hull_hp").copied().unwrap_or(0.0) - 1.5).abs() < 1e-12);
+        assert_eq!(t3_profile.bonuses.get("isolytic_damage"), None);
+        assert_eq!(t3_profile.bonuses.get("weapon_damage"), None);
     }
 }

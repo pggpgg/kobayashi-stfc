@@ -1458,6 +1458,46 @@ fn exact_bound_research_combat_seat(
                 ])),
             ))
         }
+        // PvE Temporal Apex Barrier (rid 2162562510): +Apex Barrier vs non-Armada hostiles in
+        // space when Tal is not on the bridge (`conds=[74005, 137, 246]`).
+        3_539_049_959 => {
+            let exact = spec.sha256
+                == "eff089de4dd57b495f5fc60595fcdb262cfaa208dbf3b740225737364a311f1e"
+                && spec.modifier_code == 67001
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [74005, 137, 246]
+                && spec.attribute_fields.is_empty()
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::ApexBarrierBonus(value),
+                Some(AbilityCondition::And(vec![
+                    non_armada_hostile(),
+                    AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+                    AbilityCondition::AttackerOfficerTalNotOnBridge,
+                ])),
+            ))
+        }
+        // Priority 1: Isolytic Defense (rid 2557535644): +Isolytic Defense vs NPC hostiles and
+        // Armadas (`conds=[27]`).
+        2_704_899_214 => {
+            let exact = spec.sha256
+                == "879bee096ab60caa40e8096e62901bd0c45163e659297b82a8df36f33cd8cf00"
+                && spec.modifier_code == 808
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [27]
+                && spec.attribute_fields.is_empty()
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::IsolyticDefenseBonus(value),
+                Some(AbilityCondition::DefenderIsNpcHostile),
+            ))
+        }
         // NS HB Crit Damage Reduction (rid 3407808029): additive enemy crit-damage reduction
         // (`mod=10, op=2 Sub, target=6 EnemyShip, trig=18 RoundStart, num_rounds=1`) when the
         // target has Hull Breach (cond 37) in space (cond 137 = !AtStation).
@@ -4001,5 +4041,58 @@ mod tests {
             s.ability.name == "native_66_2226262548"
                 && matches!(s.ability.effect, AbilityEffect::BaseCritDamageBonus(v) if (v - 0.15).abs() < 1e-12)
         }));
+    }
+
+    #[test]
+    fn pve_temporal_apex_barrier_and_priority1_isolytic_defense_compile_with_exact_gates() {
+        let res_catalog = crate::data::native_research_buffs::embedded_catalog();
+        let rows = [
+            entry(3_539_049_959, 1, None), // PvE Temporal Apex Barrier L1 (+150)
+            entry(2_704_899_214, 1, None), // Priority 1: Isolytic Defense L1 (+0.05)
+        ];
+        let seats = combat_start_research_and_building_seats_from_catalog_for_group(
+            res_catalog,
+            66,
+            &rows,
+            Some(4),
+            None,
+            0,
+        );
+        assert_eq!(seats.len(), 2);
+
+        let apex_seat = seats
+            .iter()
+            .find(|s| s.ability.name == "native_66_3539049959")
+            .expect("PvE Temporal Apex Barrier seat");
+        assert!(matches!(
+            apex_seat.ability.effect,
+            AbilityEffect::ApexBarrierBonus(v) if (v - 150.0).abs() < 1e-12
+        ));
+        assert_eq!(
+            apex_seat.ability.condition,
+            Some(AbilityCondition::And(vec![
+                AbilityCondition::And(vec![
+                    AbilityCondition::DefenderIsNpcHostile,
+                    AbilityCondition::Not(Box::new(AbilityCondition::DefenderShipTypeIs(
+                        ShipType::Armada,
+                    ))),
+                ]),
+                AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+                AbilityCondition::AttackerOfficerTalNotOnBridge,
+            ]))
+        );
+
+        let iso_def_seat = seats
+            .iter()
+            .find(|s| s.ability.name == "native_66_2704899214")
+            .expect("Priority 1: Isolytic Defense seat");
+        assert!(matches!(
+            iso_def_seat.ability.effect,
+            AbilityEffect::IsolyticDefenseBonus(v) if (v - 0.05).abs() < 1e-12
+        ));
+        assert_eq!(
+            iso_def_seat.ability.condition,
+            Some(AbilityCondition::DefenderIsNpcHostile)
+        );
     }
 }
