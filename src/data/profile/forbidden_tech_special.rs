@@ -746,6 +746,7 @@ pub fn infusion_modulator_forbidden_tech_seats(
     let gate = AbilityCondition::And(vec![
         fkr_or_vengeance_condition(),
         AbilityCondition::DefenderIsNpcHostile,
+        AbilityCondition::CombatBattleTypeAny(vec![2, 5, 6]),
         AbilityCondition::Or(vec![
             AbilityCondition::DefenderFactionIs(OpponentFactionTag::Federation),
             AbilityCondition::DefenderFactionIs(OpponentFactionTag::Klingon),

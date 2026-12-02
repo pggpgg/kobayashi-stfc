@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 
 export const REVIEWED_SOURCE = Object.freeze({
-  static_cache_sha256: 'b472e4460e3869cc8abb44e456a0873e3c5702ed6f3a9701b18d27938022f3cf',
+  static_cache_sha256: '1fd8999f38f998ce4bdf4948577aad90c20e717e6ba11c12e2b209794ddbafe6',
   reference_client_build: 272,
   reference_metadata_sha256: 'ab0ccdc3e9e09e59d16a13431e2a0722255a71d5ff373cc09d95a47cd130ca04',
   reference_binary_sha256: 'a5df6314bd78f15892a232a44e77cdcf2e3d20e9a6192f99120c0f3e52632274',
@@ -169,7 +169,7 @@ export function buildNativeOfficerCoreStatsCatalog(bytes, upstreamFiles = new Ma
     bound_upstream_count: bound,
     upstream_binding_policy: 'exact_utf8_lf_or_crlf_v1',
     algorithm_verification_273: VERIFIED_ALGORITHM_273,
-    source_note: 'Static definitions retained from client272 source evidence; cache copied2026-10-23. Conversion independently verified in client273. Each upstream binding contains exact LF and CRLF UTF-8 byte hashes derived from the same reviewed JSON content; mixed line endings are rejected. Runtime compares raw bytes without normalization. No player state. Runtime/server consumers remain separate evidence.'},
+    source_note: 'Public static definitions reviewed 2026-12-01. Group 7 adds the four Planetfall officers to the October snapshot. All 302 prior officer definitions and the complete growth group are byte-identical. The conversion uses the reference build 272 algorithm verified in build 273. Upstream bindings cover exact LF and CRLF UTF-8 bytes. Runtime compares the original bytes.'},
   officers: decoded.officers, growth_by_level: decoded.growth_by_level};
 }
 

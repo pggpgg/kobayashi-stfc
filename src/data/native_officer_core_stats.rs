@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 
 const EMBEDDED_CATALOG: &str = include_str!("../../data/native_officer_core_stats.json");
 const REVIEWED_CACHE_SHA256: &str =
-    "b472e4460e3869cc8abb44e456a0873e3c5702ed6f3a9701b18d27938022f3cf";
+    "1fd8999f38f998ce4bdf4948577aad90c20e717e6ba11c12e2b209794ddbafe6";
 const REFERENCE_METADATA_SHA256: &str =
     "ab0ccdc3e9e09e59d16a13431e2a0722255a71d5ff373cc09d95a47cd130ca04";
 const REFERENCE_BINARY_SHA256: &str =

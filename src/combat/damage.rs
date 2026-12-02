@@ -55,6 +55,13 @@ pub fn compute_isolytic_taken(
     isolytic_component / (1.0 + effective_isolytic_defense)
 }
 
+/// Scopely defines 500 points as 1% more damage capacity for each of these two damage types.
+/// The caller supplies only the matching Infusion or Polaron rating.
+#[inline]
+pub(crate) fn infusion_or_polaron_damage_factor(rating: f64) -> f64 {
+    1.0 / (1.0 + rating.max(0.0) / 50_000.0)
+}
+
 /// Combine standard weapon damage and isolytic for the pre-apex pool applied to defender HP.
 /// When [`defender_isolytic_vulnerability`] is active, only the isolytic leg depletes shields/hull.
 #[inline]

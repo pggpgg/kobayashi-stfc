@@ -41,7 +41,7 @@ use crate::combat::conqueror_borg_beams::{
 use crate::combat::crit::resolve_vehicle_weapon_crit;
 use crate::combat::damage::{
     apply_shield_hull_split, combine_outbound_damage_before_apex, compute_apex_damage_factor,
-    compute_damage_through_factor, compute_isolytic_taken,
+    compute_damage_through_factor, compute_isolytic_taken, infusion_or_polaron_damage_factor,
 };
 use crate::combat::effect_accumulator::{
     record_ability_activations, scale_active_effect, scale_effect, sum_on_kill_hull_regen,
@@ -184,7 +184,7 @@ pub struct PreCombatSetup {
     pub combat_end_effects: Vec<ActiveAbilityEffect>,
     // Precomputed defender effects by timing window
     pub defender_combat_begin_effects: Vec<ActiveAbilityEffect>,
-    hostile_combat_begin_isolytic_defense: Vec<ActiveAbilityEffect>,
+    defender_combat_begin_damage_defenses: Vec<ActiveAbilityEffect>,
     pub defender_round_start_effects: Vec<ActiveAbilityEffect>,
     pub defender_attack_phase_effects: Vec<ActiveAbilityEffect>,
     pub defender_defense_phase_effects: Vec<ActiveAbilityEffect>,
@@ -548,16 +548,14 @@ pub fn build_combat_setup_with_officer_stat(
         active_effects_for_timing(&defender_crew, TimingWindow::CombatBegin),
         &defender_begin_ctx,
     );
-    // A hostile's combat-start Isolytic Defense protects it from player fire.
-    let hostile_combat_begin_isolytic_defense = if defender_is_npc_hostile {
-        defender_combat_begin_effects
-            .extract_if(.., |effect| {
-                matches!(effect.effect, AbilityEffect::IsolyticDefenseBonus(_))
-            })
-            .collect()
-    } else {
-        Vec::new()
-    };
+    // Keep defender-owned protection on the receiving side of outbound shots.
+    let defender_combat_begin_damage_defenses = defender_combat_begin_effects
+        .extract_if(.., |effect| {
+            matches!(effect.effect, AbilityEffect::InfusionMitigation(_))
+                || (defender_is_npc_hostile
+                    && matches!(effect.effect, AbilityEffect::IsolyticDefenseBonus(_)))
+        })
+        .collect();
     let defender_round_start_effects = fold_active_effects_for_setup(
         active_effects_for_timing(&defender_crew, TimingWindow::RoundStart),
         &defender_begin_ctx,
@@ -921,7 +919,7 @@ pub fn build_combat_setup_with_officer_stat(
         receive_damage_effects,
         combat_end_effects,
         defender_combat_begin_effects,
-        hostile_combat_begin_isolytic_defense,
+        defender_combat_begin_damage_defenses,
         defender_round_start_effects,
         defender_attack_phase_effects,
         defender_defense_phase_effects,
@@ -1491,7 +1489,7 @@ fn simulate_combat_from_setup_inner(
             .min(defender.shield_health.max(0.0));
         }
 
-        let skip_defender_counter_attack = st.defender_weapon_fire_delayed_rounds > 0;
+        let conventional_weapons_delayed = st.defender_weapon_fire_delayed_rounds > 0;
         if st.defender_weapon_fire_delayed_rounds > 0 {
             st.defender_weapon_fire_delayed_rounds =
                 st.defender_weapon_fire_delayed_rounds.saturating_sub(1);
@@ -2278,37 +2276,34 @@ fn simulate_combat_from_setup_inner(
             defense_phase_assimilated,
         );
 
-        let defender_inbound_defense_filtered = if defender_defense_phase_effects.is_empty() {
-            ActiveMask::empty()
-        } else {
+        if !defender_defense_phase_effects.is_empty()
+            || !setup.defender_combat_begin_damage_defenses.is_empty()
+        {
             sync_defender_ctx_dynamic(
                 defender_aux_ctx,
                 combat_ctx,
                 &st,
                 setup.defender_is_player_ship,
             );
-            filter_effects_mask(defender_defense_phase_effects, defender_aux_ctx)
-        };
-        let hostile_combat_begin_isolytic_defense =
-            if setup.hostile_combat_begin_isolytic_defense.is_empty() {
-                0.0
-            } else {
-                setup
-                    .hostile_combat_begin_isolytic_defense
-                    .iter()
-                    .filter_map(|effect| match effect.effect {
-                        AbilityEffect::IsolyticDefenseBonus(value)
-                            if effect
-                                .condition
-                                .as_ref()
-                                .is_none_or(|gate| gate.evaluate(combat_ctx)) =>
-                        {
-                            Some(value)
-                        }
-                        _ => None,
-                    })
-                    .sum::<f64>()
-            };
+        }
+        let defender_inbound_defense_filtered =
+            filter_effects_mask(defender_defense_phase_effects, defender_aux_ctx);
+        let mut hostile_combat_begin_isolytic_defense = 0.0;
+        let mut defender_infusion_mitigation = 0.0;
+        for effect in filter_effects_mask(
+            &setup.defender_combat_begin_damage_defenses,
+            defender_aux_ctx,
+        )
+        .iter()
+        {
+            match effect.effect {
+                AbilityEffect::IsolyticDefenseBonus(v) => {
+                    hostile_combat_begin_isolytic_defense += v
+                }
+                AbilityEffect::InfusionMitigation(v) => defender_infusion_mitigation += v,
+                _ => {}
+            }
+        }
         record_ability_activations(
             &mut trace,
             round_index,
@@ -2620,7 +2615,8 @@ fn simulate_combat_from_setup_inner(
             let defender_weapon = defender.weapon_attack(weapon_index);
             let skip_defender_weapon = defender_weapon.is_some()
                 && (!defender.weapon_fires_in_round(weapon_index, round_index)
-                    || skip_defender_counter_attack
+                    || (conventional_weapons_delayed
+                        && defender.weapon_type(weapon_index) != WeaponType::Polaron)
                     || (setup.defender_has_denticle_blade
                         && hostile_denticle_blade_gates_weapon(defender_crew, weapon_index)
                         && !st.defender_denticle_blade_active));
@@ -2832,6 +2828,7 @@ fn simulate_combat_from_setup_inner(
                     hull_breach_effects,
                     defender_inbound_defense_filtered: &defender_inbound_defense_filtered,
                     hostile_combat_begin_isolytic_defense,
+                    defender_infusion_mitigation,
                     defender_receive_damage_effects,
                     defender_isolytic_vulnerability: setup.defender_isolytic_vulnerability,
                     defender_negates_standard_damage: setup.defender_negates_standard_damage,
@@ -4649,6 +4646,7 @@ struct FireAttackerWeapon<'a> {
     hull_breach_effects: &'a [ActiveAbilityEffect],
     defender_inbound_defense_filtered: &'a ActiveMask<'a>,
     hostile_combat_begin_isolytic_defense: f64,
+    defender_infusion_mitigation: f64,
     defender_receive_damage_effects: &'a [ActiveAbilityEffect],
     defender_isolytic_vulnerability: bool,
     defender_negates_standard_damage: bool,
@@ -4713,6 +4711,7 @@ fn fire_attacker_weapon(p: FireAttackerWeapon) {
         hull_breach_effects,
         defender_inbound_defense_filtered,
         hostile_combat_begin_isolytic_defense,
+        defender_infusion_mitigation,
         defender_receive_damage_effects,
         defender_isolytic_vulnerability,
         defender_negates_standard_damage,
@@ -4749,16 +4748,12 @@ fn fire_attacker_weapon(p: FireAttackerWeapon) {
             )
         };
     let attacker_is_polaron_weapon = attacker.weapon_type(weapon_index) == WeaponType::Polaron;
-    // Infusion Capacitors convert pre-mitigation Standard Damage into Infusion Damage ∄,
-    // bypassing Standard Mitigation and Shields (1,000 capacitors = 1%). Spike boosts total
-    // capacitors multiplicatively: `effective = flat * (1 + spike)`.
-    let flat_infusion_capacitors = phase_effects.composed_infusion_capacitors().max(0.0);
-    let infusion_capacitor_spike = phase_effects.composed_infusion_capacitor_spike().max(0.0);
-    let effective_infusion_capacitors = flat_infusion_capacitors * (1.0 + infusion_capacitor_spike);
-    let infusion_ratio = if effective_infusion_capacitors > 0.0 {
-        effective_infusion_capacitors / 100_000.0
-    } else {
+    // Measured Infusion is an additional share of the full pre-mitigation weapon roll.
+    // https://stfc.phd/library/concept/infusion
+    let infusion_ratio = if attacker_is_polaron_weapon || defender_isolytic_vulnerability {
         0.0
+    } else {
+        phase_effects.infusion_damage_share()
     };
     let use_simd_outbound_weapon_path = use_simd_outbound_weapon_path
         && infusion_ratio == 0.0
@@ -5450,32 +5445,24 @@ fn fire_attacker_weapon(p: FireAttackerWeapon) {
             let effective_isolytic_cascade = phase_effects
                 .composed_isolytic_cascade_damage_bonus()
                 .max(0.0);
+            let unmitigated_after_attack_phase =
+                phase_effects.compose_unmitigated_weapon_damage(unmitigated_weapon_damage);
             let isolytic_taken = compute_isolytic_taken(
-                phase_effects.compose_isolytic_base_damage(unmitigated_weapon_damage),
+                unmitigated_after_attack_phase,
                 effective_isolytic_damage,
                 effective_isolytic_defense,
                 effective_isolytic_cascade,
             );
 
-            // Standard leg vs Infusion Damage ∄:
-            // - Every 1,000 effective Infusion Capacitors converts 1% of pre-mitigation Standard
-            //   damage into Infusion Damage ∄ (bypasses Standard Mitigation and Shields, subject to
-            //   Apex Barrier). Remaining unconverted standard fraction is `(1 - ratio).max(0)`.
-            // - Under Inertial Diverters (`defender_negates_standard_damage`), the standard leg is
-            //   0 while both Infusion Damage ∄ and Isolytic Damage still apply.
-            // - Under Isolytic Vulnerability (`defender_isolytic_vulnerability`), only Isolytic
-            //   Damage applies (standard and infusion are both 0).
-            let standard_damage_leg =
-                if defender_isolytic_vulnerability || defender_negates_standard_damage {
-                    0.0
-                } else if infusion_ratio > 0.0 {
-                    damage * (1.0 - infusion_ratio).max(0.0)
-                } else {
-                    damage
-                };
-            let infusion_taken = if infusion_ratio > 0.0 && !defender_isolytic_vulnerability {
-                phase_effects.compose_isolytic_base_damage(unmitigated_weapon_damage)
+            let standard_damage_leg = if defender_negates_standard_damage {
+                0.0
+            } else {
+                damage
+            };
+            let infusion_taken = if infusion_ratio > 0.0 {
+                unmitigated_after_attack_phase
                     * infusion_ratio
+                    * infusion_or_polaron_damage_factor(defender_infusion_mitigation)
             } else {
                 0.0
             };
@@ -5630,6 +5617,13 @@ fn fire_attacker_weapon(p: FireAttackerWeapon) {
                     .max(0.0)
                     .min((defender.hull_health - hull_damage_before_hit).max(0.0));
                 let applied_weapon_damage = actual_shield_damage + applied_hull_damage;
+                // Attribute simultaneous hull overkill proportionally across the hull legs.
+                let applied_pool_hull = if infusion_after_apex > 0.0 && hull_damage_this_round > 0.0
+                {
+                    applied_hull_damage * (pool_hull_damage / hull_damage_this_round)
+                } else {
+                    applied_hull_damage
+                };
                 // Standard and isolytic share the same post-apex routing pool.
                 // Attribution is proportional; vulnerability makes this fraction 1.
                 let isolytic_fraction = if damage_after_apex > 0.0 {
@@ -5652,7 +5646,7 @@ fn fire_attacker_weapon(p: FireAttackerWeapon) {
                         let mut values = Map::from_iter([
                             (
                                 "damage_after_apex".to_string(),
-                                Value::from(round_f64(damage_after_apex)),
+                                Value::from(round_f64(damage_after_apex + infusion_after_apex)),
                             ),
                             (
                                 "isolytic_component".to_string(),
@@ -5680,7 +5674,9 @@ fn fire_attacker_weapon(p: FireAttackerWeapon) {
                             ),
                             (
                                 "applied_isolytic_damage".to_string(),
-                                Value::from(round_f64(applied_weapon_damage * isolytic_fraction)),
+                                Value::from(round_f64(
+                                    (actual_shield_damage + applied_pool_hull) * isolytic_fraction,
+                                )),
                             ),
                             (
                                 "hull_overkill_damage".to_string(),
@@ -5823,9 +5819,7 @@ struct FireDefenderCounter<'a> {
 /// outbound path. Includes per-shot crit (with player CDR), proc bonuses, hull-breach-on-attacker
 /// rolls, self-shield-break handling, and the ReceiveDamage accumulator merge.
 ///
-/// Extracted verbatim from `simulate_combat_from_setup` (roadmap task 12); RNG draw order and
-/// float evaluation order unchanged. The `skip_defender_counter_attack` early-`continue` was
-/// lifted to the call site (it must also skip the after-subround phase), so this body always runs.
+/// The caller checks each weapon's firing schedule and whether a conventional weapon is delayed.
 fn fire_defender_counter(p: FireDefenderCounter) {
     let FireDefenderCounter {
         st,
@@ -6257,7 +6251,7 @@ fn fire_defender_counter(p: FireDefenderCounter) {
             Some(("hostile_polaron_weaponry", None)),
         );
     }
-    if counter_opponent_weapon_damage_reduction > 0.0 {
+    if !is_polaron_weapon && counter_opponent_weapon_damage_reduction > 0.0 {
         defender_phase_template.add_effect(
             TimingWindow::CombatBegin,
             AbilityEffect::AttackMultiplier(-counter_opponent_weapon_damage_reduction),
@@ -6549,12 +6543,11 @@ fn fire_defender_counter(p: FireDefenderCounter) {
         let attacker_hull_breach_active_for_crit = st.attacker_hull_breach_rounds > 0;
         // Existing multiplicative counter-fire reduction is applied below.
         // Native damage-taken reductions subtract from the crit bonus before the floor.
-        let counter_additive_crit_reduction = counter_crit_damage_reduction
-            + if is_polaron_weapon {
-                0.0
-            } else {
-                hostile_crit_reduction.additive_points
-            };
+        let counter_additive_crit_reduction = if is_polaron_weapon {
+            0.0
+        } else {
+            counter_crit_damage_reduction + hostile_crit_reduction.additive_points
+        };
         let def_crit = resolve_vehicle_weapon_crit(
             defender.weapon_crit_chance(weapon_index),
             defender_phase_effects.crit_chance_bonus()
@@ -6651,8 +6644,10 @@ fn fire_defender_counter(p: FireDefenderCounter) {
         // `defender_phase_effects.composed_isolytic_defense_bonus()` here — that is the
         // *defender's* own isolytic defense, not the attacker's.
         let attacker_iso_def_bonus = phase_effects.composed_isolytic_defense_bonus();
+        let counter_unmitigated_after_attack_phase = defender_phase_effects
+            .compose_unmitigated_weapon_damage(counter_unmitigated_weapon_damage);
         let counter_iso_taken = compute_isolytic_taken(
-            defender_phase_effects.compose_isolytic_base_damage(counter_unmitigated_weapon_damage),
+            counter_unmitigated_after_attack_phase,
             (defender.isolytic_damage + defender_phase_effects.composed_isolytic_damage_bonus())
                 .max(0.0),
             (attacker.isolytic_defense + attacker_iso_def_bonus).max(0.0),
@@ -6716,21 +6711,34 @@ fn fire_defender_counter(p: FireDefenderCounter) {
 
         // Polaron Weapons ∃ bypass Apex Barrier and Shields, mitigated only by Polaron Mitigation ∃
         // (`1 / (1 + effective_pm / 50_000)` where `effective_pm = flat * (1 + multiplier)`).
-        let counter_after_apex = if is_polaron_weapon {
+        let (shieldable_damage, direct_hull_damage) = if is_polaron_weapon {
             let base_pm = phase_effects.composed_polaron_mitigation().max(0.0);
             let pm_mult = phase_effects
                 .composed_polaron_mitigation_multiplier()
                 .max(0.0);
             let effective_pm = base_pm * (1.0 + pm_mult);
-            let polaron_mitigation_factor = 1.0 / (1.0 + effective_pm / 50_000.0);
-            counter_after_attack_phase * polaron_mitigation_factor
-                + counter_iso_taken * counter_apex_factor
+            (
+                counter_iso_taken * counter_apex_factor,
+                counter_after_attack_phase * infusion_or_polaron_damage_factor(effective_pm),
+            )
         } else {
-            (counter_after_attack_phase + counter_iso_taken) * counter_apex_factor
+            let share = defender_phase_effects.infusion_damage_share();
+            let infusion = if share > 0.0 {
+                counter_unmitigated_after_attack_phase
+                    * share
+                    * infusion_or_polaron_damage_factor(
+                        phase_effects.composed_infusion_mitigation(),
+                    )
+                    * counter_apex_factor
+            } else {
+                0.0
+            };
+            (
+                (counter_after_attack_phase + counter_iso_taken) * counter_apex_factor,
+                infusion,
+            )
         };
-        let att_shield_mitigation = if is_polaron_weapon {
-            0.0
-        } else if st.attacker_shield_remaining > 0.0 {
+        let att_shield_mitigation = if st.attacker_shield_remaining > 0.0 {
             effective_counter_incoming_shield_mitigation(
                 attacker.shield_mitigation,
                 config,
@@ -6745,11 +6753,12 @@ fn fire_defender_counter(p: FireDefenderCounter) {
             0.0
         };
         let att_shield_before_counter = st.attacker_shield_remaining;
-        let (att_actual_shield_damage, att_hull_damage_this_round) = apply_shield_hull_split(
-            counter_after_apex,
+        let (att_actual_shield_damage, hull_from_pool) = apply_shield_hull_split(
+            shieldable_damage,
             att_shield_mitigation,
             st.attacker_shield_remaining,
         );
+        let att_hull_damage_this_round = hull_from_pool + direct_hull_damage;
         st.attacker_shield_remaining =
             (st.attacker_shield_remaining - att_actual_shield_damage).max(0.0);
         st.total_attacker_hull_damage += att_hull_damage_this_round;

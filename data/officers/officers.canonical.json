@@ -20797,28 +20797,33 @@
       "abilities": [
         {
           "ability_id": "3939693770",
-          "attributes": "",
+          "attributes": "battle_types=[2, 5, 6]",
           "chance_by_rank": [
+            1.0,
+            1.0,
             1.0
           ],
           "conditions": [
             "SelfFkrOrVengeance",
             "EnemyHostile",
-            "EnemyFkr"
+            "EnemyFkr",
+            "CombatBattleType"
           ],
-          "description": "Defensive Focus: increases existing Polaron Mitigation from other sources by X on FKR ships or the U.S.S. Vengeance against FKR Hostiles (base 20%; upstream synergy +10%/+40% awaits native build synergy binding).",
+          "description": "Defensive Focus: increases existing Polaron Mitigation from other sources on FKR ships or the U.S.S. Vengeance against FKR Hostiles. Base 20%, with an additional 10% or 40% per eligible bridge officer according to captain synergy.",
           "modifier": "PolaronMitigationMultiplier",
           "operation": "Add",
           "slot": "captain",
           "target": "SelfShip",
           "trigger": "CombatStart",
           "value_by_rank": [
-            0.2
+            0.2,
+            0.1,
+            0.4
           ]
         },
         {
           "ability_id": "2127464306",
-          "attributes": "",
+          "attributes": "battle_types=[2, 5, 6]",
           "chance_by_rank": [
             1.0,
             1.0,
@@ -20829,7 +20834,8 @@
           "conditions": [
             "SelfFkrOrVengeance",
             "EnemyHostile",
-            "EnemyFkr"
+            "EnemyFkr",
+            "CombatBattleType"
           ],
           "description": "Destructive Capacity: increases your Infusion Capacitors by X on FKR ships or the U.S.S. Vengeance against FKR Hostiles.",
           "modifier": "InfusionCapacitors",
@@ -20867,7 +20873,7 @@
       "abilities": [
         {
           "ability_id": "2833599979",
-          "attributes": "",
+          "attributes": "battle_types=[2, 5, 6]",
           "chance_by_rank": [
             1.0,
             1.0,
@@ -20878,7 +20884,8 @@
           "conditions": [
             "SelfFkrOrVengeance",
             "EnemyHostile",
-            "EnemyFkr"
+            "EnemyFkr",
+            "CombatBattleType"
           ],
           "description": "Exploit Target: increases your Polaron Mitigation by X on FKR ships or the U.S.S. Vengeance against FKR Hostiles.",
           "modifier": "PolaronMitigation",
@@ -20945,7 +20952,7 @@
       "abilities": [
         {
           "ability_id": "127919672",
-          "attributes": "",
+          "attributes": "battle_types=[2, 5, 6]",
           "chance_by_rank": [
             1.0,
             1.0,
@@ -20956,7 +20963,8 @@
           "conditions": [
             "SelfFkrOrVengeance",
             "EnemyHostile",
-            "EnemyFkr"
+            "EnemyFkr",
+            "CombatBattleType"
           ],
           "description": "Infusion Capacitor Amplification: increases your Infusion Capacitor Spike by X on FKR ships or the U.S.S. Vengeance against FKR Hostiles.",
           "modifier": "InfusionCapacitorSpike",
@@ -21022,7 +21030,7 @@
       "abilities": [
         {
           "ability_id": "1843833845",
-          "attributes": "",
+          "attributes": "battle_types=[2, 5, 6]",
           "chance_by_rank": [
             1.0,
             1.0,
@@ -21033,7 +21041,8 @@
           "conditions": [
             "SelfFkrOrVengeance",
             "EnemyHostile",
-            "EnemyFkr"
+            "EnemyFkr",
+            "CombatBattleType"
           ],
           "description": "Copious Capacitors: increases your Infusion Capacitors by X on FKR ships or the U.S.S. Vengeance against FKR Hostiles.",
           "modifier": "InfusionCapacitors",
@@ -21060,13 +21069,11 @@
             1.0
           ],
           "conditions": [
-            "SelfFkrOrVengeance",
-            "EnemyHostile",
-            "EnemyFkr"
+            "SelfFkrOrVengeance"
           ],
           "description": "Now We're Talking!: increases Polaron Ions gained from Polaron-equipped FKR Hostiles by X. (Out of combat.)",
           "modifier": "PolaronIonsLoot",
-          "operation": "Add",
+          "operation": "MultiplyAdd",
           "slot": "below_decks",
           "target": "SelfShip",
           "trigger": "ShipLaunched",

@@ -147,7 +147,7 @@ fn update96_officers_resolve_through_lcars_and_id_registry() {
     );
     assert!(buffs.crew.seats.iter().any(|s| matches!(
         s.ability.effect,
-        AbilityEffect::PolaronMitigationMultiplier(v) if (v - 0.2).abs() < 1e-9
+        AbilityEffect::PolaronMitigationMultiplier(v) if (v - 1.0).abs() < 1e-9
     )));
     assert!(buffs.crew.seats.iter().any(|s| matches!(
         s.ability.effect,
@@ -464,6 +464,335 @@ fn rose_harper_and_toryn_pvp_gates_and_crit_mitigation_stacking() {
 }
 
 #[test]
+fn uhura_contributes_to_kirk_synergy_according_to_bridge_seat_and_class() {
+    let officers = lcars_index();
+    let uhura = "planetfall-uhura-f1ba9e".to_owned();
+    let ortegas = "planetfall-ortegas-408465".to_owned();
+    let scotty = "planetfall-scotty-5a60c7".to_owned();
+    let mut hostile = base_combatant("prototype");
+    hostile.weapons = vec![WeaponStats {
+        attack: 9_000.0,
+        weapon_type: WeaponType::Polaron,
+        shots: Some(1),
+        ..Default::default()
+    }];
+    let cfg = SimulationConfig {
+        rounds: 1,
+        attacker_owner_faction: OpponentFactionTag::Federation,
+        combat_battle_type_id: Some(2),
+        ..Default::default()
+    };
+    for (bridge, below, bonus, flat_rating) in [
+        (vec![], vec![uhura.clone()], 0.2, 0.0),
+        (vec![uhura.clone()], vec![], 0.6, 0.0),
+        (vec![ortegas.clone()], vec![uhura.clone()], 0.6, 5_000.0),
+        (vec![ortegas.clone(), uhura], vec![], 0.7, 5_000.0),
+        (vec![ortegas, scotty], vec![], 1.0, 5_000.0),
+    ] {
+        let crew = resolve_crew_to_buff_set(
+            "planetfall-kirk-0def07",
+            &bridge,
+            &below,
+            &officers,
+            &ResolveOptions {
+                tier: Some(1),
+                ..Default::default()
+            },
+        )
+        .crew;
+        assert!(crew.seats.iter().any(|s| matches!(s.ability.effect,
+            AbilityEffect::PolaronMitigationMultiplier(v) if (v - bonus).abs() < 1e-9)));
+        let result = simulate_combat_with_defender_faction_and_defender_crew(
+            &base_combatant("uss_enterprise"),
+            &hostile,
+            &cfg,
+            &crew,
+            OpponentFactionTag::Romulan,
+            ShipType::Explorer,
+            ShipType::Explorer,
+            true,
+            false,
+            &CrewConfiguration::default(),
+        );
+        let expected = 100_000.0 - 9_000.0 / (1.0 + flat_rating * (1.0 + bonus) / 50_000.0);
+        assert!((result.attacker_hull_remaining - expected).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn planetfall_uhura_bridge_ranks_and_encounter_gates() {
+    use OpponentFactionTag::{Borg, Federation, Klingon, Romulan, Unknown};
+    let officers = lcars_index();
+    let uhura = ["planetfall-uhura-f1ba9e".to_owned()];
+    let mut target = base_combatant("target");
+    target.attack = 0.0;
+    target.shield_mitigation = 1.0;
+    let resolve = |rank, below| {
+        resolve_crew_to_buff_set(
+            "",
+            if below { &[] } else { &uhura[..] },
+            if below { &uhura[..] } else { &[] },
+            &officers,
+            &ResolveOptions {
+                tier: Some(rank),
+                ..Default::default()
+            },
+        )
+        .crew
+    };
+    let shoot = |crew: &CrewConfiguration, ship, faction, enemy, battle, hostile| {
+        let mut attacker = base_combatant(ship);
+        attacker.attack = 10_000.0;
+        let cfg = SimulationConfig {
+            rounds: 1,
+            attacker_owner_faction: faction,
+            combat_battle_type_id: battle,
+            ..Default::default()
+        };
+        let result = simulate_combat_with_defender_faction_and_defender_crew(
+            &attacker,
+            &target,
+            &cfg,
+            crew,
+            enemy,
+            ShipType::Explorer,
+            ShipType::Explorer,
+            hostile,
+            !hostile,
+            &CrewConfiguration::default(),
+        );
+        assert_eq!(result.defender_shield_remaining, 40_000.0);
+        target.hull_health - result.defender_hull_remaining
+    };
+    for (rank, hull_damage) in [(1, 75.0), (2, 100.0), (3, 125.0), (4, 150.0), (5, 200.0)] {
+        let crew = resolve(rank, false);
+        assert_eq!(
+            shoot(&crew, "uss_enterprise", Federation, Romulan, Some(2), true),
+            hull_damage
+        );
+    }
+    let bridge = resolve(5, false);
+    for battle in [2, 5, 6] {
+        assert_eq!(
+            shoot(
+                &bridge,
+                "uss_vengeance",
+                Unknown,
+                Klingon,
+                Some(battle),
+                true
+            ),
+            200.0
+        );
+    }
+    for battle in [None, Some(3), Some(7), Some(8), Some(18)] {
+        assert_eq!(
+            shoot(&bridge, "uss_enterprise", Federation, Romulan, battle, true),
+            0.0
+        );
+    }
+    for (own, enemy, npc) in [
+        (Borg, Klingon, true),
+        (Federation, Borg, true),
+        (Federation, Unknown, true),
+        (Federation, Klingon, false),
+    ] {
+        assert_eq!(shoot(&bridge, "ship", own, enemy, Some(2), npc), 0.0);
+    }
+    assert_eq!(
+        shoot(
+            &resolve(5, true),
+            "uss_enterprise",
+            Federation,
+            Romulan,
+            Some(2),
+            true
+        ),
+        0.0
+    );
+}
+
+fn combat_start_crew(effects: impl IntoIterator<Item = AbilityEffect>) -> CrewConfiguration {
+    CrewConfiguration {
+        seats: effects
+            .into_iter()
+            .map(|effect| {
+                seat(
+                    CrewSeat::Ship,
+                    AbilityClass::ShipAbility,
+                    TimingWindow::CombatBegin,
+                    effect,
+                    None,
+                )
+            })
+            .collect(),
+    }
+}
+
+#[test]
+fn infusion_mitigation_reduces_only_incoming_infusion_on_either_side() {
+    use serde_json::json;
+    let catalog = serde_json::from_value(json!({"entries": {
+        "1": {"timing": "combat_begin", "effect_type": "infusion_mitigation"},
+        "2": {"timing": "combat_begin", "effect_type": "infusion_capacitors"}
+    }}))
+    .unwrap();
+    let defender_crew = hostile_abilities_to_defender_crew(
+        &[
+            json!({"id": 1, "values": [{"value": 29_000, "chance": 1}]}),
+            json!({"id": 2, "values": [{"value": 158_000, "chance": 100}]}),
+        ],
+        Some(&catalog),
+        1,
+    );
+    assert_eq!(defender_crew.seats.len(), 2);
+    let player_crew = combat_start_crew([
+        AbilityEffect::InfusionCapacitors(158_000.0),
+        AbilityEffect::InfusionMitigation(50_000.0),
+        AbilityEffect::PolaronMitigation(50_000.0),
+    ]);
+    let mut player = base_combatant("ship");
+    player.shield_mitigation = 1.0;
+    let mut hostile = player.clone();
+    hostile.weapons = [WeaponType::Energy, WeaponType::Polaron]
+        .map(|weapon_type| WeaponStats {
+            weapon_type,
+            attack: 1_000.0,
+            shots: Some(1),
+            ..Default::default()
+        })
+        .into();
+    for trace_mode in [TraceMode::Off, TraceMode::Events] {
+        let cfg = SimulationConfig {
+            rounds: 1,
+            trace_mode,
+            ..Default::default()
+        };
+        let result = simulate_combat_with_defender_faction_and_defender_crew(
+            &player,
+            &hostile,
+            &cfg,
+            &player_crew,
+            OpponentFactionTag::Federation,
+            ShipType::Explorer,
+            ShipType::Explorer,
+            true,
+            false,
+            &defender_crew,
+        );
+        // 1,580 / 1.58 outbound. Incoming: 1,580 / 2 Infusion plus 1,000 / 2 Polaron.
+        assert_eq!(result.defender_hull_remaining, 99_000.0);
+        assert_eq!(result.attacker_hull_remaining, 98_710.0);
+        assert_eq!(result.defender_shield_remaining, 49_000.0);
+        assert_eq!(result.attacker_shield_remaining, 49_000.0);
+    }
+}
+
+#[test]
+fn mixed_hostile_weapons_apply_delay_and_weapon_damage_reduction_by_type() {
+    let mut player = base_combatant("ship");
+    player.shield_mitigation = 1.0;
+    let mut hostile = base_combatant("mixed_hostile");
+    hostile.weapons = [WeaponType::Energy, WeaponType::Polaron]
+        .map(|weapon_type| WeaponStats {
+            weapon_type,
+            attack: 1_000.0,
+            shots: Some(1),
+            crit_chance: Some(1.0),
+            crit_multiplier: Some(1.5),
+            ..Default::default()
+        })
+        .into();
+    let mut crew = combat_start_crew([
+        AbilityEffect::OpponentWeaponDamageReduction {
+            reduction: 0.3,
+            cumulative: false,
+        },
+        AbilityEffect::DefenderFireDelay {
+            chance: 1.0,
+            delay_rounds: 1,
+            requires_critical: false,
+        },
+        AbilityEffect::PolaronMitigation(50_000.0),
+    ]);
+    crew.seats.push(seat(
+        CrewSeat::Bridge,
+        AbilityClass::BridgeAbility,
+        TimingWindow::DefensePhase,
+        AbilityEffect::DamageTakenCritStack {
+            amount: 0.25,
+            duration_rounds: 2,
+            reduce_opponent: true,
+        },
+        None,
+    ));
+    for trace_mode in [TraceMode::Off, TraceMode::Events] {
+        let result = simulate_combat_with_defender_faction_and_defender_crew(
+            &player,
+            &hostile,
+            &SimulationConfig {
+                rounds: 2,
+                trace_mode,
+                ..Default::default()
+            },
+            &crew,
+            OpponentFactionTag::Federation,
+            ShipType::Explorer,
+            ShipType::Explorer,
+            true,
+            false,
+            &CrewConfiguration::default(),
+        );
+        // After the first Polaron volley, the delayed energy crit deals 1,000 × 0.70 × 1.25.
+        // Both Polaron crits retain their native 1.5 multiplier before Polaron Mitigation.
+        assert_eq!(result.attacker_shield_remaining, 49_125.0);
+        assert_eq!(result.attacker_hull_remaining, 98_500.0);
+    }
+}
+
+#[test]
+fn mixed_infusion_overkill_trace_accounts_for_actual_hull_and_shield_removal() {
+    let mut player = base_combatant("ship");
+    player.isolytic_damage = 1.0;
+    let mut hostile = base_combatant("target");
+    hostile.hull_health = 1_000.0;
+    hostile.shield_health = 100.0;
+    hostile.shield_mitigation = 0.5;
+    let result = simulate_combat_with_defender_faction_and_defender_crew(
+        &player,
+        &hostile,
+        &SimulationConfig {
+            rounds: 1,
+            trace_mode: TraceMode::Events,
+            ..Default::default()
+        },
+        &combat_start_crew([AbilityEffect::InfusionCapacitors(100_000.0)]),
+        OpponentFactionTag::Federation,
+        ShipType::Explorer,
+        ShipType::Explorer,
+        true,
+        false,
+        &CrewConfiguration::default(),
+    );
+    let hit = &result
+        .events
+        .iter()
+        .find(|e| e.event_type == "damage_application")
+        .unwrap()
+        .values;
+    for (field, expected) in [
+        ("damage_after_apex", 3_000.0),
+        ("infusion_component", 1_000.0),
+        ("applied_weapon_damage", 1_100.0),
+        ("applied_isolytic_damage", 300.0),
+        ("hull_overkill_damage", 1_000.0),
+        ("discarded_shield_damage", 900.0),
+    ] {
+        assert_eq!(hit[field].as_f64(), Some(expected), "{field}");
+    }
+}
+
+#[test]
 fn infusion_capacitors_and_spike_math_with_trace_parity() {
     let mut attacker = base_combatant("uss_enterprise");
     attacker.attack = 10_000.0;
@@ -475,9 +804,9 @@ fn infusion_capacitors_and_spike_math_with_trace_parity() {
     defender.mitigation = 0.7; // 30% standard damage through
 
     // Worked tooltip example: 5,000 capacitors + 100% spike = 10,000 -> 10% Infusion Damage ∄.
-    // Standard leg: 90% of 10,000 * 0.3 mitigation = 2,700 (80% shield = 2,160, 20% hull = 540).
+    // Standard leg: the full 10,000 * 0.3 through mitigation = 3,000 (2,400 shield, 600 hull).
     // Infusion leg: 10% of 10,000 = 1,000 (bypasses mitigation & shields -> +1,000 hull).
-    // Total hull damage = 1,540 -> hull remaining = 98,460; shield remaining = 47,840.
+    // Adding 1,000 to hull leaves 98,400 hull and 47,600 shields.
     let crew_10pct = CrewConfiguration {
         seats: vec![
             seat(
@@ -531,8 +860,8 @@ fn infusion_capacitors_and_spike_math_with_trace_parity() {
         &CrewConfiguration::default(),
     );
 
-    assert!((res_off.defender_hull_remaining - 98_460.0).abs() < 1e-6);
-    assert!((res_off.defender_shield_remaining - 47_840.0).abs() < 1e-6);
+    assert!((res_off.defender_hull_remaining - 98_400.0).abs() < 1e-6);
+    assert!((res_off.defender_shield_remaining - 47_600.0).abs() < 1e-6);
     assert_eq!(
         res_off.defender_hull_remaining,
         res_events.defender_hull_remaining
@@ -550,7 +879,7 @@ fn infusion_capacitors_and_spike_math_with_trace_parity() {
     }));
 
     // >100% scaling: 150,000 capacitors + 100% spike = 300,000 -> 300% Infusion Damage directly to hull,
-    // 0% unconverted standard damage -> 0 shield damage, 30,000 hull damage!
+    // alongside the same 2,400 shield and 600 hull damage from the standard weapon.
     let crew_300pct = CrewConfiguration {
         seats: vec![
             seat(
@@ -581,8 +910,8 @@ fn infusion_capacitors_and_spike_math_with_trace_parity() {
         false,
         &CrewConfiguration::default(),
     );
-    assert!((res_300.defender_hull_remaining - 70_000.0).abs() < 1e-6);
-    assert!((res_300.defender_shield_remaining - 50_000.0).abs() < 1e-6);
+    assert!((res_300.defender_hull_remaining - 69_400.0).abs() < 1e-6);
+    assert!((res_300.defender_shield_remaining - 47_600.0).abs() < 1e-6);
 }
 
 #[test]
@@ -810,6 +1139,7 @@ fn real_polaron_prototype_hostile_abilities_and_weapon_types() {
     // 3. Klingon Battleship (counter class, different faction) with no Infusion ->
     //    deals 0 damage (Inertial Diverters) and dies at round 8 (Test of Power).
     let cfg_fkr = SimulationConfig {
+        combat_battle_type_id: Some(2),
         rounds: 10,
         seed: 7,
         trace_mode: TraceMode::Off,
@@ -1017,4 +1347,22 @@ fn update96_forbidden_and_chaos_tech_conditional_routing_and_rank_curves() {
         s.ability.effect,
         AbilityEffect::BaseCritDamageBonus(v) if (v - 4.0).abs() < 1e-6
     )));
+    let modulator = CrewConfiguration { seats: im_t1 };
+    for (battle, expected) in [(Some(2), 1_010.0), (Some(3), 1_000.0), (None, 1_000.0)] {
+        cfg.combat_battle_type_id = battle;
+        cfg.engagement_enemy_types = EnemyType::RedMovingSpace.into();
+        let result = simulate_combat_with_defender_faction_and_defender_crew(
+            &att,
+            &def,
+            &cfg,
+            &modulator,
+            OpponentFactionTag::Klingon,
+            ShipType::Explorer,
+            ShipType::Battleship,
+            true,
+            false,
+            &CrewConfiguration::default(),
+        );
+        assert_eq!(result.total_damage, expected);
+    }
 }

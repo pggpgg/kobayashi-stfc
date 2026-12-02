@@ -73,14 +73,16 @@ Workspace simulations and optimizations can include **request-scoped** support b
 
 ## Native officer base CoreStats
 
-`native_officer_core_stats.json` contains 302 native OfficerSpec weight/rarity
-rows and 100 level-growth rows from the reviewed build-272 static cache. The
-float32 multiplication and integer rounding path was also verified in build
-273. These are base stats before account, seat and ability bonuses; this catalog
+`native_officer_core_stats.json` contains 306 native OfficerSpec weight/rarity
+rows and 100 level-growth rows from the static cache reviewed on 2026-12-01.
+The Planetfall update adds four officers. The 302 earlier officer records and
+all growth records match the previous snapshot byte for byte. Builds 272 and
+273 provide the reference float32 multiplication and integer rounding path.
+These are base stats before account, seat and ability bonuses; this catalog
 does not resolve Tom Paris's combat Defense source or stacking.
 
 The officer-model loader substitutes native values only when the numeric source
-ID and exact upstream file bytes match a catalog binding. The 290 reviewed
+ID and exact upstream file bytes match a catalog binding. The 297 reviewed
 upstream bindings each list separate LF and CRLF SHA-256 hashes. Runtime hashes
 the original bytes without normalizing them. Changed/unbound files and
 unavailable native IDs or levels retain their existing upstream values;
