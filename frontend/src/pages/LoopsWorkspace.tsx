@@ -639,6 +639,11 @@ export default function LoopsWorkspace() {
               <div className="loop-ship-guidance">
                 <strong>Ship rule:</strong> {selectedLoop.specialtyShipLabel}
               </div>
+              {selectedLoop.research && (
+                <div className="loop-progression">
+                  <strong>Research</strong> {selectedLoop.research}
+                </div>
+              )}
             </div>
 
             <div className="loop-controls">

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import hostilesIndexJson from "../../../data/hostiles/index.json";
+import hostileSummary from "../../../data/upstream/data-stfc-space/summary-hostile.json";
+import systemTranslations from "../../../data/upstream/data-stfc-space/translations-systems.json";
 import type { HostileListItem } from "./api";
 import {
   chainGrindForLoopGoal,
@@ -10,6 +12,7 @@ import {
   LOOP_CATALOG,
   resolveLoopHostiles,
   resolveLoopHostilesAscending,
+  resolveLoopHostilesAscendingForVariant,
   resolveLoopHostilesForVariant,
 } from "./loopsCatalog";
 
@@ -20,14 +23,35 @@ import {
  * synthetic fixtures cannot catch drift by construction — every dead pattern this
  * suite found (`apex-raiders`, `eclipse`) passed the fixture-based tests.
  *
- * Note `index.json` carries `hostile_name` but not `display_name`: the server
- * resolves display names from `loca_id`. Matching here therefore runs against the
- * raw upstream name, which is the stricter of the two — a pattern that matches the
- * raw name always matches at runtime, since `hostileLabel` falls back to it.
+ * The API enriches the compact index with spawn locations, warp, and positive
+ * drops from the upstream summary. Include these so unspawned records are
+ * distinguishable from their farmable counterparts.
  */
+interface CatalogSpawn {
+  id: number;
+  systems: number[];
+  warp: number;
+  resources: { min: number; max: number }[];
+}
+const catalogSpawns: CatalogSpawn[] = hostileSummary;
+const systemNames = new Map(
+  systemTranslations
+    .filter((row) => row.key === "title")
+    .map((row) => [Number(row.id), row.text]),
+);
+const spawnsById = new Map(catalogSpawns.map((row) => [String(row.id), row]));
 const installedHostiles: HostileListItem[] = (
   hostilesIndexJson as { hostiles: HostileListItem[] }
-).hostiles;
+).hostiles.map((hostile) => {
+  const spawn = spawnsById.get(hostile.id);
+  if (!spawn) return hostile;
+  return {
+    ...hostile,
+    system_names: spawn.systems.map((id) => systemNames.get(id) ?? String(id)),
+    warp: spawn.warp,
+    has_loot: spawn.resources.some((drop) => drop.min > 0 || drop.max > 0),
+  };
+});
 
 function hostile(
   id: string,
@@ -152,13 +176,6 @@ describe("loops catalog", () => {
     expect(chainGrindForLoopGoal("one_round")).toBeUndefined();
   });
 
-  it("does not treat Lost Gorn targets as the Gorn Hunter loop", () => {
-    const loop = findLoop("gorn-hunters");
-    expect(
-      hostileMatchesLoop(hostile("lost", "Lost Gorn Warship", 50), loop),
-    ).toBe(false);
-  });
-
   it("orders the climb ladder lowest level first", () => {
     const loop = findLoop("actian");
     const descending = resolveLoopHostiles(
@@ -248,6 +265,58 @@ describe("loops catalog liveness against the installed hostile catalog", () => {
       "2013385428",
       "2016644127",
     ]);
+  });
+
+  it("resolves all three farmable Gorn families at each of the 14 hunting grounds", () => {
+    const loop = findLoop("gorn-hunters");
+    const grounds = [
+      [40, "Pentasto", 70],
+      [43, "Heloderma", 75],
+      [46, "Daboia", 120],
+      [49, "Dendroa", 160],
+      [51, "Malaco", 185],
+      [53, "Varanus", 255],
+      [56, "Temminck", 355],
+      [60, "Cirriped", 500],
+      [61, "Trias", 900],
+      [63, "Juras", 1100],
+      [65, "Cretac", 1250],
+      [66, "Ophio", 1300],
+      [68, "Pteros", 1495],
+      [70, "Rioha", 1495],
+    ];
+    const all = resolveLoopHostilesForVariant(installedHostiles, loop);
+    expect(defaultLoopVariantId(loop)).toBe("all");
+    expect(all).toHaveLength(42);
+    for (const [name, shipClass] of [
+      ["Acrocanth", "battleship"],
+      ["Macronyx", "interceptor"],
+      ["Pteran", "explorer"],
+    ]) {
+      const family = resolveLoopHostilesAscendingForVariant(
+        installedHostiles,
+        loop,
+        name.toLowerCase(),
+      );
+      expect(
+        family.map((row) => [
+          row.level,
+          row.system_names?.join(", "),
+          row.warp,
+        ]),
+      ).toEqual(grounds);
+      expect(
+        family.every(
+          (row) =>
+            row.hostile_name === name &&
+            row.ship_class === shipClass &&
+            row.has_loot,
+        ),
+      ).toBe(true);
+      expect(all.filter((row) => row.hostile_name === name)).toEqual(
+        [...family].reverse(),
+      );
+    }
   });
 
   it("resolves the Frontier Raider ladder that shipped dead as 'Apex Raider'", () => {
