@@ -65,7 +65,7 @@ impl CapturedHealthProfile {
         // (41,917,480.2761 and 41,472,300.543), and its health multipliers (92.29 and
         // 78.63). They reproduce measured HP; they do not identify the player's buff sources.
         data["bonuses"]["hull_hp_flat"] =
-            serde_json::json!((84_774_534.0 - 41_917_480.2761) / 92.29);
+            serde_json::json!((84_774_534.0 - 41_917_480.276_1) / 92.29);
         data["bonuses"]["shield_hp_flat"] =
             serde_json::json!((101_494_281.0 - 41_472_300.543) / 78.63);
         std::fs::write(
