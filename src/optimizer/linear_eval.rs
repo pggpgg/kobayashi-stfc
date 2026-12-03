@@ -40,7 +40,7 @@ where
         scenario.profile_id,
     );
     let candidates = prepend_warm_start_dedupe(&scenario.warm_start, candidates);
-    let candidates = apply_crew_constraints(candidates, scenario);
+    let candidates = apply_crew_constraints(candidates, scenario, Some(registry));
     let shared = build_shared_scenario_data_from_registry_with_context(
         registry,
         scenario.ship,

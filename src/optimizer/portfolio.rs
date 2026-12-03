@@ -19,7 +19,7 @@
 //!      finalist on a decorrelated confirmation seed so racing selection noise never leaks into
 //!      reported win rates or rankings.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use tracing::info;
 
 use crate::data::data_registry::DataRegistry;
@@ -169,11 +169,22 @@ fn generate_elite_neighbors(
     let br_repl = neighbor_replacement_pool(&ranked_seats.bridge, 18, 4);
     let bd_repl = neighbor_replacement_pool(&ranked_seats.below_decks, 16, 4);
 
-    let mut raw: Vec<CrewCandidate> = Vec::with_capacity(max_neighbors.min(320));
-    let mut local_seen: HashSet<u64> = HashSet::new();
+    let active_constraints = constraints.filter(|c| !c.is_empty());
+    let apply_constraints = |raw: Vec<CrewCandidate>| -> VecDeque<CrewCandidate> {
+        let filtered = match active_constraints {
+            Some(c) => filter_candidates(raw, c),
+            None => raw,
+        };
+        filtered.into()
+    };
 
-    // Interleave across seed elites (bridge swaps -> captain swaps -> below-decks swaps) so every
-    // elite gets neighborhood coverage even when `max_neighbors` truncates.
+    let mut local_seen: HashSet<u64> = HashSet::new();
+    let mut queues: Vec<(
+        VecDeque<CrewCandidate>,
+        VecDeque<CrewCandidate>,
+        VecDeque<CrewCandidate>,
+    )> = Vec::with_capacity(seed_elites.len());
+
     for elite in seed_elites {
         let occupied: HashSet<String> = std::iter::once(&elite.captain)
             .chain(elite.bridge.iter())
@@ -182,23 +193,63 @@ fn generate_elite_neighbors(
             .filter(|n| !n.is_empty())
             .collect();
 
-        // 1. Bridge 1-slot swaps (highest leverage for synergy + damage/mitigation pairings).
-        for slot_idx in 0..elite.bridge.len().min(BRIDGE_SLOTS) {
-            for &cand_name in &br_repl {
-                let norm = normalize_officer_name(cand_name);
-                if norm.is_empty() || occupied.contains(&norm) {
-                    continue;
+        // Put this captain's native synergy partners ahead of generic bridge replacements (deduped).
+        let cap_norm = normalize_officer_name(&elite.captain);
+        let mut elite_br_repl: Vec<&str> = Vec::with_capacity(6 + br_repl.len());
+        let mut seen_br_norms: HashSet<String> = HashSet::new();
+        if let Some(partners) = ranked_seats.captain_synergy_partners.get(&cap_norm) {
+            for name in partners.iter().take(6) {
+                let norm = normalize_officer_name(name);
+                if !norm.is_empty() && seen_br_norms.insert(norm) {
+                    elite_br_repl.push(name.as_str());
                 }
+            }
+        }
+        for &name in &br_repl {
+            let norm = normalize_officer_name(name);
+            if !norm.is_empty() && seen_br_norms.insert(norm) {
+                elite_br_repl.push(name);
+            }
+        }
+
+        // 1. Bridge 1-slot swaps: replacement rank outer, slot index inner so every slot gets top picks.
+        let bridge_slots = elite.bridge.len().min(BRIDGE_SLOTS);
+        let mut bridge_raw = Vec::new();
+        for &cand_name in &elite_br_repl {
+            let norm = normalize_officer_name(cand_name);
+            if norm.is_empty() || occupied.contains(&norm) {
+                continue;
+            }
+            for slot_idx in 0..bridge_slots {
                 let mut next = elite.clone();
                 next.bridge[slot_idx] = cand_name.to_string();
                 let h = crew_candidate_stable_hash(&next);
                 if !already_seen.contains(&h) && local_seen.insert(h) {
-                    raw.push(next);
+                    bridge_raw.push(next);
                 }
             }
         }
 
-        // 2. Captain 1-slot swaps (keeping proven bridge + below-decks core intact).
+        // 2. Below-decks 1-slot swaps: replacement rank outer, slot index inner so later BD slots
+        //    (e.g., slots 4..7 on high-tier ships) receive top replacements before budget runs out.
+        let mut bd_raw = Vec::new();
+        for &cand_name in &bd_repl {
+            let norm = normalize_officer_name(cand_name);
+            if norm.is_empty() || occupied.contains(&norm) {
+                continue;
+            }
+            for slot_idx in 0..elite.below_decks.len() {
+                let mut next = elite.clone();
+                next.below_decks[slot_idx] = cand_name.to_string();
+                let h = crew_candidate_stable_hash(&next);
+                if !already_seen.contains(&h) && local_seen.insert(h) {
+                    bd_raw.push(next);
+                }
+            }
+        }
+
+        // 3. Captain 1-slot swaps (keeping proven bridge + below-decks core intact).
+        let mut cap_raw = Vec::new();
         for &cand_name in &cap_repl {
             let norm = normalize_officer_name(cand_name);
             if norm.is_empty() || occupied.contains(&norm) {
@@ -208,40 +259,43 @@ fn generate_elite_neighbors(
             next.captain = cand_name.to_string();
             let h = crew_candidate_stable_hash(&next);
             if !already_seen.contains(&h) && local_seen.insert(h) {
-                raw.push(next);
+                cap_raw.push(next);
             }
         }
 
-        // 3. Below-decks 1-slot swaps.
-        for slot_idx in 0..elite.below_decks.len() {
-            for &cand_name in &bd_repl {
-                let norm = normalize_officer_name(cand_name);
-                if norm.is_empty() || occupied.contains(&norm) {
-                    continue;
-                }
-                let mut next = elite.clone();
-                next.below_decks[slot_idx] = cand_name.to_string();
-                let h = crew_candidate_stable_hash(&next);
-                if !already_seen.contains(&h) && local_seen.insert(h) {
-                    raw.push(next);
-                }
-            }
-        }
+        queues.push((
+            apply_constraints(bridge_raw),
+            apply_constraints(bd_raw),
+            apply_constraints(cap_raw),
+        ));
     }
 
-    let filtered = match constraints {
-        Some(c) if !c.is_empty() => filter_candidates(raw, c),
-        _ => raw,
-    };
-
-    let mut accepted = Vec::with_capacity(filtered.len().min(max_neighbors));
-    for crew in filtered {
-        if accepted.len() >= max_neighbors {
-            break;
+    // Round-robin interleave across seed elites (2 bridge, 2 below-decks, 1 captain per round)
+    // so every elite and every seat family receives neighborhood coverage under truncation.
+    let mut accepted = Vec::with_capacity(max_neighbors);
+    'outer: loop {
+        let mut progressed = false;
+        for (bridge_q, bd_q, cap_q) in &mut queues {
+            for (q, quota) in [(bridge_q, 2usize), (bd_q, 2usize), (cap_q, 1usize)] {
+                let mut taken = 0usize;
+                while taken < quota {
+                    let Some(crew) = q.pop_front() else {
+                        break;
+                    };
+                    let h = crew_candidate_stable_hash(&crew);
+                    if already_seen.insert(h) {
+                        accepted.push(crew);
+                        taken += 1;
+                        progressed = true;
+                        if accepted.len() >= max_neighbors {
+                            break 'outer;
+                        }
+                    }
+                }
+            }
         }
-        let h = crew_candidate_stable_hash(&crew);
-        if already_seen.insert(h) {
-            accepted.push(crew);
+        if !progressed {
+            break;
         }
     }
     accepted
@@ -367,7 +421,8 @@ where
     let mut initial_candidates: Vec<CrewCandidate> = Vec::with_capacity(target_total + 32);
 
     // Lane 1: Warm-start crews (eligibility + constraints filtered).
-    let warm_filtered = apply_crew_constraints(scenario.warm_start.clone(), scenario);
+    let warm_filtered =
+        apply_crew_constraints(scenario.warm_start.clone(), scenario, Some(registry));
     let warm_count = warm_filtered.len();
     for crew in warm_filtered {
         let h = crew_candidate_stable_hash(&crew);
@@ -429,7 +484,7 @@ where
         ),
         None => (Vec::new(), RankedOfficerSeats::default()),
     };
-    let beam_crews = apply_crew_constraints(beam_crews, scenario);
+    let beam_crews = apply_crew_constraints(beam_crews, scenario, Some(registry));
     let beam_count = beam_crews.len();
     for crew in beam_crews {
         let h = crew_candidate_stable_hash(&crew);
@@ -464,7 +519,7 @@ where
         }
         None => Vec::new(),
     };
-    let random_crews = apply_crew_constraints(random_crews, scenario);
+    let random_crews = apply_crew_constraints(random_crews, scenario, Some(registry));
     let mut random_exploration_hashes: HashSet<u64> = HashSet::with_capacity(random_crews.len());
     for crew in random_crews {
         let h = crew_candidate_stable_hash(&crew);
@@ -605,7 +660,7 @@ where
             &mut seen_hashes,
             max_neighbors,
         );
-        let neighbors = apply_crew_constraints(neighbors, scenario);
+        let neighbors = apply_crew_constraints(neighbors, scenario, Some(registry));
         neighbor_count = neighbors.len();
 
         if !neighbors.is_empty() {
@@ -933,6 +988,52 @@ mod tests {
             out.resolved_params.1 <= 50,
             "default scout_cap should stay <= confirm_sims/2 (got {})",
             out.resolved_params.1
+        );
+    }
+
+    #[test]
+    fn generate_elite_neighbors_interleaves_elites_bd_slots_and_synergy_partners() {
+        let make_elite = |cap: &str, tag: &str| CrewCandidate {
+            captain: cap.to_string(),
+            bridge: vec![format!("B1_{tag}"), format!("B2_{tag}")],
+            below_decks: (0..7).map(|i| format!("BD{i}_{tag}")).collect(),
+        };
+        let elites = vec![
+            make_elite("CapOne", "e0"),
+            make_elite("CapTwo", "e1"),
+            make_elite("CapThree", "e2"),
+        ];
+        let mut synergy_partners = HashMap::new();
+        synergy_partners.insert("capone".to_string(), vec!["SynPartnerOnly".to_string()]);
+        let ranked_seats = RankedOfficerSeats {
+            captains: vec!["CapAlt".to_string()],
+            bridge: vec!["BridgeTop".to_string()],
+            below_decks: vec!["BDTop".to_string()],
+            captain_synergy_partners: synergy_partners,
+        };
+        let mut seen = HashSet::new();
+        let neighbors = generate_elite_neighbors(&elites, &ranked_seats, None, &mut seen, 24);
+        assert_eq!(neighbors.len(), 24);
+
+        // Every seed elite receives neighbors despite tight max_neighbors=24.
+        assert!(neighbors.iter().any(|c| c.captain == "CapOne"));
+        assert!(neighbors.iter().any(|c| c.captain == "CapTwo"));
+        assert!(neighbors.iter().any(|c| c.captain == "CapThree"));
+
+        // Synergy partner absent from ranked_seats.bridge is still tried on CapOne's bridge.
+        assert!(
+            neighbors
+                .iter()
+                .any(|c| c.captain == "CapOne" && c.bridge.iter().any(|b| b == "SynPartnerOnly")),
+            "expected SynPartnerOnly bridge swap on CapOne"
+        );
+
+        // Later below-decks slots (index >= 4) receive BDTop before budget runs out.
+        assert!(
+            neighbors
+                .iter()
+                .any(|c| c.captain == "CapOne" && c.below_decks[4..].iter().any(|b| b == "BDTop")),
+            "expected BDTop replacement on below_decks[4..7]"
         );
     }
 }

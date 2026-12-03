@@ -149,6 +149,24 @@ fn keep_below_decks_for_scenario(officer: &Officer, pvp_mode: Option<bool>) -> b
     pvp_mode.is_none_or(|is_pvp| is_below_decks_eligible_for_optimization(officer, is_pvp))
 }
 
+/// True when an officer has one or more bridge-slot (`officer`) abilities and every one of them
+/// is a pure loot/drop modifier (kept pruned from combat bridge pools when farming loot is off).
+fn officer_bridge_slot_is_loot_only(officer: &Officer) -> bool {
+    let slot_abilities: Vec<&crate::data::officer::OfficerAbility> = officer
+        .abilities
+        .iter()
+        .filter(|a| a.slot.eq_ignore_ascii_case("officer"))
+        .collect();
+    !slot_abilities.is_empty()
+        && slot_abilities.iter().all(|a| {
+            a.modifier
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .is_some_and(crate::data::heuristics::is_loot_officer_modifier)
+        })
+}
+
 /// Officer power proxy: sum of LCARS Attack+Defense+Health at the officer's max-known level.
 /// Used as a tiebreaker when ranking below-decks officers; defaults to 0.0 when LCARS data is absent
 /// (in tests or for officers without per-level stats yet).
@@ -308,6 +326,18 @@ pub fn build_officer_pools_from_registry_for_tags(
         })
     };
 
+    let lcars_by_id = lcars_by_id_from_registry(Some(registry));
+    let eligible_captain_synergy_groups: HashSet<u64> = officers
+        .iter()
+        .filter(|officer| is_captain_eligible(officer) && scenario_eligible(officer, "captain"))
+        .filter_map(|officer| {
+            lcars_by_id
+                .get(officer.id.as_str())
+                .and_then(|lo| lo.native_synergy.as_ref())
+                .map(|ns| ns.identity.group_id)
+        })
+        .collect();
+
     let captains: Vec<String> = officers
         .iter()
         .filter(|officer| is_captain_eligible(officer) && scenario_eligible(officer, "captain"))
@@ -316,7 +346,16 @@ pub fn build_officer_pools_from_registry_for_tags(
     let bridge: Vec<String> = officers
         .iter()
         .filter(|officer| {
-            can_fill_position(officer, Position::Bridge) && scenario_eligible(officer, "officer")
+            can_fill_position(officer, Position::Bridge)
+                && (scenario_eligible(officer, "officer")
+                    || (!crate::data::officer_ban::is_banned(&officer.id, "officer", pvp_mode)
+                        && !officer_bridge_slot_is_loot_only(officer)
+                        && lcars_by_id
+                            .get(officer.id.as_str())
+                            .and_then(|lo| lo.native_synergy.as_ref())
+                            .is_some_and(|ns| {
+                                eligible_captain_synergy_groups.contains(&ns.identity.group_id)
+                            })))
         })
         .map(|o| o.name.clone())
         .collect();
@@ -330,7 +369,6 @@ pub fn build_officer_pools_from_registry_for_tags(
         .map(|o| o.name.clone())
         .collect();
 
-    let lcars_by_id = lcars_by_id_from_registry(Some(registry));
     sort_below_decks_by_rank_and_power(
         &mut below_decks,
         &officers,
@@ -527,10 +565,38 @@ pub(crate) fn filter_officer_pools_for_scenario(
         .filter(|n| seat_relevant(n, CrewSeat::Captain, "captain"))
         .cloned()
         .collect();
+    let active_captains = if filtered_captains.is_empty() {
+        &pools.captains
+    } else {
+        &filtered_captains
+    };
+    let eligible_captain_synergy_groups: HashSet<u64> = active_captains
+        .iter()
+        .filter_map(|n| {
+            lcars_by_norm
+                .get(&pool_display_name_norm(n))
+                .and_then(|o| o.native_synergy.as_ref())
+                .map(|ns| ns.identity.group_id)
+        })
+        .collect();
+    let bridge_slot_is_loot_only = |name: &str| -> bool {
+        officer_index
+            .get(&officer_lookup_key(name))
+            .is_some_and(officer_bridge_slot_is_loot_only)
+    };
+    let is_eligible_non_loot_synergy_partner = |name: &str| -> bool {
+        !bridge_slot_is_loot_only(name)
+            && lcars_by_norm
+                .get(&pool_display_name_norm(name))
+                .and_then(|o| o.native_synergy.as_ref())
+                .is_some_and(|ns| eligible_captain_synergy_groups.contains(&ns.identity.group_id))
+    };
     let filtered_bridge: Vec<String> = pools
         .bridge
         .iter()
-        .filter(|n| seat_relevant(n, CrewSeat::Bridge, "officer"))
+        .filter(|n| {
+            seat_relevant(n, CrewSeat::Bridge, "officer") || is_eligible_non_loot_synergy_partner(n)
+        })
         .cloned()
         .collect();
     let filtered_below: Vec<String> = if below_decks_pool_mode == BelowDecksPoolMode::Relaxed {
@@ -3115,6 +3181,96 @@ mod tests {
         assert!(
             contains(&pinned_pools.below_decks, "Zeph"),
             "explicit below_decks_must_include constraint must never be pruned"
+        );
+    }
+
+    #[test]
+    fn scenario_pool_filter_preserves_non_loot_synergy_partners_on_bridge() {
+        use crate::combat::EnemyType;
+        use crate::optimizer::monte_carlo::scenario::{
+            build_shared_scenario_data_from_registry_with_context, DefenderOpponent,
+            ScenarioEngagementOverride,
+        };
+
+        let registry = DataRegistry::load().expect("registry");
+        let profile = Some(super::NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS);
+        let shared = build_shared_scenario_data_from_registry_with_context(
+            &registry,
+            "gorn_eviscerator",
+            "3493239177", // L70 Acrocanth (Battleship)
+            Some(12),
+            Some(56),
+            profile,
+            Default::default(),
+            DefenderOpponent::Hostile,
+            None,
+            None,
+            ScenarioEngagementOverride::default(),
+        );
+        let raw_pools = build_officer_pools_from_registry(
+            &registry,
+            BelowDecksPoolMode::Strict,
+            Some(EnemyType::RedMovingSpace),
+            profile,
+            7,
+            None,
+        )
+        .expect("raw pools");
+
+        let contains = |pool: &[String], name: &str| {
+            pool.iter()
+                .any(|c| pool_display_name_norm(c) == pool_display_name_norm(name))
+        };
+
+        assert!(
+            contains(&raw_pools.bridge, "SNW Una"),
+            "SNW Una must be preserved in registry bridge pool as an eligible captain synergy partner"
+        );
+
+        let combat_pools = super::filter_officer_pools_for_scenario(
+            &registry,
+            &shared,
+            raw_pools,
+            BelowDecksPoolMode::Strict,
+            7,
+            false,
+            None,
+        );
+
+        assert!(contains(&combat_pools.captains, "SNW Pike"));
+        assert!(
+            contains(&combat_pools.bridge, "SNW Una"),
+            "SNW Una (ImpulseSpeed bridge, SNW synergy) must remain in bridge pool for SNW Pike"
+        );
+        assert!(
+            contains(&combat_pools.bridge, "SNW Hemmer"),
+            "SNW Hemmer (EnemySurvey bridge, SNW synergy) must remain in bridge pool for SNW Pike"
+        );
+        assert!(
+            !contains(&combat_pools.bridge, "SNW Nurse Chapel"),
+            "SNW Nurse Chapel (Gorn loot-only bridge) must still stay pruned when loot objective is off"
+        );
+        assert!(
+            !contains(&combat_pools.bridge, "Helvia"),
+            "Non-synergy mining officer (Helvia) must stay pruned when no matching captain is eligible"
+        );
+
+        let (legal, summary) =
+            crate::optimizer::enforce_candidate_optimization_eligibility_with_registry(
+                &registry,
+                profile,
+                7,
+                EnemyType::RedMovingSpace,
+                vec![crate::optimizer::CrewCandidate {
+                    captain: "SNW Pike".to_string(),
+                    bridge: vec!["SNW Una".to_string(), "SNW Uhura".to_string()],
+                    below_decks: combat_pools.below_decks.iter().take(7).cloned().collect(),
+                }],
+            );
+        assert_eq!(
+            legal.len(),
+            1,
+            "SNW Pike + SNW Una + SNW Uhura must pass eligibility check: {summary:?}"
         );
     }
 }

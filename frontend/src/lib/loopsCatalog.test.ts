@@ -369,4 +369,66 @@ describe("loops catalog liveness against the installed hostile catalog", () => {
     const all = resolveLoopHostilesForVariant(installedHostiles, loop, "all");
     expect(all.length).toBe(96);
   });
+
+  it("filters loop hostiles by optional shipClasses on variants", () => {
+    const loop = findLoop("polaron-prototypes");
+    const samples = [
+      hostile("fed-bs", "Federation Polaron Prototype ∃", 51, "battleship"),
+      hostile("fed-ex", "Federation Polaron Prototype ∃", 51, "explorer"),
+      hostile("kling-int", "Klingon Polaron Prototype ∃", 51, "interceptor"),
+    ];
+    expect(
+      resolveLoopHostilesForVariant(samples, loop, "fed-battleship").map(
+        ({ id }) => id,
+      ),
+    ).toEqual(["fed-bs"]);
+    expect(
+      resolveLoopHostilesForVariant(samples, loop, "klingon-interceptor").map(
+        ({ id }) => id,
+      ),
+    ).toEqual(["kling-int"]);
+  });
+
+  it("resolves Polaron Prototypes across all 9 faction × class variants (L51–80) and excludes Strongholds", () => {
+    const loop = findLoop("polaron-prototypes");
+    expect(defaultLoopVariantId(loop)).toBe("all");
+
+    const all = resolveLoopHostilesForVariant(installedHostiles, loop, "all");
+    expect(all).toHaveLength(270);
+    expect(Math.min(...all.map((row) => row.level))).toBe(51);
+    expect(Math.max(...all.map((row) => row.level))).toBe(80);
+    expect(all.some((row) => /stronghold/i.test(hostileLabel(row)))).toBe(
+      false,
+    );
+
+    const expectedLevels = Array.from({ length: 30 }, (_, idx) => 51 + idx);
+    const variantSpecs = [
+      ["fed-battleship", "Federation Polaron Prototype", "battleship"],
+      ["fed-explorer", "Federation Polaron Prototype", "explorer"],
+      ["fed-interceptor", "Federation Polaron Prototype", "interceptor"],
+      ["klingon-battleship", "Klingon Polaron Prototype", "battleship"],
+      ["klingon-explorer", "Klingon Polaron Prototype", "explorer"],
+      ["klingon-interceptor", "Klingon Polaron Prototype", "interceptor"],
+      ["romulan-battleship", "Romulan Polaron Prototype", "battleship"],
+      ["romulan-explorer", "Romulan Polaron Prototype", "explorer"],
+      ["romulan-interceptor", "Romulan Polaron Prototype", "interceptor"],
+    ] as const;
+
+    for (const [variantId, namePrefix, shipClass] of variantSpecs) {
+      const ladder = resolveLoopHostilesAscendingForVariant(
+        installedHostiles,
+        loop,
+        variantId,
+      );
+      expect(ladder.map((row) => row.level)).toEqual(expectedLevels);
+      expect(
+        ladder.every(
+          (row) =>
+            hostileLabel(row).startsWith(namePrefix) &&
+            row.ship_class === shipClass &&
+            row.has_loot === true,
+        ),
+      ).toBe(true);
+    }
+  });
 });

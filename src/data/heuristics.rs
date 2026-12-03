@@ -347,6 +347,14 @@ pub fn is_non_combat_officer_modifier(modifier: &str) -> bool {
         .any(|m| modifier.eq_ignore_ascii_case(m))
 }
 
+/// True when a canonical officer ability `modifier` only grants post-combat loot or resource drops.
+#[inline]
+pub fn is_loot_officer_modifier(modifier: &str) -> bool {
+    LOOT_BELOW_DECKS_MODIFIERS
+        .iter()
+        .any(|m| modifier.eq_ignore_ascii_case(m))
+}
+
 #[inline]
 fn canonical_modifier_is_heuristic_non_combat(modifier: &str) -> bool {
     is_non_combat_officer_modifier(modifier)
