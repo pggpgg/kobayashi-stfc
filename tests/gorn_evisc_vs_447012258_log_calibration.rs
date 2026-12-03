@@ -22,9 +22,66 @@ use kobayashi::optimizer::monte_carlo::{
 use serde::Deserialize;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const FIXTURE: &str = include_str!("fixtures/gorn_evisc_vs_447012258_log_outgoing.json");
 const FIGHT_SAMPLE: &str = "gorn-evisc_vs_447012258_60_easywin_trivial.csv";
+
+/// A disposable copy of the demo inputs with health matched to the recorded ship.
+struct CapturedHealthProfile {
+    id: String,
+    path: std::path::PathBuf,
+}
+
+impl CapturedHealthProfile {
+    fn new() -> Self {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("time after epoch")
+            .as_nanos();
+        let id = format!("gorn-calibration-{}-{nonce}", std::process::id());
+        let path = Path::new("profiles").join(&id);
+        std::fs::create_dir(&path).expect("create isolated calibration profile");
+        let profile = Self { id, path };
+        for file in [
+            "buildings.imported.json",
+            "forbidden_tech.imported.json",
+            "research.imported.json",
+            "roster.imported.json",
+            "ships.imported.json",
+        ] {
+            std::fs::copy(
+                Path::new("profiles/demo").join(file),
+                profile.path.join(file),
+            )
+            .expect("copy bundled demo input");
+        }
+        let mut data: serde_json::Value = serde_json::from_slice(
+            &std::fs::read("profiles/demo/profile.json").expect("read demo profile"),
+        )
+        .expect("parse demo profile");
+        // These pre-multiplier additions are derived from the recorded starting hull and
+        // shield (84,774,534 and 101,494,281), the demo's modeled starting values
+        // (41,917,480.2761 and 41,472,300.543), and its health multipliers (92.29 and
+        // 78.63). They reproduce measured HP; they do not identify the player's buff sources.
+        data["bonuses"]["hull_hp_flat"] =
+            serde_json::json!((84_774_534.0 - 41_917_480.2761) / 92.29);
+        data["bonuses"]["shield_hp_flat"] =
+            serde_json::json!((101_494_281.0 - 41_472_300.543) / 78.63);
+        std::fs::write(
+            profile.path.join("profile.json"),
+            serde_json::to_vec(&data).expect("serialize calibration profile"),
+        )
+        .expect("write calibration profile");
+        profile
+    }
+}
+
+impl Drop for CapturedHealthProfile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
 
 #[derive(Debug, Deserialize)]
 struct GornLogCrew {
@@ -404,6 +461,7 @@ fn gorn_evisc_log_vs_sim_calibration() {
     assert_eq!(f.hostile_id, "447012258");
     assert_eq!(f.profile_id, DEMO_PROFILE_ID);
 
+    let profile = CapturedHealthProfile::new();
     let registry = Arc::new(DataRegistry::load().expect("DataRegistry::load"));
     let candidate = crew_from_fixture(&f);
 
@@ -416,7 +474,7 @@ fn gorn_evisc_log_vs_sim_calibration() {
         &candidate,
         f.scenario_seed,
         f.sim_index,
-        Some(DEMO_PROFILE_ID),
+        Some(&profile.id),
         2_000_000,
         None,
         DefenderOpponent::Hostile,
@@ -486,7 +544,7 @@ fn gorn_evisc_log_vs_sim_calibration() {
         std::slice::from_ref(&candidate),
         mc.iterations as usize,
         mc.seed,
-        Some(DEMO_PROFILE_ID),
+        Some(&profile.id),
         Default::default(),
         None,
         DefenderOpponent::Hostile,

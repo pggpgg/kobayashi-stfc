@@ -140,6 +140,7 @@ const OPTIMIZE_PROGRESS_BATCH_COUNT: usize = 40;
 pub(crate) fn apply_crew_constraints(
     mut candidates: Vec<CrewCandidate>,
     scenario: &OptimizationScenario<'_>,
+    registry: Option<&DataRegistry>,
 ) -> Vec<CrewCandidate> {
     if let Ok(officers) = load_canonical_officers(DEFAULT_CANONICAL_OFFICERS_PATH) {
         let officer_by_name: HashMap<String, _> = officers
@@ -165,9 +166,31 @@ pub(crate) fn apply_crew_constraints(
                     )
                 })
         };
+        let synergy_bridge: HashSet<String> = registry
+            .and_then(|registry| {
+                build_officer_pools_from_registry_for_tags(
+                    registry,
+                    BelowDecksPoolMode::Relaxed,
+                    Some(&tags),
+                    scenario.profile_id,
+                    scenario.below_decks_slots,
+                    None,
+                )
+            })
+            .map(|pools| {
+                pools
+                    .bridge
+                    .iter()
+                    .map(|name| normalize_officer_name(name))
+                    .collect()
+            })
+            .unwrap_or_default();
         candidates.retain(|candidate| {
             seat_eligible(&candidate.captain, "captain")
-                && candidate.bridge.iter().all(|n| seat_eligible(n, "officer"))
+                && candidate.bridge.iter().all(|n| {
+                    seat_eligible(n, "officer")
+                        || synergy_bridge.contains(&normalize_officer_name(n))
+                })
                 && candidate
                     .below_decks
                     .iter()
@@ -1151,7 +1174,7 @@ fn optimize_scenario_tiered_with_registry(
         scenario.profile_id,
     );
     let candidates = prepend_warm_start_dedupe(&scenario.warm_start, candidates);
-    let candidates = apply_crew_constraints(candidates, scenario);
+    let candidates = apply_crew_constraints(candidates, scenario, Some(registry));
     let shared_tiered = build_shared_scenario_data_from_registry_with_context(
         registry,
         scenario.ship,
@@ -1264,7 +1287,7 @@ fn optimize_scenario_exhaustive_with_registry(
         scenario.profile_id,
     );
     let candidates = prepend_warm_start_dedupe(&scenario.warm_start, candidates);
-    let candidates = apply_crew_constraints(candidates, scenario);
+    let candidates = apply_crew_constraints(candidates, scenario, Some(registry));
     let shared_ex = build_shared_scenario_data_from_registry_with_context(
         registry,
         scenario.ship,
@@ -1368,7 +1391,7 @@ fn optimize_scenario_exhaustive(scenario: &OptimizationScenario<'_>) -> Vec<Rank
     let generator = CrewGenerator::with_strategy(candidate_strategy_from_scenario(scenario));
     let candidates = generator.generate_candidates(scenario.ship, scenario.hostile, scenario.seed);
     let candidates = prepend_warm_start_dedupe(&scenario.warm_start, candidates);
-    let candidates = apply_crew_constraints(candidates, scenario);
+    let candidates = apply_crew_constraints(candidates, scenario, None);
     let shared = build_shared_scenario_data_standalone_with_context(
         scenario.ship,
         scenario.hostile,
@@ -1427,7 +1450,7 @@ where
     G: FnMut() -> bool,
 {
     let filtered_seeds: Vec<CrewCandidate> =
-        apply_crew_constraints(scenario.seed_population.clone(), scenario);
+        apply_crew_constraints(scenario.seed_population.clone(), scenario, registry);
 
     let config = if filtered_seeds.is_empty() {
         GeneticConfig {
@@ -1503,7 +1526,7 @@ where
             let candidates =
                 generator.generate_candidates(scenario.ship, scenario.hostile, scenario.seed);
             let candidates = prepend_warm_start_dedupe(&scenario.warm_start, candidates);
-            let candidates = apply_crew_constraints(candidates, scenario);
+            let candidates = apply_crew_constraints(candidates, scenario, None);
             let shared = build_shared_scenario_data_standalone_with_context(
                 scenario.ship,
                 scenario.hostile,
@@ -1780,7 +1803,7 @@ where
             let generated_candidates = candidates.len();
             let candidates = prepend_warm_start_dedupe(&scenario.warm_start, candidates);
             let after_warm_start_dedupe = candidates.len();
-            let candidates = apply_crew_constraints(candidates, scenario);
+            let candidates = apply_crew_constraints(candidates, scenario, Some(registry));
             let after_constraints = candidates.len();
             let shared = build_shared_scenario_data_from_registry_with_context(
                 registry,
@@ -1972,7 +1995,7 @@ where
             let generated_candidates = candidates.len();
             let candidates = prepend_warm_start_dedupe(&scenario.warm_start, candidates);
             let after_warm_start_dedupe = candidates.len();
-            let candidates = apply_crew_constraints(candidates, scenario);
+            let candidates = apply_crew_constraints(candidates, scenario, Some(registry));
             let after_constraints = candidates.len();
             let shared_ex = build_shared_scenario_data_from_registry_with_context(
                 registry,

@@ -421,7 +421,8 @@ where
     let mut initial_candidates: Vec<CrewCandidate> = Vec::with_capacity(target_total + 32);
 
     // Lane 1: Warm-start crews (eligibility + constraints filtered).
-    let warm_filtered = apply_crew_constraints(scenario.warm_start.clone(), scenario);
+    let warm_filtered =
+        apply_crew_constraints(scenario.warm_start.clone(), scenario, Some(registry));
     let warm_count = warm_filtered.len();
     for crew in warm_filtered {
         let h = crew_candidate_stable_hash(&crew);
@@ -483,7 +484,7 @@ where
         ),
         None => (Vec::new(), RankedOfficerSeats::default()),
     };
-    let beam_crews = apply_crew_constraints(beam_crews, scenario);
+    let beam_crews = apply_crew_constraints(beam_crews, scenario, Some(registry));
     let beam_count = beam_crews.len();
     for crew in beam_crews {
         let h = crew_candidate_stable_hash(&crew);
@@ -518,7 +519,7 @@ where
         }
         None => Vec::new(),
     };
-    let random_crews = apply_crew_constraints(random_crews, scenario);
+    let random_crews = apply_crew_constraints(random_crews, scenario, Some(registry));
     let mut random_exploration_hashes: HashSet<u64> = HashSet::with_capacity(random_crews.len());
     for crew in random_crews {
         let h = crew_candidate_stable_hash(&crew);
@@ -659,7 +660,7 @@ where
             &mut seen_hashes,
             max_neighbors,
         );
-        let neighbors = apply_crew_constraints(neighbors, scenario);
+        let neighbors = apply_crew_constraints(neighbors, scenario, Some(registry));
         neighbor_count = neighbors.len();
 
         if !neighbors.is_empty() {
