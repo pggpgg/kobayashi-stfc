@@ -101,6 +101,7 @@ export interface LoopHostileVariant {
   description?: string;
   hostilePatterns: readonly RegExp[];
   excludePatterns?: readonly RegExp[];
+  shipClasses?: readonly string[];
 }
 
 export type LoopDefinition = {
@@ -118,6 +119,7 @@ export type LoopDefinition = {
   sourceUrl?: string;
   /** Require a tagged, spawned target with positive catalog drops in every variant. */
   farmingHostileTag?: string;
+  shipClasses?: readonly string[];
   hostileVariants?: readonly LoopHostileVariant[];
 } & (
   | {
@@ -152,6 +154,40 @@ const GORN_HUNTER_VARIANTS: LoopHostileVariant[] = [
 const GORN_HUNTER_PATTERNS = GORN_HUNTER_VARIANTS.flatMap(
   (variant) => variant.hostilePatterns,
 );
+
+const POLARON_PROTOTYPE_PATTERNS: readonly RegExp[] = [
+  /^(federation|klingon|romulan) polaron prototype/i,
+];
+
+const POLARON_PROTOTYPE_FACTIONS = [
+  { id: "fed", label: "Federation", pattern: /^federation polaron prototype/i },
+  { id: "klingon", label: "Klingon", pattern: /^klingon polaron prototype/i },
+  { id: "romulan", label: "Romulan", pattern: /^romulan polaron prototype/i },
+] as const;
+
+const POLARON_PROTOTYPE_CLASSES = [
+  { id: "battleship", label: "Battleship" },
+  { id: "explorer", label: "Explorer" },
+  { id: "interceptor", label: "Interceptor" },
+] as const;
+
+const POLARON_PROTOTYPE_VARIANTS: LoopHostileVariant[] = [
+  {
+    id: "all",
+    label: "All Polaron Prototypes",
+    description:
+      "Combined ladder across Federation, Klingon, and Romulan Polaron Prototypes (levels 51–80).",
+    hostilePatterns: POLARON_PROTOTYPE_PATTERNS,
+  },
+  ...POLARON_PROTOTYPE_FACTIONS.flatMap((faction) =>
+    POLARON_PROTOTYPE_CLASSES.map((shipClass) => ({
+      id: `${faction.id}-${shipClass.id}`,
+      label: `${faction.label} ${shipClass.label} (Polaron Prototype)`,
+      hostilePatterns: [faction.pattern],
+      shipClasses: [shipClass.id],
+    })),
+  ),
+];
 
 export function loopIdForSavedTarget(
   loopId: string,
@@ -594,6 +630,21 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
     sourceUrl:
       "https://startrekfleetcommand.com/news/starfleet-academy-remote-campus-critical-mitigation/",
   },
+  {
+    id: "polaron-prototypes",
+    name: "Polaron Prototypes",
+    summary:
+      "Federation, Klingon, and Romulan Polaron Prototypes across levels 51–80 (Battleship, Explorer, and Interceptor targets).",
+    progression:
+      "Polaron Prototype drops and Faction Polaron research/refinery progression",
+    engagement: "hostile",
+    minOps: 51,
+    hostilePatterns: POLARON_PROTOTYPE_PATTERNS,
+    hostileVariants: POLARON_PROTOTYPE_VARIANTS,
+    shipPolicy: "open",
+    specialtyShipIds: [],
+    goals: ALL_GOALS,
+  },
 ] as const;
 
 export function hostileLabel(hostile: HostileListItem): string {
@@ -619,6 +670,11 @@ export function hostileMatchesLoop(
       hostile.system_names?.length &&
       hostile.has_loot
     )
+  )
+    return false;
+  if (
+    loop.shipClasses?.length &&
+    !loop.shipClasses.includes(hostile.ship_class.toLocaleLowerCase())
   )
     return false;
   const label = hostileLabel(hostile);
@@ -736,6 +792,7 @@ function loopWithVariant(
     hostileSystems: undefined,
     hostilePatterns: variant.hostilePatterns,
     excludePatterns: variant.excludePatterns,
+    shipClasses: variant.shipClasses ?? loop.shipClasses,
   } as LoopDefinition;
 }
 

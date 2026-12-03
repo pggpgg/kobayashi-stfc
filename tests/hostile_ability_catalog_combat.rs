@@ -1,7 +1,9 @@
 //! Hostile ability catalog → defender_crew integration (real hostile records).
 
 use kobayashi::combat::abilities::AbilityEffect;
-use kobayashi::combat::types::{OpponentFactionTag, ShipType};
+use kobayashi::combat::types::{
+    AttackerStats, DefenderStats, HostileMitigationParams, OpponentFactionTag, ShipType,
+};
 use kobayashi::combat::{
     simulate_combat_with_defender_faction_and_defender_crew, Combatant, CrewConfiguration,
     SimulationConfig, TraceMode, WeaponStats,
@@ -299,5 +301,152 @@ fn hostile_combat_start_isolytic_defense_only_protects_the_hostile() {
     assert_eq!(
         gated.attacker_hull_remaining,
         gated_baseline.attacker_hull_remaining
+    );
+}
+
+#[test]
+fn gorn_hunter_isolytic_maul_adds_counter_pierce_multiplier_and_lowers_mitigation() {
+    let rec = resolve_hostile("447012258").expect("Level 60 Acrocanth");
+    let catalog = hostile_ability_catalog_for_default_path();
+    let crew = hostile_abilities_to_defender_crew(&rec.ability, catalog, rec.level);
+
+    assert!(
+        crew.seats.iter().any(|s| matches!(
+            s.ability.effect,
+            AbilityEffect::HostileIsolyticVulnerability
+        )),
+        "expected HostileIsolyticVulnerability seat from 658066283"
+    );
+    assert!(
+        crew.seats
+            .iter()
+            .any(|s| matches!(s.ability.effect, AbilityEffect::IsolyticDamageBonus(v) if (v - 1.0).abs() < 1e-9)),
+        "expected +100% IsolyticDamageBonus seat from 1745201100"
+    );
+    assert!(
+        crew.seats.iter().any(|s| matches!(
+            s.ability.effect,
+            AbilityEffect::HostileCounterPierceMultiplier { bonus } if (bonus - 5.0).abs() < 1e-9
+        )),
+        "expected +500% HostileCounterPierceMultiplier seat from 1745201100"
+    );
+
+    let hostile_pierce = AttackerStats {
+        armor_piercing: 2_626_370.0,
+        shield_piercing: 5_478_556.0,
+        accuracy: 2_626_370.0,
+    };
+    let attacker = Combatant {
+        id: "player".into(),
+        attack: 0.0,
+        mitigation: 0.0,
+        armor: 0.0,
+        shield_deflection: 0.0,
+        dodge: 0.0,
+        damage_reduction: 0.0,
+        pierce: 0.0,
+        crit_chance: 0.0,
+        crit_multiplier: 1.0,
+        crit_damage_floor: 0.0,
+        proc_chance: 0.0,
+        proc_multiplier: 1.0,
+        end_of_round_damage: 0.0,
+        hull_health: 500_000_000.0,
+        shield_health: 0.0,
+        shield_mitigation: 0.0,
+        apex_barrier: 0.0,
+        apex_shred: 0.0,
+        isolytic_damage: 0.0,
+        isolytic_defense: 0.0,
+        weapons: vec![WeaponStats {
+            attack: 0.0,
+            shots: Some(1),
+            ..Default::default()
+        }],
+        hostile_mitigation_params: Some(HostileMitigationParams {
+            round_native_defense_stats: false,
+            defender_stats: DefenderStats {
+                armor: 2_500_000.0,
+                shield_deflection: 2_500_000.0,
+                dodge: 8_000_000.0,
+            },
+            weapon_pierce_defender_stats: None,
+            base_attacker_stats: hostile_pierce,
+            profile_piercing_fractions: None,
+            base_attacker_weapon_stats: vec![hostile_pierce],
+            ship_type: ShipType::Interceptor,
+            mystery_mitigation_factor: 0.0,
+            floor: 0.16,
+            ceiling: 0.72,
+        }),
+    };
+
+    let defender = Combatant {
+        id: rec.id.clone(),
+        attack: 10_000_000.0,
+        mitigation: 0.0,
+        armor: 1_000_000.0,
+        shield_deflection: 1_000_000.0,
+        dodge: 1_000_000.0,
+        damage_reduction: 0.0,
+        pierce: 0.0,
+        crit_chance: 0.0,
+        crit_multiplier: 1.0,
+        crit_damage_floor: 0.0,
+        proc_chance: 0.0,
+        proc_multiplier: 1.0,
+        end_of_round_damage: 0.0,
+        hull_health: 100_000_000.0,
+        shield_health: 0.0,
+        shield_mitigation: 0.0,
+        apex_barrier: 0.0,
+        apex_shred: 0.0,
+        isolytic_damage: 0.0,
+        isolytic_defense: 0.0,
+        weapons: vec![WeaponStats {
+            attack: 10_000_000.0,
+            shots: Some(1),
+            ..Default::default()
+        }],
+        hostile_mitigation_params: None,
+    };
+
+    let mut control_crew = crew.clone();
+    control_crew.seats.retain(|s| {
+        !matches!(
+            s.ability.effect,
+            AbilityEffect::HostileCounterPierceMultiplier { .. }
+        )
+    });
+
+    let with_maul_pierce = simulate_combat_with_defender_faction_and_defender_crew(
+        &attacker,
+        &defender,
+        &pve_config(7),
+        &CrewConfiguration::default(),
+        OpponentFactionTag::Unknown,
+        rec.ship_type_for_combat(),
+        ShipType::Interceptor,
+        true,
+        false,
+        &crew,
+    );
+    let control = simulate_combat_with_defender_faction_and_defender_crew(
+        &attacker,
+        &defender,
+        &pve_config(7),
+        &CrewConfiguration::default(),
+        OpponentFactionTag::Unknown,
+        rec.ship_type_for_combat(),
+        ShipType::Interceptor,
+        true,
+        false,
+        &control_crew,
+    );
+    assert!(
+        with_maul_pierce.attacker_hull_remaining < control.attacker_hull_remaining,
+        "expected +500% counter pierce to reduce mitigation and deal more hull damage: with_maul_pierce={} vs control={}",
+        with_maul_pierce.attacker_hull_remaining,
+        control.attacker_hull_remaining
     );
 }

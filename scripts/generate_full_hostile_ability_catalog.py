@@ -790,6 +790,18 @@ def classify_hostile_ability(_loca: int, text: str) -> tuple[dict, str]:
                         value_override=float(cd_m.group(1)) / 100.0,
                     )
                 )
+            pierce_m = re.search(
+                r"all piercing stats\s+(?:are\s+)?increased by (\d+(?:\.\d+)?)%",
+                p,
+            )
+            if pierce_m:
+                extras.append(
+                    modeled(
+                        "combat_begin",
+                        "hostile_counter_pierce_multiplier",
+                        value_override=float(pierce_m.group(1)) / 100.0,
+                    )
+                )
             return m(
                 "combat_begin",
                 "isolytic_damage",
