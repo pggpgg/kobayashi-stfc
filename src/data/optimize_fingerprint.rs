@@ -253,7 +253,13 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   slots no longer grant combat bonuses, a change the profile-free canaries cannot detect.
 /// * 48 → 49: Preserve standard damage alongside Infusion, apply independent Infusion defense,
 ///   and respect Polaron weapon immunities and native Planetfall encounter restrictions.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 49;
+/// * 49 → 50 (2026-12): Model `Enaran Execution Post` (`3838074426`) with 60-level rank curves,
+///   Gorn Eviscerator + Gorn Hunter Isolytic Damage gating, and RoundStart Burning chance;
+///   exclude `Corrupted Cybernetic Implant` (`3814128430`) station-only bonuses from PvE flat
+///   merge and gate Hull HP on its Tier-3 rank curve; compile `PvE Temporal Apex Barrier`
+///   (`3539049959`) and `Priority 1: Isolytic Defense` (`2704899214`). Profile-driven seats not
+///   detectable by profile-free canaries.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 50;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.

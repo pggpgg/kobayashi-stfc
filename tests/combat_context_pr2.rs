@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 
 use kobayashi::combat::EnemyType;
 use kobayashi::data::data_registry::DataRegistry;
-use kobayashi::optimizer::crew_generator::CrewCandidate;
+use kobayashi::optimizer::crew_generator::{CrewCandidate, NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS};
 use kobayashi::optimizer::monte_carlo::{
     run_monte_carlo_with_registry_and_context, DefenderOpponent, ScenarioEngagementOverride,
 };
@@ -233,24 +233,26 @@ fn simulate_and_optimize_echo_resolved_context_for_auto_override_and_waves() {
 #[test]
 fn auto_inferred_outpost_retaliator_activates_caleb_mir_without_override() {
     let reg = shared_registry();
+    // The level 53 Galor-Class Warship lets the Enterprise-D deal measurable hull
+    // damage without borrowing research or equipped tech from the default profile.
+    let retaliator = "2172149232";
     let crew = CrewCandidate {
         captain: "Kirk".to_string(),
         bridge: vec!["Spock".to_string(), "Khan".to_string()],
         below_decks: vec!["Caleb Mir".to_string()],
     };
 
-    // Hostile 1028117720 (Galor-Class Warship) auto-infers OutpostRetaliationAttackers:
-    // Caleb Mir's BDA (EnemyOutpostOrRetaliator: +1,000%..+2,750% crit damage) fires on Auto!
+    // Top Marks increases weapon damage when the hostile is inferred to be a retaliator.
     let (res_auto_vec, _) = run_monte_carlo_with_registry_and_context(
         reg,
         "uss_enterprise_d",
-        "1028117720",
+        retaliator,
         Some(9),
         Some(45),
         std::slice::from_ref(&crew),
         60,
         42,
-        None,
+        Some(NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS),
         Default::default(),
         None,
         DefenderOpponent::Hostile,
@@ -261,13 +263,13 @@ fn auto_inferred_outpost_retaliator_activates_caleb_mir_without_override() {
     let (res_group_vec, _) = run_monte_carlo_with_registry_and_context(
         reg,
         "uss_enterprise_d",
-        "1028117720",
+        retaliator,
         Some(9),
         Some(45),
         std::slice::from_ref(&crew),
         60,
         42,
-        None,
+        Some(NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS),
         Default::default(),
         None,
         DefenderOpponent::Hostile,
@@ -288,7 +290,7 @@ fn auto_inferred_outpost_retaliator_activates_caleb_mir_without_override() {
     assert!(
         res_auto.avg_defender_hull_remaining < res_group.avg_defender_hull_remaining
             && auto_dmg_frac > group_dmg_frac * 1.05,
-        "Caleb Mir's EnemyOutpostOrRetaliator BDA should auto-fire on Outpost Retaliator 1028117720 without manual override: auto_def_hull={} (dmg={auto_dmg_frac:.6}) vs group_def_hull={} (dmg={group_dmg_frac:.6})",
+        "Caleb Mir's EnemyOutpostOrRetaliator BDA should auto-fire on Outpost Retaliator {retaliator} without manual override: auto_def_hull={} (dmg={auto_dmg_frac:.6}) vs group_def_hull={} (dmg={group_dmg_frac:.6})",
         res_auto.avg_defender_hull_remaining,
         res_group.avg_defender_hull_remaining
     );
