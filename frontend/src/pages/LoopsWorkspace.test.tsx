@@ -2,7 +2,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProfileProvider } from "../contexts/ProfileContext";
-import { fetchProfiles, optimizeStart } from "../lib/api";
+import {
+  fetchProfiles,
+  getOptimizeStatus,
+  type OptimizeStatusResponse,
+  optimizeStart,
+} from "../lib/api";
 import { loopWorkspaceStorageKey } from "../lib/loopsWorkspaceStorage";
 import LoopsWorkspace from "./LoopsWorkspace";
 
@@ -107,6 +112,33 @@ vi.mock("../lib/api", async (importOriginal) => {
         warp: 70,
         has_loot: true,
         primary_resource_name: "Common Hijacked Splicer",
+      },
+      {
+        id: "210011678",
+        hostile_name: "Klingon Polaron Prototype ∃",
+        level: 51,
+        ship_class: "interceptor",
+        system_names: ["Vok'Tosh"],
+        warp: 185,
+        has_loot: true,
+      },
+      {
+        id: "25478842",
+        hostile_name: "Federation Polaron War Stronghold ∃",
+        level: 51,
+        ship_class: "survey",
+        system_names: ["Haltorol"],
+        warp: 185,
+        has_loot: true,
+      },
+      {
+        id: "1086833165",
+        hostile_name: "Federation Polaron War Open Stronghold ∃",
+        level: 51,
+        ship_class: "survey",
+        system_names: ["Haltorol"],
+        warp: 185,
+        has_loot: true,
       },
     ]),
     fetchShips: vi.fn().mockResolvedValue([
@@ -634,5 +666,125 @@ describe("LoopsWorkspace", () => {
     fireEvent.change(targetSelect, { target: { value: "all" } });
     await screen.findByText("Hijacked D7 Class");
     expect(screen.getByText("Hijacked D3 Class")).toBeTruthy();
+  });
+
+  it("keeps Polaron armadas separate from Polaron Prototypes, defaults to damage_dealt, and climbs past contested rungs", async () => {
+    vi.mocked(optimizeStart)
+      .mockResolvedValueOnce({ job_id: "polaron-job-1" })
+      .mockResolvedValueOnce({ job_id: "polaron-job-2" });
+    vi.mocked(getOptimizeStatus)
+      .mockResolvedValueOnce({
+        status: "done",
+        progress: 100,
+        result: {
+          status: "ok",
+          scenario: {
+            ship: "mantis",
+            hostile: "1086833165",
+            sims: 1000,
+            seed: 1,
+          },
+          recommendations: [
+            {
+              captain: "Nero",
+              bridge: ["Georgiou", "Kirk"],
+              below_decks: [],
+              win_rate: 0,
+              win_rate_ci_low: 0,
+              win_rate_ci_high: 0,
+              stall_rate: 0,
+              stall_rate_ci_low: 0,
+              stall_rate_ci_high: 0,
+              loss_rate: 1,
+              loss_rate_ci_low: 0.99,
+              loss_rate_ci_high: 1,
+              r1_kill_rate: 0,
+              r1_kill_rate_ci_low: 0,
+              r1_kill_rate_ci_high: 0,
+              avg_hull_remaining: 0,
+              avg_hull_remaining_ci_low: 0,
+              avg_hull_remaining_ci_high: 0,
+              avg_defender_hull_remaining: 0.9,
+              avg_defender_hull_remaining_ci_low: 0.9,
+              avg_defender_hull_remaining_ci_high: 0.9,
+            },
+          ],
+        },
+      } as unknown as OptimizeStatusResponse)
+      .mockResolvedValueOnce({
+        status: "done",
+        progress: 100,
+        result: {
+          status: "ok",
+          scenario: {
+            ship: "mantis",
+            hostile: "25478842",
+            sims: 1000,
+            seed: 1,
+          },
+          recommendations: [
+            {
+              captain: "Nero",
+              bridge: ["Georgiou", "Kirk"],
+              below_decks: [],
+              win_rate: 0,
+              win_rate_ci_low: 0,
+              win_rate_ci_high: 0,
+              stall_rate: 0,
+              stall_rate_ci_low: 0,
+              stall_rate_ci_high: 0,
+              loss_rate: 1,
+              loss_rate_ci_low: 0.99,
+              loss_rate_ci_high: 1,
+              r1_kill_rate: 0,
+              r1_kill_rate_ci_low: 0,
+              r1_kill_rate_ci_high: 0,
+              avg_hull_remaining: 0,
+              avg_hull_remaining_ci_low: 0,
+              avg_hull_remaining_ci_high: 0,
+              avg_defender_hull_remaining: 0.9,
+              avg_defender_hull_remaining_ci_low: 0.9,
+              avg_defender_hull_remaining_ci_high: 0.9,
+            },
+          ],
+        },
+      } as unknown as OptimizeStatusResponse);
+
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <Routes>
+            <Route path="/loops" element={<LoopsWorkspace />} />
+            <Route path="/" element={<WorkspaceStateProbe />} />
+          </Routes>
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Polaron armadas" }));
+    await screen.findByText("Federation Polaron War Stronghold ∃");
+    expect(
+      screen.getByText("Federation Polaron War Open Stronghold ∃"),
+    ).toBeTruthy();
+    expect(screen.queryByText("Klingon Polaron Prototype ∃")).toBeNull();
+
+    const goalSelect =
+      screen.getByLabelText<HTMLSelectElement>("Rank crews by");
+    expect(goalSelect.value).toBe("damage_dealt");
+    // Both rungs are reachable (neither locked).
+    expect(screen.getAllByText("· untried")).toHaveLength(2);
+    expect(screen.queryByText("🔒 locked")).toBeNull();
+
+    const climbButton = screen.getByRole("button", { name: "Climb this loop" });
+    await waitFor(() =>
+      expect(climbButton.hasAttribute("disabled")).toBe(false),
+    );
+    fireEvent.click(climbButton);
+
+    await screen.findByText("Last climb: 2 of 2 rungs recorded");
+    expect(screen.getAllByText("10.0% dmg")).toHaveLength(2);
+    expect(
+      screen.getByRole("button", { name: "Re-climb this loop" }),
+    ).toBeTruthy();
   });
 });

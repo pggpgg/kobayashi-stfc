@@ -184,11 +184,39 @@ fn soft_mag(v: f64, scale: f64) -> f64 {
     (v / scale).min(4.0)
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+struct BeamPolaronContext {
+    defender_has_polaron_weapons: bool,
+    defender_requires_infusion: bool,
+}
+
+fn polaron_context_from_shared(shared: &SharedScenarioData) -> BeamPolaronContext {
+    let defender_has_polaron_weapons = shared.cached_defender.as_ref().is_some_and(|d| {
+        d.weapons
+            .iter()
+            .any(|w| w.weapon_type == crate::combat::WeaponType::Polaron)
+    });
+    let defender_requires_infusion = shared.hostile_rec.as_ref().is_some_and(|hostile| {
+        let def_crew = crate::data::hostile_ability_resolve::hostile_abilities_to_defender_crew(
+            &hostile.ability,
+            crate::data::hostile_ability_resolve::hostile_ability_catalog_for_default_path(),
+            hostile.level,
+        );
+        crate::combat::abilities::hostile_negates_standard_damage_active(&def_crew)
+            || crate::combat::abilities::hostile_shield_restore_on_deplete_active(&def_crew)
+    });
+    BeamPolaronContext {
+        defender_has_polaron_weapons,
+        defender_requires_infusion,
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn score_single_effect(
     effect: AbilityEffect,
     timing: TimingWindow,
     weight: f64,
+    polaron_ctx: BeamPolaronContext,
     scores: &mut [f64; NUM_BEAMS],
     provides_state: &mut u8,
     bridge_boost: &mut f64,
@@ -325,9 +353,14 @@ fn score_single_effect(
         AbilityEffect::Burning { chance, .. } => {
             *provides_state |= STATE_BURNING;
             let c = chance.clamp(0.0, 1.0);
-            scores[BEAM_DAMAGE] += w * c * 1.8;
-            scores[BEAM_SUSTAIN_CHAIN] += w * c * 1.7;
-            scores[BEAM_CAPTAIN_DIVERSITY] += w * c * 1.2;
+            let mult = if polaron_ctx.defender_requires_infusion {
+                2.2
+            } else {
+                1.0
+            };
+            scores[BEAM_DAMAGE] += w * c * 1.8 * mult;
+            scores[BEAM_SUSTAIN_CHAIN] += w * c * 1.7 * mult;
+            scores[BEAM_CAPTAIN_DIVERSITY] += w * c * 1.2 * mult;
         }
         AbilityEffect::Assimilated { chance, .. } => {
             *provides_state |= STATE_ASSIMILATED;
@@ -536,8 +569,16 @@ fn score_single_effect(
                 crate::combat::ReactiveDamageTakenKind::ApplyDefenderBurning => {
                     *provides_state |= STATE_BURNING;
                     let m = soft_mag(p, 0.35);
-                    scores[BEAM_DAMAGE] += w * m * 1.4;
-                    scores[BEAM_SUSTAIN_CHAIN] += w * m * 1.3;
+                    let mult = if polaron_ctx.defender_requires_infusion {
+                        2.2
+                    } else {
+                        1.0
+                    };
+                    scores[BEAM_DAMAGE] += w * m * 1.4 * mult;
+                    scores[BEAM_SUSTAIN_CHAIN] += w * m * 1.3 * mult;
+                    if polaron_ctx.defender_requires_infusion {
+                        scores[BEAM_CAPTAIN_DIVERSITY] += w * m * 1.2 * mult;
+                    }
                 }
                 crate::combat::ReactiveDamageTakenKind::ApplyDefenderHullBreach => {
                     *provides_state |= STATE_HULL_BREACH;
@@ -652,6 +693,49 @@ fn score_single_effect(
             scores[BEAM_SURVIVABILITY] += w * m * 2.0;
             scores[BEAM_SUSTAIN_CHAIN] += w * m * 1.8;
         }
+        AbilityEffect::InfusionCapacitors(v) => {
+            let m = soft_mag(v, 1_500.0);
+            let mult = if polaron_ctx.defender_requires_infusion {
+                2.5
+            } else {
+                1.0
+            };
+            scores[BEAM_DAMAGE] += w * m * 2.4 * mult;
+            scores[BEAM_R1_BURST] += w * m * 2.3 * early_mult * mult;
+            scores[BEAM_ANTI_DODGE_PIERCE] += w * m * 1.6 * mult;
+            scores[BEAM_CAPTAIN_DIVERSITY] += w * m * 1.8 * mult;
+        }
+        AbilityEffect::InfusionCapacitorSpike(v) => {
+            let m = soft_mag(v, 0.50);
+            let mult = if polaron_ctx.defender_requires_infusion {
+                2.2
+            } else {
+                1.0
+            };
+            scores[BEAM_DAMAGE] += w * m * 2.1 * mult;
+            scores[BEAM_R1_BURST] += w * m * 2.0 * early_mult * mult;
+            scores[BEAM_CAPTAIN_DIVERSITY] += w * m * 1.5 * mult;
+        }
+        AbilityEffect::PolaronMitigation(v) => {
+            if polaron_ctx.defender_has_polaron_weapons {
+                let m = soft_mag(v, 2_500.0);
+                scores[BEAM_SURVIVABILITY] += w * m * 3.2;
+                scores[BEAM_SUSTAIN_CHAIN] += w * m * 2.8;
+                scores[BEAM_CAPTAIN_DIVERSITY] += w * m * 1.6;
+            } else {
+                scores[BEAM_CAPTAIN_DIVERSITY] += w * 0.25;
+            }
+        }
+        AbilityEffect::PolaronMitigationMultiplier(v) => {
+            if polaron_ctx.defender_has_polaron_weapons {
+                let m = soft_mag(v, 0.30);
+                scores[BEAM_SURVIVABILITY] += w * m * 2.8;
+                scores[BEAM_SUSTAIN_CHAIN] += w * m * 2.4;
+                scores[BEAM_CAPTAIN_DIVERSITY] += w * m * 1.4;
+            } else {
+                scores[BEAM_CAPTAIN_DIVERSITY] += w * 0.25;
+            }
+        }
         _ => {
             // Any other statically-passing combat ability gets a modest positive baseline.
             scores[BEAM_CAPTAIN_DIVERSITY] += w * 0.25;
@@ -666,6 +750,7 @@ fn build_role_profile(
     lcars_by_norm: &HashMap<String, &LcarsOfficer>,
     shared: &SharedScenarioData,
     static_ctx: &CombatContext,
+    polaron_ctx: BeamPolaronContext,
     group_lookup: &HashMap<String, String>,
     curated_bd_rank: &HashMap<String, u32>,
 ) -> RoleProfile {
@@ -752,6 +837,7 @@ fn build_role_profile(
                     seat_ctx.ability.effect,
                     seat_ctx.ability.timing,
                     cond_weight,
+                    polaron_ctx,
                     target_scores,
                     &mut provides_state,
                     &mut bridge_boost,
@@ -856,6 +942,7 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
     }
 
     let static_ctx = static_context_from_shared(shared);
+    let polaron_ctx = polaron_context_from_shared(shared);
     let group_lookup = captain_group_lookup_from_registry(registry);
     let curated_bd_rank: HashMap<String, u32> =
         crate::data::below_decks_priority::curated_below_decks_priority()
@@ -890,6 +977,7 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
                 &lcars_by_norm,
                 shared,
                 &static_ctx,
+                polaron_ctx,
                 &group_lookup,
                 &curated_bd_rank,
             )
@@ -905,6 +993,7 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
                 &lcars_by_norm,
                 shared,
                 &static_ctx,
+                polaron_ctx,
                 &group_lookup,
                 &curated_bd_rank,
             )
@@ -920,6 +1009,7 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
                 &lcars_by_norm,
                 shared,
                 &static_ctx,
+                polaron_ctx,
                 &group_lookup,
                 &curated_bd_rank,
             )
@@ -1501,6 +1591,7 @@ pub(crate) fn summarize_officer_role(
     seat_role: CrewSeat,
 ) -> OfficerRoleSummary {
     let static_ctx = static_context_from_shared(shared);
+    let polaron_ctx = polaron_context_from_shared(shared);
     let group_lookup = captain_group_lookup_from_registry(registry);
     let curated_bd_rank: HashMap<String, u32> = HashMap::new();
     let mut lcars_by_norm: HashMap<String, &LcarsOfficer> = HashMap::new();
@@ -1518,6 +1609,7 @@ pub(crate) fn summarize_officer_role(
         &lcars_by_norm,
         shared,
         &static_ctx,
+        polaron_ctx,
         &group_lookup,
         &curated_bd_rank,
     );
@@ -1548,6 +1640,7 @@ pub(crate) fn rank_replacement_names_for_seat(
         return Vec::new();
     }
     let static_ctx = static_context_from_shared(shared);
+    let polaron_ctx = polaron_context_from_shared(shared);
     let group_lookup = captain_group_lookup_from_registry(registry);
     let curated_bd_rank: HashMap<String, u32> = HashMap::new();
     let mut lcars_by_norm: HashMap<String, &LcarsOfficer> = HashMap::new();
@@ -1569,6 +1662,7 @@ pub(crate) fn rank_replacement_names_for_seat(
                 &lcars_by_norm,
                 shared,
                 &static_ctx,
+                polaron_ctx,
                 &group_lookup,
                 &curated_bd_rank,
             );
@@ -1829,5 +1923,141 @@ mod tests {
                 "SNW synergy crew (idx {idx_snw}) should rank ahead of unmet Cap. Tilly (idx {idx_tilly})"
             );
         }
+    }
+
+    #[test]
+    fn diversity_beam_ranks_planetfall_infusion_and_polaron_officers_vs_polaron_prototype() {
+        use crate::optimizer::crew_generator::NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS;
+        use crate::optimizer::monte_carlo::scenario::{
+            build_shared_scenario_data_from_registry_with_context, ScenarioEngagementOverride,
+        };
+
+        let registry = DataRegistry::load().expect("registry loads");
+        let profile = Some(NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS);
+        let shared = build_shared_scenario_data_from_registry_with_context(
+            &registry,
+            "uss_enterprise_d",
+            "210011678", // L51 Klingon Polaron Prototype ∃ (Interceptor)
+            Some(12),
+            Some(60),
+            profile,
+            SupportBuffScenarioRequest::default(),
+            DefenderOpponent::Hostile,
+            None,
+            None,
+            ScenarioEngagementOverride::default(),
+        );
+        let params = BeamSearchParams {
+            target_count: 64,
+            below_decks_slots: 7,
+            below_decks_pool_mode: BelowDecksPoolMode::Strict,
+            enemy_type: EnemyType::RedMovingSpace,
+            profile_id: profile,
+            constraints: None,
+        };
+        let (crews, ranked_seats) =
+            propose_diversity_beam_crews_with_seats(&registry, &shared, &params);
+        let top_cap_norms: Vec<String> = ranked_seats
+            .captains
+            .iter()
+            .take(15)
+            .map(|n| normalize_officer_name(n))
+            .collect();
+        let top_br_norms: Vec<String> = ranked_seats
+            .bridge
+            .iter()
+            .take(15)
+            .map(|n| normalize_officer_name(n))
+            .collect();
+        assert!(
+            top_cap_norms.contains(&"planetfall kirk".to_string()),
+            "Planetfall Kirk should rank in top 15 captains vs Polaron Prototype, got {top_cap_norms:?}"
+        );
+        for name in ["planetfall kirk", "planetfall uhura", "planetfall ortegas"] {
+            assert!(
+                top_br_norms.contains(&name.to_string()),
+                "{name} should rank in top 15 bridge vs Polaron Prototype, got {top_br_norms:?}"
+            );
+        }
+        assert!(
+            crews.iter().any(|c| {
+                let cap = normalize_officer_name(&c.captain);
+                let br: Vec<String> = c.bridge.iter().map(|n| normalize_officer_name(n)).collect();
+                cap.starts_with("planetfall ") || br.iter().any(|b| b.starts_with("planetfall "))
+            }),
+            "beam crews should propose Planetfall Infusion/Polaron crews against Polaron Prototypes"
+        );
+    }
+
+    #[test]
+    fn diversity_beam_ranks_burning_officers_vs_polaron_war_stronghold() {
+        use crate::optimizer::crew_generator::NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS;
+        use crate::optimizer::monte_carlo::scenario::{
+            build_shared_scenario_data_from_registry_with_context, ScenarioEngagementOverride,
+        };
+
+        let registry = DataRegistry::load().expect("registry loads");
+        let profile = Some(NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS);
+        let shared = build_shared_scenario_data_from_registry_with_context(
+            &registry,
+            "uss_enterprise_d",
+            "25478842", // L51 Federation Polaron War Stronghold ∃
+            Some(12),
+            Some(60),
+            profile,
+            SupportBuffScenarioRequest::default(),
+            DefenderOpponent::Hostile,
+            None,
+            None,
+            ScenarioEngagementOverride::default(),
+        );
+        let params = BeamSearchParams {
+            target_count: 64,
+            below_decks_slots: 7,
+            below_decks_pool_mode: BelowDecksPoolMode::Strict,
+            enemy_type: EnemyType::GroupArmadas,
+            profile_id: profile,
+            constraints: None,
+        };
+        let (crews, ranked_seats) =
+            propose_diversity_beam_crews_with_seats(&registry, &shared, &params);
+        let top_br_norms: Vec<String> = ranked_seats
+            .bridge
+            .iter()
+            .take(25)
+            .map(|n| normalize_officer_name(n))
+            .collect();
+        let top_bd_norms: Vec<String> = ranked_seats
+            .below_decks
+            .iter()
+            .take(25)
+            .map(|n| normalize_officer_name(n))
+            .collect();
+        let burning_officers = [
+            "nero",
+            "georgiou",
+            "b'elanna torres",
+            "neelix",
+            "wok joachim",
+        ];
+        assert!(
+            burning_officers
+                .iter()
+                .any(|o| top_br_norms.contains(&(*o).to_string()) || top_bd_norms.contains(&(*o).to_string())),
+            "Expected at least one Burning officer in top 25 bridge/below-decks vs Polaron War Stronghold; bridge={top_br_norms:?}, bd={top_bd_norms:?}"
+        );
+        assert!(
+            crews.iter().any(|c| {
+                let all: Vec<String> = std::iter::once(&c.captain)
+                    .chain(c.bridge.iter())
+                    .chain(c.below_decks.iter())
+                    .map(|n| normalize_officer_name(n))
+                    .collect();
+                burning_officers
+                    .iter()
+                    .any(|o| all.contains(&(*o).to_string()))
+            }),
+            "beam crews should propose Burning-capable crews against Polaron War Strongholds"
+        );
     }
 }

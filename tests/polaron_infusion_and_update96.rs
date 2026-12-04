@@ -17,7 +17,7 @@ use std::path::Path;
 
 use kobayashi::combat::abilities::{
     Ability, AbilityClass, AbilityCondition, AbilityEffect, CrewSeat, CrewSeatContext,
-    WeaponTypeScope, YUKI_OFFICER_LCARS_ID,
+    WeaponTypeScope, TAL_OFFICER_LCARS_ID, YUKI_OFFICER_LCARS_ID,
 };
 use kobayashi::combat::{
     simulate_combat_with_defender_faction_and_defender_crew, Combatant, CrewConfiguration,
@@ -1081,7 +1081,7 @@ fn real_polaron_prototype_hostile_abilities_and_weapon_types() {
         s.ability.effect,
         AbilityEffect::HostileLethalIfAttackerOfficer {
             forbid_yuki: true,
-            forbid_tal: false,
+            forbid_tal: true,
         }
     )));
 
@@ -1117,7 +1117,7 @@ fn real_polaron_prototype_hostile_abilities_and_weapon_types() {
     assert_eq!(res_not_worthy.rounds_simulated, 0);
     assert!(!res_not_worthy.attacker_won);
 
-    // 2. FKR ship with Yuki on board -> Thorn in My Side instant loss at round 0.
+    // 2. FKR ship with Yuki or Tal on board -> Thorn in My Side instant loss at round 0.
     let mut cfg_yuki = cfg_unknown.clone();
     cfg_yuki.attacker_owner_faction = OpponentFactionTag::Klingon;
     cfg_yuki.attacker_roster_officer_ids = vec![YUKI_OFFICER_LCARS_ID.to_string()];
@@ -1136,8 +1136,44 @@ fn real_polaron_prototype_hostile_abilities_and_weapon_types() {
     assert_eq!(res_yuki.rounds_simulated, 0);
     assert!(!res_yuki.attacker_won);
 
+    let mut cfg_tal = cfg_unknown.clone();
+    cfg_tal.attacker_owner_faction = OpponentFactionTag::Klingon;
+    cfg_tal.attacker_roster_officer_ids = vec![TAL_OFFICER_LCARS_ID.to_string()];
+    let res_tal = simulate_combat_with_defender_faction_and_defender_crew(
+        &attacker,
+        &def_combatant,
+        &cfg_tal,
+        &CrewConfiguration::default(),
+        OpponentFactionTag::Federation,
+        ShipType::Explorer,
+        ShipType::Battleship,
+        true,
+        false,
+        &def_crew,
+    );
+    assert_eq!(res_tal.rounds_simulated, 0);
+    assert!(!res_tal.attacker_won);
+
     // 3. Klingon Battleship (counter class, different faction) with no Infusion ->
-    //    deals 0 damage (Inertial Diverters) and dies at round 8 (Test of Power).
+    //    deals 0 damage (Inertial Diverters) and dies at round 8 (Test of Power),
+    //    even with high Isolytic (> catalog SHP) and -ShieldMitigation debuff.
+    let mut high_iso_attacker = attacker.clone();
+    high_iso_attacker.isolytic_damage = 1_000.0;
+    let debuff_crew = CrewConfiguration {
+        seats: vec![CrewSeatContext::legacy(
+            CrewSeat::Ship,
+            Ability {
+                weapon_scope: WeaponTypeScope::All,
+                name: "shield_mit_debuff".into(),
+                class: AbilityClass::ShipAbility,
+                timing: TimingWindow::RoundStart,
+                boostable: false,
+                effect: AbilityEffect::ShieldMitigationBonus(-0.5),
+                condition: None,
+            },
+            false,
+        )],
+    };
     let cfg_fkr = SimulationConfig {
         combat_battle_type_id: Some(2),
         rounds: 10,
@@ -1147,10 +1183,10 @@ fn real_polaron_prototype_hostile_abilities_and_weapon_types() {
         ..Default::default()
     };
     let res_no_infusion = simulate_combat_with_defender_faction_and_defender_crew(
-        &attacker,
+        &high_iso_attacker,
         &def_combatant,
         &cfg_fkr,
-        &CrewConfiguration::default(),
+        &debuff_crew,
         OpponentFactionTag::Federation,
         ShipType::Explorer,
         ShipType::Battleship,
@@ -1365,4 +1401,142 @@ fn update96_forbidden_and_chaos_tech_conditional_routing_and_rank_curves() {
         );
         assert_eq!(result.total_damage, expected);
     }
+}
+
+#[test]
+fn polaron_war_stronghold_caps_at_10_rounds_and_burning_deals_10_pct_hull() {
+    use kobayashi::data::data_registry::DataRegistry;
+    use kobayashi::data::support_buffs::SupportBuffScenarioRequest;
+    use kobayashi::optimizer::crew_generator::{
+        CrewCandidate, NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS,
+    };
+    use kobayashi::optimizer::monte_carlo::{
+        replay_optimize_iteration_with_registry_and_context,
+        run_monte_carlo_with_registry_and_context, DefenderOpponent, ScenarioEngagementOverride,
+    };
+    use kobayashi::optimizer::ranking::rank_results;
+
+    let registry = DataRegistry::load().expect("registry loads");
+    let profile = Some(NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS);
+
+    let burning_crew = CrewCandidate {
+        captain: "Nero".to_string(),
+        bridge: vec!["Georgiou".to_string()],
+        below_decks: vec![],
+    };
+    let plain_crew = CrewCandidate {
+        captain: "Kirk".to_string(),
+        bridge: vec!["Uhura".to_string()],
+        below_decks: vec![],
+    };
+
+    for hostile_id in ["25478842", "1086833165"] {
+        let replay_plain = replay_optimize_iteration_with_registry_and_context(
+            &registry,
+            "admonition",
+            hostile_id,
+            Some(15),
+            Some(75),
+            &plain_crew,
+            42,
+            0,
+            profile,
+            200,
+            SupportBuffScenarioRequest::default(),
+            DefenderOpponent::Hostile,
+            None,
+            None,
+            ScenarioEngagementOverride::default(),
+        );
+        assert!(
+            !replay_plain.using_placeholder_combatants,
+            "hostile {hostile_id} must resolve from catalog"
+        );
+        assert_eq!(
+            replay_plain.rounds_simulated, 10,
+            "Polaron War Stronghold {hostile_id} must cap at 10 rounds"
+        );
+        assert!(!replay_plain.attacker_won);
+        assert!(
+            (replay_plain.defender_hull_remaining - replay_plain.effective_defender_hull).abs()
+                < 1.0,
+            "Inertial Diverters + Shield Sweep must block standard/isolytic hull damage without Burning/Infusion"
+        );
+
+        let replay_burn = replay_optimize_iteration_with_registry_and_context(
+            &registry,
+            "admonition",
+            hostile_id,
+            Some(15),
+            Some(75),
+            &burning_crew,
+            42,
+            0,
+            profile,
+            200,
+            SupportBuffScenarioRequest::default(),
+            DefenderOpponent::Hostile,
+            None,
+            None,
+            ScenarioEngagementOverride::default(),
+        );
+        assert_eq!(replay_burn.rounds_simulated, 10);
+        assert!(!replay_burn.attacker_won);
+        // Georgiou applies Burning at Round 1 start (100% chance) + Nero keeps Burning active;
+        // 1% max hull per round across 10 rounds = 10% hull removed (0.90 remaining).
+        let hull_frac_remaining =
+            replay_burn.defender_hull_remaining / replay_burn.effective_defender_hull;
+        assert!(
+            (hull_frac_remaining - 0.90).abs() < 0.02,
+            "Burning crew should deal ~10% hull damage over 10 rounds on {hostile_id}; remaining frac={hull_frac_remaining}"
+        );
+    }
+
+    // Non-FKR ship (`borg_cube`) must NOT be instant-killed on Round 1 (unlike Polaron Prototypes' Not Worthy).
+    let replay_non_fkr = replay_optimize_iteration_with_registry_and_context(
+        &registry,
+        "borg_cube",
+        "25478842",
+        Some(18),
+        Some(90),
+        &burning_crew,
+        42,
+        0,
+        profile,
+        200,
+        SupportBuffScenarioRequest::default(),
+        DefenderOpponent::Hostile,
+        None,
+        None,
+        ScenarioEngagementOverride::default(),
+    );
+    assert_eq!(replay_non_fkr.rounds_simulated, 10);
+    assert!(
+        replay_non_fkr.attacker_hull_remaining > 0.0,
+        "non-FKR ship must survive 10 rounds against Polaron War Stronghold"
+    );
+
+    // Zero-win-rate solo evaluation ranks the Burning crew strictly above the 0-damage crew.
+    let (sim_results, _using_placeholder) = run_monte_carlo_with_registry_and_context(
+        &registry,
+        "admonition",
+        "25478842",
+        Some(15),
+        Some(75),
+        &[plain_crew, burning_crew],
+        8,
+        7,
+        profile,
+        SupportBuffScenarioRequest::default(),
+        None,
+        DefenderOpponent::Hostile,
+        None,
+        None,
+        ScenarioEngagementOverride::default(),
+    );
+    let ranked = rank_results(sim_results);
+    assert_eq!(ranked[0].captain, "Nero");
+    assert_eq!(ranked[0].win_rate, 0.0);
+    assert!(ranked[0].score.value > ranked[1].score.value);
+    assert!(ranked[0].avg_defender_hull_remaining < ranked[1].avg_defender_hull_remaining);
 }

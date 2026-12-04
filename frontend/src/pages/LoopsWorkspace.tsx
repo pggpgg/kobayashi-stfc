@@ -15,6 +15,7 @@ import {
   hostileLabel,
   LOOP_CATALOG,
   LOOP_GOALS,
+  type LoopDefinition,
   type LoopGoalId,
   loopGoal,
   resolveLoopHostilesAscendingForVariant,
@@ -52,13 +53,15 @@ function loadSelectedLoopVariants(): Record<string, string> {
   return {};
 }
 
-function initialLoopId(): string {
+function initialLoop(): LoopDefinition {
   try {
     const stored = localStorage.getItem(SELECTED_LOOP_KEY);
-    if (stored && LOOP_CATALOG.some((loop) => loop.id === stored))
-      return stored;
+    const match = stored
+      ? LOOP_CATALOG.find((loop) => loop.id === stored)
+      : undefined;
+    if (match) return match;
   } catch {}
-  return LOOP_CATALOG[0].id;
+  return LOOP_CATALOG[0];
 }
 
 function percent(value: number): string {
@@ -159,6 +162,12 @@ function BestCrewSummary({ record }: { record: LoopBestRecord }) {
           </>
         ) : (
           <>
+            {record.goalId === "damage_dealt" && (
+              <span title="Mean defender hull removed per solo fight">
+                {((1 - record.averageDefenderHullRemaining) * 100).toFixed(1)}%
+                dmg
+              </span>
+            )}
             <span>{percent(record.winRate)} wins</span>
             <span>{percent(record.roundOneKillRate)} R1</span>
             <span title="Mean attacker hull remaining">
@@ -184,6 +193,7 @@ function ClimbControls({
   ladderRevision,
   onReset,
   hasRecords,
+  continueOnContested,
 }: {
   climb: ReturnType<typeof useLoopClimb>;
   onStart: () => void;
@@ -194,6 +204,7 @@ function ClimbControls({
   ladderRevision: number;
   onReset: () => void;
   hasRecords: boolean;
+  continueOnContested: boolean;
 }) {
   const { progress, isClimbing } = climb;
   const plan =
@@ -224,28 +235,40 @@ function ClimbControls({
 
   const summary =
     plan && plan.status !== "running" && done > 0
-      ? `Last climb: ${plan.results.filter((r) => r.outcome === "cleared").length} cleared of ${done} attempted${
-          plan.status === "cancelled" ? " (cancelled)" : ""
-        }`
+      ? continueOnContested
+        ? `Last climb: ${done} of ${plan.rungs.length} rungs recorded${
+            plan.status === "cancelled" ? " (cancelled)" : ""
+          }`
+        : `Last climb: ${plan.results.filter((r) => r.outcome === "cleared").length} cleared of ${done} attempted${
+            plan.status === "cancelled" ? " (cancelled)" : ""
+          }`
       : null;
+
+  const canClimb = Boolean(nextTargetId) || continueOnContested;
 
   return (
     <div className="loop-climb">
       <button
         type="button"
         onClick={onStart}
-        disabled={!ready || totalRungs === 0 || !nextTargetId}
+        disabled={!ready || totalRungs === 0 || !canClimb}
         title={
           !ready
             ? "Waiting for the selected profile’s ship data"
-            : nextTargetId
-              ? "Run each rung in turn from your frontier upward, warm-starting from the rung below"
-              : "Every rung on this ladder is already cleared"
+            : continueOnContested
+              ? "Run each rung in turn for individual damage contribution, continuing even when a solo kill is not possible"
+              : nextTargetId
+                ? "Run each rung in turn from your frontier upward, warm-starting from the rung below"
+                : "Every rung on this ladder is already cleared"
         }
       >
-        {nextTargetId || totalRungs === 0
+        {totalRungs === 0
           ? "Climb this loop"
-          : "Ladder cleared"}
+          : nextTargetId
+            ? "Climb this loop"
+            : continueOnContested
+              ? "Re-climb this loop"
+              : "Ladder cleared"}
       </button>
       <button
         type="button"
@@ -260,7 +283,7 @@ function ClimbControls({
           Stopped at level {last.targetLevel}. {last.error}
         </small>
       )}
-      {last?.outcome === "contested" && !last.error && (
+      {last?.outcome === "contested" && !last.error && !continueOnContested && (
         <small role="status">
           Level {last.targetLevel} missed the clearance threshold.
         </small>
@@ -272,11 +295,13 @@ function ClimbControls({
 export default function LoopsWorkspace() {
   const navigate = useNavigate();
   const { activeProfileId } = useProfile();
-  const [selectedLoopId, setSelectedLoopId] = useState(initialLoopId);
+  const [selectedLoopId, setSelectedLoopId] = useState(() => initialLoop().id);
   const [selectedVariantByLoop, setSelectedVariantByLoop] = useState<
     Record<string, string>
   >(loadSelectedLoopVariants);
-  const [goalId, setGoalId] = useState<LoopGoalId>("kills_per_hull");
+  const [goalId, setGoalId] = useState<LoopGoalId>(
+    () => initialLoop().defaultGoalId ?? "kills_per_hull",
+  );
   const [selectedShipId, setSelectedShipId] = useState("");
   const [hostiles, setHostiles] = useState<HostileListItem[]>([]);
   const [ships, setShips] = useState<ShipListItem[]>([]);
@@ -344,7 +369,7 @@ export default function LoopsWorkspace() {
       localStorage.setItem(SELECTED_LOOP_KEY, selectedLoop.id);
     } catch {}
     if (!selectedLoop.goals.includes(goalId)) {
-      setGoalId(selectedLoop.goals[0]);
+      setGoalId(selectedLoop.defaultGoalId ?? selectedLoop.goals[0]);
     }
     const specialty = selectedLoop.specialtyShipIds.find((id) =>
       ships.some((ship) => ship.id === id),
@@ -413,6 +438,7 @@ export default function LoopsWorkspace() {
       ascending.map((hostile) => hostile.id),
       bestByTargetId,
       goalId,
+      { continueOnContested: selectedLoop.climbContinuesOnContested },
     );
   }, [
     hostiles,
@@ -449,6 +475,10 @@ export default function LoopsWorkspace() {
   const selectLoop = (id: string) => {
     if (climb.isClimbing) return;
     setSelectedLoopId(id);
+    const nextLoop = LOOP_CATALOG.find((loop) => loop.id === id);
+    if (nextLoop?.defaultGoalId) {
+      setGoalId(nextLoop.defaultGoalId);
+    }
     setSelectedShipId("");
     setResetNotice(null);
   };
@@ -513,7 +543,20 @@ export default function LoopsWorkspace() {
         targetLevel: hostile.level,
       })),
       // Resume above the frontier rather than re-proving rungs already cleared.
-      startAtIndex: frontier.frontierIndex + 1,
+      startAtIndex:
+        selectedLoop.climbContinuesOnContested && frontier.nextTargetId === null
+          ? 0
+          : frontier.frontierIndex + 1,
+      ...(selectedLoop.climbContinuesOnContested
+        ? {
+            settings: {
+              stopCondition: { type: "full_ladder" as const },
+              ...(frontier.nextTargetId === null
+                ? { restartFromBottom: true }
+                : {}),
+            },
+          }
+        : {}),
     });
   };
 
@@ -738,6 +781,9 @@ export default function LoopsWorkspace() {
                 ladderRevision={ladderRevision}
                 onReset={resetLadder}
                 hasRecords={loopRecords.length > 0}
+                continueOnContested={Boolean(
+                  selectedLoop.climbContinuesOnContested,
+                )}
               />
             </div>
             <span>

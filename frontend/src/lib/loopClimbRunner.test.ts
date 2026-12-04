@@ -295,6 +295,70 @@ describe("runLoopClimb", () => {
     expect(final.results.every((r) => r.outcome === "contested")).toBe(true);
   });
 
+  it("climbs all Polaron armada rungs for damage_dealt when win_rate is 0 and stops only after the last rung", async () => {
+    optimizeStart.mockResolvedValue({ job_id: "job" });
+    getOptimizeStatus.mockResolvedValue(
+      doneStatus({
+        result: {
+          status: "ok",
+          scenario: {
+            ship: "uss_enterprise_d",
+            hostile: "t",
+            sims: 100,
+            seed: 1,
+          },
+          recommendations: [
+            recommendation({
+              win_rate: 0,
+              win_rate_ci_low: 0,
+              win_rate_ci_high: 0,
+              r1_kill_rate: 0,
+              r1_kill_rate_ci_low: 0,
+              r1_kill_rate_ci_high: 0,
+              avg_hull_remaining: 0,
+              avg_hull_remaining_ci_low: 0,
+              avg_hull_remaining_ci_high: 0,
+              avg_defender_hull_remaining: 0.9,
+              avg_defender_hull_remaining_ci_low: 0.9,
+              avg_defender_hull_remaining_ci_high: 0.9,
+            }),
+          ],
+        },
+      }),
+    );
+
+    const final = await runLoopClimb(
+      plan({
+        loopId: "polaron-armadas",
+        loopName: "Polaron armadas",
+        goalId: "damage_dealt",
+        shipId: "uss_enterprise_d",
+        shipPolicy: "open",
+        specialtyShipIds: [],
+        settings: {
+          ...plan().settings,
+          stopCondition: { type: "full_ladder" },
+        },
+      }),
+      { onPlan: () => {} },
+      () => false,
+      deps,
+    );
+
+    expect(optimizeStart).toHaveBeenCalledTimes(3);
+    expect(final.status).toBe("done");
+    expect(final.results.map((r) => r.outcome)).toEqual([
+      "contested",
+      "contested",
+      "contested",
+    ]);
+    // Rung 2 & 3 warm-start from the previous rung's damage-dealt crew.
+    const secondCall = optimizeStart.mock.calls[1][0] as {
+      warm_start_crews?: { captain: string }[];
+    };
+    expect(secondCall.warm_start_crews?.[0]?.captain).toBe("Khan");
+  });
+
   it("stops after the requested rung under reach_target", async () => {
     optimizeStart.mockResolvedValue({ job_id: "job" });
     getOptimizeStatus.mockResolvedValue(doneStatus());

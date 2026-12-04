@@ -237,11 +237,12 @@ fn polaron_prototypes_resolve_documented_defense_and_polaron_weaponry() {
             s.ability.effect,
             AbilityEffect::HostileLethalUnlessAttackerFaction { .. }
         )));
+        // Upstream loca 96501/96504 ("Thorn in My Side"): instantly kills if officer Yuki or Tal is on board.
         assert!(defense_seats.iter().any(|s| matches!(
             s.ability.effect,
             AbilityEffect::HostileLethalIfAttackerOfficer {
                 forbid_yuki: true,
-                forbid_tal: false,
+                forbid_tal: true,
             }
         )));
         assert!(defense_seats.iter().any(|s| matches!(

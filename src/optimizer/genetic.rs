@@ -111,7 +111,7 @@ fn fitness_from_result(result: &SimulationResult) -> f32 {
             c.secondary_mean_given_primary,
         ) as f32
     } else {
-        (result.win_rate * 0.8 + result.avg_hull_remaining * 0.2) as f32
+        crate::optimizer::ranking::single_fight_ranking_score(result)
     }
 }
 

@@ -257,9 +257,15 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   Gorn Eviscerator + Gorn Hunter Isolytic Damage gating, and RoundStart Burning chance;
 ///   exclude `Corrupted Cybernetic Implant` (`3814128430`) station-only bonuses from PvE flat
 ///   merge and gate Hull HP on its Tier-3 rank curve; compile `PvE Temporal Apex Barrier`
-///   (`3539049959`) and `Priority 1: Isolytic Defense` (`2704899214`). Profile-driven seats not
-///   detectable by profile-free canaries.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 50;
+///   compile `PvE Temporal Apex Barrier` (`3539049959`) and `Priority 1: Isolytic Defense`
+///   (`2704899214`). Profile-driven seats not detectable by profile-free canaries.
+/// * 50 → 51 (2026-12): Enforce `Shield Sweep` (`HostileShieldRestoreOnDeplete`) 100% shield
+///   mitigation floor across debuffs/bypasses and restore on shield drains, plus compile active
+///   `21d +250 Infusion Damage` (`3387754377`) consumable seats for profile evaluation.
+/// * 51 → 52 (2026-12): Cap Polaron War Strongholds (`faction.id == 3277455289`) at 10 combat
+///   rounds (matching live battle logs) and rank zero-win-rate crews by defender hull damage
+///   dealt as fallback score.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 52;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -867,6 +873,47 @@ fn canary_fight_summaries() -> Vec<String> {
     summaries.push(format!(
         "ac_infusion_inertial_diverters:dhull={:.6};dshield={:.6};",
         inf_res.defender_hull_remaining, inf_res.defender_shield_remaining
+    ));
+
+    let mut sweep_floor_att = inf_att.clone();
+    sweep_floor_att.isolytic_damage = 1.0;
+    let sweep_floor_crew = CrewConfiguration {
+        seats: vec![
+            canary_seat(
+                CrewSeat::Bridge,
+                AbilityClass::BridgeAbility,
+                TimingWindow::CombatBegin,
+                AbilityEffect::IsolyticDamageBonus(9.0),
+            ),
+            canary_seat(
+                CrewSeat::Ship,
+                AbilityClass::ShipAbility,
+                TimingWindow::RoundStart,
+                AbilityEffect::ShieldMitigationBonus(-0.35),
+            ),
+            canary_seat(
+                CrewSeat::Bridge,
+                AbilityClass::BridgeAbility,
+                TimingWindow::AttackPhase,
+                AbilityEffect::ShieldMitigationBypassFraction(0.5),
+            ),
+        ],
+    };
+    let sweep_floor_res = crate::combat::simulate_combat_with_defender_faction_and_defender_crew(
+        &sweep_floor_att,
+        &inf_def,
+        &canary_config(2, 84),
+        &sweep_floor_crew,
+        crate::combat::OpponentFactionTag::Klingon,
+        crate::combat::ShipType::Interceptor,
+        crate::combat::ShipType::Explorer,
+        true,
+        false,
+        &inf_def_crew,
+    );
+    summaries.push(format!(
+        "ac_shield_sweep_floor_blocks_debuff_and_bypass:dhull={:.6};dshield={:.6};",
+        sweep_floor_res.defender_hull_remaining, sweep_floor_res.defender_shield_remaining
     ));
 
     let infusion_defense = CrewConfiguration {
@@ -3310,7 +3357,7 @@ mod tests {
     #[test]
     fn canary_fights_are_not_degenerate() {
         let summaries = canary_fight_summaries();
-        assert_eq!(summaries.len(), 44);
+        assert_eq!(summaries.len(), 45);
         assert!(summaries
             .iter()
             .any(|s| s == "infusion_mitigation:dhull=9500.000000;dshield=4700.000000;"));
@@ -3322,6 +3369,8 @@ mod tests {
             .any(|s| s.starts_with("ab_crit_mitigation_rating:ahull=9000.000000;")));
         assert!(summaries.iter().any(|s| s
             .starts_with("ac_infusion_inertial_diverters:dhull=9000.000000;dshield=5000.000000;")));
+        assert!(summaries.iter().any(|s| s
+            == "ac_shield_sweep_floor_blocks_debuff_and_bypass:dhull=10000.000000;dshield=5000.000000;"));
         assert!(summaries
             .iter()
             .any(|s| s.starts_with("ad_polaron_weapon_mitigation:")

@@ -116,6 +116,12 @@ export type LoopDefinition = {
   specialtyShipIds: readonly string[];
   specialtyShipLabel?: string;
   goals: readonly LoopGoalId[];
+  defaultGoalId?: LoopGoalId;
+  /**
+   * When true (e.g. group armadas evaluated solo for individual damage contribution),
+   * climbing continues across contested rungs and rungs do not lock on non-kills.
+   */
+  climbContinuesOnContested?: boolean;
   sourceUrl?: string;
   /** Require a tagged, spawned target with positive catalog drops in every variant. */
   farmingHostileTag?: string;
@@ -187,6 +193,51 @@ const POLARON_PROTOTYPE_VARIANTS: LoopHostileVariant[] = [
       shipClasses: [shipClass.id],
     })),
   ),
+];
+
+const POLARON_ARMADA_PATTERNS: readonly RegExp[] = [
+  /^(federation|klingon|romulan) polaron war (open )?stronghold/i,
+];
+
+const POLARON_ARMADA_VARIANTS: LoopHostileVariant[] = [
+  {
+    id: "all",
+    label: "All Polaron War Strongholds",
+    description:
+      "Combined ladder across Federation, Klingon, and Romulan Polaron War Strongholds and Open Strongholds.",
+    hostilePatterns: POLARON_ARMADA_PATTERNS,
+  },
+  {
+    id: "stronghold",
+    label: "Polaron War Strongholds",
+    description:
+      "Alliance Polaron War Strongholds (Federation, Klingon, and Romulan).",
+    hostilePatterns: [/^(federation|klingon|romulan) polaron war stronghold/i],
+  },
+  {
+    id: "open-stronghold",
+    label: "Polaron War Open Strongholds",
+    description:
+      "Open Polaron War Strongholds (Federation, Klingon, and Romulan).",
+    hostilePatterns: [
+      /^(federation|klingon|romulan) polaron war open stronghold/i,
+    ],
+  },
+  {
+    id: "fed",
+    label: "Federation Polaron War Strongholds",
+    hostilePatterns: [/^federation polaron war (open )?stronghold/i],
+  },
+  {
+    id: "klingon",
+    label: "Klingon Polaron War Strongholds",
+    hostilePatterns: [/^klingon polaron war (open )?stronghold/i],
+  },
+  {
+    id: "romulan",
+    label: "Romulan Polaron War Strongholds",
+    hostilePatterns: [/^romulan polaron war (open )?stronghold/i],
+  },
 ];
 
 export function loopIdForSavedTarget(
@@ -644,6 +695,29 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
     shipPolicy: "open",
     specialtyShipIds: [],
     goals: ALL_GOALS,
+  },
+  {
+    id: "polaron-armadas",
+    name: "Polaron armadas",
+    summary:
+      "Federation, Klingon, and Romulan Polaron War Strongholds and Open Strongholds (10-round group armadas). Evaluates your ship solo to optimize individual damage contribution — climbing continues across rungs even when a solo kill is not possible.",
+    progression:
+      "Server Boss Event milestones, Boss Trophies, Resonance Charges, Planetfall officer shards, and faction credits/reputation",
+    research:
+      "Stack Vulcan Ka’athyra (up to 12%) and Overheating Beam Amplifiers (4% per distinct hostile level in Ops ± 5 around Haltorol, chu’ logh, and Vor’thak) for Round-1 Hyperthermic Decay.",
+    engagement: "armada",
+    minOps: 51,
+    hostilePatterns: POLARON_ARMADA_PATTERNS,
+    hostileVariants: POLARON_ARMADA_VARIANTS,
+    shipPolicy: "open",
+    specialtyShipIds: [],
+    specialtyShipLabel:
+      "Bring your highest damage-contribution ship (Burning and Infusion bypass Inertial Diverters & Shield Sweep; no FKR-only restriction)",
+    goals: ["damage_dealt", "no_hits", "one_round", "smallest_ship"],
+    defaultGoalId: "damage_dealt",
+    climbContinuesOnContested: true,
+    sourceUrl:
+      "https://startrekfleetcommand.com/news/outbreak-battlelines-polaron-war-strongholds/",
   },
 ] as const;
 

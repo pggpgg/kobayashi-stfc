@@ -93,6 +93,25 @@ pub fn rank_results_by_expected_damage(scored: Vec<(CrewCandidate, f64)>) -> Vec
         .collect()
 }
 
+/// Single-fight ranking score aligned with `0.8 * win_rate + 0.2 * avg_hull_remaining`.
+///
+/// When a matchup cannot be won solo (`win_rate == 0` and `avg_hull_remaining == 0`, e.g.
+/// soloing a group armada), fall back to a strictly-dominated damage-contribution proxy
+/// (`1e-6 * (1 - avg_defender_hull_remaining)`) for evaluated crews (`trials_run > 0`).
+/// Even a single win at `MAX_SIMS = 100_000` scores `>= 8e-6`, so winning crews always
+/// outrank non-winning crews, while tiered/genetic/refinement/MMR gain a real gradient
+/// toward maximizing individual damage contribution.
+pub(crate) fn single_fight_ranking_score(result: &SimulationResult) -> f32 {
+    let base = result.win_rate * 0.8 + result.avg_hull_remaining * 0.2;
+    if base > 0.0 || result.trials_run == 0 {
+        base as f32
+    } else {
+        let damage_dealt =
+            (1.0 - result.avg_defender_hull_remaining.clamp(0.0, 1.0)).clamp(0.0, 1.0);
+        (damage_dealt * 1e-6) as f32
+    }
+}
+
 pub fn rank_results(simulation_results: Vec<SimulationResult>) -> Vec<RankedCrewResult> {
     let mut ranked: Vec<RankedCrewResult> = simulation_results
         .into_iter()
@@ -105,7 +124,7 @@ pub fn rank_results(simulation_results: Vec<SimulationResult>) -> Vec<RankedCrew
                     c.secondary_mean_given_primary,
                 ) as f32
             } else {
-                (result.win_rate * 0.8 + result.avg_hull_remaining * 0.2) as f32
+                single_fight_ranking_score(&result)
             };
             RankedCrewResult {
                 unsupported_crew_health_effects: result.unsupported_crew_health_effects,
@@ -168,7 +187,11 @@ pub fn sort_ranked_rows(rows: &mut [RankedCrewResult]) {
                     .value
                     .total_cmp(&left.score.value)
                     .then_with(|| right.win_rate.total_cmp(&left.win_rate))
-                    .then_with(|| right.avg_hull_remaining.total_cmp(&left.avg_hull_remaining)),
+                    .then_with(|| right.avg_hull_remaining.total_cmp(&left.avg_hull_remaining))
+                    .then_with(|| {
+                        left.avg_defender_hull_remaining
+                            .total_cmp(&right.avg_defender_hull_remaining)
+                    }),
             },
         },
     );
@@ -482,5 +505,71 @@ mod novelty_tests {
         assert_eq!(out[0].captain, "P0");
         // Second slot prefers P2 over near-duplicate P1 because anchor overlaps P0/P1 lineage.
         assert_eq!(out[1].captain, "P2");
+    }
+
+    fn sim_result_for_score_test(
+        captain: &str,
+        trials_run: usize,
+        win_rate: f64,
+        avg_hull_remaining: f64,
+        avg_defender_hull_remaining: f64,
+    ) -> SimulationResult {
+        SimulationResult {
+            candidate: CrewCandidate {
+                captain: captain.to_string(),
+                bridge: vec!["B1".into(), "B2".into()],
+                below_decks: vec!["D1".into()],
+            },
+            unsupported_crew_health_effects: None,
+            trials_run,
+            win_rate,
+            win_rate_ci_low: win_rate,
+            win_rate_ci_high: win_rate,
+            stall_rate: 0.0,
+            stall_rate_ci_low: 0.0,
+            stall_rate_ci_high: 0.0,
+            loss_rate: 1.0 - win_rate,
+            loss_rate_ci_low: 1.0 - win_rate,
+            loss_rate_ci_high: 1.0 - win_rate,
+            r1_kill_rate: 0.0,
+            r1_kill_rate_ci_low: 0.0,
+            r1_kill_rate_ci_high: 0.0,
+            avg_hull_remaining,
+            avg_hull_remaining_ci_low: avg_hull_remaining,
+            avg_hull_remaining_ci_high: avg_hull_remaining,
+            avg_defender_hull_remaining,
+            avg_defender_hull_remaining_ci_low: avg_defender_hull_remaining,
+            avg_defender_hull_remaining_ci_high: avg_defender_hull_remaining,
+            chain: None,
+            expected_hull_damage: None,
+        }
+    }
+
+    #[test]
+    fn single_fight_ranking_score_ranks_damage_contribution_when_zero_wins() {
+        let zero_eval = sim_result_for_score_test("Unevaluated", 0, 0.0, 0.0, 0.5);
+        assert_eq!(single_fight_ranking_score(&zero_eval), 0.0);
+
+        let low_dmg = sim_result_for_score_test("LowDmg", 1000, 0.0, 0.0, 0.98);
+        let high_dmg = sim_result_for_score_test("HighDmg", 1000, 0.0, 0.0, 0.85);
+        let near_kill = sim_result_for_score_test("NearKill", 1000, 0.0, 0.0, 0.01);
+        let tiny_win = sim_result_for_score_test("TinyWin", 100_000, 1e-5, 0.0, 0.99);
+
+        assert!(single_fight_ranking_score(&low_dmg) > 0.0);
+        assert!(single_fight_ranking_score(&high_dmg) > single_fight_ranking_score(&low_dmg));
+        assert!(single_fight_ranking_score(&near_kill) > single_fight_ranking_score(&high_dmg));
+        assert!(
+            single_fight_ranking_score(&tiny_win) > single_fight_ranking_score(&near_kill),
+            "any win at MAX_SIMS must strictly outrank 0-win damage contribution"
+        );
+
+        let ranked = rank_results(vec![low_dmg, near_kill, high_dmg, zero_eval]);
+        assert_eq!(
+            ranked
+                .iter()
+                .map(|r| r.captain.as_str())
+                .collect::<Vec<_>>(),
+            vec!["NearKill", "HighDmg", "LowDmg", "Unevaluated"]
+        );
     }
 }

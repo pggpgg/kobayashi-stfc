@@ -169,4 +169,45 @@ describe("loopFrontier", () => {
     expect(frontier.nextTargetId).toBeNull();
     expect(frontier.clearedCount).toBe(2);
   });
+
+  it("keeps all rungs unlocked and advances across contested rungs when continueOnContested is true", () => {
+    const contestedDamage = (id: string) =>
+      record({
+        id,
+        targetId: id,
+        goalId: "damage_dealt",
+        winRate: 0,
+        winRateCiLow: 0,
+        winRateCiHigh: 0,
+        averageDefenderHullRemaining: 0.9,
+        averageDefenderHullRemainingCiLow: 0.9,
+        averageDefenderHullRemainingCiHigh: 0.9,
+      });
+
+    const partial = loopFrontier(
+      ["a", "b", "c"],
+      new Map([["a", contestedDamage("a")]]),
+      "damage_dealt",
+      { continueOnContested: true },
+    );
+    expect(partial.frontierIndex).toBe(0);
+    expect(partial.nextTargetId).toBe("b");
+    expect(partial.clearedCount).toBe(0);
+    expect(partial.statuses.get("a")?.status).toBe("contested");
+    expect(partial.statuses.get("b")?.status).toBe("untried");
+    expect(partial.statuses.get("c")?.status).toBe("untried");
+
+    const allMeasured = loopFrontier(
+      ["a", "b"],
+      new Map([
+        ["a", contestedDamage("a")],
+        ["b", contestedDamage("b")],
+      ]),
+      "damage_dealt",
+      { continueOnContested: true },
+    );
+    expect(allMeasured.frontierIndex).toBe(1);
+    expect(allMeasured.nextTargetId).toBeNull();
+    expect(allMeasured.clearedCount).toBe(0);
+  });
 });
