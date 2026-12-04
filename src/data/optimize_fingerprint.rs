@@ -265,7 +265,13 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 /// * 51 → 52 (2026-12): Cap Polaron War Strongholds (`faction.id == 3277455289`) at 10 combat
 ///   rounds (matching live battle logs) and rank zero-win-rate crews by defender hull damage
 ///   dealt as fallback score.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 52;
+/// * 52 → 53 (2026-12): Model `OnHitCritDamageStack` (Seska) additively in `BaseCritDamageBonus`
+///   (`bonus * active_stacks`) rather than compounding as `(1 + bonus)^active_stacks`, clamp
+///   `HostileLethalEndOfRound` cumulative attacker hull damage to at least `attacker.hull_health`
+///   so IEEE-754 1-ULP rounding cannot let ships survive past lethal rounds, and map conditional
+///   additive `crit_damage_flat` (`mod=10, op=1`) native research/building CombatStart seats and
+///   Grade 6+ `Surge Critical Hit Damage` (`3040471433`).
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 53;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -1283,6 +1289,40 @@ fn canary_fight_summaries() -> Vec<String> {
         cal_res.defender_hull_remaining,
         cal_res.defender_shield_remaining,
         cal_res.attacker_hull_remaining,
+    ));
+
+    // `OnHitCritDamageStack` (Seska): stacks add to `BaseCritDamageBonus` rather than multiplying
+    // `CritDamageMultiplier` as `(1 + bonus)^active_stacks`.
+    let mut seska_att = canary_combatant("canary_ae_crit_att");
+    seska_att.attack = 300.0;
+    seska_att.hull_health = 10_000.0;
+    seska_att.crit_chance = 1.0;
+    seska_att.crit_multiplier = 10.0;
+    seska_att.weapons = vec![
+        crate::combat::WeaponStats {
+            attack: 100.0,
+            shots: Some(1),
+            ..Default::default()
+        };
+        3
+    ];
+    let mut seska_def = canary_combatant("canary_ae_crit_def");
+    seska_def.hull_health = 100_000.0;
+    let seska_crew = CrewConfiguration {
+        seats: vec![canary_seat(
+            CrewSeat::BelowDeck,
+            AbilityClass::BelowDeck,
+            TimingWindow::AttackPhase,
+            AbilityEffect::OnHitCritDamageStack {
+                bonus: 0.4,
+                duration_rounds: 4,
+            },
+        )],
+    };
+    let seska_res = simulate_combat(&seska_att, &seska_def, &canary_config(2, 7), &seska_crew);
+    summaries.push(format!(
+        "ae_on_hit_crit_stack_additive:dmg={:.6};dhull={:.6};rounds={};",
+        seska_res.total_damage, seska_res.defender_hull_remaining, seska_res.rounds_simulated
     ));
     summaries
 }
@@ -3357,7 +3397,11 @@ mod tests {
     #[test]
     fn canary_fights_are_not_degenerate() {
         let summaries = canary_fight_summaries();
-        assert_eq!(summaries.len(), 45);
+        assert_eq!(summaries.len(), 46);
+        assert!(summaries
+            .iter()
+            .any(|s| s
+                == "ae_on_hit_crit_stack_additive:dmg=6480.000000;dhull=93520.000000;rounds=2;"));
         assert!(summaries
             .iter()
             .any(|s| s == "infusion_mitigation:dhull=9500.000000;dshield=4700.000000;"));

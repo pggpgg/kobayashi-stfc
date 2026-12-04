@@ -104,6 +104,7 @@ fn norm_to_modifier(norm: &str) -> Option<AbilityModifierSpec> {
         "shield_hp" => Some(AbilityModifierSpec::ShieldHp),
         "crit_chance" => Some(AbilityModifierSpec::CritChance),
         "crit_damage" => Some(AbilityModifierSpec::CritDamage),
+        "crit_damage_flat" => Some(AbilityModifierSpec::CritDamageFlat),
         "pierce" | "armor_pierce" | "shield_pierce" => Some(AbilityModifierSpec::Pierce),
         "shield_mitigation" => Some(AbilityModifierSpec::ShieldMitigation),
         "armor" => Some(AbilityModifierSpec::MitigationAdditive),
@@ -623,6 +624,63 @@ mod tests {
         assert_eq!(
             incoming_shield_mitigation_for_combat(&imported, &overrides),
             (0.0, 0)
+        );
+    }
+
+    #[test]
+    fn conditional_crit_damage_flat_catalog_row_skips_flat_merge_and_compiles_additive_seat() {
+        use crate::data::research::{
+            cumulative_research_bonuses, ResearchBonusConditionKey, ResearchBonusEntry,
+            ResearchLevel, ResearchLevelValueMode, ResearchRecord,
+        };
+
+        let catalog = ResearchCatalog {
+            source: None,
+            last_updated: None,
+            items: vec![ResearchRecord {
+                rid: 4_012_748_903,
+                name: Some("Federation Vulnerability".into()),
+                data_version: None,
+                source_note: None,
+                level_value_mode: ResearchLevelValueMode::Snapshot,
+                levels: vec![ResearchLevel {
+                    level: 1,
+                    bonuses: vec![ResearchBonusEntry {
+                        stat: "crit_damage_flat".into(),
+                        value: 0.15,
+                        operator: "add".into(),
+                        condition: ResearchBonusConditionKey {
+                            defender_faction: Some("federation".into()),
+                            ..Default::default()
+                        },
+                    }],
+                }],
+            }],
+        };
+        let imported = vec![ResearchEntry {
+            rid: 4_012_748_903,
+            level: 1,
+        }];
+        let records: Vec<_> = catalog.items.iter().collect();
+        let levels = HashMap::from([(4_012_748_903_i64, 1_u32)]);
+        assert!(
+            cumulative_research_bonuses(&records, &levels).is_empty(),
+            "conditional crit_damage_flat must not enter flat profile bonuses"
+        );
+
+        let seats =
+            research_derived_attack_phase_seats_from_spec(&imported, &catalog, &HashMap::new());
+        assert_eq!(seats.len(), 1);
+        assert_eq!(seats[0].ability.timing, TimingWindow::AttackPhase);
+        assert!(matches!(
+            seats[0].ability.effect,
+            AbilityEffect::BaseCritDamageBonus(v) if (v - 0.15).abs() < 1e-12
+        ));
+        assert_eq!(
+            seats[0].ability.condition,
+            Some(AbilityCondition::DefenderFactionIs(
+                crate::combat::OpponentFactionTag::Federation
+            ))
         );
     }
 }

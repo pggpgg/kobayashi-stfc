@@ -13,7 +13,7 @@ use serde::Deserialize;
 
 use crate::combat::types::MAX_COMBAT_ROUNDS;
 use crate::combat::{
-    Ability, AbilityClass, AbilityCondition, AbilityEffect, CrewSeat, CrewSeatContext,
+    Ability, AbilityClass, AbilityCondition, AbilityEffect, CrewSeat, CrewSeatContext, EnemyType,
     OpponentFactionTag, ShipType, TimingWindow, WeaponTypeScope, NO_EXPLICIT_CONTRIBUTION_BATCH,
 };
 use crate::data::import::GlobalBuffEntry;
@@ -731,6 +731,13 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
             AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
         ])
     };
+    let fkr_owner = || {
+        AbilityCondition::Or(vec![
+            AbilityCondition::AttackerOwnerFactionIs(OpponentFactionTag::Federation),
+            AbilityCondition::AttackerOwnerFactionIs(OpponentFactionTag::Klingon),
+            AbilityCondition::AttackerOwnerFactionIs(OpponentFactionTag::Romulan),
+        ])
+    };
 
     active_highest_levels(imported, now_unix_seconds)
         .into_iter()
@@ -763,6 +770,7 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
                     bid,
                     spec,
                     value,
+                    ship_grade,
                     ship_id,
                     support_gates,
                     &non_armada_hostile,
@@ -889,17 +897,7 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
                     ),
                     [27, 131, 240] if expected_group == 66 => (
                         Some(AbilityCondition::And(vec![
-                            AbilityCondition::Or(vec![
-                                AbilityCondition::AttackerOwnerFactionIs(
-                                    OpponentFactionTag::Federation,
-                                ),
-                                AbilityCondition::AttackerOwnerFactionIs(
-                                    OpponentFactionTag::Klingon,
-                                ),
-                                AbilityCondition::AttackerOwnerFactionIs(
-                                    OpponentFactionTag::Romulan,
-                                ),
-                            ]),
+                            fkr_owner(),
                             AbilityCondition::DefenderIsNpcHostile,
                             AbilityCondition::Not(Box::new(AbilityCondition::DefenderShipTypeIs(
                                 ShipType::Armada,
@@ -933,12 +931,60 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
                 ));
             }
 
-            // 4. Verified CombatStart Outbound Crit Damage vs Hostiles (group 66).
-            if expected_group == 66 && spec.modifier_code == 10 && spec.operation_code == 1 {
-                let condition = match conds.as_slice() {
-                    [27] => Some(AbilityCondition::DefenderIsNpcHostile),
-                    [27, 131] => Some(non_armada_hostile()),
-                    _ => return None,
+            // 4. Verified CombatStart Outbound Crit Damage (mod=10, op=1) for group 66 & 68.
+            if spec.modifier_code == 10 && spec.operation_code == 1 {
+                let condition = if expected_group == 66 {
+                    match conds.as_slice() {
+                        [27] => Some(AbilityCondition::DefenderIsNpcHostile),
+                        [27, 131] => Some(non_armada_hostile()),
+                        [27, 176, 240] => Some(AbilityCondition::And(vec![
+                            fkr_owner(),
+                            AbilityCondition::DefenderIsNpcHostile,
+                            AbilityCondition::LiteralBool(ship_grade.is_some_and(|g| g >= 5)),
+                        ])),
+                        [129] => Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
+                        [129, 176] => Some(AbilityCondition::And(vec![
+                            AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                            AbilityCondition::LiteralBool(ship_grade.is_some_and(|g| g >= 5)),
+                        ])),
+                        [208] => Some(AbilityCondition::EngagementIncludes(EnemyType::SoloArmadas)),
+                        [28] => Some(AbilityCondition::DefenderIsPlayerShip),
+                        [1, 28] => Some(AbilityCondition::And(vec![
+                            AbilityCondition::AttackerShipTypeIs(ShipType::Interceptor),
+                            AbilityCondition::DefenderIsPlayerShip,
+                        ])),
+                        [28, 137, 240] => Some(AbilityCondition::And(vec![
+                            fkr_owner(),
+                            AbilityCondition::DefenderIsPlayerShip,
+                            AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+                        ])),
+                        [28, 137, 240, 251] => Some(AbilityCondition::And(vec![
+                            fkr_owner(),
+                            AbilityCondition::LiteralBool(ship_grade.is_some_and(|g| g >= 6)),
+                            AbilityCondition::DefenderIsPlayerShip,
+                            AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+                        ])),
+                        [231] => Some(AbilityCondition::EngagementIncludes(EnemyType::Assaults)),
+                        [300] => Some(AbilityCondition::EngagementIncludes(EnemyType::Waves)),
+                        _ => return None,
+                    }
+                } else {
+                    match conds.as_slice() {
+                        // Class-only [0]/[1]/[2] trig=25 building rows (3126787878, 339347094,
+                        // 991568928) already enter native_building_buffs::bonuses_for_imported_buffs
+                        // via supported_stats_with_syndicate; do not emit duplicate CombatStart seats.
+                        [27, 131, 176, 240] => Some(AbilityCondition::And(vec![
+                            fkr_owner(),
+                            AbilityCondition::LiteralBool(ship_grade.is_some_and(|g| g >= 5)),
+                            non_armada_hostile(),
+                        ])),
+                        [28] => Some(AbilityCondition::DefenderIsPlayerShip),
+                        [28, 240] => Some(AbilityCondition::And(vec![
+                            fkr_owner(),
+                            AbilityCondition::DefenderIsPlayerShip,
+                        ])),
+                        _ => return None,
+                    }
                 };
                 return Some(make_seat(
                     bid,
@@ -968,12 +1014,133 @@ fn exact_bound_research_combat_seat(
     bid: i64,
     spec: &NativeBuffSpec,
     value: f64,
+    ship_grade: Option<u32>,
     ship_id: Option<&str>,
     support_gates: &crate::data::profile::SupportBuffResearchGateState,
     non_armada_hostile: &impl Fn() -> AbilityCondition,
     defender_has_any_state: &impl Fn() -> AbilityCondition,
     space_non_armada: &impl Fn() -> AbilityCondition,
 ) -> Option<(TimingWindow, AbilityEffect, Option<AbilityCondition>)> {
+    if let Some((expected_sha, expected_conds, attacker_class, defender_class)) = match bid {
+        // 5★ Interceptor/Battleship/Explorer Susceptibility: +Crit Damage of G5+ class vs enemy class.
+        4_007_314_572 => Some((
+            "20afcdf4f3048ddbea411b4bf135f634ddab30b2d7b34967be7cccb6c8e6d51a",
+            [0_i64, 5, 176],
+            ShipType::Explorer,
+            ShipType::Interceptor,
+        )),
+        3_490_750_994 => Some((
+            "7b57e628ec0f35aa6d0c269516ce3a7fa7b31ed7f01bb3d1d81cd030f4d8b50b",
+            [1, 6, 176],
+            ShipType::Interceptor,
+            ShipType::Battleship,
+        )),
+        3_100_322_836 => Some((
+            "e5272d4272e7b9fe6c53da12f3ccc507ab1e2d20f2ff93bf86db035fc0685ae4",
+            [2, 4, 176],
+            ShipType::Battleship,
+            ShipType::Explorer,
+        )),
+        _ => None,
+    } {
+        let exact = spec.sha256 == expected_sha
+            && spec.modifier_code == 10
+            && spec.operation_code == 1
+            && spec.target_code == 1
+            && spec.trigger_code == 25
+            && spec.condition_codes == expected_conds
+            && spec.attribute_fields.is_empty()
+            && spec.num_rounds == 0;
+        return exact.then_some((
+            TimingWindow::CombatBegin,
+            AbilityEffect::BaseCritDamageBonus(value),
+            Some(AbilityCondition::And(vec![
+                AbilityCondition::AttackerShipTypeIs(attacker_class),
+                AbilityCondition::DefenderShipTypeIs(defender_class),
+                AbilityCondition::LiteralBool(ship_grade.is_some_and(|g| g >= 5)),
+            ])),
+        ));
+    }
+
+    if let Some((expected_sha, expected_conds, defender_class)) = match bid {
+        // 5★ Explorer/Interceptor/Battleship Vulnerability: +Crit Damage for G5+ ships vs hostile class.
+        1_724_044_936 => Some((
+            "a6ef5e710d21867b5ffa8373be4562a4a5b775c2e635fcebc53c5d79523a8e60",
+            [176_i64, 4],
+            ShipType::Explorer,
+        )),
+        3_143_667_832 => Some((
+            "ebf42c91b56da83c08734adfe41515bd6522d43a152dcd4f1635581b373df9b4",
+            [176, 5],
+            ShipType::Interceptor,
+        )),
+        104_716_943 => Some((
+            "80f5c88ff92656cca6adb47f4d584a9949c24f3e6c7779e8c205ac3c6c6db2fb",
+            [176, 6],
+            ShipType::Battleship,
+        )),
+        _ => None,
+    } {
+        let exact = spec.sha256 == expected_sha
+            && spec.modifier_code == 10
+            && spec.operation_code == 1
+            && spec.target_code == 1
+            && spec.trigger_code == 25
+            && spec.condition_codes == expected_conds
+            && spec.attribute_fields.is_empty()
+            && spec.num_rounds == 0;
+        return exact.then_some((
+            TimingWindow::CombatBegin,
+            AbilityEffect::BaseCritDamageBonus(value),
+            Some(AbilityCondition::And(vec![
+                AbilityCondition::DefenderIsNpcHostile,
+                AbilityCondition::DefenderShipTypeIs(defender_class),
+                AbilityCondition::LiteralBool(ship_grade.is_some_and(|g| g >= 5)),
+            ])),
+        ));
+    }
+
+    if let Some((expected_sha, faction_id, faction_tag)) = match bid {
+        // Federation / Klingon / Romulan Vulnerability: +Crit Damage vs faction opponents (NPC hull ID or PvP).
+        929_907_248 => Some((
+            "9f07ca0d3faec5f57aeeb1e376ec1bfccc5307546c9fc90dfbcedb89bf85f3af",
+            2_064_723_306_i64,
+            OpponentFactionTag::Federation,
+        )),
+        3_524_208_914 => Some((
+            "a2b6e5f76bbdd0fa4eb3a50f781729ab7873dc56c5e1f4543f2a0ed47a5d3c43",
+            4_153_667_145,
+            OpponentFactionTag::Klingon,
+        )),
+        4_155_256_588 => Some((
+            "3828f502c0df486cebd277ea87d504d613461993389fc680eaa6eacce97d234d",
+            669_838_839,
+            OpponentFactionTag::Romulan,
+        )),
+        _ => None,
+    } {
+        let exact = spec.sha256 == expected_sha
+            && spec.modifier_code == 10
+            && spec.operation_code == 1
+            && spec.target_code == 1
+            && spec.trigger_code == 25
+            && spec.condition_codes == [17]
+            && spec.attribute_fields == [8]
+            && spec.faction_id == faction_id
+            && spec.num_rounds == 0;
+        return exact.then_some((
+            TimingWindow::CombatBegin,
+            AbilityEffect::BaseCritDamageBonus(value),
+            Some(AbilityCondition::Or(vec![
+                AbilityCondition::DefenderHullFactionIdIs(faction_id),
+                AbilityCondition::And(vec![
+                    AbilityCondition::DefenderIsPlayerShip,
+                    AbilityCondition::DefenderFactionIs(faction_tag),
+                ]),
+            ])),
+        ));
+    }
+
     match bid {
         // Isolytic Damage vs Augment Exile (rid 3043001700, faction 1306860549).
         1_934_800_456 => {
@@ -1751,6 +1918,81 @@ fn exact_bound_research_combat_seat(
                 None,
             ))
         }
+        // Swarm Crusher (rid 2332212262): +Crit Damage vs Swarm hostiles (`faction.id == 2489857622`).
+        4_030_146_637 => {
+            let exact = spec.sha256
+                == "769ad7e4427339392577044bbcbd24d891dd9f30d8a25609fe9f83efb3247352"
+                && spec.modifier_code == 10
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [17]
+                && spec.attribute_fields == [8]
+                && spec.faction_id == 2_489_857_622
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::BaseCritDamageBonus(value),
+                Some(AbilityCondition::DefenderHullFactionIdIs(2_489_857_622)),
+            ))
+        }
+        // Merciless Outlaw (rid 2742656240): +Crit Damage on Stella vs Eclipse enemies (`faction.id == 1750120904`).
+        1_624_645_617 => {
+            let exact = ship_id == Some("stella")
+                && spec.sha256
+                    == "5d6d8f1168bc5c99de5aff0b3ddba4d30ca4dc182306d40daac3ac405f187f91"
+                && spec.modifier_code == 10
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [17, 150]
+                && spec.attribute_fields == [8]
+                && spec.faction_id == 1_750_120_904
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::BaseCritDamageBonus(value),
+                Some(AbilityCondition::DefenderHullFactionIdIs(1_750_120_904)),
+            ))
+        }
+        // Cybernetic Enhancements (rid 4114549617): +Crit Damage while supported by Cerritos.
+        1_706_292_061 => {
+            let exact = support_gates.cerritos_support
+                && spec.sha256
+                    == "846d75bd8194539a63af99a169b7faac241a31a847d758289e1a2a174ed40d96"
+                && spec.modifier_code == 10
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [194]
+                && spec.attribute_fields.is_empty()
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::BaseCritDamageBonus(value),
+                None,
+            ))
+        }
+        // The Deepest Cut (rid 3660671385): +Crit Damage vs players for first 4 rounds.
+        3_067_488_031 => {
+            let exact = spec.sha256
+                == "1a1bf3eb3aec29178b0bdce5758403265af33f8839e8951682042dce566ffb3b"
+                && spec.modifier_code == 10
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [28]
+                && spec.attribute_fields == [2, 8]
+                && spec.num_rounds == 4;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::BaseCritDamageBonus(value),
+                Some(AbilityCondition::And(vec![
+                    AbilityCondition::DefenderIsPlayerShip,
+                    AbilityCondition::RoundRange { min: 1, max: 4 },
+                ])),
+            ))
+        }
         _ => None,
     }
 }
@@ -1996,10 +2238,12 @@ fn ship_gated_setup_bonuses_from_catalogs(
             continue;
         }
         let rank = usize::try_from(level - 1).unwrap_or(usize::MAX);
-        if !matches!(
+        let is_surge_crit_damage = spec.modifier_code == 10 && spec.operation_code == 1;
+        let is_op3_setup_modifier = matches!(
             spec.modifier_code,
             2 | 6 | 7 | 8 | 11 | 12 | 13 | 60 | 61 | 73
-        ) || spec.operation_code != 3
+        ) && spec.operation_code == 3;
+        if (!is_surge_crit_damage && !is_op3_setup_modifier)
             || spec.target_code != 1
             || spec.trigger_code != 24
             || spec.num_rounds != 0
@@ -2017,29 +2261,33 @@ fn ship_gated_setup_bonuses_from_catalogs(
         {
             continue;
         }
-        // Native BuffCondition.Values: Grade4/5 retain the minimum-grade
-        // interpretation independently reviewed for Direct Hit. Owner faction
+        // Native BuffCondition.Values: Grade4/5/6 retain the minimum-grade
+        // interpretation independently reviewed for Direct Hit / Surge. Owner faction
         // and class predicates are separate from the opponent's class/faction.
-        let matches_scope = match spec.condition_codes.as_slice() {
-            [123] => ship_grade.is_some_and(|grade| grade >= 4),
-            [176] => ship_grade.is_some_and(|grade| grade >= 5),
-            [124] => owner.as_deref() == Some("federation"),
-            [125] => owner.as_deref() == Some("romulan"),
-            [126] => owner.as_deref() == Some("klingon"),
-            [240] => matches!(owner.as_deref(), Some("federation" | "klingon" | "romulan")),
-            [217] => ship_id == "uss_enterprise_d",
-            [83001] => ship_id == "uss_dauntless",
-            [class @ (0..=3), 123] => {
-                ship_grade.is_some_and(|grade| grade >= 4)
-                    && ship_class
-                        == Some(match class {
-                            0 => "explorer",
-                            1 => "interceptor",
-                            2 => "battleship",
-                            _ => "survey",
-                        })
+        let matches_scope = if is_surge_crit_damage {
+            spec.condition_codes.as_slice() == [251] && ship_grade.is_some_and(|grade| grade >= 6)
+        } else {
+            match spec.condition_codes.as_slice() {
+                [123] => ship_grade.is_some_and(|grade| grade >= 4),
+                [176] => ship_grade.is_some_and(|grade| grade >= 5),
+                [124] => owner.as_deref() == Some("federation"),
+                [125] => owner.as_deref() == Some("romulan"),
+                [126] => owner.as_deref() == Some("klingon"),
+                [240] => matches!(owner.as_deref(), Some("federation" | "klingon" | "romulan")),
+                [217] => ship_id == "uss_enterprise_d",
+                [83001] => ship_id == "uss_dauntless",
+                [class @ (0..=3), 123] => {
+                    ship_grade.is_some_and(|grade| grade >= 4)
+                        && ship_class
+                            == Some(match class {
+                                0 => "explorer",
+                                1 => "interceptor",
+                                2 => "battleship",
+                                _ => "survey",
+                            })
+                }
+                _ => false,
             }
-            _ => false,
         };
         if matches_scope {
             let stats: &[&str] = match spec.modifier_code {
@@ -2047,6 +2295,7 @@ fn ship_gated_setup_bonuses_from_catalogs(
                 6 => &["accuracy"],
                 7 => &["armor_piercing"],
                 8 => &["shield_piercing"],
+                10 => &["crit_damage_flat"],
                 61 => &["hull_hp"],
                 60 => &["shield_hp"],
                 11 => &["dodge"],
@@ -4167,5 +4416,278 @@ mod tests {
         )];
         assert!(combat_start_infusion_seats_for_imported_buffs(&expired, 1_900_000_000).is_empty());
         assert!(combat_start_infusion_seats_for_imported_buffs(&[], 1_900_000_000).is_empty());
+    }
+
+    #[test]
+    fn surge_crit_damage_requires_grade_6_plus() {
+        let rows = [entry(3_040_471_433, 5, None)];
+        assert!(
+            ship_gated_setup_bonuses_for_imported_buffs(
+                &rows,
+                Some(5),
+                Some("federation"),
+                "uss_enterprise_d",
+                Some("explorer"),
+                0,
+            )
+            .is_empty(),
+            "Grade 5 ship must not receive Surge Critical Hit Damage [251]"
+        );
+        assert!(
+            ship_gated_setup_bonuses_for_imported_buffs(
+                &rows,
+                None,
+                Some("federation"),
+                "uss_enterprise_d",
+                Some("explorer"),
+                0,
+            )
+            .is_empty(),
+            "Unknown ship grade must not receive Surge Critical Hit Damage [251]"
+        );
+        let g6 = ship_gated_setup_bonuses_for_imported_buffs(
+            &rows,
+            Some(6),
+            Some("federation"),
+            "uss_enterprise_d",
+            Some("explorer"),
+            0,
+        );
+        assert!(
+            (g6.get("crit_damage_flat").copied().unwrap_or(0.0) - 2.5).abs() < 1e-12,
+            "Grade 6 ship should receive additive crit_damage_flat=2.5, got {g6:?}"
+        );
+    }
+
+    #[test]
+    fn conditional_crit_damage_research_and_building_seats_preserve_gates_and_quarantine() {
+        use crate::data::profile::SupportBuffResearchGateState;
+
+        let res_catalog = crate::data::native_research_buffs::embedded_catalog();
+        let bld_catalog = crate::data::native_building_buffs::embedded_catalog();
+
+        let res_rows = [
+            // Newly mapped group 66 conditional BaseCritDamageBonus seats:
+            entry(508_997_897, 5, None), // G5+ FKR PvE Crit Damage (+2.50)
+            entry(4_007_314_572, 5, None), // 5★ Interceptor Susceptibility (Exp vs Int, +1.00)
+            entry(3_490_750_994, 5, None), // 5★ Battleship Susceptibility (Int vs BS, +1.00)
+            entry(3_100_322_836, 5, None), // 5★ Explorer Susceptibility (BS vs Exp, +1.00)
+            entry(1_724_044_936, 5, None), // 5★ Explorer Vulnerability (G5+ vs Hostile Exp, +0.25)
+            entry(3_143_667_832, 5, None), // 5★ Interceptor Vulnerability (G5+ vs Hostile Int, +0.25)
+            entry(104_716_943, 5, None),   // 5★ Battleship Vulnerability (G5+ vs Hostile BS, +0.25)
+            entry(929_907_248, 10, None),  // Federation Vulnerability (+0.15)
+            entry(3_524_208_914, 10, None), // Klingon Vulnerability (+0.15)
+            entry(4_155_256_588, 10, None), // Romulan Vulnerability (+0.15)
+            entry(4_030_146_637, 5, None), // Swarm Crusher (+0.50)
+            entry(1_624_645_617, 5, None), // Merciless Outlaw (Stella vs Eclipse, +0.40)
+            entry(129_783_284, 5, None),   // Armada Attack Patterns (+0.50)
+            entry(956_670_099, 1, None),   // Prime Armada Vulnerability (+0.50)
+            entry(2_950_781_076, 5, None), // Group Juggernaut (+0.11)
+            entry(3_312_903_433, 5, None), // 5★ Armada Vulnerability (+0.50)
+            entry(150_568_606, 5, None),   // Borg Firing Patterns (Solo Armada, +0.18)
+            entry(3_690_597_588, 5, None), // Solo Juggernaut (Solo Armada, +0.22)
+            entry(1_706_292_061, 1, None), // Cybernetic Enhancements (Cerritos, +1.00)
+            entry(826_568_834, 5, None),   // Uncommon Critical Damage vs Players (+0.22)
+            entry(30_993_599, 5, None),    // Cutting Beam (Int vs Player, +0.26)
+            entry(870_324_489, 5, None),   // PvP Critical Damage (FKR vs Player !AtStation, +0.50)
+            entry(11_799_831, 5, None), // 6★ FKR PvP Critical Damage (G6+ FKR PvP !AtStation, +0.50)
+            entry(3_067_488_031, 5, None), // The Deepest Cut (PvP R1-4, +0.70)
+            entry(2_567_918_758, 4, None), // Cardassian Weakpoints (Assaults, +0.40)
+            entry(1_859_485_140, 1, None), // Operation Zenith (Waves, +0.10)
+            // Quarantined rows that must remain excluded:
+            entry(354_511_677, 5, None), // Emerald Chain (unresolved cond 170)
+            entry(3_613_142_172, 2, None), // Krenim Time Weapon (Armadas+Invading cond 69003)
+            entry(3_654_148_510, 5, None), // From Hell's Heart (trig=16 on-crit stacking)
+            entry(3_011_884_829, 5, None), // You Can't Outrun It (above 50% HHP cond 50)
+            entry(3_659_275_401, 5, None), // Vigorous Salvo (Defiant + Group Armada)
+            entry(3_188_132_597, 1, None), // Polaron Beam (Faction 2943562711, unverified)
+            entry(3_295_882_711, 6, None), // 5★ Station Vulnerability
+            entry(3_561_346_155, 5, None), // Rival Station Onslaught
+            entry(4_072_816_531, 6, None), // 4★ Pillager Critical
+        ];
+
+        // Evaluate for a Grade 5 Explorer (Federation ship) with Cerritos active.
+        let cerritos = SupportBuffResearchGateState {
+            cerritos_support: true,
+            ..Default::default()
+        };
+        let seats =
+            combat_start_research_and_building_seats_from_catalog_for_group_with_support_gates(
+                res_catalog,
+                66,
+                &res_rows,
+                Some(5),
+                Some("uss_enterprise_d"),
+                &cerritos,
+                0,
+            );
+        assert_eq!(
+            seats.len(),
+            25,
+            "all 25 non-Stella-specific mapped rows compile; Stella-only & quarantined stay out, got {}",
+            seats.len()
+        );
+        for quarantined in [
+            "native_66_354511677",
+            "native_66_3613142172",
+            "native_66_3654148510",
+            "native_66_3011884829",
+            "native_66_3659275401",
+            "native_66_3188132597",
+            "native_66_3295882711",
+            "native_66_3561346155",
+            "native_66_4072816531",
+            "native_66_1624645617",
+        ] {
+            assert!(
+                seats.iter().all(|s| s.ability.name != quarantined),
+                "{quarantined} must not compile on Enterprise-D"
+            );
+        }
+
+        // Sum compiled BaseCritDamageBonus against Federation Hostile Interceptor on G5 Fed Explorer.
+        let fed_hostile_int = CombatContext {
+            attacker_ship_type: ShipType::Explorer,
+            attacker_owner_faction: OpponentFactionTag::Federation,
+            defender_ship_type: ShipType::Interceptor,
+            defender_is_npc_hostile: true,
+            defender_is_player_ship: false,
+            defender_hull_faction_id: 2_064_723_306,
+            defender_faction: OpponentFactionTag::Federation,
+            engagement_enemy_types: Arc::new(EnemyTypes(vec![EnemyType::RedMovingSpace])),
+            ..combat_context()
+        };
+        let sum_for = |list: &[CrewSeatContext], ctx: &CombatContext| -> f64 {
+            list.iter()
+                .filter(|s| s.ability.condition.as_ref().is_none_or(|c| c.evaluate(ctx)))
+                .filter_map(|s| match s.ability.effect {
+                    AbilityEffect::BaseCritDamageBonus(v) => Some(v),
+                    _ => None,
+                })
+                .sum()
+        };
+        // G5 Fed Exp vs Fed Hostile Int:
+        //   508997897 (2.50) + 4007314572 (1.00) + 3143667832 (0.25) + 929907248 (0.15)
+        //   + 1706292061 Cerritos (1.00) = 4.90
+        let fed_total = sum_for(&seats, &fed_hostile_int);
+        assert!(
+            (fed_total - 4.90).abs() < 1e-12,
+            "expected 4.90 vs Fed Hostile Interceptor with Cerritos, got {fed_total}"
+        );
+
+        // Against Solo Armada (Klingon) -> Armada + Solo Armada + G5 FKR PvE + Fed/Exp gates:
+        //   508997897 (2.50) + 3524208914 (0.15) + 129783284 (0.50) + 956670099 (0.50)
+        //   + 2950781076 (0.11) + 3312903433 (0.50) + 150568606 (0.18) + 3690597588 (0.22)
+        //   + 1706292061 (1.00) = 5.66
+        let solo_armada = CombatContext {
+            attacker_ship_type: ShipType::Explorer,
+            attacker_owner_faction: OpponentFactionTag::Federation,
+            defender_ship_type: ShipType::Armada,
+            defender_is_npc_hostile: true,
+            defender_hull_faction_id: 4_153_667_145,
+            defender_faction: OpponentFactionTag::Klingon,
+            engagement_enemy_types: Arc::new(EnemyTypes(vec![EnemyType::SoloArmadas])),
+            ..combat_context()
+        };
+        let solo_total = sum_for(&seats, &solo_armada);
+        assert!(
+            (solo_total - 5.66).abs() < 1e-12,
+            "expected 5.66 vs Solo Armada, got {solo_total}"
+        );
+
+        // PvP round 1 vs round 5 against Romulan Player (non-FKR Interceptor = no Cutting Beam, G5 = no 6★ PvP):
+        let pvp_r1 = CombatContext {
+            attacker_ship_type: ShipType::Explorer,
+            attacker_owner_faction: OpponentFactionTag::Federation,
+            defender_ship_type: ShipType::Interceptor,
+            defender_is_npc_hostile: false,
+            defender_is_player_ship: true,
+            defender_faction: OpponentFactionTag::Romulan,
+            ..combat_context()
+        };
+        let pvp_r5 = CombatContext {
+            round_index: 5,
+            ..pvp_r1.clone()
+        };
+        // R1: 4007314572 (1.00) + 4155256588 (0.15) + 1706292061 (1.00) + 826568834 (0.22)
+        //   + 870324489 (0.50) + 3067488031 (0.70) = 3.57
+        assert!((sum_for(&seats, &pvp_r1) - 3.57).abs() < 1e-12);
+        // R5: The Deepest Cut (0.70) expires -> 2.87
+        assert!((sum_for(&seats, &pvp_r5) - 2.87).abs() < 1e-12);
+
+        // Grade 4 shuts off all 5★ gates (508997897, Susceptibilities, Vulnerabilities, 5★ Armada).
+        let g4_no_cerritos =
+            combat_start_research_and_building_seats_from_catalog_for_group_with_support_gates(
+                res_catalog,
+                66,
+                &res_rows,
+                Some(4),
+                Some("uss_dauntless"),
+                &SupportBuffResearchGateState::default(),
+                0,
+            );
+        assert!(
+            g4_no_cerritos
+                .iter()
+                .all(|s| s.ability.name != "native_66_1706292061"),
+            "Cerritos research must stay off without cerritos_support"
+        );
+        assert!(
+            (sum_for(&g4_no_cerritos, &fed_hostile_int) - 0.15).abs() < 1e-12,
+            "G4 ship vs Fed hostile only keeps Federation Vulnerability (0.15)"
+        );
+
+        // Stella activates Merciless Outlaw (1624645617, +0.40) against Eclipse (1750120904).
+        let stella_seats =
+            combat_start_research_and_building_seats_from_catalog_for_group_with_support_gates(
+                res_catalog,
+                66,
+                &res_rows,
+                Some(3),
+                Some("stella"),
+                &SupportBuffResearchGateState::default(),
+                0,
+            );
+        let eclipse_ctx = CombatContext {
+            defender_is_npc_hostile: true,
+            defender_hull_faction_id: 1_750_120_904,
+            ..combat_context()
+        };
+        assert!((sum_for(&stella_seats, &eclipse_ctx) - 0.40).abs() < 1e-12);
+
+        // Building (group 68) CombatStart Crit Damage seats & launch non-duplication check.
+        let bld_rows = [
+            entry(3_012_721_624, 37, None), // Signal Observatory (G5+ FKR non-Armada hostile, +0.44)
+            entry(3_126_787_878, 1, None),  // Explorer crit dmg (+0.40, launch setup only)
+            entry(339_347_094, 1, None),    // Interceptor crit dmg (+0.40, launch setup only)
+            entry(991_568_928, 1, None),    // Battleship crit dmg (+0.40, launch setup only)
+            entry(1_328_584_071, 62, None), // Court of Q PvP (+2.60)
+            entry(3_171_687_260, 61, None), // Signal Observatory PvP FKR (+0.50)
+        ];
+        // Conditional PvE/PvP building rows must stay out of launch setup; class-only 3126787878
+        // enters launch setup (+0.40) and must NOT duplicate as a CombatStart seat.
+        let bld_setup = crate::data::native_building_buffs::bonuses_for_imported_buffs(
+            &bld_rows,
+            Some("explorer"),
+            None,
+            0,
+        );
+        assert!(
+            (bld_setup.get("crit_damage_flat").copied().unwrap_or(0.0) - 0.40).abs() < 1e-12
+                && bld_setup.len() == 1,
+            "Only class-only Explorer building row (0.40) belongs in launch setup, got {bld_setup:?}"
+        );
+        let bld_seats = combat_start_research_and_building_seats_from_catalog_for_group(
+            bld_catalog,
+            68,
+            &bld_rows,
+            Some(5),
+            Some("uss_enterprise_d"),
+            0,
+        );
+        assert_eq!(bld_seats.len(), 3);
+        assert!((sum_for(&bld_seats, &fed_hostile_int) - 0.44).abs() < 1e-12);
+        assert!((sum_for(&bld_seats, &solo_armada) - 0.0).abs() < 1e-12);
+        assert!((sum_for(&bld_seats, &pvp_r1) - 3.10).abs() < 1e-12);
     }
 }

@@ -381,10 +381,10 @@ pub enum AbilityEffect {
         duration_rounds: u32,
     },
     /// On-hit crit-damage stack (Seska "each time you score a hit (Once per weapon)"): each
-    /// attacker weapon's hit (re)arms one stack of `+bonus` (additive fraction on the crit-damage
-    /// product channel) lasting `duration_rounds`; at most one active stack per weapon, refreshed
-    /// when that weapon hits again. Duration is intrinsic — the compile path must NOT clip it with
-    /// a `RoundRange` gate. Stacks from all weapons multiply as `(1 + bonus)^active`.
+    /// attacker weapon's hit (re)arms one stack of `+bonus` (additive on `BaseCritDamageBonus`)
+    /// lasting `duration_rounds`; at most one active stack per weapon, refreshed when that weapon
+    /// hits again. Duration is intrinsic — the compile path must NOT clip it with a `RoundRange`
+    /// gate. Active stacks add together as `bonus * active_stacks`.
     OnHitCritDamageStack {
         bonus: f64,
         duration_rounds: u32,

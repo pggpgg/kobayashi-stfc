@@ -181,9 +181,19 @@ pub fn apply_perturbation(
         }
         StatKey::CritChance => {
             attacker.crit_chance = (attacker.crit_chance + delta).clamp(0.0, 1.0);
+            for w in &mut attacker.weapons {
+                if let Some(cc) = w.crit_chance.as_mut() {
+                    *cc = (*cc + delta).clamp(0.0, 1.0);
+                }
+            }
         }
         StatKey::CritDamage => {
             attacker.crit_multiplier = (attacker.crit_multiplier + delta).max(0.0);
+            for w in &mut attacker.weapons {
+                if let Some(cm) = w.crit_multiplier.as_mut() {
+                    *cm = (*cm + delta).max(0.0);
+                }
+            }
         }
         StatKey::ArmorPiercing => {
             if let Some(p) = defender.hostile_mitigation_params.as_mut() {
@@ -368,5 +378,50 @@ mod tests {
         );
         // The removed stat must not round-trip through parse_str.
         assert_eq!(StatKey::parse_str("crit_damage_reduction"), None);
+    }
+
+    #[test]
+    fn crit_chance_and_damage_perturb_explicit_weapon_rows() {
+        let mut a = mk_combatant();
+        let mut d = mk_combatant();
+        a.weapons = vec![
+            crate::combat::WeaponStats {
+                weapon_type: Default::default(),
+                attack: 50.0,
+                component_base_attack: None,
+                firing_schedule: None,
+                shots: Some(1),
+                pierce: None,
+                crit_chance: Some(0.95),
+                crit_multiplier: Some(4.0),
+                proc_chance: None,
+                proc_multiplier: None,
+            },
+            crate::combat::WeaponStats {
+                weapon_type: Default::default(),
+                attack: 50.0,
+                component_base_attack: None,
+                firing_schedule: None,
+                shots: Some(1),
+                pierce: None,
+                crit_chance: None,
+                crit_multiplier: None,
+                proc_chance: None,
+                proc_multiplier: None,
+            },
+        ];
+        apply_perturbation(&mut a, &mut d, StatKey::CritChance, 0.10);
+        assert!((a.crit_chance - 0.60).abs() < 1e-9);
+        assert_eq!(a.weapons[0].crit_chance, Some(1.0));
+        assert_eq!(a.weapons[1].crit_chance, None);
+
+        apply_perturbation(&mut a, &mut d, StatKey::CritDamage, 0.25);
+        assert!((a.crit_multiplier - 2.25).abs() < 1e-9);
+        assert!((a.weapons[0].crit_multiplier.unwrap() - 4.25).abs() < 1e-9);
+        assert_eq!(a.weapons[1].crit_multiplier, None);
+
+        apply_perturbation(&mut a, &mut d, StatKey::CritDamage, -10.0);
+        assert_eq!(a.crit_multiplier, 0.0);
+        assert_eq!(a.weapons[0].crit_multiplier, Some(0.0));
     }
 }

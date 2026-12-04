@@ -1540,3 +1540,70 @@ fn polaron_war_stronghold_caps_at_10_rounds_and_burning_deals_10_pct_hull() {
     assert!(ranked[0].score.value > ranked[1].score.value);
     assert!(ranked[0].avg_defender_hull_remaining < ranked[1].avg_defender_hull_remaining);
 }
+
+#[test]
+fn hostile_lethal_end_of_round_never_resurrects_on_large_hull_ulp() {
+    // Construct a synthetic large hull + carried damage pair where `D + (H - D) < H` in f64
+    // (1-ULP rounding underflow), paired with a RoundEnd HullRegenMaxFraction seat.
+    let hull_health = 2_775_804_573.962_815_f64;
+    let carried_damage = 93_070_999.687_282_8_f64;
+    assert!(
+        carried_damage + (hull_health - carried_damage) < hull_health,
+        "test prerequisite: D + (H - D) must underflow H by 1 ULP in IEEE-754"
+    );
+
+    let mut attacker = base_combatant("att");
+    attacker.hull_health = hull_health;
+    attacker.shield_health = 0.0;
+    attacker.attack = 100.0;
+
+    let mut defender = base_combatant("def");
+    defender.hull_health = 1_000_000_000.0;
+    defender.shield_health = 0.0;
+    defender.attack = 0.0;
+
+    let attacker_crew = CrewConfiguration {
+        seats: vec![seat(
+            CrewSeat::BelowDeck,
+            AbilityClass::BelowDeck,
+            TimingWindow::RoundEnd,
+            AbilityEffect::HullRegenMaxFraction(0.05),
+            None,
+        )],
+    };
+    let defender_crew = CrewConfiguration {
+        seats: vec![seat(
+            CrewSeat::Ship,
+            AbilityClass::ShipAbility,
+            TimingWindow::RoundEnd,
+            AbilityEffect::HostileLethalEndOfRound {
+                round_interval: 8,
+                shots: 1,
+                prevent_when_defender_assimilated: false,
+            },
+            None,
+        )],
+    };
+    let cfg = SimulationConfig {
+        rounds: 20,
+        seed: 1,
+        trace_mode: TraceMode::Events,
+        initial_attacker_hull_damage: carried_damage,
+        ..Default::default()
+    };
+    let res = simulate_combat_with_defender_faction_and_defender_crew(
+        &attacker,
+        &defender,
+        &cfg,
+        &attacker_crew,
+        OpponentFactionTag::Unknown,
+        ShipType::Explorer,
+        ShipType::Interceptor,
+        true,
+        false,
+        &defender_crew,
+    );
+    assert_eq!(res.rounds_simulated, 8, "ship must die at Round 8");
+    assert_eq!(res.attacker_hull_remaining, 0.0);
+    assert!(!res.attacker_won);
+}

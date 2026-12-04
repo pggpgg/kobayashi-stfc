@@ -2175,6 +2175,11 @@ fn simulate_combat_from_setup_inner(
         let decay = decay_fraction * attacker.hull_health.max(0.0);
         if decay > 0.0 {
             st.total_attacker_hull_damage += decay;
+            if decay_fraction >= 1.0 {
+                st.total_attacker_hull_damage = st
+                    .total_attacker_hull_damage
+                    .max(attacker.hull_health.max(0.0));
+            }
             st.attacker_hull_gross_damage_this_round += decay;
         }
 
@@ -2495,21 +2500,21 @@ fn simulate_combat_from_setup_inner(
                 }
             }
 
-            // Inject the composed multiplier of currently-active on-hit crit stacks (one per
-            // weapon that hit within the last `duration_rounds`) into this sub-round's crit
-            // product channel. Uses the existing CritDamageMultiplier channel so tracing and
-            // stacking rules apply unchanged; no allocation and no RNG draws.
+            // Inject the composed additive bonus of currently-active on-hit crit stacks (one per
+            // weapon that hit within the last `duration_rounds`) into this sub-round's additive
+            // crit-damage channel (`CritDamage` op=`Add`, matching `DamageTakenCritStack` below
+            // and live Polaron Prototype battle logs). No allocation and no RNG draws.
             if st.on_hit_crit_stack_bonus != 0.0 {
                 let active_stacks = st
                     .on_hit_crit_stack_expires
                     .iter()
                     .filter(|&&expiry| expiry >= round_index)
-                    .count() as i32;
+                    .count();
                 if active_stacks > 0 {
                     phase_effects.add_effect(
                         TimingWindow::AttackPhase,
-                        AbilityEffect::CritDamageMultiplier(
-                            (1.0 + st.on_hit_crit_stack_bonus).powi(active_stacks),
+                        AbilityEffect::BaseCritDamageBonus(
+                            st.on_hit_crit_stack_bonus * active_stacks as f64,
                         ),
                         weapon_base,
                         round_index,
@@ -3931,8 +3936,14 @@ fn apply_round_end_phase(
             *total_attacker_hull_damage,
             defender_hull_after_round_end,
         );
-        *total_attacker_hull_damage += lethal_damage;
-        *attacker_hull_gross_damage_this_round += lethal_damage;
+        if lethal_damage > 0.0 {
+            // Guard against IEEE-754 1-ULP rounding in `D + (H - D) < H` for large hulls,
+            // which otherwise leaves `attacker_hull_now > 0.0`, lets round-end hull regen fire,
+            // and allows the ship to survive past an unconditional lethal round (e.g. Round 8).
+            *total_attacker_hull_damage =
+                (*total_attacker_hull_damage + lethal_damage).max(attacker.hull_health.max(0.0));
+            *attacker_hull_gross_damage_this_round += lethal_damage;
+        }
     }
     // The attacker's own burning tick is self-inflicted DOT: the DEFENDER's apex barrier /
     // the attacker's apex shred (round_end_apex_factor, outbound direction) must not scale it —
