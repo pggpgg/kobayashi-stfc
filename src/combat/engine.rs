@@ -1512,6 +1512,7 @@ fn simulate_combat_from_setup_inner(
             defender,
             attacker_crew,
             setup.attacker_has_shield_drain,
+            setup.defender_shield_restore_on_deplete,
             defender_round_start_effects,
             st.defender_morale_rounds_remaining,
             st.defender_burning_rounds,
@@ -1913,7 +1914,14 @@ fn simulate_combat_from_setup_inner(
                 )
                 .sum();
             if flat_drain > 0.0 {
+                let shield_before_drain = st.defender_shield_remaining;
                 st.defender_shield_remaining = (st.defender_shield_remaining - flat_drain).max(0.0);
+                if setup.defender_shield_restore_on_deplete
+                    && shield_before_drain > 0.0
+                    && st.defender_shield_remaining <= 0.0
+                {
+                    st.defender_shield_remaining = defender.shield_health.max(0.0);
+                }
                 combat_ctx.defender_shield_pct =
                     st.defender_shield_remaining / defender.shield_health;
             }
@@ -3108,8 +3116,15 @@ fn simulate_combat_from_setup_inner(
                         scale_active_effect(effect, attack_phase_assimilated)
                     {
                         if v.is_finite() && v > 0.0 {
+                            let shield_before_drain = st.defender_shield_remaining;
                             st.defender_shield_remaining =
                                 (st.defender_shield_remaining - v).max(0.0);
+                            if setup.defender_shield_restore_on_deplete
+                                && shield_before_drain > 0.0
+                                && st.defender_shield_remaining <= 0.0
+                            {
+                                st.defender_shield_remaining = defender.shield_health.max(0.0);
+                            }
                             record_ability_activations(
                                 &mut trace,
                                 round_index,
@@ -5487,6 +5502,11 @@ fn fire_attacker_weapon(p: FireAttackerWeapon) {
             let effective_shield_mitigation =
                 if let Some(routed_mitigation) = shield_routing_mitigation_override {
                     routed_mitigation
+                } else if defender_shield_restore_on_deplete {
+                    // Shield Sweep increases base Shield Mitigation Floor by 100%, so all
+                    // non-Infusion shieldable damage is absorbed by shields regardless of
+                    // additive Shield Mitigation debuffs or multiplicative bypass effects.
+                    1.0
                 } else {
                     let pre_bypass_shield_mitigation = (defender.shield_mitigation
                         + phase_effects.composed_shield_mitigation_bonus()
@@ -5555,11 +5575,22 @@ fn fire_attacker_weapon(p: FireAttackerWeapon) {
             st.total_isolytic_damage += isolytic_taken.max(0.0) * apex_damage_factor;
 
             let shield_before_hit = st.defender_shield_remaining;
-            let (actual_shield_damage, pool_hull_damage) = apply_shield_hull_split(
-                damage_after_apex,
-                shield_mitigation,
-                st.defender_shield_remaining,
-            );
+            let (actual_shield_damage, pool_hull_damage) = if defender_shield_restore_on_deplete
+                && shield_before_hit > 0.0
+                && shield_routing_mitigation_override.is_none()
+            {
+                // Shield Sweep expands max shield drastically at combat start (observed
+                // 1.5e16 SHP in live Polaron Prototype logs vs ~12.2M catalog SHP), enforces
+                // a 100% Shield Mitigation Floor, and refills shields on depletion, so a single
+                // Isolytic/Standard hit larger than catalog base SHP never overflows to hull.
+                (damage_after_apex.max(0.0), 0.0)
+            } else {
+                apply_shield_hull_split(
+                    damage_after_apex,
+                    shield_mitigation,
+                    st.defender_shield_remaining,
+                )
+            };
             // Infusion Damage ∄ bypasses shields completely and applies directly to hull.
             let hull_damage_this_round = pool_hull_damage + infusion_after_apex;
             let hull_damage_before_hit = st.total_hull_damage;
@@ -7781,6 +7812,7 @@ fn apply_defender_round_start(
     defender: &Combatant,
     attacker_crew: &CrewConfiguration,
     attacker_has_shield_drain: bool,
+    defender_shield_restore_on_deplete: bool,
     defender_round_start_effects: &[ActiveAbilityEffect],
     defender_morale_rounds_remaining: u32,
     defender_burning_rounds: u32,
@@ -7948,8 +7980,15 @@ fn apply_defender_round_start(
             && round_in_inclusive_first_n(round_index, shield_drain_rounds)
             && defender.shield_health > 0.0
         {
+            let shield_before_drain = *defender_shield_remaining;
             let drain = shield_drain_frac * defender.shield_health;
             *defender_shield_remaining = (*defender_shield_remaining - drain).max(0.0);
+            if defender_shield_restore_on_deplete
+                && shield_before_drain > 0.0
+                && *defender_shield_remaining <= 0.0
+            {
+                *defender_shield_remaining = defender.shield_health.max(0.0);
+            }
         }
     }
 
@@ -9628,6 +9667,177 @@ mod reusable_attacker_tests {
             (attacker.hull_health - with_hb.attacker_hull_remaining).abs() < 1e-6,
             "with RoundStart Hull Breach, NS HB CDR must zero hostile crit damage (took {})",
             attacker.hull_health - with_hb.attacker_hull_remaining
+        );
+    }
+
+    #[test]
+    fn shield_sweep_enforces_full_shield_floor_and_restores_on_drain() {
+        let attacker = Combatant {
+            id: "att".into(),
+            attack: 100_000.0,
+            crit_chance: 0.0,
+            crit_multiplier: 1.0,
+            hull_health: 100_000.0,
+            shield_health: 100_000.0,
+            shield_mitigation: 0.8,
+            isolytic_damage: 1.0,
+            ..Combatant::default()
+        };
+        let defender = Combatant {
+            id: "def".into(),
+            attack: 0.0,
+            hull_health: 50_000.0,
+            shield_health: 5_000.0,
+            shield_mitigation: 1.0,
+            ..Combatant::default()
+        };
+        let config = SimulationConfig {
+            rounds: 2,
+            seed: 42,
+            ..SimulationConfig::default()
+        };
+        let defender_crew = CrewConfiguration {
+            seats: vec![
+                CrewSeatContext::legacy(
+                    CrewSeat::Ship,
+                    Ability {
+                        weapon_scope: WeaponTypeScope::All,
+                        name: "inertial_diverters".into(),
+                        class: AbilityClass::ShipAbility,
+                        timing: TimingWindow::CombatBegin,
+                        boostable: false,
+                        effect: AbilityEffect::HostileNegatesStandardDamage,
+                        condition: None,
+                    },
+                    false,
+                ),
+                CrewSeatContext::legacy(
+                    CrewSeat::Ship,
+                    Ability {
+                        weapon_scope: WeaponTypeScope::All,
+                        name: "shield_sweep".into(),
+                        class: AbilityClass::ShipAbility,
+                        timing: TimingWindow::CombatBegin,
+                        boostable: false,
+                        effect: AbilityEffect::HostileShieldRestoreOnDeplete,
+                        condition: None,
+                    },
+                    false,
+                ),
+            ],
+        };
+        let debuff_and_drain_seats = vec![
+            CrewSeatContext::legacy(
+                CrewSeat::Ship,
+                Ability {
+                    weapon_scope: WeaponTypeScope::All,
+                    name: "slipstream_sm".into(),
+                    class: AbilityClass::ShipAbility,
+                    timing: TimingWindow::RoundStart,
+                    boostable: false,
+                    effect: AbilityEffect::ShieldMitigationBonus(-0.25),
+                    condition: None,
+                },
+                false,
+            ),
+            CrewSeatContext::legacy(
+                CrewSeat::Bridge,
+                Ability {
+                    weapon_scope: WeaponTypeScope::All,
+                    name: "harrison_bypass".into(),
+                    class: AbilityClass::BridgeAbility,
+                    timing: TimingWindow::AttackPhase,
+                    boostable: false,
+                    effect: AbilityEffect::ShieldMitigationBypassFraction(0.5),
+                    condition: None,
+                },
+                false,
+            ),
+            CrewSeatContext::legacy(
+                CrewSeat::Bridge,
+                Ability {
+                    weapon_scope: WeaponTypeScope::All,
+                    name: "shield_drain".into(),
+                    class: AbilityClass::BridgeAbility,
+                    timing: TimingWindow::RoundStart,
+                    boostable: false,
+                    effect: AbilityEffect::DefenderShieldDrainFlat(10_000.0),
+                    condition: None,
+                },
+                false,
+            ),
+        ];
+
+        // With 0 Infusion Capacitors, Shield Sweep's 100% floor + restore prevents any Isolytic
+        // hull leakage even under -ShieldMitigation, ShieldMitigationBypassFraction, and flat drain.
+        let no_infusion = simulate_combat_with_defender_faction_and_defender_crew(
+            &attacker,
+            &defender,
+            &config,
+            &CrewConfiguration {
+                seats: debuff_and_drain_seats.clone(),
+            },
+            OpponentFactionTag::Klingon,
+            ShipType::Interceptor,
+            ShipType::Explorer,
+            true,
+            false,
+            &defender_crew,
+        );
+        assert!(
+            (no_infusion.defender_hull_remaining - defender.hull_health).abs() < 1e-6,
+            "zero Infusion must deal 0 hull damage under Shield Sweep (remaining={})",
+            no_infusion.defender_hull_remaining
+        );
+        assert!(
+            (no_infusion.defender_shield_remaining - defender.shield_health).abs() < 1e-6,
+            "Shield Sweep must restore defender shields to 100% after depletion (remaining={})",
+            no_infusion.defender_shield_remaining
+        );
+        // Single-hit Isolytic (100,000/round > 5,000 base SHP) must absorb fully in shields without
+        // capping total shield damage at catalog base SHP or spilling to hull.
+        assert!(
+            (no_infusion.total_damage - 200_000.0).abs() < 1e-6,
+            "expected full 200,000 Isolytic shield absorption under Shield Sweep, got total_damage={}",
+            no_infusion.total_damage
+        );
+
+        // Adding 250 Infusion Capacitors bypasses Shield Sweep directly to hull (0.25% per round).
+        let mut with_infusion_seats = debuff_and_drain_seats;
+        with_infusion_seats.push(CrewSeatContext::legacy(
+            CrewSeat::Ship,
+            Ability {
+                weapon_scope: WeaponTypeScope::All,
+                name: "infusion_250".into(),
+                class: AbilityClass::ShipAbility,
+                timing: TimingWindow::CombatBegin,
+                boostable: false,
+                effect: AbilityEffect::InfusionCapacitors(250.0),
+                condition: None,
+            },
+            false,
+        ));
+        let with_infusion = simulate_combat_with_defender_faction_and_defender_crew(
+            &attacker,
+            &defender,
+            &config,
+            &CrewConfiguration {
+                seats: with_infusion_seats,
+            },
+            OpponentFactionTag::Klingon,
+            ShipType::Interceptor,
+            ShipType::Explorer,
+            true,
+            false,
+            &defender_crew,
+        );
+        let expected_hull_damage = 2.0 * 100_000.0 * 0.0025;
+        assert!(
+            ((defender.hull_health - with_infusion.defender_hull_remaining) - expected_hull_damage)
+                .abs()
+                < 1e-6,
+            "expected exact Infusion hull damage {expected_hull_damage}, got {}",
+            defender.hull_health - with_infusion.defender_hull_remaining
         );
     }
 }

@@ -431,4 +431,63 @@ describe("loops catalog liveness against the installed hostile catalog", () => {
       ).toBe(true);
     }
   });
+
+  it("keeps Polaron armadas (Strongholds) separate from Polaron Prototypes and resolves all 6 targets", () => {
+    const armadas = findLoop("polaron-armadas");
+    const prototypes = findLoop("polaron-prototypes");
+
+    expect(armadas.engagement).toBe("armada");
+    expect(armadas.defaultGoalId).toBe("damage_dealt");
+    expect(armadas.climbContinuesOnContested).toBe(true);
+    expect(defaultLoopVariantId(armadas)).toBe("all");
+
+    const allStrongholds = resolveLoopHostilesForVariant(
+      installedHostiles,
+      armadas,
+      "all",
+    );
+    expect(allStrongholds.map((row) => row.id).sort()).toEqual(
+      [
+        "1086833165",
+        "201507216",
+        "2110554112",
+        "252424316",
+        "25478842",
+        "3823030280",
+      ].sort(),
+    );
+    expect(
+      allStrongholds.some((row) => /prototype/i.test(hostileLabel(row))),
+    ).toBe(false);
+
+    // Strict separation: neither loop matches the other's targets.
+    const allPrototypes = resolveLoopHostilesForVariant(
+      installedHostiles,
+      prototypes,
+      "all",
+    );
+    expect(
+      allPrototypes.some((row) => /stronghold/i.test(hostileLabel(row))),
+    ).toBe(false);
+
+    expect(
+      resolveLoopHostilesForVariant(installedHostiles, armadas, "stronghold")
+        .map((row) => row.id)
+        .sort(),
+    ).toEqual(["2110554112", "25478842", "3823030280"]);
+    expect(
+      resolveLoopHostilesForVariant(
+        installedHostiles,
+        armadas,
+        "open-stronghold",
+      )
+        .map((row) => row.id)
+        .sort(),
+    ).toEqual(["1086833165", "201507216", "252424316"]);
+    expect(
+      resolveLoopHostilesForVariant(installedHostiles, armadas, "fed")
+        .map((row) => row.id)
+        .sort(),
+    ).toEqual(["1086833165", "25478842"]);
+  });
 });

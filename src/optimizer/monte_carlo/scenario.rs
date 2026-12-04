@@ -2504,6 +2504,24 @@ type PlayerDefenderOfficerBundle = (
     Vec<crate::lcars::PendingOfficerStatContribution>,
 );
 
+/// Upstream faction ID for `POLARON WAR STRONGHOLD` (`loca_id: 95001`).
+/// Confirmed via live battle logs to enforce a 10-round combat limit rather than standard
+/// hostile round scaling (`10 + level`).
+const POLARON_WAR_STRONGHOLD_FACTION_ID: i64 = 3_277_455_289;
+const POLARON_WAR_STRONGHOLD_MAX_ROUNDS: u32 = 10;
+
+pub(crate) fn combat_rounds_for_hostile(hostile: &HostileRecord) -> u32 {
+    if hostile
+        .faction
+        .as_ref()
+        .is_some_and(|f| f.id == POLARON_WAR_STRONGHOLD_FACTION_ID)
+    {
+        POLARON_WAR_STRONGHOLD_MAX_ROUNDS
+    } else {
+        100u32.min(10u32.saturating_add(hostile.level))
+    }
+}
+
 fn resolve_player_defender_officer_bundle(
     o: Option<&PlayerDefenderOfficerCrewOverride>,
     officers_by_name: &HashMap<String, Officer>,
@@ -2640,7 +2658,7 @@ pub(crate) fn scenario_to_combat_input(
             &static_buffs,
         );
         let defender_hull = hostile_rec.hull_health;
-        let rounds = 100u32.min(10u32.saturating_add(hostile_rec.level));
+        let rounds = combat_rounds_for_hostile(&hostile_rec);
         let combat_ctx = crate::data::officer_eligibility::resolve_combat_context(
             None,
             false,
@@ -3401,7 +3419,7 @@ fn build_shared_scenario_data_standalone_for_profile(
             ship_r.to_defender_stats(),
             None,
         );
-        let rounds = 100u32.min(10u32.saturating_add(hostile_r.level));
+        let rounds = combat_rounds_for_hostile(hostile_r);
         (
             Some(defender),
             Some(rounds),
@@ -3756,6 +3774,11 @@ fn native_combat_start_seats_for_profile(
             ship.map(|ship| ship.id.as_str()),
             opponent_is_player,
             now,
+        ),
+    );
+    seats.extend(
+        crate::data::native_consumable_buffs::combat_start_infusion_seats_for_imported_buffs(
+            &imported, now,
         ),
     );
     (seats, rounding)
@@ -4337,7 +4360,7 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
             ship_r.to_defender_stats(),
             None,
         );
-        let rounds = 100u32.min(10u32.saturating_add(hostile_r.level));
+        let rounds = combat_rounds_for_hostile(hostile_r);
         (
             Some(defender),
             Some(rounds),

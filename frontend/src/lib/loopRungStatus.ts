@@ -69,6 +69,16 @@ export interface LoopFrontier {
   clearedCount: number;
 }
 
+export interface LoopFrontierOptions {
+  /**
+   * When true (e.g. group armadas evaluated solo for damage contribution), a rung
+   * does not need to meet the solo-kill clearance bar before climbing onward:
+   * all untried rungs stay reachable (never locked) and `frontierIndex` advances
+   * across consecutive rungs that have any saved record (`cleared` or `contested`).
+   */
+  continueOnContested?: boolean;
+}
+
 /**
  * Classify a whole ladder and locate the player's frontier.
  *
@@ -76,15 +86,18 @@ export interface LoopFrontier {
  * `resolveLoopHostilesAscending`) — the display ladder is sorted the other way.
  *
  * Reachability is strictly sequential: a rung counts as reachable only once the one
- * below it is cleared. That is deliberately stricter than reality (a player may well
- * beat rung 5 having skipped rung 4) because its purpose is to answer "where should
- * I spend effort next", and the answer is the first rung that isn't done yet.
+ * below it is cleared (unless `options.continueOnContested` is true). That is
+ * deliberately stricter than reality (a player may well beat rung 5 having skipped
+ * rung 4) because its purpose is to answer "where should I spend effort next", and
+ * the answer is the first rung that isn't done yet.
  */
 export function loopFrontier(
   climbOrderTargetIds: readonly string[],
   bestByTargetId: ReadonlyMap<string, LoopBestRecord | null>,
   goalId: LoopGoalId,
+  options?: LoopFrontierOptions,
 ): LoopFrontier {
+  const continueOnContested = options?.continueOnContested === true;
   const statuses = new Map<string, RungStatusInfo>();
   let frontierIndex = -1;
   let reachable = true;
@@ -94,7 +107,7 @@ export function loopFrontier(
     const info = rungStatus(
       goalId,
       bestByTargetId.get(targetId) ?? null,
-      reachable,
+      continueOnContested ? true : reachable,
     );
     statuses.set(targetId, info);
     if (info.status === "cleared") {
@@ -102,6 +115,10 @@ export function loopFrontier(
       // Only advance the frontier while the run of cleared rungs is unbroken, so a
       // cleared rung above a contested gap does not overstate progress.
       if (frontierIndex === index - 1) frontierIndex = index;
+    } else if (continueOnContested) {
+      if (frontierIndex === index - 1 && info.best !== null) {
+        frontierIndex = index;
+      }
     } else {
       reachable = false;
     }

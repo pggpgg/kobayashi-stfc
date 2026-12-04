@@ -335,6 +335,54 @@ pub fn combat_start_apex_seats_for_imported_buffs(
     )
 }
 
+/// Active `21d +250 Infusion Damage` consumable (`bid = 3387754377`, `loca_id = 96900`).
+pub const INFUSION_CONSUMABLE_21D_250_BID: i64 = 3_387_754_377;
+
+/// Compile active `21d +250 Infusion Damage` consumable seats from `buffs.imported.json`.
+///
+/// Applies +250 flat `InfusionCapacitors` at combat begin against Federation, Klingon, or Romulan
+/// NPC hostiles while flying an FKR ship or `uss_vengeance` (`summary-consumable.json` / `loca 96900`).
+pub fn combat_start_infusion_seats_for_imported_buffs(
+    imported: &[GlobalBuffEntry],
+    now_unix_seconds: i64,
+) -> Vec<CrewSeatContext> {
+    if !active_highest_levels(imported, now_unix_seconds)
+        .contains_key(&INFUSION_CONSUMABLE_21D_250_BID)
+    {
+        return Vec::new();
+    }
+    let condition = AbilityCondition::And(vec![
+        AbilityCondition::Or(vec![
+            AbilityCondition::AttackerOwnerFactionIs(OpponentFactionTag::Federation),
+            AbilityCondition::AttackerOwnerFactionIs(OpponentFactionTag::Klingon),
+            AbilityCondition::AttackerOwnerFactionIs(OpponentFactionTag::Romulan),
+            AbilityCondition::AttackerShipIdIs("uss_vengeance".to_string()),
+        ]),
+        AbilityCondition::DefenderIsNpcHostile,
+        AbilityCondition::CombatBattleTypeAny(vec![2, 5, 6]),
+        AbilityCondition::Or(vec![
+            AbilityCondition::DefenderFactionIs(OpponentFactionTag::Federation),
+            AbilityCondition::DefenderFactionIs(OpponentFactionTag::Klingon),
+            AbilityCondition::DefenderFactionIs(OpponentFactionTag::Romulan),
+        ]),
+    ]);
+    vec![CrewSeatContext {
+        seat: CrewSeat::Ship,
+        ability: Ability {
+            name: "21d +250 Infusion Damage".to_string(),
+            class: AbilityClass::ShipAbility,
+            timing: TimingWindow::CombatBegin,
+            boostable: false,
+            effect: AbilityEffect::InfusionCapacitors(250.0),
+            condition: Some(condition),
+            weapon_scope: WeaponTypeScope::All,
+        },
+        boosted: false,
+        officer_id: None,
+        contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+    }]
+}
+
 fn combat_start_apex_seats_from_catalog(
     catalog: &NativeConsumableBuffCatalog,
     imported: &[GlobalBuffEntry],
@@ -4094,5 +4142,30 @@ mod tests {
             iso_def_seat.ability.condition,
             Some(AbilityCondition::DefenderIsNpcHostile)
         );
+    }
+
+    #[test]
+    fn infusion_21d_consumable_compiles_when_active_and_ignores_expired() {
+        let active = [entry(
+            INFUSION_CONSUMABLE_21D_250_BID,
+            63,
+            Some(2_000_000_000),
+        )];
+        let seats = combat_start_infusion_seats_for_imported_buffs(&active, 1_900_000_000);
+        assert_eq!(seats.len(), 1);
+        assert_eq!(seats[0].ability.timing, TimingWindow::CombatBegin);
+        assert!(matches!(
+            seats[0].ability.effect,
+            AbilityEffect::InfusionCapacitors(v) if (v - 250.0).abs() < 1e-12
+        ));
+        assert!(seats[0].ability.condition.is_some());
+
+        let expired = [entry(
+            INFUSION_CONSUMABLE_21D_250_BID,
+            63,
+            Some(1_800_000_000),
+        )];
+        assert!(combat_start_infusion_seats_for_imported_buffs(&expired, 1_900_000_000).is_empty());
+        assert!(combat_start_infusion_seats_for_imported_buffs(&[], 1_900_000_000).is_empty());
     }
 }
