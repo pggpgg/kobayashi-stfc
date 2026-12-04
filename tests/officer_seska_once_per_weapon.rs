@@ -177,3 +177,49 @@ fn seska_same_seed_is_deterministic() {
     let b = total_damage(&attacker, &with_seska, 42, 6);
     assert_eq!(a, b, "same seed must reproduce the same fight exactly");
 }
+
+#[test]
+fn seska_stacks_additively_on_crit_damage_pool() {
+    // 3 weapons, 1 shot each, 100% crit, base crit_multiplier = 10.0.
+    // Seska R5 adds +0.40 to the additive crit-damage pool per armed weapon:
+    //   Weapon 1 (round 1): 0 prior stacks -> 2500 * 10.0 = 25,000
+    //   Weapon 2 (round 1): 1 prior stack  -> 2500 * 10.4 = 26,000
+    //   Weapon 3 (round 1): 2 prior stacks -> 2500 * 10.8 = 27,000
+    //   All 3 weapons in round 2 (all 3 stacks armed): each deals 2500 * (10.0 + 3 * 0.4) = 28,000
+    // Multiplicative `(1.4)^3 = 27.44x` would deal 68,600 per weapon instead.
+    let mut attacker = crit_attacker(3);
+    attacker.pierce = 0.0;
+    attacker.crit_multiplier = 10.0;
+    let mut defender = npc_defender();
+    defender.mitigation = 0.0;
+    defender.attack = 0.0;
+    defender.shield_health = 0.0;
+
+    let with_seska = crew("kirk-1323b6", &seska_below_decks());
+    let config = SimulationConfig {
+        rounds: 2,
+        seed: 7,
+        trace_mode: TraceMode::Events,
+        defender_level: Some(50),
+        ..Default::default()
+    };
+    let setup = build_combat_setup(
+        &attacker,
+        &defender,
+        &config,
+        &with_seska,
+        kobayashi::combat::OpponentFactionTag::Unknown,
+        ShipType::Battleship,
+        ShipType::Battleship,
+        true,
+        false,
+        &CrewConfiguration::default(),
+    );
+    let res = simulate_combat_from_setup(&setup, 7);
+    let expected = (25_000.0 + 26_000.0 + 27_000.0) + 3.0 * 28_000.0;
+    assert!(
+        (res.total_damage - expected).abs() < 1e-6,
+        "expected additive crit stack total damage {expected}, got {}",
+        res.total_damage
+    );
+}

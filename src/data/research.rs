@@ -153,7 +153,7 @@ pub fn research_bonus_is_owner_faction_gated(bonus: &ResearchBonusEntry) -> bool
 }
 
 fn is_crit_seat_research_stat(stat: &str) -> bool {
-    matches!(stat, "crit_chance" | "crit_damage")
+    matches!(stat, "crit_chance" | "crit_damage" | "crit_damage_flat")
 }
 
 /// Stats that, when conditional on [`ResearchBonusConditionKey`], are modeled as attack-phase seats
