@@ -1,4 +1,4 @@
-//! Ship data: normalized combat stats for player ships (from STFCcommunity or manual).
+//! Ship data: normalized combat stats for player ships (from data.stfc.space or manual).
 //! Used to build AttackerStats + Combatant when resolving by name/id.
 //!
 //! **Hull abilities:** Upstream `ability` JSON is normalized into [`ShipAbility`] on

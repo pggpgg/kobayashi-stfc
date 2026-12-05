@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document describes how Kobayashi imports ship and hostile data from **data.stfc.space** (the stfc.space backend API) into `**data/ships_extended/`** and `**data/hostiles/`**, alongside optional buildings/research importers. The **core pipeline is implemented** (Node fetch + Rust normalizers). Remaining work is mostly **backlog** (catalogs), with automated **summary drift detection** in CI and weekly refresh PRs (see Part 7). Legacy **STFCcommunity** path kept optional for older baselines.
+This document describes how Kobayashi imports ship and hostile data from **data.stfc.space** (the stfc.space backend API) into `**data/ships_extended/`** and `**data/hostiles/`**, alongside optional buildings/research importers. The **core pipeline is implemented** (Node fetch + Rust normalizers). Remaining work is mostly **backlog** (catalogs), with automated **summary drift detection** in CI and weekly refresh PRs (see Part 7). The legacy **STFCcommunity** baseline was retired in December 2026.
 
 ---
 
@@ -232,7 +232,7 @@ Derived from the **checked-in** `data/upstream/data-stfc-space/summary-hostile.j
 
 Recompute anytime with: `node -e "console.log(require('./data/upstream/data-stfc-space/summary-hostile.json').length)"` (and similarly for `index.json`).
 
-**What stfc.space data adds vs legacy STFCcommunity baselines:**
+**What stfc.space data adds vs the retired STFCcommunity baseline:**
 
 - Full hostile ladder (levels through **81** in current summaries), rare tiers, `ability[]` payloads, and offensive stats on `HostileRecord` (counter-fire / two-way combat).
 - Structured ship JSON for **all tiers** and level curves consumed by `normalize_data_stfc_space`.
@@ -310,7 +310,7 @@ This section matches the **checked-in normalizers**, not a wishlist. When upstre
 
 ### Hostile mapping (stfc.space → `HostileRecord`)
 
-**Input:** one cached detail file per numeric id (same `id` as in `summary-hostile.json`). **Implementation:** `src/bin/normalize_hostiles_stfc_space.rs` + [`hostile_hull_type_raw_to_ship_class`](../src/data/hostile.rs) in `src/data/hostile.rs` (player ships use [`player_hull_type_raw_to_ship_class`](../src/data/hostile.rs) in `scripts/normalize_stfcspace_ships.mjs` via the same integer→class table).
+**Input:** one cached detail file per numeric id (same `id` as in `summary-hostile.json`). **Implementation:** `src/bin/normalize_hostiles_stfc_space.rs` + [`hostile_hull_type_raw_to_ship_class`](../src/data/hostile.rs) in `src/data/hostile.rs` (player ships use [`player_hull_type_raw_to_ship_class`](../src/data/hostile.rs); `scripts/build_ship_registry.py` applies the same integer→class table).
 
 **Top-level fields**
 
@@ -472,7 +472,7 @@ There is **no** unified `kobayashi fetch-data` (or similar) subcommand. Upstream
 
 | Script                                             | What it runs                                                                                        |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `npm run data:refresh`                             | `node scripts/data-refresh.mjs` — optional `--stfccommunity` / `--stfcspace` / `--all` (see Part 3) |
+| `npm run data:refresh`                             | `node scripts/data-refresh.mjs` — optional `--stfcspace` / `--all` (see Part 3) |
 | `npm run fetch:stfcspace:details`                  | `node scripts/fetch_stfcspace_details.mjs` — requires `--entities ships,hostiles,…`                 |
 | `npm run import:buildings:stfcspace`               | Live `import_stfcspace_buildings.mjs`                                                               |
 | `npm run import:buildings:stfcspace:from-upstream` | Same importer with `--from-upstream`                                                                |
@@ -584,7 +584,7 @@ Mappings live in **code** (`normalize_hostiles_stfc_space`, `normalize_data_stfc
 | **Rate limits / outages**                                      | Low        | Incomplete cache                    | Node fetchers retry with backoff; keep committed cache under `data/upstream/` so CI can run offline                                                                          |
 | **Sparse or null stats**                                       | Medium     | Parse warnings, bad defaults        | Normalizers log warnings; `validate_data` + manual review before merge                                                                                                       |
 | **Merge conflicts** (hand-edited JSON vs regenerated)          | Low        | Lost edits                          | Prefer editing **catalogs** and **registry-driven ids**; document one-off overrides in commit messages; use `source_note` / `data_version` to mark provenance (Part 5)       |
-| **Stale community baseline**                                   | Low        | Confusion about source of truth     | Hostiles/ships for production sims come from **stfc.space pipeline** + `ships_extended` / `hostiles`; legacy STFCcommunity path is optional (`normalize_stfc_data`, Part 11) |
+| **Stale community baseline**                                   | Low        | Confusion about source of truth     | Hostiles/ships for production sims come from **stfc.space pipeline** + `ships_extended` / `hostiles`; the legacy STFCcommunity path and its `normalize_stfc_data` binary were removed |
 
 
 ---
@@ -633,10 +633,6 @@ cargo run --release -- mitigation-sensitivity amalgam 2918121098
 - `**data/import_logs/fetch-stfcspace-*.json`:** `fetched` / `skipped` / `failed` per segment; investigate non-zero `failed`.
 - **No automated weekly job** is required today; optional CI is listed in Part 7.
 
-### Legacy STFCcommunity data
-
-Optional baseline: `scripts/fetch_stfc_data.ps1` → `normalize_stfc_data` (see `npm run data:refresh -- --stfccommunity`). Do not mix outputs with the stfc.space normalizers without understanding which `data/hostiles` generation you intend to keep.
-
 ---
 
 ## Part 11: Integration with existing pipelines
@@ -652,15 +648,6 @@ optional: import_stfcspace_buildings.mjs, import_stfcspace_research.mjs  →  da
 ```
 
 Loader and API resolve ships from `**data/ships_extended/**` and hostiles from `**data/hostiles/**` (no flat `data/ships/`).
-
-### Optional (STFCcommunity — older)
-
-```
-fetch_stfc_data.ps1  →  data/upstream/stfccommunity-data/
-  →  cargo run --bin normalize_stfc_data  →  may write hostiles (and other datasets per that binary)
-```
-
-Use one provenance story per dataset; overwriting `data/hostiles/` from two sources without coordination will confuse `source_note` and testing.
 
 ---
 
