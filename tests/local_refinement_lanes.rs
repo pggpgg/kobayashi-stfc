@@ -17,6 +17,7 @@ use kobayashi::optimizer::{
 
 const SHIP: &str = "uss_saladin";
 const HOSTILE: &str = "2918121098";
+const SIMS: usize = 150;
 
 fn run(
     strategy: OptimizerStrategy,
@@ -26,7 +27,7 @@ fn run(
     let scenario = OptimizationScenario {
         ship: SHIP,
         hostile: HOSTILE,
-        simulation_count: 150,
+        simulation_count: SIMS,
         seed: 11,
         max_candidates: Some(24),
         strategy,
@@ -55,12 +56,14 @@ fn genetic_lane_runs_the_refinement_pass() {
         "the pass must actually enumerate and scout neighbors: {stats:?}"
     );
     // Accepting nothing is a legitimate outcome (the finalists were local optima at this depth),
-    // but every accepted improvement must be explainable.
+    // but every returned improvement must be explainable.
     assert_eq!(
         outcome.refinement_provenance.len(),
-        stats.improvements_accepted,
-        "each accepted improvement needs exactly one provenance record"
+        stats.refined_crews_returned,
+        "each returned crew needs exactly one provenance record"
     );
+    assert!(stats.refined_crews_returned <= stats.refined_crews_reconfirmed);
+    assert!(stats.refined_crews_reconfirmed <= stats.improvements_accepted);
 }
 
 #[test]
@@ -75,8 +78,38 @@ fn tiered_lane_runs_the_refinement_pass() {
     assert!(stats.seeds_refined > 0, "{stats:?}");
     assert_eq!(
         outcome.refinement_provenance.len(),
-        stats.improvements_accepted
+        stats.refined_crews_returned
     );
+    assert!(stats.refined_crews_returned <= stats.refined_crews_reconfirmed);
+    assert!(stats.refined_crews_reconfirmed <= stats.improvements_accepted);
+}
+
+#[test]
+fn refined_rows_rank_at_the_finalists_depth_with_their_reported_score() {
+    // Refined rows share one ranking with the finalists, so they must carry numbers measured at
+    // the same sims per crew, and the provenance must describe the row the user sees.
+    for strategy in [OptimizerStrategy::Tiered, OptimizerStrategy::Genetic] {
+        let outcome = run(strategy, Some(LocalRefinementParams::default()));
+        for row in &outcome.ranked {
+            let hash = kobayashi::optimizer::monte_carlo::crew_candidate_stable_hash(
+                &kobayashi::optimizer::crew_generator::CrewCandidate {
+                    captain: row.captain.clone(),
+                    bridge: row.bridge.clone(),
+                    below_decks: row.below_decks.clone(),
+                },
+            );
+            let Some(prov) = outcome.refinement_provenance.get(&hash) else {
+                continue;
+            };
+            assert_eq!(
+                row.trials_run, SIMS,
+                "{strategy:?}: refined row {} ran {} trials",
+                row.captain, row.trials_run
+            );
+            assert_eq!(prov.refined_score, f64::from(row.score.value));
+            assert!(prov.refined_score > prov.baseline_score);
+        }
+    }
 }
 
 #[test]

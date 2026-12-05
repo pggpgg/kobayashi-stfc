@@ -941,95 +941,15 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
         return (Vec::new(), RankedOfficerSeats::default());
     }
 
-    let static_ctx = static_context_from_shared(shared);
-    let polaron_ctx = polaron_context_from_shared(shared);
-    let group_lookup = captain_group_lookup_from_registry(registry);
-    let curated_bd_rank: HashMap<String, u32> =
-        crate::data::below_decks_priority::curated_below_decks_priority()
-            .iter()
-            .enumerate()
-            .map(|(i, n)| (normalize_officer_name(n), i as u32))
-            .collect();
-
-    let mut lcars_by_norm: HashMap<String, &LcarsOfficer> = HashMap::new();
-    if let Some(lcars) = registry.lcars_officers() {
-        for officer in lcars {
-            let key = normalize_officer_name(&officer.name);
-            if !key.is_empty() {
-                lcars_by_norm.insert(key, officer);
-            }
-        }
-    }
-
-    let bridge_norm_set: HashSet<String> = pools
-        .bridge
-        .iter()
-        .map(|name| normalize_officer_name(name))
-        .collect();
-    let captain_profiles: Vec<RoleProfile> = pools
-        .captains
-        .iter()
-        .filter(|name| bridge_norm_set.contains(&normalize_officer_name(name)))
-        .map(|name| {
-            build_role_profile(
-                name,
-                CrewSeat::Captain,
-                &lcars_by_norm,
-                shared,
-                &static_ctx,
-                polaron_ctx,
-                &group_lookup,
-                &curated_bd_rank,
-            )
-        })
-        .collect();
-    let bridge_profiles: Vec<RoleProfile> = pools
-        .bridge
-        .iter()
-        .map(|name| {
-            build_role_profile(
-                name,
-                CrewSeat::Bridge,
-                &lcars_by_norm,
-                shared,
-                &static_ctx,
-                polaron_ctx,
-                &group_lookup,
-                &curated_bd_rank,
-            )
-        })
-        .collect();
-    let below_profiles: Vec<RoleProfile> = pools
-        .below_decks
-        .iter()
-        .map(|name| {
-            build_role_profile(
-                name,
-                CrewSeat::BelowDeck,
-                &lcars_by_norm,
-                shared,
-                &static_ctx,
-                polaron_ctx,
-                &group_lookup,
-                &curated_bd_rank,
-            )
-        })
-        .collect();
+    let profiles = seat_profiles(registry, shared, pools);
+    let (captain_profiles, bridge_profiles, below_profiles) =
+        (&profiles.captains, &profiles.bridge, &profiles.below_decks);
 
     if captain_profiles.is_empty() || bridge_profiles.len() < BRIDGE_SLOTS {
         return (Vec::new(), RankedOfficerSeats::default());
     }
 
-    // Index bridge officers by native synergy group_id for O(1) synergy partner lookup.
-    let mut bridge_by_synergy_group: HashMap<u64, Vec<usize>> = HashMap::new();
-    for (idx, bp) in bridge_profiles.iter().enumerate() {
-        if let Some(syn) = bp.synergy {
-            bridge_by_synergy_group
-                .entry(syn.group_id)
-                .or_default()
-                .push(idx);
-        }
-    }
+    let bridge_by_synergy_group = bridge_by_synergy_group(bridge_profiles);
 
     // Must-include officers from constraints (if any) so beam search actively seats them.
     let must_include_norms: HashSet<String> = params
@@ -1460,6 +1380,126 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
         }
     }
 
+    let ranked_seats = ranked_seats_from_profiles(&profiles, &bridge_by_synergy_group);
+
+    (out, ranked_seats)
+}
+
+/// LCARS role profiles for every pooled officer, per seat. Captains are profiled only when they
+/// can also sit on the bridge.
+struct SeatProfiles {
+    captains: Vec<RoleProfile>,
+    bridge: Vec<RoleProfile>,
+    below_decks: Vec<RoleProfile>,
+}
+
+fn seat_profiles(
+    registry: &DataRegistry,
+    shared: &SharedScenarioData,
+    pools: &OfficerPools,
+) -> SeatProfiles {
+    let static_ctx = static_context_from_shared(shared);
+    let polaron_ctx = polaron_context_from_shared(shared);
+    let group_lookup = captain_group_lookup_from_registry(registry);
+    let curated_bd_rank: HashMap<String, u32> =
+        crate::data::below_decks_priority::curated_below_decks_priority()
+            .iter()
+            .enumerate()
+            .map(|(i, n)| (normalize_officer_name(n), i as u32))
+            .collect();
+
+    let mut lcars_by_norm: HashMap<String, &LcarsOfficer> = HashMap::new();
+    if let Some(lcars) = registry.lcars_officers() {
+        for officer in lcars {
+            let key = normalize_officer_name(&officer.name);
+            if !key.is_empty() {
+                lcars_by_norm.insert(key, officer);
+            }
+        }
+    }
+
+    let bridge_norm_set: HashSet<String> = pools
+        .bridge
+        .iter()
+        .map(|name| normalize_officer_name(name))
+        .collect();
+    let captain_profiles: Vec<RoleProfile> = pools
+        .captains
+        .iter()
+        .filter(|name| bridge_norm_set.contains(&normalize_officer_name(name)))
+        .map(|name| {
+            build_role_profile(
+                name,
+                CrewSeat::Captain,
+                &lcars_by_norm,
+                shared,
+                &static_ctx,
+                polaron_ctx,
+                &group_lookup,
+                &curated_bd_rank,
+            )
+        })
+        .collect();
+    let bridge_profiles: Vec<RoleProfile> = pools
+        .bridge
+        .iter()
+        .map(|name| {
+            build_role_profile(
+                name,
+                CrewSeat::Bridge,
+                &lcars_by_norm,
+                shared,
+                &static_ctx,
+                polaron_ctx,
+                &group_lookup,
+                &curated_bd_rank,
+            )
+        })
+        .collect();
+    let below_profiles: Vec<RoleProfile> = pools
+        .below_decks
+        .iter()
+        .map(|name| {
+            build_role_profile(
+                name,
+                CrewSeat::BelowDeck,
+                &lcars_by_norm,
+                shared,
+                &static_ctx,
+                polaron_ctx,
+                &group_lookup,
+                &curated_bd_rank,
+            )
+        })
+        .collect();
+    SeatProfiles {
+        captains: captain_profiles,
+        bridge: bridge_profiles,
+        below_decks: below_profiles,
+    }
+}
+
+fn bridge_by_synergy_group(bridge_profiles: &[RoleProfile]) -> HashMap<u64, Vec<usize>> {
+    // Index bridge officers by native synergy group_id for O(1) synergy partner lookup.
+    let mut bridge_by_synergy_group: HashMap<u64, Vec<usize>> = HashMap::new();
+    for (idx, bp) in bridge_profiles.iter().enumerate() {
+        if let Some(syn) = bp.synergy {
+            bridge_by_synergy_group
+                .entry(syn.group_id)
+                .or_default()
+                .push(idx);
+        }
+    }
+    bridge_by_synergy_group
+}
+
+/// Scenario-ranked officer lists per seat from the role profiles.
+fn ranked_seats_from_profiles(
+    profiles: &SeatProfiles,
+    bridge_by_synergy_group: &HashMap<u64, Vec<usize>>,
+) -> RankedOfficerSeats {
+    let (captain_profiles, bridge_profiles, below_profiles) =
+        (&profiles.captains, &profiles.bridge, &profiles.below_decks);
     // Build scenario-ranked officer lists per seat (best across all specialist tactical axes).
     let composite_score = |p: &RoleProfile, include_curated: bool| -> f64 {
         let best_axis = (0..5)
@@ -1489,7 +1529,7 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
         idxs.into_iter().map(|i| profiles[i].name.clone()).collect()
     };
     let mut captain_synergy_partners: HashMap<String, Vec<String>> = HashMap::new();
-    for cap in &captain_profiles {
+    for cap in captain_profiles {
         let Some(cap_syn) = cap.synergy else {
             continue;
         };
@@ -1544,14 +1584,30 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
             captain_synergy_partners.insert(cap.norm.clone(), ordered);
         }
     }
-    let ranked_seats = RankedOfficerSeats {
-        captains: rank_profiles(&captain_profiles, false),
-        bridge: rank_profiles(&bridge_profiles, false),
-        below_decks: rank_profiles(&below_profiles, true),
+    RankedOfficerSeats {
+        captains: rank_profiles(captain_profiles, false),
+        bridge: rank_profiles(bridge_profiles, false),
+        below_decks: rank_profiles(below_profiles, true),
         captain_synergy_partners,
-    };
+    }
+}
 
-    (out, ranked_seats)
+/// Scenario-ranked officer lists per seat, without proposing crews: the same ranking
+/// [`propose_diversity_beam_crews_from_pools_with_seats`] returns for these pools. Empty when the
+/// pools cannot form a crew (no profiled captain, or fewer bridge officers than bridge seats).
+pub(crate) fn rank_officer_seats_from_pools(
+    registry: &DataRegistry,
+    shared: &SharedScenarioData,
+    pools: &OfficerPools,
+) -> RankedOfficerSeats {
+    if pools.captains.is_empty() {
+        return RankedOfficerSeats::default();
+    }
+    let profiles = seat_profiles(registry, shared, pools);
+    if profiles.captains.is_empty() || profiles.bridge.len() < BRIDGE_SLOTS {
+        return RankedOfficerSeats::default();
+    }
+    ranked_seats_from_profiles(&profiles, &bridge_by_synergy_group(&profiles.bridge))
 }
 
 /// Compact LCARS tactical summary for one officer in one specific seat role, folded against the

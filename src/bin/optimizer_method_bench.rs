@@ -63,7 +63,7 @@ use kobayashi::optimizer::random_stratified::{
     sample_stratified_random_crews, StratifiedSampleParams,
 };
 use kobayashi::optimizer::ranking::{rank_results, RankedCrewResult};
-use kobayashi::optimizer::refinement::LocalRefinementParams;
+use kobayashi::optimizer::refinement::{LocalRefinementParams, SeatGroupCounts};
 use kobayashi::optimizer::{
     enforce_candidate_optimization_eligibility_with_registry,
     optimize_scenario_with_progress_with_registry, OptimizationScenario, OptimizeCandidateFunnel,
@@ -74,7 +74,10 @@ use serde::Serialize;
 
 /// Bumped when record fields change shape. v2 added budget-mode, reference, and stability records.
 /// v3 added the `rescore` record kind and the optional lane-record `local_refinement_*` fields.
-const BENCH_SCHEMA_VERSION: u8 = 3;
+/// v4 replaced `refinement_trials_estimated` with the exact `refinement_trials` and added
+/// `refinement_moves_accepted`, `refinement_crews_returned`, `refinement_neighbors_before_cap`,
+/// `refinement_neighbors_scouted` and `top_rows`.
+const BENCH_SCHEMA_VERSION: u8 = 4;
 
 /// Default `--rescore-seed`: ASCII "RESCORE". Fixed so separate invocations rescoring the same
 /// crew produce the identical number. Deliberately not any case or panel seed.
@@ -552,11 +555,46 @@ struct BenchRecord {
     deep_search_improvements: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     deep_search_certified: Option<u32>,
-    /// Estimated trials spent by local refinement (`neighbors_scouted * scout_sims +
-    /// neighbors_confirmed * confirm_sims`; refinement has no exact trial counter). Not included in
-    /// `realized_trials`.
+    /// Monte Carlo trials run by local refinement. Not included in `realized_trials`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    refinement_trials_estimated: Option<u64>,
+    refinement_trials: Option<u64>,
+    /// Moves local refinement's climbs accepted, and the climbs' final crews it returned after
+    /// re-confirming them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    refinement_moves_accepted: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    refinement_crews_returned: Option<usize>,
+    /// Refinement neighbors by changed seat group, before the per-round cap and as scouted,
+    /// summed over every round of every seed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    refinement_neighbors_before_cap: Option<SeatGroupCounts>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    refinement_neighbors_scouted: Option<SeatGroupCounts>,
+    /// The lane's top `diversity_top_k` rows as reported, so reported scores can be compared with
+    /// `rescore` records (joined on `crew_hash`).
+    top_rows: Vec<TopRowRecord>,
+}
+
+/// One of a lane run's leading ranked rows, as the lane reported it.
+#[derive(Debug, Clone, Serialize)]
+struct TopRowRecord {
+    /// 1-based rank within the lane run's ranked rows.
+    rank: usize,
+    crew_hash: u64,
+    score: f32,
+    trials_run: usize,
+    /// Present when local refinement added this row.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    refinement: Option<TopRowRefinement>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct TopRowRefinement {
+    /// `local_swap`, `local_captain_swap` or `large_neighborhood_repair`.
+    kind: &'static str,
+    /// The finalist it was refined from, and that finalist's confirmed score.
+    source_crew_hash: u64,
+    baseline_score: f64,
 }
 
 /// A reference sweep, reported so recall numbers can be read with their coverage.
@@ -877,7 +915,12 @@ fn summarize_record(
         deep_search_trials: None,
         deep_search_improvements: None,
         deep_search_certified: None,
-        refinement_trials_estimated: None,
+        refinement_trials: None,
+        refinement_moves_accepted: None,
+        refinement_crews_returned: None,
+        refinement_neighbors_before_cap: None,
+        refinement_neighbors_scouted: None,
+        top_rows: top_rows(ranked, diversity_top_k),
     }
 }
 
@@ -941,6 +984,21 @@ fn diversity_summary(ranked: &[RankedCrewResult], top_k: usize) -> DiversitySumm
         unique_below_decks_officers: below_decks.len(),
         avg_pairwise_jaccard_distance: (pair_count > 0).then_some(distance_sum / pair_count as f64),
     }
+}
+
+fn top_rows(ranked: &[RankedCrewResult], top_k: usize) -> Vec<TopRowRecord> {
+    ranked
+        .iter()
+        .take(top_k)
+        .enumerate()
+        .map(|(i, row)| TopRowRecord {
+            rank: i + 1,
+            crew_hash: crew_candidate_stable_hash(&ranked_to_candidate(row)),
+            score: row.score.value,
+            trials_run: row.trials_run,
+            refinement: None,
+        })
+        .collect()
 }
 
 fn ranked_to_candidate(r: &RankedCrewResult) -> CrewCandidate {
@@ -1010,10 +1068,20 @@ fn run_optimizer_lane(
         record.local_refinement_seeds = Some(p.seed_crews);
         record.local_refinement_rounds = Some(p.max_rounds);
         if let Some(stats) = outcome.refinement_stats.as_ref() {
-            record.refinement_trials_estimated = Some(
-                (stats.neighbors_scouted as u64).saturating_mul(p.scout_sims as u64)
-                    + (stats.neighbors_confirmed as u64).saturating_mul(p.confirm_sims as u64),
-            );
+            record.refinement_trials = Some(stats.trials_executed);
+            record.refinement_moves_accepted = Some(stats.improvements_accepted);
+            record.refinement_crews_returned = Some(stats.refined_crews_returned);
+            record.refinement_neighbors_before_cap = Some(stats.neighbors_before_cap_by_seat);
+            record.refinement_neighbors_scouted = Some(stats.neighbors_scouted_by_seat);
+        }
+        for row in &mut record.top_rows {
+            if let Some(prov) = outcome.refinement_provenance.get(&row.crew_hash) {
+                row.refinement = Some(TopRowRefinement {
+                    kind: prov.kind.method_label(),
+                    source_crew_hash: crew_candidate_stable_hash(&prov.source_crew),
+                    baseline_score: prov.baseline_score,
+                });
+            }
         }
     }
     if let Some(report) = outcome.deep_polish_report.as_ref() {
