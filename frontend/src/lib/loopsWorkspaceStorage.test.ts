@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CrewRecommendation } from "./api";
 import type { LoopGoalId } from "./loopsCatalog";
 import {
+  chooseLoopFinalists,
   getLoopBestRecord,
+  getLoopHeadroomCrews,
   getLoopLadderRevision,
   isGenuineImprovement,
   type LoopBestRecord,
@@ -626,6 +628,184 @@ describe("schema migration", () => {
     localStorage.setItem(KEY, JSON.stringify({ version: 99, records: {} }));
     expect(
       getLoopBestRecord("p1", "actian", "apex-49", "one_round"),
+    ).toBeNull();
+  });
+});
+
+describe("finalists for the nearby-level test", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  const crewNamed = (captain: string, r1: number) =>
+    recommendation({ captain, r1_kill_rate: r1, bridge: ["B1", "B2"] });
+
+  it("ranks finalists by the goal, best first, with the saved crew leading", () => {
+    const recommendations = [
+      crewNamed("low", 0.2),
+      crewNamed("high", 0.9),
+      crewNamed("mid", 0.5),
+    ];
+    const finalists = chooseLoopFinalists("one_round", recommendations);
+    expect(finalists.map((crew) => crew.captain)).toEqual([
+      "high",
+      "mid",
+      "low",
+    ]);
+
+    const saved = saveLoopOptimizationResult({
+      profileId: "p1",
+      context,
+      shipId: "mantis",
+      shipTier: 5,
+      shipLevel: 25,
+      recommendations,
+    });
+    expect(saved.record?.crew.captain).toBe("high");
+    expect(saved.record?.finalists?.[0]).toEqual({
+      captain: "high",
+      bridge: ["B1", "B2"],
+      belowDecks: ["The Doctor"],
+    });
+  });
+
+  it("keeps distinct finalists only, capped at ten", () => {
+    const recommendations = [
+      ...Array.from({ length: 14 }, (_, i) =>
+        crewNamed(`crew-${i}`, 0.9 - i * 0.01),
+      ),
+      crewNamed("crew-0", 0.9),
+    ];
+    const finalists = chooseLoopFinalists("one_round", recommendations);
+    expect(finalists).toHaveLength(10);
+    expect(new Set(finalists.map((crew) => crew.captain)).size).toBe(10);
+  });
+
+  it("stores the run's scenario only when it is not the default", () => {
+    const withScenario = saveLoopOptimizationResult({
+      profileId: "p1",
+      context,
+      shipId: "mantis",
+      shipTier: 5,
+      shipLevel: 25,
+      recommendations: [recommendation({ r1_kill_rate: 0.7 })],
+      scenario: {
+        supportBuffs: ["cerritos_support", " "],
+        enemyType: "solo_armadas",
+        waveDefense: false,
+      },
+    });
+    expect(withScenario.record?.scenario).toEqual({
+      supportBuffs: ["cerritos_support"],
+      enemyType: "solo_armadas",
+    });
+
+    localStorage.clear();
+    const plain = saveLoopOptimizationResult({
+      profileId: "p1",
+      context,
+      shipId: "mantis",
+      shipTier: 5,
+      shipLevel: 25,
+      recommendations: [recommendation({ r1_kill_rate: 0.7 })],
+      scenario: { supportBuffs: [], waveDefense: false },
+    });
+    expect(plain.record).not.toHaveProperty("scenario");
+  });
+
+  it("offers the saved best, then its finalists, then other alternates on the same ship", () => {
+    saveLoopOptimizationResult({
+      profileId: "p1",
+      context,
+      shipId: "mantis",
+      shipTier: 5,
+      shipLevel: 25,
+      recommendations: [crewNamed("older", 0.6)],
+    });
+    saveLoopOptimizationResult({
+      profileId: "p1",
+      context,
+      shipId: "mantis",
+      shipTier: 5,
+      shipLevel: 25,
+      recommendations: [crewNamed("best", 0.95), crewNamed("runner", 0.9)],
+    });
+    // Same crew name on a different hull must not be tested on this ship.
+    const otherShip = saveLoopOptimizationResult({
+      profileId: "p1",
+      context,
+      shipId: "mantis",
+      shipTier: 6,
+      shipLevel: 30,
+      recommendations: [crewNamed("other-hull", 0.4)],
+    });
+    expect(otherShip.saved).toBe(false);
+
+    const candidates = getLoopHeadroomCrews(
+      "p1",
+      context.loopId,
+      context.targetId,
+      context.goalId,
+    );
+    expect(candidates?.best.crew.captain).toBe("best");
+    expect(candidates?.crews.map((crew) => crew.captain)).toEqual([
+      "best",
+      "runner",
+      "older",
+    ]);
+  });
+
+  it("works for records that predate finalists", () => {
+    localStorage.setItem(
+      "kobayashi_loops_workspace_v1:p1",
+      JSON.stringify({
+        version: 2,
+        records: {
+          "actian|apex-49|one_round": [
+            {
+              id: "legacy",
+              loopId: "actian",
+              targetId: "apex-49",
+              targetName: "Actian Apex",
+              targetLevel: 49,
+              goalId: "one_round",
+              shipId: "mantis",
+              shipTier: 5,
+              shipLevel: 25,
+              crew: { captain: "Khan", bridge: ["A", "B"], belowDecks: [] },
+              winRate: 1,
+              winRateCiLow: 1,
+              winRateCiHigh: 1,
+              roundOneKillRate: 0.8,
+              roundOneKillRateCiLow: 0.8,
+              roundOneKillRateCiHigh: 0.8,
+              averageHullRemaining: 0.9,
+              averageHullRemainingCiLow: 0.9,
+              averageHullRemainingCiHigh: 0.9,
+              averageDefenderHullRemaining: 0,
+              averageDefenderHullRemainingCiLow: 0,
+              averageDefenderHullRemainingCiHigh: 0,
+              recordedAt: "2026-11-20T00:00:00Z",
+            },
+          ],
+        },
+      }),
+    );
+    const candidates = getLoopHeadroomCrews(
+      "p1",
+      "actian",
+      "apex-49",
+      "one_round",
+    );
+    expect(candidates?.crews).toEqual([
+      { captain: "Khan", bridge: ["A", "B"], belowDecks: [] },
+    ]);
+  });
+
+  it("returns null for a rung with no saved result", () => {
+    expect(
+      getLoopHeadroomCrews("p1", "actian", "apex-49", "one_round"),
     ).toBeNull();
   });
 });

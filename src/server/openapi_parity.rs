@@ -22,7 +22,8 @@ use crate::server::api::{ChainGrindRequest, OfficerGroupConstraintDto, OptimizeC
 use crate::server::api::{
     CompareCrewsRequest, CompareCrewsResponse, CrewCounterfactualRequest,
     CrewCounterfactualResponse, DataVersionResponse, FleetAllocateRequest, FleetAllocateResponse,
-    FleetSlotRequestDto, HostileListItem, OfficerListItem, OptimizeRequest, OptimizeResponse,
+    FleetSlotRequestDto, HeadroomCell, HeadroomCrew, HeadroomRequest, HeadroomResponse,
+    HeadroomRung, HostileListItem, OfficerListItem, OptimizeRequest, OptimizeResponse,
     OptimizeStartResponse, OptimizeStatusResponse, Preset, PresetSummary, ReplaySeedCrew,
     ReplaySeedRequest, ShipListItem, SimulateCrew, SimulateRequest, SimulateResponse,
     SimulateStats, ValidationErrorResponse, ValidationIssue, WarmStartCrewDto,
@@ -287,6 +288,26 @@ fn all_schema_pairs() -> Vec<SchemaPair> {
         SchemaPair {
             openapi_name: "CompareCrewsResponse",
             rust_fields: rust_property_names::<CompareCrewsResponse>(),
+        },
+        SchemaPair {
+            openapi_name: "HeadroomRequest",
+            rust_fields: rust_property_names::<HeadroomRequest>(),
+        },
+        SchemaPair {
+            openapi_name: "HeadroomCell",
+            rust_fields: rust_property_names::<HeadroomCell>(),
+        },
+        SchemaPair {
+            openapi_name: "HeadroomCrew",
+            rust_fields: rust_property_names::<HeadroomCrew>(),
+        },
+        SchemaPair {
+            openapi_name: "HeadroomRung",
+            rust_fields: rust_property_names::<HeadroomRung>(),
+        },
+        SchemaPair {
+            openapi_name: "HeadroomResponse",
+            rust_fields: rust_property_names::<HeadroomResponse>(),
         },
         SchemaPair {
             openapi_name: "CrewCounterfactualRequest",

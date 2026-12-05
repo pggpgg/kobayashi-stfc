@@ -886,6 +886,12 @@ export function useWorkspace() {
           shipTier,
           shipLevel,
           recommendations: completedRecommendations,
+          // The nearby-level test replays this run's scenario against neighboring rungs.
+          scenario: {
+            supportBuffs: [...selectedSupportBuffs],
+            enemyType: enemyType || undefined,
+            waveDefense,
+          },
         });
         clearPendingLoopRun(activeProfileId);
         if (saved.saved) {

@@ -798,6 +798,49 @@ paths:
               schema:
                 $ref: "#/components/schemas/CpuBusyError"
 
+  /api/compare/headroom:
+    post:
+      tags: [compare]
+      summary: Ladder headroom — one crew set against several loop rungs
+      description: |
+        Evaluates finished crews against several hostiles (ladder rungs) under one scenario and
+        returns a crew x rung matrix of win rates with 95% confidence intervals. It only
+        evaluates: it never searches, ranks or changes combat behavior. Each cell is the same Monte
+        Carlo the optimizer runs, so a crew's cell at its own rung is comparable with the optimize
+        result; with `chain` enabled `win_rate` is the chain primary success rate.
+
+        The request is bounded before any work starts: 1-10 crews, 1-8 distinct hostiles, 100-20000
+        `num_sims`, and at most 3,000,000 simulated fights in total (`crews x hostiles x num_sims x
+        chain.kills_target`). Out-of-range values return 400 rather than being clamped. A crew
+        that is not roster/seat legal is skipped with a warning; the request fails only when none
+        are legal. Deterministic for the same inputs and `seed`. Runs on the blocking CPU pool
+        under the shared CPU admission control.
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/QueryProfile"
+        - $ref: "#/components/parameters/HeaderProfileId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HeadroomRequest"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeadroomResponse"
+        "400":
+          description: Validation error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CpuBusyError"
+
   /api/crew/counterfactual:
     post:
       tags: [compare]
@@ -2683,6 +2726,169 @@ components:
         resolved_context:
           $ref: "#/components/schemas/ResolvedContextSummary"
 
+    HeadroomRequest:
+      type: object
+      required: [ship, hostiles, crews]
+      properties:
+        ship:
+          type: string
+        ship_tier:
+          type: integer
+        ship_level:
+          type: integer
+        hostiles:
+          type: array
+          minItems: 1
+          maxItems: 8
+          uniqueItems: true
+          description: >
+            Hostile ids to test, one per ladder rung. The response keeps this order.
+          items:
+            type: string
+        crews:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/SimulateCrew"
+        num_sims:
+          type: integer
+          minimum: 100
+          maximum: 20000
+          default: 2000
+          description: Trials per crew per rung. Out-of-range values are rejected, not clamped.
+        seed:
+          type: integer
+          format: int64
+        below_decks_slots:
+          type: integer
+        support_buffs:
+          type: array
+          items:
+            type: string
+        chain:
+          $ref: "#/components/schemas/ChainGrindRequest"
+        enemy_type:
+          type: string
+        wave_defense:
+          type: boolean
+        game_context:
+          type: string
+          enum: [open_space, station, capture_node, mining_node, takeover]
+        attacker_is_defending:
+          type: boolean
+        attacker_at_station:
+          type: boolean
+
+    HeadroomCell:
+      type: object
+      required:
+        - trials
+        - win_rate
+        - win_rate_ci_low
+        - win_rate_ci_high
+        - stall_rate
+        - loss_rate
+        - r1_kill_rate
+        - r1_kill_rate_ci_low
+        - r1_kill_rate_ci_high
+        - avg_hull_remaining
+        - avg_defender_hull_remaining
+        - avg_defender_hull_remaining_ci_low
+        - avg_defender_hull_remaining_ci_high
+      properties:
+        trials:
+          type: integer
+        win_rate:
+          type: number
+          description: Single-fight win rate; the chain primary success rate when `chain` was enabled.
+        win_rate_ci_low:
+          type: number
+        win_rate_ci_high:
+          type: number
+        stall_rate:
+          type: number
+        loss_rate:
+          type: number
+        r1_kill_rate:
+          type: number
+          description: Fraction of trials won on round 1 (the first link under a chain grind).
+        r1_kill_rate_ci_low:
+          type: number
+        r1_kill_rate_ci_high:
+          type: number
+        avg_hull_remaining:
+          type: number
+        avg_defender_hull_remaining:
+          type: number
+        avg_defender_hull_remaining_ci_low:
+          type: number
+        avg_defender_hull_remaining_ci_high:
+          type: number
+
+    HeadroomCrew:
+      type: object
+      required: [input_index, captain, bridge, below_decks, cells]
+      properties:
+        input_index:
+          type: integer
+          description: >
+            Position in the request's `crews`. Illegal crews are skipped, so the response can be
+            shorter than the request.
+        captain:
+          type: string
+        bridge:
+          type: array
+          items:
+            type: string
+        below_decks:
+          type: array
+          items:
+            type: string
+        cells:
+          type: array
+          description: One cell per rung, in the request's `hostiles` order.
+          items:
+            $ref: "#/components/schemas/HeadroomCell"
+
+    HeadroomRung:
+      type: object
+      required: [hostile, using_placeholder_combatants, resolved_context]
+      properties:
+        hostile:
+          type: string
+        using_placeholder_combatants:
+          type: boolean
+        resolved_context:
+          $ref: "#/components/schemas/ResolvedContextSummary"
+
+    HeadroomResponse:
+      type: object
+      required: [status, seed, num_sims, rungs, crews]
+      properties:
+        status:
+          type: string
+        seed:
+          type: integer
+          format: int64
+        num_sims:
+          type: integer
+        chain_kills_target:
+          type: integer
+          description: Echo of `chain.kills_target` when a chain grind was evaluated.
+        rungs:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeadroomRung"
+        crews:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeadroomCrew"
+        warnings:
+          type: array
+          items:
+            type: string
+
     CrewCounterfactualRequest:
       type: object
       required: [ship, crew]
@@ -3594,8 +3800,8 @@ components:
             hill-climbs the top raced crews and the best crew of each captain group with single and
             paired officer swaps until no tested swap helps, accepting a swap only when it also wins on
             a fresh set of fights. Adds roughly 2-3 million simulated fights: about 5-10x a
-            10,000-candidate standard run, and a larger factor for smaller runs. Other strategies
-            ignore it.
+            10,000-candidate standard run, and a larger factor for smaller runs. Other strategies ignore
+            it.
           type:
             - string
             - "null"

@@ -6,6 +6,8 @@ import type {
   DataVersionResponse,
   FleetAllocateRequest,
   FleetAllocateResponse,
+  HeadroomRequest,
+  HeadroomResponse,
   HostileListItem,
   MechanicsCoverageResponse,
   OfficerListItem,
@@ -38,6 +40,11 @@ export type {
   FleetCrewSummary,
   FleetSlotAssignment,
   FleetSlotRequestDto,
+  HeadroomCell,
+  HeadroomCrew,
+  HeadroomRequest,
+  HeadroomResponse,
+  HeadroomRung,
   HostileListItem,
   MechanicsCoverageResponse,
   MechanicsTierCounts,
@@ -672,6 +679,33 @@ export async function compareCrewsDistributions(
     },
     body: JSON.stringify(body),
   });
+  return res.json();
+}
+
+/**
+ * POST /api/compare/headroom — one crew set against several ladder rungs (crew × rung matrix).
+ *
+ * The server bounds crews, rungs, sims and total simulated fights and rejects (400) rather than
+ * clamps, so callers size the request with `loopHeadroom.headroomSimsFor` first.
+ */
+export async function compareHeadroom(
+  params: HeadroomRequest,
+  profileId?: string | null,
+  signal?: AbortSignal,
+): Promise<HeadroomResponse> {
+  const res = await fetchWithCpuBusyRetries(
+    `${API_BASE}/api/compare/headroom`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...profileHeaders(profileId),
+      },
+      body: JSON.stringify(params),
+      signal,
+    },
+    { signal },
+  );
   return res.json();
 }
 

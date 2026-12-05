@@ -1596,6 +1596,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/compare/headroom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ladder headroom — one crew set against several loop rungs
+         * @description Evaluates finished crews against several hostiles (ladder rungs) under one scenario and
+         *     returns a crew x rung matrix of win rates with 95% confidence intervals. It only
+         *     evaluates: it never searches, ranks or changes combat behavior. Each cell is the same Monte
+         *     Carlo the optimizer runs, so a crew's cell at its own rung is comparable with the optimize
+         *     result; with `chain` enabled `win_rate` is the chain primary success rate.
+         *
+         *     The request is bounded before any work starts: 1-10 crews, 1-8 distinct hostiles, 100-20000
+         *     `num_sims`, and at most 3,000,000 simulated fights in total (`crews x hostiles x num_sims x
+         *     chain.kills_target`). Out-of-range values return 400 rather than being clamped. A crew
+         *     that is not roster/seat legal is skipped with a warning; the request fails only when none
+         *     are legal. Deterministic for the same inputs and `seed`. Runs on the blocking CPU pool
+         *     under the shared CPU admission control.
+         */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description Profile id (alternative to X-Profile-Id) */
+                    profile?: components["parameters"]["QueryProfile"];
+                };
+                header?: {
+                    "X-Profile-Id"?: components["parameters"]["HeaderProfileId"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HeadroomRequest"];
+                };
+            };
+            responses: {
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HeadroomResponse"];
+                    };
+                };
+                /** @description Validation error */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CpuBusyError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crew/counterfactual": {
         parameters: {
             query?: never;
@@ -3173,6 +3246,72 @@ export interface components {
             using_placeholder_combatants: boolean;
             warnings?: string[];
             resolved_context?: components["schemas"]["ResolvedContextSummary"];
+        };
+        HeadroomRequest: {
+            ship: string;
+            ship_tier?: number;
+            ship_level?: number;
+            /** @description Hostile ids to test, one per ladder rung. The response keeps this order. */
+            hostiles: string[];
+            crews: components["schemas"]["SimulateCrew"][];
+            /**
+             * @description Trials per crew per rung. Out-of-range values are rejected, not clamped.
+             * @default 2000
+             */
+            num_sims?: number;
+            /** Format: int64 */
+            seed?: number;
+            below_decks_slots?: number;
+            support_buffs?: string[];
+            chain?: components["schemas"]["ChainGrindRequest"];
+            enemy_type?: string;
+            wave_defense?: boolean;
+            /** @enum {string} */
+            game_context?: "open_space" | "station" | "capture_node" | "mining_node" | "takeover";
+            attacker_is_defending?: boolean;
+            attacker_at_station?: boolean;
+        };
+        HeadroomCell: {
+            trials: number;
+            /** @description Single-fight win rate; the chain primary success rate when `chain` was enabled. */
+            win_rate: number;
+            win_rate_ci_low: number;
+            win_rate_ci_high: number;
+            stall_rate: number;
+            loss_rate: number;
+            /** @description Fraction of trials won on round 1 (the first link under a chain grind). */
+            r1_kill_rate: number;
+            r1_kill_rate_ci_low: number;
+            r1_kill_rate_ci_high: number;
+            avg_hull_remaining: number;
+            avg_defender_hull_remaining: number;
+            avg_defender_hull_remaining_ci_low: number;
+            avg_defender_hull_remaining_ci_high: number;
+        };
+        HeadroomCrew: {
+            /** @description Position in the request's `crews`. Illegal crews are skipped, so the response can be shorter than the request. */
+            input_index: number;
+            captain: string;
+            bridge: string[];
+            below_decks: string[];
+            /** @description One cell per rung, in the request's `hostiles` order. */
+            cells: components["schemas"]["HeadroomCell"][];
+        };
+        HeadroomRung: {
+            hostile: string;
+            using_placeholder_combatants: boolean;
+            resolved_context: components["schemas"]["ResolvedContextSummary"];
+        };
+        HeadroomResponse: {
+            status: string;
+            /** Format: int64 */
+            seed: number;
+            num_sims: number;
+            /** @description Echo of `chain.kills_target` when a chain grind was evaluated. */
+            chain_kills_target?: number;
+            rungs: components["schemas"]["HeadroomRung"][];
+            crews: components["schemas"]["HeadroomCrew"][];
+            warnings?: string[];
         };
         CrewCounterfactualRequest: {
             ship: string;

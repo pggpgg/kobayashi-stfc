@@ -18,6 +18,8 @@ const STORAGE_VERSION = 2;
 const STORAGE_PREFIX = "kobayashi_loops_workspace_v1";
 const PENDING_PREFIX = "kobayashi_loops_pending_v1";
 const MAX_PRIOR_BESTS = 5;
+/** Most finalists kept per record for the nearby-level (headroom) report. */
+export const MAX_LOOP_FINALISTS = 10;
 
 /**
  * How much less sampling a challenger may have and still win an overlapping-CI
@@ -46,6 +48,16 @@ export interface LoopCrewSnapshot {
   captain: string;
   bridge: string[];
   belowDecks: string[];
+}
+
+/**
+ * Scenario inputs a run used beyond its ship and target, kept so the nearby-level test replays
+ * the same fight. Absent fields mean "the server default" — which is exactly what a climb sends.
+ */
+export interface LoopRunScenario {
+  supportBuffs?: string[];
+  enemyType?: string;
+  waveDefense?: boolean;
 }
 
 /** A measured value with its 95% confidence interval. */
@@ -106,6 +118,14 @@ export interface LoopBestRecord {
   /** Catalog versions in force when this record was measured (cf. PresetProvenance). */
   hostileDataVersion?: string | null;
   shipDataVersion?: string | null;
+  /**
+   * The top crews of the run that produced this record, best first by the goal's own ranking
+   * (the record's `crew` is the first). Optional: records saved before the nearby-level test
+   * never captured them.
+   */
+  finalists?: LoopCrewSnapshot[];
+  /** Support buffs / engagement the run used (see [`LoopRunScenario`]). */
+  scenario?: LoopRunScenario;
   recordedAt: string;
 }
 
@@ -535,6 +555,54 @@ export function chooseLoopRecommendation(
   return best;
 }
 
+function crewSignature(crew: LoopCrewSnapshot): string {
+  return JSON.stringify([crew.captain, crew.bridge, crew.belowDecks]);
+}
+
+function snapshotRecommendation(
+  recommendation: CrewRecommendation,
+): LoopCrewSnapshot {
+  return {
+    captain: recommendation.captain,
+    bridge: asStringArray(recommendation.bridge),
+    belowDecks: asStringArray(recommendation.below_decks),
+  };
+}
+
+/**
+ * The run's top crews for `goalId`, best first, distinct, at most `limit`.
+ *
+ * Uses the same ordering as [`chooseLoopRecommendation`] so the first finalist is always the
+ * crew that becomes the record. This only decides which crews the nearby-level report tests; it
+ * does not change how the optimizer ranks anything.
+ */
+export function chooseLoopFinalists(
+  goalId: LoopGoalId,
+  recommendations: readonly CrewRecommendation[],
+  limit = MAX_LOOP_FINALISTS,
+): LoopCrewSnapshot[] {
+  const ranked = [...recommendations].sort((a, b) => {
+    const aScore = recommendationScore(goalId, a);
+    const bScore = recommendationScore(goalId, b);
+    for (let i = 0; i < Math.max(aScore.length, bScore.length); i += 1) {
+      const delta = (bScore[i] ?? 0) - (aScore[i] ?? 0);
+      if (Math.abs(delta) > 1e-12) return delta;
+    }
+    return 0;
+  });
+  const seen = new Set<string>();
+  const finalists: LoopCrewSnapshot[] = [];
+  for (const recommendation of ranked) {
+    const crew = snapshotRecommendation(recommendation);
+    const signature = crewSignature(crew);
+    if (seen.has(signature)) continue;
+    seen.add(signature);
+    finalists.push(crew);
+    if (finalists.length >= limit) break;
+  }
+  return finalists;
+}
+
 export function listLoopRecords(profileId: string | null): LoopBestRecord[] {
   return Object.values(readWorkspace(profileId).records)
     .flat()
@@ -553,6 +621,59 @@ export function getLoopBestRecord(
   return [...records].sort(compareScore)[0] ?? null;
 }
 
+export interface LoopHeadroomCandidates {
+  /** The saved best the report is anchored on; its ship, scenario and chain settings apply. */
+  best: LoopBestRecord;
+  /** Distinct crews to test, best first, at most `limit`. */
+  crews: LoopCrewSnapshot[];
+}
+
+/**
+ * The crews worth testing against neighboring rungs: the saved best, the finalists of the run
+ * that produced it, then the other saved alternates for this rung.
+ *
+ * Only crews measured on the best record's ship are included, because one headroom request has
+ * one ship. Older records without finalists still work — they contribute the best and any saved
+ * alternates.
+ */
+export function getLoopHeadroomCrews(
+  profileId: string | null,
+  loopId: string,
+  targetId: string,
+  goalId: LoopGoalId,
+  limit = MAX_LOOP_FINALISTS,
+): LoopHeadroomCandidates | null {
+  const records =
+    readWorkspace(profileId).records[recordKey(loopId, targetId, goalId)];
+  if (!records?.length) return null;
+  const ranked = [...records].sort(compareScore);
+  const best = ranked[0];
+  const sameShip = ranked.filter(
+    (record) =>
+      record.shipId === best.shipId &&
+      record.shipTier === best.shipTier &&
+      record.shipLevel === best.shipLevel,
+  );
+  const seen = new Set<string>();
+  const crews: LoopCrewSnapshot[] = [];
+  const add = (crew: LoopCrewSnapshot | undefined) => {
+    if (!crew?.captain) return;
+    const normalized: LoopCrewSnapshot = {
+      captain: crew.captain,
+      bridge: [...(crew.bridge ?? [])],
+      belowDecks: [...(crew.belowDecks ?? [])],
+    };
+    const signature = crewSignature(normalized);
+    if (seen.has(signature)) return;
+    seen.add(signature);
+    crews.push(normalized);
+  };
+  add(best.crew);
+  for (const crew of best.finalists ?? []) add(crew);
+  for (const record of sameShip) add(record.crew);
+  return { best, crews: crews.slice(0, limit) };
+}
+
 /** Why a result was not recorded, so callers can say something true about it. */
 export type LoopSaveRejection =
   | "no_recommendation"
@@ -569,6 +690,20 @@ export interface LoopSaveOutcome {
   reason?: LoopSaveRejection;
 }
 
+/** Drop empty fields so a default-scenario run stores nothing extra. */
+function normalizeRunScenario(
+  scenario: LoopRunScenario | undefined,
+): LoopRunScenario | undefined {
+  if (!scenario) return undefined;
+  const supportBuffs = scenario.supportBuffs?.filter((id) => id.trim() !== "");
+  const out: LoopRunScenario = {
+    ...(supportBuffs && supportBuffs.length > 0 ? { supportBuffs } : {}),
+    ...(scenario.enemyType ? { enemyType: scenario.enemyType } : {}),
+    ...(scenario.waveDefense ? { waveDefense: true } : {}),
+  };
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 export function saveLoopOptimizationResult(args: {
   profileId: string | null;
   context: LoopRunContext;
@@ -581,6 +716,8 @@ export function saveLoopOptimizationResult(args: {
   maxCandidates?: number | null;
   hostileDataVersion?: string | null;
   shipDataVersion?: string | null;
+  /** Support buffs / engagement the run used, for the nearby-level test. */
+  scenario?: LoopRunScenario;
 }): LoopSaveOutcome {
   const recommendation = chooseLoopRecommendation(
     args.context.goalId,
@@ -704,6 +841,10 @@ export function saveLoopOptimizationResult(args: {
     maxCandidates: args.maxCandidates ?? null,
     hostileDataVersion: args.hostileDataVersion ?? null,
     shipDataVersion: args.shipDataVersion ?? null,
+    finalists: chooseLoopFinalists(args.context.goalId, args.recommendations),
+    ...(normalizeRunScenario(args.scenario)
+      ? { scenario: normalizeRunScenario(args.scenario) }
+      : {}),
     recordedAt: new Date().toISOString(),
   };
 

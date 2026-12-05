@@ -1,5 +1,6 @@
 mod execution;
 mod fleet_loadouts;
+mod headroom;
 mod pvp;
 mod requests;
 mod scenario_resolution;
@@ -13,12 +14,17 @@ pub use execution::{
     OptimizeStatusResponse, ScenarioSummary,
 };
 pub use fleet_loadouts::{fleet_loadouts_get_payload, fleet_loadouts_put_payload};
+pub use headroom::{
+    compare_headroom_payload, HeadroomCell, HeadroomCrew, HeadroomError, HeadroomRequest,
+    HeadroomResponse, HeadroomRung,
+};
 pub use requests::{
     chain_grind_params_from_request, parse_optimize_request_body, validate_request,
     ChainGrindRequest, DefenderOfficerCrewDto, OfficerGroupConstraintDto, OptimizeConstraintsDto,
     OptimizePayloadError, OptimizeRequest, ReplaySeedCrew, ReplaySeedRequest,
-    ValidationErrorResponse, ValidationIssue, WarmStartCrewDto, DEFAULT_SIMS, MAX_CANDIDATES,
-    MAX_SIMS,
+    ValidationErrorResponse, ValidationIssue, WarmStartCrewDto, DEFAULT_HEADROOM_SIMS,
+    DEFAULT_SIMS, MAX_CANDIDATES, MAX_HEADROOM_CREWS, MAX_HEADROOM_FIGHTS, MAX_HEADROOM_RUNGS,
+    MAX_HEADROOM_SIMS, MAX_SIMS, MIN_HEADROOM_SIMS,
 };
 
 use crate::data::building_summary::building_combat_summary_for_profile_with_ship;
