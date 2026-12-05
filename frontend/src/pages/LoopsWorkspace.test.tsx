@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProfileProvider } from "../contexts/ProfileContext";
 import {
+  compareHeadroom,
   fetchProfiles,
   getOptimizeStatus,
   type OptimizeStatusResponse,
@@ -175,6 +176,7 @@ vi.mock("../lib/api", async (importOriginal) => {
     optimizeStart: vi.fn(() => new Promise(() => {})),
     getOptimizeStatus: vi.fn(() => new Promise(() => {})),
     cancelOptimizeJob: vi.fn().mockResolvedValue(undefined),
+    compareHeadroom: vi.fn(),
   };
 });
 
@@ -197,6 +199,56 @@ function WorkspaceStateProbe() {
     >
       handoff:{state?.loopRun?.loopId}:{state?.loopRun?.targetId}
     </div>
+  );
+}
+
+function seedActianRecordWithFinalists() {
+  const crew = (captain: string) => ({
+    captain,
+    bridge: ["Khan", "Georgiou"],
+    belowDecks: ["The Doctor"],
+  });
+  localStorage.setItem(
+    loopWorkspaceStorageKey("p1"),
+    JSON.stringify({
+      version: 2,
+      records: {
+        "actian|actian-49|kills_per_hull": [
+          {
+            id: "best",
+            loopId: "actian",
+            targetId: "actian-49",
+            targetName: "Actian Apex",
+            targetLevel: 49,
+            goalId: "kills_per_hull",
+            shipId: "mantis",
+            shipTier: 5,
+            shipLevel: 25,
+            crew: crew("Five of Eleven"),
+            finalists: [crew("Five of Eleven"), crew("Pike")],
+            scenario: { supportBuffs: ["cerritos_support"] },
+            winRate: 1,
+            winRateCiLow: 0.99,
+            winRateCiHigh: 1,
+            chainSuccessRate: 0.95,
+            chainSuccessRateCiLow: 0.9,
+            chainSuccessRateCiHigh: 0.98,
+            chainKillsTarget: 5,
+            chainSecondaryObjective: "min_hull_damage",
+            roundOneKillRate: 1,
+            roundOneKillRateCiLow: 1,
+            roundOneKillRateCiHigh: 1,
+            averageHullRemaining: 0.9,
+            averageHullRemainingCiLow: 0.9,
+            averageHullRemainingCiHigh: 0.9,
+            averageDefenderHullRemaining: 0,
+            averageDefenderHullRemainingCiLow: 0,
+            averageDefenderHullRemainingCiHigh: 0,
+            recordedAt: "2026-11-20T00:00:00Z",
+          },
+        ],
+      },
+    }),
   );
 }
 
@@ -377,6 +429,116 @@ describe("LoopsWorkspace", () => {
     } finally {
       confirm.mockRestore();
     }
+  });
+
+  it("tests a rung's saved finalists against its neighbors and shows how far each clears", async () => {
+    seedActianRecordWithFinalists();
+    const cell = (low: number) => ({
+      trials: 2000,
+      win_rate: Math.min(1, low + 0.03),
+      win_rate_ci_low: low,
+      win_rate_ci_high: Math.min(1, low + 0.06),
+      stall_rate: 0,
+      loss_rate: 0,
+      r1_kill_rate: 1,
+      r1_kill_rate_ci_low: 1,
+      r1_kill_rate_ci_high: 1,
+      avg_hull_remaining: 0.9,
+      avg_defender_hull_remaining: 0,
+      avg_defender_hull_remaining_ci_low: 0,
+      avg_defender_hull_remaining_ci_high: 0,
+    });
+    vi.mocked(compareHeadroom).mockResolvedValue({
+      status: "ok",
+      seed: 0,
+      num_sims: 2000,
+      chain_kills_target: 5,
+      rungs: [],
+      crews: [
+        {
+          input_index: 0,
+          captain: "Five of Eleven",
+          bridge: ["Khan", "Georgiou"],
+          below_decks: ["The Doctor"],
+          cells: [cell(0.97), cell(0.9)],
+        },
+        {
+          input_index: 1,
+          captain: "Pike",
+          bridge: ["Khan", "Georgiou"],
+          below_decks: ["The Doctor"],
+          cells: [cell(0.97), cell(0.5)],
+        },
+      ],
+    } as unknown as Awaited<ReturnType<typeof compareHeadroom>>);
+
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <LoopsWorkspace />
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Actian.*1 saved/ }),
+    );
+    await screen.findByText("Saved best");
+    fireEvent.click(screen.getByRole("button", { name: "Test nearby levels" }));
+    await screen.findByRole("table");
+
+    // Same scenario as the optimize run: its ship, support buffs and 5-kill chain, against the
+    // Actian ladder's two rungs in ascending order.
+    expect(compareHeadroom).toHaveBeenCalledTimes(1);
+    const [body, profileId] = vi.mocked(compareHeadroom).mock.calls[0];
+    expect(profileId).toBe("p1");
+    expect(body).toMatchObject({
+      ship: "mantis",
+      ship_tier: 5,
+      ship_level: 25,
+      hostiles: ["actian-40", "actian-49"],
+      support_buffs: ["cerritos_support"],
+      chain: { enabled: true, kills_target: 5, secondary: "min_hull_damage" },
+    });
+    expect(body.crews.map((c) => c.captain)).toEqual([
+      "Five of Eleven",
+      "Pike",
+    ]);
+
+    expect(
+      screen.getByRole("columnheader", { name: /L49\s*target/ }),
+    ).toBeTruthy();
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows[0].textContent).toContain("Five of Eleven");
+    expect(rows[0].textContent).toContain("Clears level 49 only");
+    expect(rows[1].textContent).toContain("Pike");
+    expect(rows[1].textContent).toContain("Misses the target level");
+    expect(screen.getByText(/5-kill chain/)).toBeTruthy();
+  });
+
+  it("holds the nearby-level test while a climb owns the server's CPU permit", async () => {
+    seedActianRecordWithFinalists();
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <LoopsWorkspace />
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Actian.*1 saved/ }),
+    );
+    await screen.findByText("Saved best");
+    const test = screen.getByRole("button", {
+      name: "Test nearby levels",
+    }) as HTMLButtonElement;
+    expect(test.disabled).toBe(false);
+
+    const climb = screen.getByRole("button", { name: "Climb this loop" });
+    await waitFor(() => expect(climb.hasAttribute("disabled")).toBe(false));
+    fireEvent.click(climb);
+    await waitFor(() => expect(test.disabled).toBe(true));
+    expect(test.title).toBe("Unavailable while this loop is climbing");
   });
 
   it("keeps the climb disabled until the active profile resolves", async () => {

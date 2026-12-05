@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { LoopHeadroomPanel } from "../components/LoopHeadroomPanel";
 import { RungStatusBadge } from "../components/RungStatusBadge";
 import { useProfile } from "../contexts/ProfileContext";
 import {
@@ -9,6 +10,7 @@ import {
   type HostileListItem,
   type ShipListItem,
 } from "../lib/api";
+import { headroomWindow } from "../lib/loopHeadroom";
 import { loopFrontier } from "../lib/loopRungStatus";
 import {
   defaultLoopVariantId,
@@ -24,6 +26,7 @@ import {
 } from "../lib/loopsCatalog";
 import {
   getLoopBestRecord,
+  getLoopHeadroomCrews,
   getLoopLadderRevision,
   type LoopBestRecord,
   type LoopRunContext,
@@ -404,6 +407,16 @@ export default function LoopsWorkspace() {
       resolveLoopHostilesForVariant(hostiles, selectedLoop, selectedVariantId),
     [hostiles, selectedLoop, selectedVariantId],
   );
+  /** Climb order (lowest level first); neighbors for the nearby-level test come from here. */
+  const ascendingHostiles = useMemo(
+    () =>
+      resolveLoopHostilesAscendingForVariant(
+        hostiles,
+        selectedLoop,
+        selectedVariantId,
+      ),
+    [hostiles, selectedLoop, selectedVariantId],
+  );
   const levels = useMemo(() => {
     const grouped = new Map<number, HostileListItem[]>();
     for (const hostile of loopHostiles) {
@@ -614,6 +627,41 @@ export default function LoopsWorkspace() {
         },
       },
     });
+  };
+
+  /**
+   * Nearby-level test for a rung's saved crews. Keyed by the saved best's id so a new record
+   * resets any stale report, and unavailable mid-climb because the server has one CPU permit.
+   */
+  const renderHeadroom = (hostile: HostileListItem) => {
+    const candidates = getLoopHeadroomCrews(
+      activeProfileId,
+      selectedLoop.id,
+      hostile.id,
+      goalId,
+    );
+    const neighbors = headroomWindow(ascendingHostiles, hostile.id);
+    if (!candidates || !neighbors) return null;
+    return (
+      <LoopHeadroomPanel
+        key={`${candidates.best.id}|${hostile.id}`}
+        profileId={activeProfileId}
+        goalId={goalId}
+        record={candidates.best}
+        crews={candidates.crews}
+        rungs={neighbors.rungs.map((rung) => ({
+          id: rung.id,
+          level: rung.level,
+          name: hostileLabel(rung),
+        }))}
+        targetIndex={neighbors.targetIndex}
+        disabledReason={
+          climb.isClimbing
+            ? "Unavailable while this loop is climbing"
+            : undefined
+        }
+      />
+    );
   };
 
   const availableGoals = LOOP_GOALS.filter((goal) =>
@@ -892,7 +940,10 @@ export default function LoopsWorkspace() {
                             </button>
                           </div>
                           {best ? (
-                            <BestCrewSummary record={best} />
+                            <>
+                              <BestCrewSummary record={best} />
+                              {renderHeadroom(hostile)}
+                            </>
                           ) : (
                             <div className="loop-unattempted">
                               No saved crew for{" "}

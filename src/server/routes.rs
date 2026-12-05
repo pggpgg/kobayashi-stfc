@@ -277,6 +277,7 @@ pub fn build_router(registry: Arc<DataRegistry>) -> Router {
     let api_cpu_json = Router::new()
         .route("/api/simulate", post(handle_simulate))
         .route("/api/compare/crews", post(handle_compare_crews))
+        .route("/api/compare/headroom", post(handle_compare_headroom))
         .route("/api/crew/counterfactual", post(handle_crew_counterfactual))
         .route("/api/fleet/allocate", post(handle_fleet_allocate))
         .route("/api/optimize", post(handle_optimize))
@@ -992,6 +993,48 @@ async fn handle_compare_crews(
         .into_response(),
         Ok(Err(api::CompareCrewsError::Validation(msg))) => {
             error_json(StatusCode::BAD_REQUEST, &msg).into_response()
+        }
+        Err(e) => error_json(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            &format!("Task panicked: {e}"),
+        )
+        .into_response(),
+    }
+}
+
+/// POST /api/compare/headroom — one crew set against several ladder rungs (blocking pool).
+///
+/// Takes the same CPU admission permit as every other CPU-heavy route, and the request itself is
+/// bounded (crews, rungs, sims and total fights) before any work is scheduled.
+async fn handle_compare_headroom(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<HashMap<String, String>>,
+    body: String,
+) -> impl IntoResponse {
+    let permit = match acquire_cpu_or_response(&state).await {
+        Ok(p) => p,
+        Err(resp) => return *resp,
+    };
+    let profile_id = profile_id_from_request(&headers, &params);
+    let registry = state.registry.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        api::compare_headroom_payload(registry.as_ref(), &body, profile_id.as_deref())
+    })
+    .await;
+    match result {
+        Ok(Ok(payload)) => ok_json(payload).into_response(),
+        Ok(Err(api::HeadroomError::Parse(e))) => error_json(
+            StatusCode::BAD_REQUEST,
+            &format!("Invalid request body: {e}"),
+        )
+        .into_response(),
+        Ok(Err(api::HeadroomError::Validation(msg))) => {
+            error_json(StatusCode::BAD_REQUEST, &msg).into_response()
+        }
+        Ok(Err(api::HeadroomError::Internal(msg))) => {
+            error_json(StatusCode::INTERNAL_SERVER_ERROR, &msg).into_response()
         }
         Err(e) => error_json(
             StatusCode::INTERNAL_SERVER_ERROR,

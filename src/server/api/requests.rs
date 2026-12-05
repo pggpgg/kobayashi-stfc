@@ -36,6 +36,21 @@ pub const MAX_OPTIMIZE_CONSTRAINT_GROUPS: usize = 8;
 pub const MAX_OPTIMIZE_GROUP_OFFICERS: usize = 32;
 pub const MAX_CHAIN_KILLS_TARGET: u32 = 50;
 
+/// Ladder headroom (`POST /api/compare/headroom`): finished crews evaluated across several rungs.
+pub const MAX_HEADROOM_CREWS: usize = 10;
+/// Most hostiles (ladder rungs) one headroom request may test.
+pub const MAX_HEADROOM_RUNGS: usize = 8;
+pub const MIN_HEADROOM_SIMS: u32 = 100;
+pub const DEFAULT_HEADROOM_SIMS: u32 = 2_000;
+pub const MAX_HEADROOM_SIMS: u32 = 20_000;
+/// Hard ceiling on simulated fights per request: `crews × rungs × sims × chain kills`.
+///
+/// A chain trial fights up to `kills_target` times, so the budget counts links, not trials; the
+/// request is rejected up front rather than clamped, because a silently thinner sample would
+/// widen the confidence intervals the report is built on. At the engine's measured throughput
+/// (see `docs/PERFORMANCE.md`) this bounds one request to a few seconds of CPU.
+pub const MAX_HEADROOM_FIGHTS: u64 = 3_000_000;
+
 /// Split `captain_must_be` request field on commas/semicolons (captain may be any listed officer).
 fn parse_captain_must_be_tokens(s: &str) -> Vec<String> {
     s.split([',', ';'])
