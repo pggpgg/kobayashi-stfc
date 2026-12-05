@@ -299,6 +299,15 @@
     ],
     "notes": "Armada Control Center: weapon damage vs group armada hostiles (upstream ship_type armada target); applies solo or fleet."
   },
+  "341625291": {
+    "stat": "academy_crit_mitigation_rating",
+    "operator": "add",
+    "conditions": [
+      "ship_combat_only",
+      "defender_is_npc_hostile"
+    ],
+    "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
+  },
   "3655026185": {
     "operator": "add",
     "conditions": [],

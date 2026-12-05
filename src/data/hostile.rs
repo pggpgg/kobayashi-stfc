@@ -352,6 +352,11 @@ impl HostileRecord {
             {
                 tags.push("augment_exile".to_string());
             }
+            if mask & crate::combat::hostile_tags::HOSTILE_TAG_MASK_ACADEMY != 0
+                && !tags.iter().any(|t| t == "academy_hostile")
+            {
+                tags.push("academy_hostile".to_string());
+            }
         }
         tags
     }

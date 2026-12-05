@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "combined_sha256": "3c394817a5d649103ef2a5989d0481ab6a9639a2cb695b7f4c5a894ec3a2c179",
+  "combined_sha256": "8cf45a7c08c1776179be705e2786be010eba541a40e17dc5beaf322a6eedfe04",
   "upstream": {
     "details_forbidden_tech": {
       "path": "data/upstream/data-stfc-space/forbidden_tech",
@@ -116,7 +116,7 @@
       "path": "data/buildings",
       "present": true,
       "file_count": 118,
-      "sha256": "bd3cb5046d534f3e667b4ff0f3093cd76305af34e74e527761e83b5073de0752",
+      "sha256": "f73122ccd3156c11c4018da8f761d222eab60ab1d3bf7ae3a0e01c7241cbd7a5",
       "data_version": "stfcspace-2026-11-30"
     },
     "forbidden_chaos_tech": {
@@ -128,7 +128,7 @@
     "hostile_ability_catalog": {
       "path": "data/upstream/data-stfc-space/hostile_ability_catalog.json",
       "present": true,
-      "sha256": "bbc2a24a8339ddd96618b4a70e70c9fa97b69044049d154379c9f95f486e2e4d",
+      "sha256": "fd775e19d99e33b6b32f49dc24a85e7e4ddcb8bf52d4962afdd7826a2809bdfd",
       "records": 2
     },
     "hostiles": {

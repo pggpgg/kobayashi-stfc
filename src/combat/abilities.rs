@@ -2722,6 +2722,17 @@ pub fn hostile_apex_barrier_bonus_from_defender_crew(crew: &CrewConfiguration) -
     bonus.max(0.0)
 }
 
+/// Flat hostile apex shred bonus from defender crew (Academy Interceptor Apex Offense).
+pub fn hostile_apex_shred_bonus_from_defender_crew(crew: &CrewConfiguration) -> f64 {
+    let mut bonus = 0.0_f64;
+    for s in &crew.seats {
+        if let AbilityEffect::ApexShredBonus(v) = s.ability.effect {
+            bonus += v.max(0.0);
+        }
+    }
+    bonus.max(0.0)
+}
+
 /// Player apex barrier bonus from attacker crew seats (officer / ship hull / research
 /// `ApexBarrierBonus`) whose condition holds this round. Apex Barrier is a defensive stat:
 /// it raises the barrier term of the counter-fire apex damage factor

@@ -271,7 +271,12 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   so IEEE-754 1-ULP rounding cannot let ships survive past lethal rounds, and map conditional
 ///   additive `crit_damage_flat` (`mod=10, op=1`) native research/building CombatStart seats and
 ///   Grade 6+ `Surge Critical Hit Damage` (`3040471433`).
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 53;
+/// * 53 → 54 (2026-12): Apply true Critical Mitigation (`CritMitigationRating`) after
+///   `crit_damage_floor` and Hull Breach on both counter-fire and outbound fire, map Starfleet
+///   Academy Remote Campus `buff_341625291` (`academy_crit_mitigation_rating`, gated on
+///   `HOSTILE_TAG_MASK_ACADEMY`), and apply hostile `ApexShredBonus` / `CritMitigationRating`
+///   seats for Academy Training/Combat Drones.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 54;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -1323,6 +1328,63 @@ fn canary_fight_summaries() -> Vec<String> {
     summaries.push(format!(
         "ae_on_hit_crit_stack_additive:dmg={:.6};dhull={:.6};rounds={};",
         seska_res.total_damage, seska_res.defender_hull_remaining, seska_res.rounds_simulated
+    ));
+
+    // Academy Critical Mitigation (`CritMitigationRating` applied AFTER `crit_damage_floor`
+    // and Hull Breach) + hostile `apex_shred`.
+    let mut acad_att = canary_combatant("canary_ak_acad_att");
+    acad_att.attack = 1_000.0;
+    acad_att.hull_health = 1_000_000.0;
+    acad_att.apex_barrier = 10_000.0;
+    acad_att.crit_chance = 1.0;
+    acad_att.crit_multiplier = 4.0;
+    acad_att.crit_damage_floor = 2.0;
+    let mut acad_def = canary_combatant("canary_ak_acad_def");
+    acad_def.attack = 100.0;
+    acad_def.hull_health = 100_000.0;
+    acad_def.crit_chance = 1.0;
+    acad_def.crit_multiplier = 51.5;
+    acad_def.crit_damage_floor = 50.0;
+    acad_def.apex_shred = 0.5;
+    let mut acad_att_seat = canary_seat(
+        CrewSeat::Ship,
+        AbilityClass::ShipAbility,
+        TimingWindow::CombatBegin,
+        AbilityEffect::CritMitigationRating(150_000.0),
+    );
+    acad_att_seat.ability.condition = Some(crate::combat::AbilityCondition::And(vec![
+        crate::combat::AbilityCondition::DefenderIsNpcHostile,
+        crate::combat::AbilityCondition::DefenderHostileTagsAllPresent {
+            required_mask: crate::combat::hostile_tags::HOSTILE_TAG_MASK_ACADEMY,
+        },
+    ]));
+    let acad_def_seat = canary_seat(
+        CrewSeat::Ship,
+        AbilityClass::ShipAbility,
+        TimingWindow::CombatBegin,
+        AbilityEffect::CritMitigationRating(50_000.0),
+    );
+    let mut acad_cfg = canary_config(1, 108);
+    acad_cfg.defender_hostile_tag_mask = crate::combat::hostile_tags::HOSTILE_TAG_MASK_ACADEMY;
+    let acad_res = crate::combat::simulate_combat_with_defender_faction_and_defender_crew(
+        &acad_att,
+        &acad_def,
+        &acad_cfg,
+        &CrewConfiguration {
+            seats: vec![acad_att_seat],
+        },
+        crate::combat::OpponentFactionTag::Unknown,
+        crate::combat::ShipType::Explorer,
+        crate::combat::ShipType::Survey,
+        true,
+        false,
+        &CrewConfiguration {
+            seats: vec![acad_def_seat],
+        },
+    );
+    summaries.push(format!(
+        "ak_academy_crit_mitigation_and_shred:dmg={:.6};dhull={:.6};ahull={:.6};",
+        acad_res.total_damage, acad_res.defender_hull_remaining, acad_res.attacker_hull_remaining
     ));
     summaries
 }
@@ -3397,7 +3459,10 @@ mod tests {
     #[test]
     fn canary_fights_are_not_degenerate() {
         let summaries = canary_fight_summaries();
-        assert_eq!(summaries.len(), 46);
+        assert_eq!(summaries.len(), 47);
+        assert!(summaries
+            .iter()
+            .any(|s| s == "ak_academy_crit_mitigation_and_shred:dmg=2000.000000;dhull=98000.000000;ahull=999227.500000;"));
         assert!(summaries
             .iter()
             .any(|s| s

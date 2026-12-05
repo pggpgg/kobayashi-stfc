@@ -541,6 +541,12 @@ pub(crate) fn hostile_ability_effect_from_catalog(
                 forbid_tal: true,
             })
         }
+        "crit_mitigation_rating" => {
+            if timing != TimingWindow::CombatBegin {
+                return None;
+            }
+            Some(AbilityEffect::CritMitigationRating(value.max(0.0)))
+        }
         // Attacker-only hull abilities that must not apply on hostile defender crew.
         "conqueror_borg_beam_suppression"
         | "borg_conqueror_beam_suppression"

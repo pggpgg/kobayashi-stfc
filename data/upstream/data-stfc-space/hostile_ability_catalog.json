@@ -3551,7 +3551,15 @@
       "effect_type": "isolytic_defense",
       "value_is_percentage": false,
       "ignore_upstream_value_is_percentage": true,
-      "value_override": 10.0
+      "value_override": 10.0,
+      "extra_seats": [
+        {
+          "timing": "combat_begin",
+          "effect_type": "crit_mitigation_rating",
+          "value_is_percentage": false,
+          "ignore_upstream_value_is_percentage": true
+        }
+      ]
     },
     "1901813094": {
       "timing": "combat_begin",
@@ -5484,7 +5492,15 @@
       "effect_type": "isolytic_defense",
       "value_is_percentage": false,
       "ignore_upstream_value_is_percentage": true,
-      "value_override": 10.0
+      "value_override": 10.0,
+      "extra_seats": [
+        {
+          "timing": "combat_begin",
+          "effect_type": "apex_shred",
+          "value_is_percentage": false,
+          "ignore_upstream_value_is_percentage": true
+        }
+      ]
     },
     "2889405208": {
       "timing": "combat_begin",
@@ -7046,7 +7062,15 @@
       "effect_type": "isolytic_defense",
       "value_is_percentage": false,
       "ignore_upstream_value_is_percentage": true,
-      "value_override": 10.0
+      "value_override": 10.0,
+      "extra_seats": [
+        {
+          "timing": "combat_begin",
+          "effect_type": "apex_shred",
+          "value_is_percentage": false,
+          "ignore_upstream_value_is_percentage": true
+        }
+      ]
     },
     "3801822245": {
       "timing": "combat_begin",
@@ -7378,6 +7402,12 @@
       "ignore_upstream_value_is_percentage": true,
       "value_override": 10.0,
       "extra_seats": [
+        {
+          "timing": "combat_begin",
+          "effect_type": "apex_shred",
+          "value_is_percentage": false,
+          "ignore_upstream_value_is_percentage": true
+        },
         {
           "timing": "round_start",
           "effect_type": "hostile_hyperthermic_decay",

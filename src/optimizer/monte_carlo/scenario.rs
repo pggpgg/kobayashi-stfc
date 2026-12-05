@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::combat::{
     attacker_crew_tal_assigned_captain_or_bridge, hostile_apex_barrier_bonus_from_defender_crew,
+    hostile_apex_shred_bonus_from_defender_crew,
     hostile_crit_damage_floor_bonus_from_defender_crew,
     hostile_defender_mitigation_additive_factor_from_defender_crew, mitigation,
     mitigation_for_hostile, pierce_damage_through_bonus, Ability, AbilityClass, AbilityEffect,
@@ -317,7 +318,45 @@ fn extend_crew_with_player_crit_damage_reduction_profile_bonus(
     });
 }
 
-/// Symmetric twin of [`extend_crew_with_player_crit_damage_reduction_profile_bonus`]: in PvP,
+/// Building/profile conditional effect: Starfleet Academy Remote Campus Critical Mitigation
+/// rating against Academy `[ACAD]` hostiles (Academy Space and Duo Wave Defense).
+fn extend_crew_with_academy_crit_mitigation_profile_bonus(
+    seats: &mut Vec<CrewSeatContext>,
+    profile: &PlayerProfile,
+    defender_opponent: DefenderOpponent,
+) {
+    if defender_opponent != DefenderOpponent::Hostile {
+        return;
+    }
+    let v = profile
+        .bonuses
+        .get("academy_crit_mitigation_rating")
+        .copied()
+        .unwrap_or(0.0);
+    if !v.is_finite() || v <= 0.0 {
+        return;
+    }
+    seats.push(CrewSeatContext {
+        seat: CrewSeat::Ship,
+        ability: Ability {
+            weapon_scope: Default::default(),
+            name: "profile_academy_crit_mitigation_rating".to_string(),
+            class: AbilityClass::ShipAbility,
+            timing: TimingWindow::CombatBegin,
+            boostable: false,
+            effect: AbilityEffect::CritMitigationRating(v),
+            condition: Some(crate::combat::AbilityCondition::And(vec![
+                crate::combat::AbilityCondition::DefenderIsNpcHostile,
+                crate::combat::AbilityCondition::DefenderHostileTagsAllPresent {
+                    required_mask: crate::combat::hostile_tags::HOSTILE_TAG_MASK_ACADEMY,
+                },
+            ])),
+        },
+        boosted: false,
+        officer_id: None,
+        contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+    });
+}
 /// the opponent player's `player_crit_damage_reduction` profile bonus reduces the attacker's
 /// **outbound** crit. Implemented by pushing a `HostileCritDamageReduction` ability onto the
 /// **defender's** crew; the engine reads from `defender_crew` at the attacker's per-shot crit
@@ -1579,6 +1618,11 @@ pub(crate) fn scenario_to_combat_input_from_shared(
             &shared.profile,
             shared.defender_opponent,
         );
+        extend_crew_with_academy_crit_mitigation_profile_bonus(
+            &mut seats,
+            &shared.profile,
+            shared.defender_opponent,
+        );
         let weapon_damage_profile_additive_pool =
             weapon_damage_profile_additive_pool_from_env(&shared.profile);
         let profile_weapon_damage_fraction = profile_weapon_damage_fraction_for_combat(
@@ -1736,6 +1780,11 @@ pub(crate) fn scenario_to_combat_input_from_shared(
         static_cascade_bonus,
     );
     extend_crew_with_player_crit_damage_reduction_profile_bonus(
+        &mut seats,
+        &shared.profile,
+        shared.defender_opponent,
+    );
+    extend_crew_with_academy_crit_mitigation_profile_bonus(
         &mut seats,
         &shared.profile,
         shared.defender_opponent,
@@ -1923,6 +1972,10 @@ fn apply_hostile_ability_combatant_bonuses(
     let apex = hostile_apex_barrier_bonus_from_defender_crew(defender_crew);
     if apex > 0.0 {
         defender.apex_barrier += apex;
+    }
+    let apex_shred = hostile_apex_shred_bonus_from_defender_crew(defender_crew);
+    if apex_shred > 0.0 {
+        defender.apex_shred += apex_shred;
     }
     let cdf = hostile_crit_damage_floor_bonus_from_defender_crew(defender_crew);
     if cdf > 0.0 {
@@ -6444,6 +6497,88 @@ mod tests {
             }
             _ => panic!("unexpected effect emitted for player_crit_damage_reduction"),
         }
+    }
+
+    #[test]
+    fn academy_crit_mitigation_and_hostile_apex_shred_scenario_wiring() {
+        let mut profile = PlayerProfile::default();
+        profile
+            .bonuses
+            .insert("academy_crit_mitigation_rating".to_string(), 150_000.0);
+
+        let mut pvp_seats = Vec::new();
+        extend_crew_with_academy_crit_mitigation_profile_bonus(
+            &mut pvp_seats,
+            &profile,
+            DefenderOpponent::Player,
+        );
+        assert!(pvp_seats.is_empty());
+
+        let mut pve_seats = Vec::new();
+        extend_crew_with_academy_crit_mitigation_profile_bonus(
+            &mut pve_seats,
+            &profile,
+            DefenderOpponent::Hostile,
+        );
+        assert_eq!(pve_seats.len(), 1);
+        assert!(matches!(
+            pve_seats[0].ability.effect,
+            AbilityEffect::CritMitigationRating(r) if (r - 150_000.0).abs() < 1e-12
+        ));
+        assert_eq!(
+            pve_seats[0].ability.condition,
+            Some(crate::combat::AbilityCondition::And(vec![
+                crate::combat::AbilityCondition::DefenderIsNpcHostile,
+                crate::combat::AbilityCondition::DefenderHostileTagsAllPresent {
+                    required_mask: crate::combat::hostile_tags::HOSTILE_TAG_MASK_ACADEMY,
+                },
+            ]))
+        );
+
+        let base_def = Combatant {
+            id: "drone".into(),
+            attack: 100.0,
+            mitigation: 0.0,
+            armor: 0.0,
+            shield_deflection: 0.0,
+            dodge: 0.0,
+            damage_reduction: 0.0,
+            pierce: 0.0,
+            crit_chance: 0.0,
+            crit_multiplier: 1.0,
+            crit_damage_floor: 0.0,
+            proc_chance: 0.0,
+            proc_multiplier: 1.0,
+            weapons: vec![],
+            end_of_round_damage: 0.0,
+            hull_health: 100.0,
+            shield_health: 0.0,
+            shield_mitigation: 0.8,
+            apex_barrier: 0.0,
+            apex_shred: 0.0,
+            isolytic_damage: 0.0,
+            isolytic_defense: 0.0,
+            hostile_mitigation_params: None,
+        };
+        let def_crew = CrewConfiguration {
+            seats: vec![CrewSeatContext {
+                seat: CrewSeat::Ship,
+                ability: Ability {
+                    weapon_scope: Default::default(),
+                    name: "apex_offense".into(),
+                    class: AbilityClass::ShipAbility,
+                    timing: TimingWindow::CombatBegin,
+                    boostable: false,
+                    effect: AbilityEffect::ApexShredBonus(0.5),
+                    condition: None,
+                },
+                boosted: false,
+                officer_id: None,
+                contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+            }],
+        };
+        let enriched = apply_hostile_ability_combatant_bonuses(base_def, &def_crew);
+        assert!((enriched.apex_shred - 0.5).abs() < 1e-12);
     }
 
     #[test]

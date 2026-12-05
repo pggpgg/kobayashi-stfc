@@ -625,10 +625,6 @@
       "category": "unlock_meta",
       "reason": "Continuum Consulate: Unlocks an exclusive daily refinery. <i>Refinery rewards are improved…; unlock/meta; intentionally unmapped for ship-vs-hostile sim"
     },
-    "buff_341625291": {
-      "category": "crit_mitigation_unmodeled",
-      "reason": "Starfleet Academy: Remote Campus: Increases Critical Mitigation against all Academy [ACAD] hostiles in Academy systems and Duo Wave Defense.; crit_mitigation_unmodeled; intentionally unmapped for ship-vs-hostile sim"
-    },
     "buff_3437453676": {
       "category": "unlock_meta",
       "reason": "INDEPENDENT ARCHIVES: Unlocks a free daily claim of Archive Shards in the Building Resource…; unlock/meta; intentionally unmapped for ship-vs-hostile sim"

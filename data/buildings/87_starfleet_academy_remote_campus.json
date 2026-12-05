@@ -10,11 +10,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 500,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -58,11 +61,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 520,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -106,11 +112,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 550,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -154,11 +163,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 670,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -202,11 +214,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 890,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -250,11 +265,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1300,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -298,11 +316,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1800,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -346,11 +367,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 2600,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -394,11 +418,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 3600,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -442,11 +469,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 5000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -490,11 +520,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 6600,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -538,11 +571,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 8700,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -586,11 +622,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 11000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -634,11 +673,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 13900,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -682,11 +724,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 17300,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -730,11 +775,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 21100,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -778,11 +826,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 25600,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -826,11 +877,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 30600,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -874,11 +928,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 36300,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -922,11 +979,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 42500,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -970,11 +1030,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 49500,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1018,11 +1081,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 57300,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1066,11 +1132,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 65800,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1114,11 +1183,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 75100,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1162,11 +1234,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 85200,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1210,11 +1285,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 96300,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1258,11 +1336,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 108200,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1306,11 +1387,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 121200,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1354,11 +1438,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 135100,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1402,11 +1489,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 150000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1450,11 +1540,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 170000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1498,11 +1591,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 190000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1546,11 +1642,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 210000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1594,11 +1693,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 230000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1642,11 +1744,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 250000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1690,11 +1795,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 270000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1738,11 +1846,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 290000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1786,11 +1897,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 310000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1834,11 +1948,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 330000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1882,11 +1999,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 350000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1930,11 +2050,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 390000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -1978,11 +2101,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 430000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2026,11 +2152,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 470000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2074,11 +2203,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 510000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2122,11 +2254,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 550000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2170,11 +2305,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 590000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2218,11 +2356,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 630000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2266,11 +2407,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 670000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2314,11 +2458,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 710000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2362,11 +2509,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 750000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2410,11 +2560,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 790000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2458,11 +2611,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 830000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2506,11 +2662,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 870000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2554,11 +2713,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 910000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2602,11 +2764,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 950000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2650,11 +2815,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 990000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2698,11 +2866,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1030000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2746,11 +2917,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1070000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2794,11 +2968,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1110000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2842,11 +3019,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1150000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2890,11 +3070,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1192500,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2938,11 +3121,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1235000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -2986,11 +3172,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1277500,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -3034,11 +3223,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1320000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -3082,11 +3274,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1362500,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -3130,11 +3325,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1405000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -3178,11 +3376,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1447500,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -3226,11 +3427,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1490000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -3274,11 +3478,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1532500,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -3322,11 +3529,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1575000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -3370,11 +3580,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1617500,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -3418,11 +3631,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1660000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -3466,11 +3682,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1702500,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -3514,11 +3733,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1745000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -3562,11 +3784,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1787500,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -3610,11 +3835,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1830000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -3658,11 +3886,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1872500,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -3706,11 +3937,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1915000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -3754,11 +3988,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 1957500,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
@@ -3802,11 +4039,14 @@
       "ops_max": null,
       "bonuses": [
         {
-          "stat": "buff_341625291",
+          "stat": "academy_crit_mitigation_rating",
           "value": 2000000,
           "operator": "add",
-          "conditions": [],
-          "notes": "auto-imported from data.stfc.space; loca_id=90100"
+          "conditions": [
+            "ship_combat_only",
+            "defender_is_npc_hostile"
+          ],
+          "notes": "Starfleet Academy Remote Campus: Critical Mitigation rating against Academy [ACAD] hostiles (Academy Space and Duo Wave Defense); Academy faction tag gate applied at fight setup."
         },
         {
           "stat": "buff_2099277663",
