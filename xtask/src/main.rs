@@ -67,8 +67,6 @@ enum Commands {
     },
     /// `cargo run --bin report_unknown_mappings`
     ReportUnknownMappings,
-    /// `cargo run --bin normalize_stfc_data` (STFCcommunity baseline)
-    NormalizeStfcData,
     /// Full local verification (`npm run verify`)
     Verify,
     /// Regenerate `data/ships_extended/` and fail if it drifts from the committed state.
@@ -205,9 +203,6 @@ fn main() -> Result<()> {
         }
         Commands::ReportUnknownMappings => {
             cargo_run_bin(&repo, "report_unknown_mappings", &[])?;
-        }
-        Commands::NormalizeStfcData => {
-            cargo_run_bin(&repo, "normalize_stfc_data", &[])?;
         }
         Commands::Verify => {
             npm(&repo, "verify", &[])?;

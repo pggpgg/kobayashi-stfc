@@ -1,14 +1,14 @@
 # Combat data (ships, hostiles, buildings)
 
 - **Ships:** Ship list and combat resolution use **`ships_extended/`** only: `ships_extended/index.json` plus per-ship `ships_extended/<id>.json` (tier + level stats). Built from upstream data via `scripts/build_ship_registry.py` and `cargo run --bin normalize_data_stfc_space`. Game hull_id (from sync) → Kobayashi ship id for Roster mode is in **`hull_id_registry.json`** at the data root; regenerate with `node scripts/build_hull_id_registry.mjs`.
-- **Hostiles:** Loaded from `hostiles/index.json` plus per-id JSON files in the same directory. Refresh from cached data.stfc.space detail JSON with `cargo run --bin normalize_hostiles_stfc_space` (inputs under `data/upstream/data-stfc-space/hostiles/`). Optional env: `STFCSPACE_HOSTILES_VERSION`, `STFCSPACE_HOSTILES_SOURCE_NOTE`. STFCcommunity baseline: `cargo run --bin normalize_stfc_data` (different id scheme: string slugs).
+- **Hostiles:** Loaded from `hostiles/index.json` plus per-id JSON files in the same directory. Refresh from cached data.stfc.space detail JSON with `cargo run --bin normalize_hostiles_stfc_space` (inputs under `data/upstream/data-stfc-space/hostiles/`). Optional env: `STFCSPACE_HOSTILES_VERSION`, `STFCSPACE_HOSTILES_SOURCE_NOTE`.
 - **Buildings:** Loaded from `buildings/index.json` plus per-building JSON files.
 
 ## Provenance
 
 - **Pipeline manifest:** [`data/pipeline_manifest.json`](pipeline_manifest.json) records deterministic, LF-normalized SHA-256 digests and record/file counts for every upstream summary/translation/detail directory and normalized combat catalog. Verify with `cargo xtask pipeline-manifest --check` (also checked in `cargo xtask check-generated`) and regenerate with `cargo xtask pipeline-manifest --write` or `npm run data:refresh -- --stfcspace --write-manifest`.
-- **Index files** include optional `data_version` and `source_note` (e.g. `"data_version": "stfccommunity-main"`, `"source_note": "STFCcommunity baseline (outdated ~3y)"`). These document where the data came from and help detect drift.
-- **Source:** Data is typically produced by the normalizer from STFCcommunity or other community sources. See the normalizer and `data_version` / `source_note` in each index for the current baseline.
+- **Index files** include optional `data_version` and `source_note` (e.g. `"data_version": "stfcspace-hostiles-2026-11-30"`, `"source_note": "data.stfc.space hostile detail ..."`). These document where the data came from and help detect drift.
+- **Source:** Ships, hostiles, buildings and research are produced by the data.stfc.space pipeline (`npm run data:refresh -- --stfcspace`; see [scripts/README.md](../scripts/README.md)). See `data_version` / `source_note` in each index for the current baseline.
 - **Validation:** Run the test suite; `data_provenance_and_validation` (or similar) tests that indexes load and optional version fields are present. For manual checks, compare a subset of ship/hostile stats to a known source (e.g. toolbox or game).
 
 ## Schema

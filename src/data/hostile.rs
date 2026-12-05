@@ -1,4 +1,4 @@
-//! Hostile data: normalized combat stats for hostiles (from STFCcommunity, data.stfc.space, or manual).
+//! Hostile data: normalized combat stats for hostiles (from data.stfc.space or manual).
 //! Used to build DefenderStats + hull + ShipType when resolving by name/id.
 //!
 //! **Display names:** `normalize_hostiles_stfc_space` resolves `hostile_name` via

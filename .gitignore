@@ -9,13 +9,14 @@ node_modules/
 # Vite build output (hashed chunks); index.html may remain tracked for deploy snapshots
 frontend/dist/assets/
 
-# Fetched upstream (scripts/fetch_stfc_data.ps1) — ignore generated subdirs, not the whole folder
-data/upstream/stfccommunity-data/
 # Generated mapping backlog (node scripts/import_stfcspace_research.mjs --dump-unmapped)
 data/research/unmapped_buff_backlog.json
 # Retired LCARS monolith: now built in-process from officers.canonical.json. `generate_lcars`
 # still writes this for debug/inspection only — keep it out of git so it can't drift back in.
 data/officers/officers.lcars.yaml
+# Hostile ability audit side output (generate_full_hostile_ability_catalog.py). Local inspection only;
+# nothing reads it, and data-refresh regenerates it on every run.
+data/upstream/data-stfc-space/hostile_ability_audit_meta.json
 **/.DS_Store
 
 # Downloaded spreadsheets (e.g. Syndicate Progression)
@@ -31,6 +32,12 @@ Copy of STFC Cheat Sheet - M86 (1.4RC).xlsx
 # gitlink with no .gitmodules entry — every actions/checkout post-cleanup then dies on
 # `git submodule foreach` with exit 128. Keep them out of the index.
 .claude/worktrees/
+# Machine-local Claude Code permissions and session locks (shared settings stay in settings.json).
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+
+# Release bundles staged by scripts/stage-release-bundle.mjs (release.yml uses stage/<name>).
+/stage/
 
 # Env files (secrets)
 .env
