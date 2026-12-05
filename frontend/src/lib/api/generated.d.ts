@@ -3676,6 +3676,11 @@ export interface components {
              * @default null
              */
             optimize_cache_key?: string | null;
+            /**
+             * @description Portfolio strategy only: `"standard"` (default, same as omitted) or `"deep"`. Deep search hill-climbs the top raced crews and the best crew of each captain group with single and paired officer swaps until no tested swap helps, accepting a swap only when it also wins on a fresh set of fights. Adds roughly 2-3 million simulated fights: about 5-10x a 10,000-candidate standard run, and a larger factor for smaller runs. Other strategies ignore it.
+             * @default null
+             */
+            search_effort?: string | null;
             /** Format: uint64 */
             seed?: number | null;
             ship: string;
@@ -3842,6 +3847,8 @@ export interface components {
             expected_hull_damage?: number;
             /** @description Seat-accurate modeling fidelity summary across this crew's active abilities. */
             fidelity?: components["schemas"]["CrewFidelitySummary"];
+            /** @description Deep search only (`search_effort: "deep"`): true when no tested single or paired swap beat this crew on a fresh set of fights; false when the search did not certify it (it ran out of rounds, or the crew was not polished). Absent when deep search did not run. */
+            local_optimum_certified?: boolean;
             /** Format: double */
             loss_rate: number;
             /** Format: double */
@@ -4057,6 +4064,8 @@ export interface components {
              */
             below_decks_slots: number;
             chain?: components["schemas"]["ChainGrindRequest"];
+            /** @description Portfolio deep search (`search_effort: "deep"`) accounting. Absent when it did not run. */
+            deep_search?: components["schemas"]["DeepPolishReport"];
             /** @description Strategy actually run (`exhaustive`, `tiered`, or `genetic`). */
             effective_strategy: string;
             /** @description Exhaustive two-phase runs: scout-then-full-MC trial accounting (same struct shape as tiered budget stats). */
@@ -4249,6 +4258,39 @@ export interface components {
             primary_enemy_type: string;
             /** @description True when additive Wave Defense mode (`waves`) is active. */
             wave_defense: boolean;
+        };
+        /** @description Accounting for a deep-polish pass (also the API's `deep_search` object). */
+        DeepPolishReport: {
+            /**
+             * Format: uint32
+             * @description Moves accepted after fresh-panel verification.
+             */
+            improvements_accepted: number;
+            /**
+             * Format: uint32
+             * @description Crews certified as local optima (no tested swap helped).
+             */
+            local_optima_certified: number;
+            /**
+             * Format: uint32
+             * @description Neighbor crews raced against an incumbent.
+             */
+            neighbors_raced: number;
+            /**
+             * Format: uint32
+             * @description Race rounds run across all seeds.
+             */
+            rounds_run: number;
+            /**
+             * Format: uint32
+             * @description Seed crews polished.
+             */
+            seeds_polished: number;
+            /**
+             * Format: uint64
+             * @description Monte Carlo trials executed by races and verification.
+             */
+            trials_executed: number;
         };
     };
     responses: never;

@@ -35,6 +35,9 @@ use crate::optimizer::crew_generator::{
     build_officer_pools_from_registry_for_tags, filter_officer_pools_for_scenario, CrewCandidate,
     BRIDGE_SLOTS,
 };
+use crate::optimizer::deep_polish::{
+    run_deep_polish, DeepPolishInputs, DeepPolishReport, METHOD_DEEP_POLISH,
+};
 use crate::optimizer::monte_carlo::scenario::{
     build_shared_scenario_data_from_registry_with_context, SharedScenarioData,
 };
@@ -121,6 +124,10 @@ pub struct PortfolioOutcome {
     pub random_exploration_hashes: HashSet<u64>,
     pub proposing_methods_by_hash: HashMap<u64, Vec<String>>,
     pub qd_cells_by_hash: HashMap<u64, String>,
+    /// `Some` only when the opt-in deep search ran.
+    pub deep_polish_report: Option<DeepPolishReport>,
+    /// Crews the deep search certified as local optima (no tested swap helped).
+    pub local_optimum_certified_hashes: HashSet<u64>,
 }
 
 fn record_method(map: &mut HashMap<u64, Vec<String>>, hash: u64, label: &str) {
@@ -301,12 +308,13 @@ fn generate_elite_neighbors(
     accepted
 }
 
-/// Select up to `max_elites` diverse racing elites (top 2 global + distinct captain-group leaders)
-/// as seeds for Stage-3 1-slot neighborhood expansion.
+/// Select up to `max_elites` diverse racing elites (top `leader_count` global + distinct
+/// captain-group leaders) as seeds for neighborhood expansion. Stage 3 uses 2 leaders.
 fn select_neighborhood_seed_elites(
     sorted_raced: &[SimulationResult],
     group_lookup: &HashMap<String, String>,
     max_elites: usize,
+    leader_count: usize,
 ) -> Vec<CrewCandidate> {
     if sorted_raced.is_empty() || max_elites == 0 {
         return Vec::new();
@@ -315,8 +323,8 @@ fn select_neighborhood_seed_elites(
     let mut seen_hashes: HashSet<u64> = HashSet::new();
     let mut seen_groups: HashSet<String> = HashSet::new();
 
-    // Always seed from top 2 overall Stage-2 leaders.
-    for row in sorted_raced.iter().take(2.min(max_elites)) {
+    // Always seed from the top overall Stage-2 leaders.
+    for row in sorted_raced.iter().take(leader_count.min(max_elites)) {
         let h = crew_candidate_stable_hash(&row.candidate);
         if seen_hashes.insert(h) {
             seen_groups.insert(resolve_captain_group(&row.candidate.captain, group_lookup));
@@ -325,7 +333,7 @@ fn select_neighborhood_seed_elites(
     }
 
     // Add leaders from distinct captain groups so neighborhood refinement explores multiple archetypes.
-    for row in sorted_raced.iter().skip(2) {
+    for row in sorted_raced.iter().skip(leader_count) {
         if seeds.len() >= max_elites {
             break;
         }
@@ -558,6 +566,8 @@ where
             random_exploration_hashes,
             proposing_methods_by_hash,
             qd_cells_by_hash: HashMap::new(),
+            deep_polish_report: None,
+            local_optimum_certified_hashes: HashSet::new(),
         };
     }
 
@@ -626,6 +636,8 @@ where
             random_exploration_hashes,
             proposing_methods_by_hash,
             qd_cells_by_hash: HashMap::new(),
+            deep_polish_report: None,
+            local_optimum_certified_hashes: HashSet::new(),
         };
     }
 
@@ -648,7 +660,7 @@ where
         let sorted_stage2 = sort_simulation_results_by_rank(all_raced.clone());
         let max_elites = if target_total <= 24 { 2 } else { 4 };
         let seed_elites =
-            select_neighborhood_seed_elites(&sorted_stage2, &group_lookup, max_elites);
+            select_neighborhood_seed_elites(&sorted_stage2, &group_lookup, max_elites, 2);
         let max_neighbors = match remaining_racing_budget {
             Some(rem) => ((rem / 28).clamp(24, 240)) as usize,
             None => default_portfolio_neighbor_budget(target_total),
@@ -709,14 +721,92 @@ where
     budget_stats.scout_trials_final = all_raced.iter().map(|r| r.trials_run as u64).sum();
     let total_screened = n_initial + neighbor_count;
 
+    // Stage 3b (opt-in): deep polish of the top raced crews and each captain group's best crew.
+    let mut deep_polish_report: Option<DeepPolishReport> = None;
+    let mut local_optimum_certified_hashes: HashSet<u64> = HashSet::new();
+    let mut polished_sims: Vec<SimulationResult> = Vec::new();
+    if let Some(deep_params) = scenario.deep_polish.as_ref() {
+        if eval_should_continue() {
+            let sorted_for_deep = sort_simulation_results_by_rank(all_raced.clone());
+            let seed_crews = select_neighborhood_seed_elites(
+                &sorted_for_deep,
+                &group_lookup,
+                deep_params.max_seeds,
+                deep_params.leader_seeds,
+            );
+            let by_hash: HashMap<u64, &SimulationResult> = sorted_for_deep
+                .iter()
+                .map(|r| (crew_candidate_stable_hash(&r.candidate), r))
+                .collect();
+            let seed_sims: Vec<SimulationResult> = seed_crews
+                .iter()
+                .filter_map(|c| {
+                    by_hash
+                        .get(&crew_candidate_stable_hash(c))
+                        .map(|r| (*r).clone())
+                })
+                .collect();
+            let polish = run_deep_polish(
+                &DeepPolishInputs {
+                    registry,
+                    scenario,
+                    shared: &shared,
+                    ranked_seats: &ranked_seats,
+                    group_lookup: &group_lookup,
+                },
+                deep_params,
+                &seed_sims,
+                &mut on_progress,
+                &mut eval_should_continue,
+            );
+            for sim in &polish.polished {
+                let h = crew_candidate_stable_hash(&sim.candidate);
+                if polish.provenance.contains_key(&h) {
+                    record_method(&mut proposing_methods_by_hash, h, METHOD_DEEP_POLISH);
+                }
+            }
+            info!(
+                strategy = "portfolio",
+                seed = scenario.seed,
+                seeds_polished = polish.report.seeds_polished as u64,
+                rounds_run = polish.report.rounds_run as u64,
+                neighbors_raced = polish.report.neighbors_raced as u64,
+                improvements_accepted = polish.report.improvements_accepted as u64,
+                local_optima_certified = polish.report.local_optima_certified as u64,
+                deep_polish_trials = polish.report.trials_executed,
+                "optimize_portfolio_deep_polish_completed"
+            );
+            local_optimum_certified_hashes = polish.certified_hashes;
+            deep_polish_report = Some(polish.report);
+            polished_sims = polish.polished;
+        } else {
+            deep_polish_report = Some(DeepPolishReport::default());
+        }
+    }
+
     // Stage 4: Quality-Diversity archive promotion + independent-seed confirmation.
     let sorted_raced = sort_simulation_results_by_rank(all_raced);
     let diverse_quota = (top_k / 3).clamp(1, 6);
-    let (promoted_sims, archive_promoted_hashes) =
+    let (mut promoted_sims, archive_promoted_hashes) =
         archive.promote_for_confirmation(&sorted_raced, top_k, diverse_quota, &group_lookup);
 
     for h in &archive_promoted_hashes {
         record_method(&mut proposing_methods_by_hash, *h, METHOD_QD_ARCHIVE);
+    }
+
+    // Deep polish: every polished crew joins the confirmation set (deduped by hash) so it is
+    // reported at the same depth and on the same independent seed as every other finalist.
+    if !polished_sims.is_empty() {
+        let mut have: HashSet<u64> = promoted_sims
+            .iter()
+            .map(|s| crew_candidate_stable_hash(&s.candidate))
+            .collect();
+        for sim in polished_sims {
+            if have.insert(crew_candidate_stable_hash(&sim.candidate)) {
+                promoted_sims.push(sim);
+            }
+        }
+        promoted_sims = sort_simulation_results_by_rank(promoted_sims);
     }
 
     let confirm_crews: Vec<CrewCandidate> =
@@ -768,6 +858,8 @@ where
                 random_exploration_hashes,
                 proposing_methods_by_hash,
                 qd_cells_by_hash,
+                deep_polish_report,
+                local_optimum_certified_hashes,
             };
         }
 
@@ -847,6 +939,8 @@ where
         random_exploration_hashes,
         proposing_methods_by_hash,
         qd_cells_by_hash,
+        deep_polish_report,
+        local_optimum_certified_hashes,
     }
 }
 
@@ -928,6 +1022,101 @@ mod tests {
                 out1.qd_cells_by_hash.contains_key(&h),
                 "every confirmed crew must carry a qd_cell label"
             );
+        }
+    }
+
+    fn small_deep_params() -> crate::optimizer::deep_polish::DeepPolishParams {
+        crate::optimizer::deep_polish::DeepPolishParams {
+            max_seeds: 2,
+            leader_seeds: 2,
+            max_rounds: 2,
+            race_brackets: vec![8, 24],
+            verify_top_k: 2,
+            verify_sims: 60,
+            max_single_swaps_per_round: 40,
+            bridge_pair_top_n: 4,
+            captain_pair_top_n: 2,
+            captain_partner_top_n: 2,
+        }
+    }
+
+    #[test]
+    fn deep_polish_is_deterministic_confirms_polished_crews_and_reports_stats() {
+        let registry = DataRegistry::load().expect("registry loads");
+        let standard_scenario = sample_scenario(48, None);
+        let standard = run_portfolio_with_registry_with_progress(
+            &registry,
+            &standard_scenario,
+            |_| true,
+            || true,
+        );
+        assert!(standard.deep_polish_report.is_none());
+        assert!(standard.local_optimum_certified_hashes.is_empty());
+
+        let mut scenario = sample_scenario(48, None);
+        scenario.deep_polish = Some(small_deep_params());
+        let mut phases: HashSet<&'static str> = HashSet::new();
+        let out1 = run_portfolio_with_registry_with_progress(
+            &registry,
+            &scenario,
+            |tick| {
+                phases.insert(tick.phase);
+                true
+            },
+            || true,
+        );
+        let out2 =
+            run_portfolio_with_registry_with_progress(&registry, &scenario, |_| true, || true);
+
+        let report = out1.deep_polish_report.clone().expect("deep stats present");
+        assert_eq!(Some(report.clone()), out2.deep_polish_report);
+        assert!(report.seeds_polished >= 1 && report.seeds_polished <= 2);
+        assert!(report.rounds_run >= 1);
+        assert!(report.neighbors_raced > 0);
+        assert!(report.trials_executed > 0);
+        assert!(
+            report.local_optima_certified as usize <= out1.local_optimum_certified_hashes.len()
+        );
+        assert!(phases.contains("portfolio_deep_polish"));
+
+        assert_eq!(out1.ranked.len(), out2.ranked.len());
+        assert_eq!(
+            out1.local_optimum_certified_hashes,
+            out2.local_optimum_certified_hashes
+        );
+        let ranked_hashes: HashSet<u64> = out1
+            .ranked
+            .iter()
+            .map(|r| {
+                crew_candidate_stable_hash(&CrewCandidate {
+                    captain: r.captain.clone(),
+                    bridge: r.bridge.clone(),
+                    below_decks: r.below_decks.clone(),
+                })
+            })
+            .collect();
+        for (a, b) in out1.ranked.iter().zip(out2.ranked.iter()) {
+            assert_eq!(a.captain, b.captain);
+            assert_eq!(a.bridge, b.bridge);
+            assert_eq!(a.below_decks, b.below_decks);
+            assert_eq!(a.win_rate.to_bits(), b.win_rate.to_bits());
+            // Polished crews are reported at the same confirmation depth as every other finalist.
+            assert_eq!(a.trials_run, 60);
+        }
+        // Every certified (polished) crew is part of the confirmed output.
+        for h in &out1.local_optimum_certified_hashes {
+            assert!(
+                ranked_hashes.contains(h),
+                "certified crew must be confirmed"
+            );
+        }
+        // Deep search never confirms fewer crews than the standard run.
+        assert!(out1.ranked.len() >= standard.ranked.len());
+        // Any crew labelled deep_polish was confirmed and carries the label.
+        for (h, methods) in &out1.proposing_methods_by_hash {
+            if methods.iter().any(|m| m == METHOD_DEEP_POLISH) {
+                assert!(ranked_hashes.contains(h));
+            }
         }
     }
 

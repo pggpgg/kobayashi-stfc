@@ -680,6 +680,7 @@ fn run_dock_portfolio_discovery(
         learned_officer_scores: None,
         local_refinement: None,
         portfolio_racing_trial_budget: None,
+        deep_polish: None,
     };
 
     let _ = SupportBuffScenarioRequest::default();

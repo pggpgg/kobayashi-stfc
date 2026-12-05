@@ -32,6 +32,7 @@ use crate::optimizer::crew_generator::{
     build_officer_pools_from_registry_for_tags, resolve_below_decks_slots_for_ship,
     search_space_reduction_report_for_tags, CandidateStrategy, CrewCandidate, BRIDGE_SLOTS,
 };
+use crate::optimizer::deep_polish::{DeepPolishParams, DeepPolishReport};
 use crate::optimizer::monte_carlo::{
     crew_candidate_stable_hash, run_monte_carlo_with_shared,
     scenario::{
@@ -435,6 +436,11 @@ pub struct CrewRecommendation {
     /// evaluated by the portfolio archive.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub qd_cell: Option<String>,
+    /// Deep search only (`search_effort: "deep"`): true when no tested single or paired swap beat
+    /// this crew on a fresh set of fights; false when the search did not certify it (it ran out of
+    /// rounds, or the crew was not polished). Absent when deep search did not run.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub local_optimum_certified: Option<bool>,
 }
 
 /// Counts-only echo of active optimize constraints (for clients / debugging).
@@ -512,6 +518,7 @@ fn crew_recommendation_from_ranked(
         uncertainty_reason: None,
         fidelity: None,
         qd_cell: None,
+        local_optimum_certified: None,
     }
 }
 
@@ -542,7 +549,10 @@ fn progress_phase_method_provenance(phase: &str) -> &'static str {
         "tiered_scout" | "tiered_scout_refine" | "tiered_confirm" => "tiered_confirmed",
         "exhaustive_scout" | "exhaustive_confirm" => "exhaustive_two_phase",
         "linear_eval" => "linear_eval",
-        "portfolio_race_coarse" | "portfolio_race_refine" | "portfolio_confirm" => "portfolio",
+        "portfolio_race_coarse"
+        | "portfolio_race_refine"
+        | "portfolio_deep_polish"
+        | "portfolio_confirm" => "portfolio",
         _ => "monte_carlo",
     }
 }
@@ -917,6 +927,9 @@ pub struct ScenarioSummary {
     /// Exhaustive two-phase runs: scout-then-full-MC trial accounting (same struct shape as tiered budget stats).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exhaustive_adaptive_budget: Option<TieredScoutBudgetStats>,
+    /// Portfolio deep search (`search_effort: "deep"`) accounting. Absent when it did not run.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deep_search: Option<DeepPolishReport>,
     /// Resolved combat context (auto-inferred enemy traits + explicit overrides/Wave Defense).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub resolved_context: Option<super::ResolvedContextSummary>,
@@ -1105,6 +1118,9 @@ struct OptimizeGatherMeta {
     proposing_methods_by_hash: HashMap<u64, Vec<String>>,
     /// Quality-Diversity (MAP-Elites) behavioral cell label per canonical crew hash.
     qd_cells_by_hash: HashMap<u64, String>,
+    /// Deep search accounting (`Some` only when it ran) and the crews it certified.
+    deep_search: Option<DeepPolishReport>,
+    local_optimum_certified_hashes: HashSet<u64>,
     below_decks_slots: usize,
     optimize_constraints: Option<OptimizeConstraintsSummary>,
     optimize_history_confirm_hits: u32,
@@ -2027,6 +2043,8 @@ fn gather_optimize_simulation_results(
     let mut refinement_provenance: HashMap<u64, RefinementProvenance> = HashMap::new();
     let mut proposing_methods_by_hash: HashMap<u64, Vec<String>> = HashMap::new();
     let mut qd_cells_by_hash: HashMap<u64, String> = HashMap::new();
+    let mut deep_search: Option<DeepPolishReport> = None;
+    let mut local_optimum_certified_hashes: HashSet<u64> = HashSet::new();
     record_phase_duration(&mut phase_durations_ms, "prepare", prepare_started);
 
     let mut all_results: Vec<SimulationResult> = if heuristics_seeds_nonempty
@@ -2094,6 +2112,14 @@ fn gather_optimize_simulation_results(
                     .unwrap_or(defaults.max_rounds),
                 ..defaults
             })
+        } else {
+            None
+        };
+        // Deep search is portfolio-only; every other strategy ignores `search_effort`.
+        let deep_polish = if strategy == OptimizerStrategy::Portfolio
+            && request.search_effort.as_deref() == Some("deep")
+        {
+            Some(DeepPolishParams::deep())
         } else {
             None
         };
@@ -2165,6 +2191,7 @@ fn gather_optimize_simulation_results(
             learned_officer_scores,
             local_refinement,
             portfolio_racing_trial_budget: None,
+            deep_polish,
         };
         let cancel_for_eval: Option<Arc<AtomicBool>> = match &*sink {
             OptimizeProgressSink::Job { cancel, .. } => Some(Arc::clone(cancel)),
@@ -2192,6 +2219,8 @@ fn gather_optimize_simulation_results(
         refinement_provenance = outcome.refinement_provenance.clone();
         proposing_methods_by_hash = outcome.proposing_methods_by_hash.clone();
         qd_cells_by_hash = outcome.qd_cells_by_hash.clone();
+        deep_search = outcome.deep_polish_report.clone();
+        local_optimum_certified_hashes = outcome.local_optimum_certified_hashes.clone();
         let pf = outcome.analytical_prefilter;
         let tiered_scout_allocator = if scenario.tiered_scout_priority_queue {
             2u8
@@ -2256,6 +2285,8 @@ fn gather_optimize_simulation_results(
         refinement_provenance,
         proposing_methods_by_hash,
         qd_cells_by_hash,
+        deep_search,
+        local_optimum_certified_hashes,
         below_decks_slots,
         optimize_constraints: summarize_constraints(crew_constraints.as_ref()),
         optimize_history_confirm_hits,
@@ -2849,6 +2880,10 @@ fn build_optimize_response(
             }
             rec.fidelity = Some(fidelity);
             rec.qd_cell = meta.qd_cells_by_hash.get(&h).cloned();
+            rec.local_optimum_certified = meta
+                .deep_search
+                .as_ref()
+                .map(|_| meta.local_optimum_certified_hashes.contains(&h));
             rec
         })
         .collect();
@@ -2918,6 +2953,7 @@ fn build_optimize_response(
             optimize_reuse_fingerprint: Some(meta.reuse_fingerprint.clone()),
             tiered_scout_budget: meta.tiered_scout_budget,
             exhaustive_adaptive_budget: meta.exhaustive_adaptive_budget,
+            deep_search: meta.deep_search.clone(),
             resolved_context: Some(resolved_context_summary),
         },
         recommendations,

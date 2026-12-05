@@ -14,6 +14,7 @@ export interface SeedSettings {
   fastDiscovery: boolean;
   belowDecksStrategy: "ordered" | "exploration";
 }
+export type SearchEffort = "standard" | "deep";
 export interface StrategySettings {
   optimizerStrategy: OptimizerStrategyType;
   tieredScoutSims: number | null;
@@ -21,6 +22,8 @@ export interface StrategySettings {
   tieredRandomExplorationPct: number | null;
   enableLearnedPairPrior: boolean;
   localRefinement: boolean;
+  /** Portfolio only: `deep` hill-climbs the top crews until no swap helps (about 5-10x longer). */
+  searchEffort: SearchEffort;
 }
 export interface DiversitySettings {
   noveltyLambdaText: string;
@@ -68,6 +71,7 @@ export function defaultOptimizerSettings(): OptimizerSettings {
     tieredRandomExplorationPct: null,
     enableLearnedPairPrior: true,
     localRefinement: false,
+    searchEffort: "standard",
     selectedSeeds: [],
     heuristicsOnly: false,
     fastDiscovery: false,

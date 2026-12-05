@@ -95,6 +95,7 @@ const SURVIVAL_LABELS: Record<string, string> = {
 const METHOD_LABELS: Record<string, string> = {
   beam_diversity: "Beam",
   curated_warm_start: "Curated",
+  deep_polish: "Deep polish",
   exhaustive_mc: "Exhaustive MC",
   exhaustive_two_phase: "Two-phase MC",
   genetic: "Genetic",

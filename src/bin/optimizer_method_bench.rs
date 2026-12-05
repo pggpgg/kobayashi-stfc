@@ -6,15 +6,32 @@
 //!   cargo run --release --bin optimizer_method_bench -- --budget-mode equal-trials --trial-budget 40000
 //!   cargo run --release --bin optimizer_method_bench -- --reference-sweep --prefilter-keep 64,128
 //!   cargo run --release --bin optimizer_method_bench -- --ship uss_saladin --hostile 1140710508
+//!   cargo run --release --bin optimizer_method_bench -- --local-refinement --local-refinement-seeds 3 --local-refinement-rounds 3
+//!   cargo run --release --bin optimizer_method_bench -- --seed-panel 1,2,3 --rescore-sims 5000
 //!
 //! Output is JSON lines (or one pretty array with `--pretty`), tagged by `record_kind`:
-//! `lane`, `reference`, `prefilter_false_negatives`, `stability`.
+//! `lane`, `reference`, `prefilter_false_negatives`, `stability`, `rescore`.
+//!
+//! `--local-refinement` turns on the optimizer's opt-in post-search hill-climb for the lanes the
+//! server supports it on (tiered, warm-start tiered, portfolio; the bench's genetic lane has its
+//! own runner and never refines). Unset seeds/rounds use `LocalRefinementParams::default()`, the
+//! same fallback the server applies. The effective values are recorded on the lane record.
+//!
+//! `--rescore-sims N` (N > 0) adds a common-panel rescoring pass per case, after every lane has
+//! run on every seed of the panel. The distinct crews (by `crew_candidate_stable_hash`) in each
+//! lane run's top `--diversity-top-k` rows are evaluated once at N sims on `--rescore-seed`,
+//! through the same production Monte Carlo entry point and `rank_results` the reference sweep
+//! uses, so scores from different lanes/seeds/invocations are directly comparable. One `rescore`
+//! record per crew, sorted by score descending then crew hash; `found_by` lists every
+//! `(method, seed, rank)` (rank is 1-based) that produced it. Bridge and below-decks are sorted
+//! before rescoring because the stable hash ignores seat order but the simulation's RNG does not;
+//! sorting makes the number a function of the crew identity alone.
 //!
 //! Lanes are only comparable under an equal-budget mode, and only when the budget's breadth fits
 //! inside the case's candidate space — see [CREW_OPTIMIZATION_METHODS.md §16](../../docs/CREW_OPTIMIZATION_METHODS.md).
 //! `cargo xtask optimizer-bench-check` runs a fixed configuration and gates it against a baseline.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use clap::Parser;
@@ -30,6 +47,7 @@ use kobayashi::optimizer::crew_generator::{
     build_officer_pools_with_constraints_from_registry, resolve_below_decks_slots_for_ship,
     CrewCandidate, OfficerPools,
 };
+use kobayashi::optimizer::deep_polish::DeepPolishParams;
 use kobayashi::optimizer::genetic::{run_genetic_optimizer_ranked_with_stats, GeneticConfig};
 use kobayashi::optimizer::method_bench::{
     aggregate_stability, confirmation_seed, plan_flat_equal_trials, plan_genetic_equal_trials,
@@ -45,6 +63,7 @@ use kobayashi::optimizer::random_stratified::{
     sample_stratified_random_crews, StratifiedSampleParams,
 };
 use kobayashi::optimizer::ranking::{rank_results, RankedCrewResult};
+use kobayashi::optimizer::refinement::LocalRefinementParams;
 use kobayashi::optimizer::{
     enforce_candidate_optimization_eligibility_with_registry,
     optimize_scenario_with_progress_with_registry, OptimizationScenario, OptimizeCandidateFunnel,
@@ -54,7 +73,12 @@ use kobayashi::parallel::init_from_env;
 use serde::Serialize;
 
 /// Bumped when record fields change shape. v2 added budget-mode, reference, and stability records.
-const BENCH_SCHEMA_VERSION: u8 = 2;
+/// v3 added the `rescore` record kind and the optional lane-record `local_refinement_*` fields.
+const BENCH_SCHEMA_VERSION: u8 = 3;
+
+/// Default `--rescore-seed`: ASCII "RESCORE". Fixed so separate invocations rescoring the same
+/// crew produce the identical number. Deliberately not any case or panel seed.
+const DEFAULT_RESCORE_SEED: u64 = 0x0052_4553_434F_5245;
 
 #[derive(Debug, Parser)]
 struct Args {
@@ -150,6 +174,26 @@ struct Args {
     /// Score analytical-prefilter false negatives at these keep values. Requires --reference-sweep.
     #[arg(long, value_delimiter = ',')]
     prefilter_keep: Vec<usize>,
+    /// Enable the optimizer's opt-in local refinement on the lanes that support it.
+    #[arg(long)]
+    local_refinement: bool,
+    /// Finalists to hill-climb from. Unset uses the server default. Requires --local-refinement.
+    #[arg(long)]
+    local_refinement_seeds: Option<usize>,
+    /// Max accepted moves per seed crew. Unset uses the server default. Requires --local-refinement.
+    #[arg(long)]
+    local_refinement_rounds: Option<usize>,
+    /// Search effort for the portfolio lane only: `standard` (default) or `deep` (opt-in deep
+    /// polish of the top crews and each captain group's best crew). Other lanes ignore it.
+    #[arg(long, default_value = "standard", value_parser = ["standard", "deep"])]
+    search_effort: String,
+    /// Common-panel rescoring: sims per crew. 0 disables. Rescored crews are every distinct crew
+    /// in any lane run's top --diversity-top-k rows, across the whole seed panel.
+    #[arg(long, default_value_t = 0)]
+    rescore_sims: usize,
+    /// Monte Carlo seed for the rescoring pass. Fixed so invocations are comparable.
+    #[arg(long, default_value_t = DEFAULT_RESCORE_SEED)]
+    rescore_seed: u64,
     /// Pretty-print a JSON array instead of JSON lines.
     #[arg(long)]
     pretty: bool,
@@ -310,6 +354,11 @@ struct LaneBudget {
     ga_sims_per_eval: usize,
     random_sims: usize,
     portfolio_racing_trial_budget: Option<u64>,
+    /// Effective local-refinement seeds/rounds when `--local-refinement` is on (defaults filled
+    /// in), `None` when off. Only applied on strategies the server supports it for.
+    refinement: Option<(usize, usize)>,
+    /// `--search-effort deep`: only the portfolio lane honors it.
+    deep_search: bool,
 }
 
 impl LaneBudget {
@@ -325,6 +374,14 @@ impl LaneBudget {
             ga_sims_per_eval: args.ga_sims_per_eval,
             random_sims: args.random_sims,
             portfolio_racing_trial_budget: None,
+            deep_search: args.search_effort == "deep",
+            refinement: args.local_refinement.then(|| {
+                let defaults = LocalRefinementParams::default();
+                (
+                    args.local_refinement_seeds.unwrap_or(defaults.seed_crews),
+                    args.local_refinement_rounds.unwrap_or(defaults.max_rounds),
+                )
+            }),
         }
     }
 }
@@ -443,6 +500,28 @@ struct BenchRecord {
     win_rate_regret: Option<f64>,
     /// Recall and regret against the deep reference sweep, when `--reference-sweep` ran.
     reference: Option<ReferenceScore>,
+    /// Effective local-refinement settings this lane ran with; absent when refinement was off or
+    /// does not apply to the lane.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    local_refinement_seeds: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    local_refinement_rounds: Option<usize>,
+    /// `deep` when the portfolio lane ran with deep polish; absent for standard effort.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    search_effort: Option<&'static str>,
+    /// Trials spent by the deep search's races and fresh-panel verification. Not included in
+    /// `realized_trials`, which keeps its existing meaning; add the two for total cost.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    deep_search_trials: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    deep_search_improvements: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    deep_search_certified: Option<u32>,
+    /// Estimated trials spent by local refinement (`neighbors_scouted * scout_sims +
+    /// neighbors_confirmed * confirm_sims`; refinement has no exact trial counter). Not included in
+    /// `realized_trials`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    refinement_trials_estimated: Option<u64>,
 }
 
 /// A reference sweep, reported so recall numbers can be read with their coverage.
@@ -498,12 +577,39 @@ enum BenchOutput {
     Reference(Box<ReferenceRecord>),
     PrefilterFalseNegatives(Box<PrefilterRecord>),
     Stability(Box<StabilityRecord>),
+    Rescore(Box<RescoreRecord>),
 }
 
 fn method_enabled(args: &Args, method: &str) -> bool {
     args.methods
         .iter()
         .any(|m| m == "all" || m.eq_ignore_ascii_case(method))
+}
+
+/// Refinement params for a strategy, mirroring the server (`execution.rs`): only tiered, genetic
+/// and portfolio refine; every other strategy stays `None` even when the flag is on.
+fn lane_refinement_params(
+    budget: &LaneBudget,
+    strategy: OptimizerStrategy,
+) -> Option<LocalRefinementParams> {
+    let supported = matches!(
+        strategy,
+        OptimizerStrategy::Tiered | OptimizerStrategy::Genetic | OptimizerStrategy::Portfolio
+    );
+    let (seed_crews, max_rounds) = budget.refinement.filter(|_| supported)?;
+    Some(LocalRefinementParams {
+        seed_crews,
+        max_rounds,
+        ..LocalRefinementParams::default()
+    })
+}
+
+/// Deep-polish params for a strategy, mirroring the server: portfolio only.
+fn lane_deep_polish_params(
+    budget: &LaneBudget,
+    strategy: OptimizerStrategy,
+) -> Option<DeepPolishParams> {
+    (budget.deep_search && strategy == OptimizerStrategy::Portfolio).then(DeepPolishParams::deep)
 }
 
 fn scenario<'a>(
@@ -561,8 +667,9 @@ fn scenario<'a>(
         enable_learned_pair_prior: true,
         learned_officer_scores: None,
 
-        local_refinement: None,
+        local_refinement: lane_refinement_params(budget, strategy),
         portfolio_racing_trial_budget: budget.portfolio_racing_trial_budget,
+        deep_polish: lane_deep_polish_params(budget, strategy),
     }
 }
 
@@ -729,6 +836,13 @@ fn summarize_record(
         discovered_best_win_rate: None,
         win_rate_regret: None,
         reference: None,
+        local_refinement_seeds: None,
+        local_refinement_rounds: None,
+        search_effort: None,
+        deep_search_trials: None,
+        deep_search_improvements: None,
+        deep_search_certified: None,
+        refinement_trials_estimated: None,
     }
 }
 
@@ -854,6 +968,24 @@ fn run_optimizer_lane(
         plan,
     );
     record.candidate_funnel = Some(outcome.candidate_funnel.into());
+    if lane_deep_polish_params(budget, strategy).is_some() {
+        record.search_effort = Some("deep");
+    }
+    if let Some(p) = lane_refinement_params(budget, strategy) {
+        record.local_refinement_seeds = Some(p.seed_crews);
+        record.local_refinement_rounds = Some(p.max_rounds);
+        if let Some(stats) = outcome.refinement_stats.as_ref() {
+            record.refinement_trials_estimated = Some(
+                (stats.neighbors_scouted as u64).saturating_mul(p.scout_sims as u64)
+                    + (stats.neighbors_confirmed as u64).saturating_mul(p.confirm_sims as u64),
+            );
+        }
+    }
+    if let Some(report) = outcome.deep_polish_report.as_ref() {
+        record.deep_search_trials = Some(report.trials_executed);
+        record.deep_search_improvements = Some(report.improvements_accepted);
+        record.deep_search_certified = Some(report.local_optima_certified);
+    }
     if let Some((n, scout, top_k)) = outcome.tiered_resolved {
         record.tiered_candidates = Some(n);
         record.tiered_scout_sims = Some(scout);
@@ -1247,6 +1379,7 @@ fn main() {
             eprintln!("{err}");
             std::process::exit(2);
         }
+        let mut finalists: Vec<Finalist> = Vec::new();
         let seeds = if args.seed_panel.is_empty() {
             vec![case.seed]
         } else {
@@ -1257,7 +1390,21 @@ fn main() {
                 seed,
                 ..case.clone()
             };
-            run_case(&registry, &args, &case, &mut output, &mut samples);
+            run_case(
+                &registry,
+                &args,
+                &case,
+                &mut output,
+                &mut samples,
+                &mut finalists,
+            );
+        }
+        if args.rescore_sims > 0 {
+            output.extend(
+                rescore_case(&registry, &args, &case, &finalists)
+                    .into_iter()
+                    .map(|r| BenchOutput::Rescore(Box::new(r))),
+            );
         }
     }
 
@@ -1284,6 +1431,128 @@ fn main() {
             );
         }
     }
+}
+
+/// A crew a lane run placed in its top rows, kept for the common-panel rescoring pass.
+struct Finalist {
+    method: String,
+    seed: u64,
+    /// 1-based rank within the lane run's ranked rows.
+    rank: usize,
+    crew: CrewCandidate,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct RescoreFoundBy {
+    method: String,
+    seed: u64,
+    rank: usize,
+}
+
+/// One crew evaluated on the common rescoring panel.
+#[derive(Debug, Clone, Serialize)]
+struct RescoreRecord {
+    schema_version: u8,
+    case: String,
+    profile: String,
+    ship: String,
+    hostile: String,
+    rescore_seed: u64,
+    rescore_sims: usize,
+    crew_hash: u64,
+    captain: String,
+    bridge: Vec<String>,
+    below_decks: Vec<String>,
+    win_rate: f64,
+    win_rate_ci_low: f64,
+    win_rate_ci_high: f64,
+    avg_hull_remaining: f64,
+    score: f32,
+    found_by: Vec<RescoreFoundBy>,
+}
+
+/// Evaluate every distinct finalist once at `--rescore-sims` on `--rescore-seed`.
+///
+/// Uses the same Monte Carlo entry point and scenario inputs as the reference sweep, so the score
+/// is on the production scale. Crews are canonicalized (sorted bridge / below decks) so the result
+/// depends only on the crew's stable-hash identity, never on which lane found it first.
+fn rescore_case(
+    registry: &DataRegistry,
+    args: &Args,
+    case: &BenchCase,
+    finalists: &[Finalist],
+) -> Vec<RescoreRecord> {
+    let mut by_hash: BTreeMap<u64, (CrewCandidate, Vec<RescoreFoundBy>)> = BTreeMap::new();
+    for f in finalists {
+        let mut crew = f.crew.clone();
+        crew.bridge.sort_unstable();
+        crew.below_decks.sort_unstable();
+        let hash = crew_candidate_stable_hash(&crew);
+        by_hash
+            .entry(hash)
+            .or_insert_with(|| (crew, Vec::new()))
+            .1
+            .push(RescoreFoundBy {
+                method: f.method.clone(),
+                seed: f.seed,
+                rank: f.rank,
+            });
+    }
+    if by_hash.is_empty() {
+        return Vec::new();
+    }
+    let candidates: Vec<CrewCandidate> = by_hash.values().map(|(c, _)| c.clone()).collect();
+    let (results, _) = run_monte_carlo_parallel_with_registry(
+        registry,
+        case.ship.as_str(),
+        case.hostile.as_str(),
+        case.ship_tier,
+        case.ship_level,
+        &candidates,
+        args.rescore_sims,
+        args.rescore_seed,
+        Some(args.profile.as_str()),
+        SupportBuffScenarioRequest::default(),
+        None,
+        DefenderOpponent::Hostile,
+        None,
+        None,
+    );
+    let mut records: Vec<RescoreRecord> = rank_results(results)
+        .into_iter()
+        .map(|r| {
+            let hash = crew_candidate_stable_hash(&ranked_to_candidate(&r));
+            let found_by = by_hash
+                .get(&hash)
+                .map(|(_, f)| f.clone())
+                .unwrap_or_default();
+            RescoreRecord {
+                schema_version: BENCH_SCHEMA_VERSION,
+                case: case.label.clone(),
+                profile: args.profile.clone(),
+                ship: case.ship.clone(),
+                hostile: case.hostile.clone(),
+                rescore_seed: args.rescore_seed,
+                rescore_sims: args.rescore_sims,
+                crew_hash: hash,
+                captain: r.captain,
+                bridge: r.bridge,
+                below_decks: r.below_decks,
+                win_rate: r.win_rate,
+                win_rate_ci_low: r.win_rate_ci_low,
+                win_rate_ci_high: r.win_rate_ci_high,
+                avg_hull_remaining: r.avg_hull_remaining,
+                score: r.score.value,
+                found_by,
+            }
+        })
+        .collect();
+    records.sort_by(|a, b| {
+        b.score
+            .total_cmp(&a.score)
+            .then_with(|| a.crew_hash.cmp(&b.crew_hash))
+    });
+    records
 }
 
 fn reference_params<'a>(
@@ -1338,6 +1607,7 @@ fn run_case(
     case: &BenchCase,
     output: &mut Vec<BenchOutput>,
     samples: &mut Vec<StabilitySample>,
+    finalists: &mut Vec<Finalist>,
 ) {
     let below_decks_slots =
         resolve_below_decks_slots_for_ship(&case.ship, case.ship_tier, case.ship_level, None);
@@ -1416,6 +1686,19 @@ fn run_case(
                 sweep,
                 args.recall_top_k,
             ));
+        }
+    }
+
+    if args.rescore_sims > 0 {
+        for run in &runs {
+            for (index, row) in run.ranked.iter().take(args.diversity_top_k).enumerate() {
+                finalists.push(Finalist {
+                    method: run.record.method.clone(),
+                    seed: case.seed,
+                    rank: index + 1,
+                    crew: ranked_to_candidate(row),
+                });
+            }
         }
     }
 

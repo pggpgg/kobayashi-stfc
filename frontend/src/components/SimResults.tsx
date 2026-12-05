@@ -245,6 +245,9 @@ function formatMethodTooltip(r: CrewRecommendation): string {
   if (r.qd_cell) {
     parts.push(`Archive cell: ${r.qd_cell}`);
   }
+  if (r.local_optimum_certified === true) {
+    parts.push("Local optimum: no tested single or paired swap beat this crew");
+  }
   return parts.join("\n");
 }
 
@@ -1406,6 +1409,17 @@ export default memo(function SimResults({
                               }}
                             >
                               {`+${(r.refinement.gain * 100).toFixed(1)}`}
+                            </span>
+                          )}
+                          {r.local_optimum_certified === true && (
+                            <span
+                              title="No tested single or paired swap beat this crew"
+                              style={{
+                                color: "var(--text-muted)",
+                                marginLeft: "var(--space-4)",
+                              }}
+                            >
+                              ✓ local optimum
                             </span>
                           )}
                         </td>
