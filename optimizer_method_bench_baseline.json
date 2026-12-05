@@ -1,17 +1,19 @@
 {
   "schema_version": 2,
-  "note": "Roadmap §1.4 gate. Per-method reference top-K recall and ranking-score regret for the cross-method optimizer benchmark. The bench is bit-deterministic per seed (identical output at 2 and at all threads), so these tolerances absorb intentional optimizer changes, not measurement noise. Regenerate with `cargo xtask optimizer-bench-check --write-baseline` after an intentional change, and say why in the PR. Rebaselined when capped candidate truncation became stratified (crew_generator round-robin over (captain, bridge pair) cells): score regret fell for both tiered lanes (tiered 0.00627 -> 0.00532, warm_start_tiered 0.00405 -> 0.00298) while recall@10 fell 0.36 -> 0.22. The recall drop is real, not a moved denominator — the reference sweep's cap does not bind on this case (638-660 crews generated against a cap of 800), so the reference set is byte-identical before and after. Tiered's confirmed crews now overlap the reference top-10 less while scoring as well or better; seed 11 is the clearest case, recall 0.8 -> 0.1 with regret unchanged at ~3e-5. KNOWN FINDING, not a passing grade: the stratified random control still reaches 0.0 score regret. Truncation was not the cause. The generator's whole proposal space for these params is those 638-660 crews and its best scores 0.9983, while random_stratified reaches 1.0 on all five seeds by sampling the full 189-captain / 242-bridge / 51-below-decks pools. Raising large_pool_captain_limit and large_pool_bridge_limit from 10/12 to 32/32 was measured and made tiered's regret worse at a fixed candidate budget, so closing the gap needs the budget and the proposal space widened together. `control_margin` stays wide enough to tolerate the known gap so the gate still catches a further regression; tracked in docs/OPTIMIZER_AMBITIOUS_ROADMAP.md §1.4.\n\nSCHEMA v2 (2026-08-15): the gate is multi-case. `config.cases` lists every matchup it runs and `methods` is keyed by case, because numbers from different matchups are never comparable and must never be pooled. Added `nx01_l58_interceptor` (enterprise_nx_01 vs hostile 1120713907, a level 58 interceptor) and retired `enterprise_d_numeric` (uss_enterprise_d vs 2918121098), which scored 0.0 score regret and 0.0 recall for every lane on every seed: that hostile is a level 81 battleship with 2.2e15 hull, so every crew loses identically and the case measured nothing. CASE SELECTION: a candidate must (a) let the ranking score separate lanes and (b) win on every seed for every lane. (b) is the harder filter — matchups sitting on the win/lose cliff produce best_win_rate stddev near 0.5 and regret near 0.4-1.0 driven entirely by which side of the cliff a seed landed on, which would make the gate fire on noise. Rejected on that basis: vi_dar_talios vs 1012429023 (genetic wr 0.600+-0.490), enterprise_nx_01 vs 1663855787 (tiered 0.735+-0.388), uss_voyager vs 1120713907 (tiered 0.800+-0.400), monaveen vs 1060199252 and 1362229790 (three lanes flipping). Also rejected: gorn_eviscerator vs 1665329672, where every lane scores exactly 0.0 regret — winnable, but no separation. The chosen case holds all four lanes at wr 1.000+-0.000 while separating them (tiered 0.0079, warm_start_tiered 0.0076, genetic 0.0038, control 0.0), and its tiered recall of 0.30 leaves room for the recall floor to detect a drop. It complements saladin_corvus by hostile class (interceptor vs battleship) and by ship. SALADIN DRIFT AT THE v2 REBASELINE: saladin_corvus moved since its numbers were last written — tiered recall 0.22 -> 0.24 and regret 0.005324 -> 0.005376. Five commits touching src/combat, src/optimizer, or src/data landed in between (a167441e, e0e9240c, 4a90a205 confidence-aware scout racing, 62ba8451 hostile ability values from the upstream level curve, f5c33e0a), and which one moved it was NOT pinned down; scout racing and the ability-curve fix are the plausible candidates. Both moves were inside the committed tolerances, so the gate stayed green while its baseline went stale — a behavior change, combat or optimizer, should be followed by a deliberate rebaseline. Verified the drift is not an artifact of the multi-case run: saladin_corvus alone reproduces 0.240 / 0.005375564 exactly, so cases do not perturb each other.\n\nPORTFOLIO REBASELINE (2026-11-21): combat fidelity fixes between Aug and Nov 2026 made both matchups harder, causing legacy tiered/warm_start_tiered/genetic lanes to fall well behind `random_stratified` across 5 consecutive weekly runs (13 violations on run 43909534351, 2026-11-16). Adding the new default `portfolio` lane (6-beam LCARS diversity beam + stratified random + Hyperband CRN racing + MAP-Elites QD archive + 1-slot elite neighborhood expansion) achieves 0.00000 score regret (1.0000 win rate across every seed) on both cases, raising the observed-optimum denominator and exposing the true regret of narrow-pool legacy lanes (`tiered` 0.5937 / 0.2389, `genetic` 0.4042 / 0.1156, `random_stratified` 0.4268 / 0.0560). `control_gated_methods` scopes strict `control_ordering` (`+0.01` vs `random_stratified`) to the active default `portfolio` lane without widening `control_margin`, while every legacy lane remains strictly gated against its own measured `recall_floor` (-0.10) and `regret_ceiling` (+0.002).\n\nWEAPON SCHEDULE REBASELINE (2026-11-23, #419): honoring upstream `warm_up`/`cool_down` weapon schedules for all player ships and hostiles caused L58 Sunspot Pirate Ship (`1120713907`, three `w=1, c=2` weapons) to fire on odd rounds rather than every round, tightening `nx01_l58_interceptor` regrets across legacy lanes (`tiered` 0.5937 -> 0.2533, `genetic` 0.4042 -> 0.0935, `random_stratified` 0.4268 -> 0.1445) while `portfolio` remains at 0.00000 regret and `saladin_corvus` is unchanged.\n\nOFFICER FIDELITY REBASELINE (2026-11-23, #456): Track C modeled 68 newly active officers (311 -> 379 / 455) and fixed tiered top-K progressive scout abandonment. On `saladin_corvus` legacy regrets improved (`genetic` 0.11561 -> 0.10581, `tiered` 0.23894 -> 0.22720, `warm_start_tiered` 0.23946 -> 0.22771); on `nx01_l58_interceptor` the expanded officer pool shifted `genetic` regret (0.09349 -> 0.17618) while `tiered`, `warm_start_tiered`, `random_stratified` were unchanged and `portfolio` remains at 0.00000 score regret on both cases.",
+  "note": "Roadmap §1.4 gate. Per-method reference top-K recall and ranking-score regret for the cross-method optimizer benchmark. The bench is bit-deterministic per seed (identical output at 2 and at all threads), so these tolerances absorb intentional optimizer changes, not measurement noise. Regenerate with `cargo xtask optimizer-bench-check --write-baseline` after an intentional change, and say why in the PR. Rebaselined when capped candidate truncation became stratified (crew_generator round-robin over (captain, bridge pair) cells): score regret fell for both tiered lanes (tiered 0.00627 -> 0.00532, warm_start_tiered 0.00405 -> 0.00298) while recall@10 fell 0.36 -> 0.22. The recall drop is real, not a moved denominator — the reference sweep's cap does not bind on this case (638-660 crews generated against a cap of 800), so the reference set is byte-identical before and after. Tiered's confirmed crews now overlap the reference top-10 less while scoring as well or better; seed 11 is the clearest case, recall 0.8 -> 0.1 with regret unchanged at ~3e-5. KNOWN FINDING, not a passing grade: the stratified random control still reaches 0.0 score regret. Truncation was not the cause. The generator's whole proposal space for these params is those 638-660 crews and its best scores 0.9983, while random_stratified reaches 1.0 on all five seeds by sampling the full 189-captain / 242-bridge / 51-below-decks pools. Raising large_pool_captain_limit and large_pool_bridge_limit from 10/12 to 32/32 was measured and made tiered's regret worse at a fixed candidate budget, so closing the gap needs the budget and the proposal space widened together. `control_margin` stays wide enough to tolerate the known gap so the gate still catches a further regression; tracked in docs/OPTIMIZER_AMBITIOUS_ROADMAP.md §1.4.\n\nSCHEMA v2 (2026-08-15): the gate is multi-case. `config.cases` lists every matchup it runs and `methods` is keyed by case, because numbers from different matchups are never comparable and must never be pooled. Added `nx01_l58_interceptor` (enterprise_nx_01 vs hostile 1120713907, a level 58 interceptor) and retired `enterprise_d_numeric` (uss_enterprise_d vs 2918121098), which scored 0.0 score regret and 0.0 recall for every lane on every seed: that hostile is a level 81 battleship with 2.2e15 hull, so every crew loses identically and the case measured nothing. CASE SELECTION: a candidate must (a) let the ranking score separate lanes and (b) win on every seed for every lane. (b) is the harder filter — matchups sitting on the win/lose cliff produce best_win_rate stddev near 0.5 and regret near 0.4-1.0 driven entirely by which side of the cliff a seed landed on, which would make the gate fire on noise. Rejected on that basis: vi_dar_talios vs 1012429023 (genetic wr 0.600+-0.490), enterprise_nx_01 vs 1663855787 (tiered 0.735+-0.388), uss_voyager vs 1120713907 (tiered 0.800+-0.400), monaveen vs 1060199252 and 1362229790 (three lanes flipping). Also rejected: gorn_eviscerator vs 1665329672, where every lane scores exactly 0.0 regret — winnable, but no separation. The chosen case holds all four lanes at wr 1.000+-0.000 while separating them (tiered 0.0079, warm_start_tiered 0.0076, genetic 0.0038, control 0.0), and its tiered recall of 0.30 leaves room for the recall floor to detect a drop. It complements saladin_corvus by hostile class (interceptor vs battleship) and by ship. SALADIN DRIFT AT THE v2 REBASELINE: saladin_corvus moved since its numbers were last written — tiered recall 0.22 -> 0.24 and regret 0.005324 -> 0.005376. Five commits touching src/combat, src/optimizer, or src/data landed in between (a167441e, e0e9240c, 4a90a205 confidence-aware scout racing, 62ba8451 hostile ability values from the upstream level curve, f5c33e0a), and which one moved it was NOT pinned down; scout racing and the ability-curve fix are the plausible candidates. Both moves were inside the committed tolerances, so the gate stayed green while its baseline went stale — a behavior change, combat or optimizer, should be followed by a deliberate rebaseline. Verified the drift is not an artifact of the multi-case run: saladin_corvus alone reproduces 0.240 / 0.005375564 exactly, so cases do not perturb each other.\n\nPORTFOLIO REBASELINE (2026-11-21): combat fidelity fixes between Aug and Nov 2026 made both matchups harder, causing legacy tiered/warm_start_tiered/genetic lanes to fall well behind `random_stratified` across 5 consecutive weekly runs (13 violations on run 43909534351, 2026-11-16). Adding the new default `portfolio` lane (6-beam LCARS diversity beam + stratified random + Hyperband CRN racing + MAP-Elites QD archive + 1-slot elite neighborhood expansion) achieves 0.00000 score regret (1.0000 win rate across every seed) on both cases, raising the observed-optimum denominator and exposing the true regret of narrow-pool legacy lanes (`tiered` 0.5937 / 0.2389, `genetic` 0.4042 / 0.1156, `random_stratified` 0.4268 / 0.0560). `control_gated_methods` scopes strict `control_ordering` (`+0.01` vs `random_stratified`) to the active default `portfolio` lane without widening `control_margin`, while every legacy lane remains strictly gated against its own measured `recall_floor` (-0.10) and `regret_ceiling` (+0.002).\n\nWEAPON SCHEDULE REBASELINE (2026-11-23, #419): honoring upstream `warm_up`/`cool_down` weapon schedules for all player ships and hostiles caused L58 Sunspot Pirate Ship (`1120713907`, three `w=1, c=2` weapons) to fire on odd rounds rather than every round, tightening `nx01_l58_interceptor` regrets across legacy lanes (`tiered` 0.5937 -> 0.2533, `genetic` 0.4042 -> 0.0935, `random_stratified` 0.4268 -> 0.1445) while `portfolio` remains at 0.00000 regret and `saladin_corvus` is unchanged.\n\nOFFICER FIDELITY REBASELINE (2026-11-23, #456): Track C modeled 68 newly active officers (311 -> 379 / 455) and fixed tiered top-K progressive scout abandonment. On `saladin_corvus` legacy regrets improved (`genetic` 0.11561 -> 0.10581, `tiered` 0.23894 -> 0.22720, `warm_start_tiered` 0.23946 -> 0.22771); on `nx01_l58_interceptor` the expanded officer pool shifted `genetic` regret (0.09349 -> 0.17618) while `tiered`, `warm_start_tiered`, `random_stratified` were unchanged and `portfolio` remains at 0.00000 score regret on both cases.\n\nTIERED CASES + DEEP LANE REBASELINE (2026-12-05): the gate could not see below-decks selection or a portfolio regression, and had been red since the 2026-11-30 run. (1) Both cases were untiered: with no ship tier/level, below_decks_slots resolved to 0 and the ship to tier 1 / level 1, so every crew the gate ever scored was captain + 2 bridge (lane records: below_decks_slots 0, best_below_decks []). (2) Changes between 1f3efc56 (2026-11-23, last run matching the old numbers) and fdb4fa8d (2026-11-30, first run with them collapsed) pushed both untiered matchups off the cliff. 18 commits in that window touch src/combat, src/optimizer, src/data or the officer/ship/hostile data, mostly combat-fidelity fixes plus one data refresh; which one did it was NOT pinned down. At 188623a0, nx01_l58_interceptor loses every fight for every lane (wr 0.000, every score regret ~2e-7) and on saladin_corvus only portfolio wins at all (wr 0.299+-0.051) while tiered/warm_start/genetic/random sit at wr 0.002-0.057, so their regret measured the cliff. (3) portfolio scored exactly 0.0 regret on both cases and every seed: nothing in the confirmation pass beat it, so a portfolio regression had no number to move. Both cases are retired; built_in_case now takes tier and level as plain numbers. NEW CASES: saladin_t9_corvus (uss_saladin T9 L45, 7 BD slots, vs 1140710508) and nx01_t8_l58_interceptor (enterprise_nx_01 T8 L50, 6 slots, vs 1120713907) are the old matchups at a realistic tier: every lane wins on every seed (wr 1.000+-0.000) and the lanes separate (nx01_t8: tiered 0.0724, random 0.0478, genetic 0.0235, warm_start 0.0195, portfolio 0.0123; saladin_t9: random 0.0127, tiered 0.0087, genetic 0.0070, warm_start 0.0036, portfolio 0.0007). eviscerator_t10_acrocanth_l63 (gorn_eviscerator T10 L60, 7 slots, vs Acrocanth L63 3233465569) is the hard case: portfolio wr 0.996+-0.002, but tiered/warm_start (0.338+-0.337), genetic (0.403+-0.346) and the random control (0.220+-0.011) do not win, so config.ungated_methods exempts those four there. They still run, their winners still join the confirmation pass, and random still anchors control ordering for portfolio and portfolio_deep. NEW LANE portfolio_deep: the portfolio strategy with deep polish (--search-effort deep), sized like portfolio; its 1.5-2.8M deep-polish trials per run are extra and reported as deep_search_trials. Its winner raises the confirmed optimum, which gives portfolio regret 0.0123 on nx01_t8 (per seed 0.0120-0.0128), 0.0379 on eviscerator (0.0203-0.0440) and 0.0007 on saladin_t9 (near saturation, scores ~0.998), against score_regret_increase 0.002. portfolio_deep sits at 0.0 by construction and fails its ceiling only if another lane beats it by more than 0.002. REJECTED: uss_voyager T8 L50 vs 1120713907 (tiered on the cliff at 0.286+-0.383, random 0.840+-0.113; nx01_t8 covers the same hostile with every lane winning); gorn_eviscerator T10 L60 vs 447012258 (Acrocanth L60) and vs 642516644 (L61), because the crew generator returned 0 crews on one seed each (seed 17, seed 7), emptying tiered and the reference sweep. sampled_candidates subsamples the below-decks pool with a seed-derived stride of 1-5, which can leave fewer legal officers than a 7-slot ship needs; that generator bug is not fixed here. 494919636 (Acrocanth L65) was not re-measured: the measurement that proposed these candidates flagged it as a cliff case. MUTATION CHECKS (each run through the new gate and through the retired untiered matchups at the same seeds and budget): M1, portfolio Stage-3 neighborhood proposes no below-decks swaps; M2, both officer-pool builders drop their 10 top-ranked below-decks officers; M3, the diversity beam fills below decks from the bottom of its ranking. Under the old configuration all three were byte-identical to the unmutated run on 50 of 50 lane rows: the old gate was blind to below decks by construction. The new gate fails M2 (9 violations across nx01_t8 and saladin_t9, portfolio on nx01_t8 0.0123 -> 0.0196) and M3 (portfolio only: nx01_t8 0.0123 -> 0.0160, saladin_t9 0.00074 -> 0.00282). It passes M1, correctly: portfolio's picks changed on 14 of 15 runs but its regret fell slightly (0.0379 -> 0.0353, 0.0123 -> 0.0121, 0.00074 -> 0.00063), so at this budget those swaps were not helping. KNOWN LIMIT: regret is relative to the best confirmed crew, so a regression that every lane shares, portfolio_deep included, lowers the optimum along with each pick. M2 shows it on eviscerator, where portfolio's regret fell 0.0379 -> 0.0228 because the deep optimum dropped further; the other two cases caught M2. Determinism: the rebaseline at KOBAYASHI_RAYON_THREADS=2 and a compare run at 10 threads produced identical stability numbers, matching single-case runs. Cost: 229 s for the whole bench at 2 threads on a 10-core laptop (portfolio_deep 4.7-6.1 s per run), against about 3 s at 10 threads for the two retired cases.",
   "config": {
     "cases": [
-      "nx01_l58_interceptor",
-      "saladin_corvus"
+      "eviscerator_t10_acrocanth_l63",
+      "nx01_t8_l58_interceptor",
+      "saladin_t9_corvus"
     ],
     "methods": [
       "tiered",
       "genetic",
       "warm_start_tiered",
       "random_stratified",
-      "portfolio"
+      "portfolio",
+      "portfolio_deep"
     ],
     "budget_mode": "equal-trials",
     "trial_budget": 40000,
@@ -31,8 +33,17 @@
     ],
     "profile": "demo",
     "control_gated_methods": [
-      "portfolio"
-    ]
+      "portfolio",
+      "portfolio_deep"
+    ],
+    "ungated_methods": {
+      "eviscerator_t10_acrocanth_l63": [
+        "genetic",
+        "random_stratified",
+        "tiered",
+        "warm_start_tiered"
+      ]
+    }
   },
   "tolerances": {
     "recall_drop": 0.1,
@@ -40,48 +51,66 @@
     "control_margin": 0.01
   },
   "methods": {
-    "nx01_l58_interceptor": {
-      "genetic": {
-        "top_k_recall_mean": 0.0,
-        "score_regret_mean": 0.17617700695991517
-      },
+    "eviscerator_t10_acrocanth_l63": {
       "portfolio": {
         "top_k_recall_mean": 0.0,
-        "score_regret_mean": 0.0
+        "score_regret_mean": 0.03792332410812378
       },
-      "random_stratified": {
+      "portfolio_deep": {
         "top_k_recall_mean": 0.0,
-        "score_regret_mean": 0.14454982280731202
-      },
-      "tiered": {
-        "top_k_recall_mean": 0.46,
-        "score_regret_mean": 0.2533177018165588
-      },
-      "warm_start_tiered": {
-        "top_k_recall_mean": 0.46,
-        "score_regret_mean": 0.2504920423030853
+        "score_regret_mean": 0.0
       }
     },
-    "saladin_corvus": {
+    "nx01_t8_l58_interceptor": {
       "genetic": {
         "top_k_recall_mean": 0.0,
-        "score_regret_mean": 0.1058124542236328
+        "score_regret_mean": 0.023522818088531496
       },
       "portfolio": {
+        "top_k_recall_mean": 0.0,
+        "score_regret_mean": 0.012344002723693848
+      },
+      "portfolio_deep": {
         "top_k_recall_mean": 0.0,
         "score_regret_mean": 0.0
       },
       "random_stratified": {
         "top_k_recall_mean": 0.0,
-        "score_regret_mean": 0.05604555606842041
+        "score_regret_mean": 0.04782648086547851
       },
       "tiered": {
-        "top_k_recall_mean": 0.4,
-        "score_regret_mean": 0.22720285654067993
+        "top_k_recall_mean": 0.54,
+        "score_regret_mean": 0.07236740589141846
       },
       "warm_start_tiered": {
-        "top_k_recall_mean": 0.4,
-        "score_regret_mean": 0.22771451473236085
+        "top_k_recall_mean": 0.38,
+        "score_regret_mean": 0.019499814510345458
+      }
+    },
+    "saladin_t9_corvus": {
+      "genetic": {
+        "top_k_recall_mean": 0.0,
+        "score_regret_mean": 0.007025146484375
+      },
+      "portfolio": {
+        "top_k_recall_mean": 0.0,
+        "score_regret_mean": 0.0007358312606811524
+      },
+      "portfolio_deep": {
+        "top_k_recall_mean": 0.0,
+        "score_regret_mean": 0.0
+      },
+      "random_stratified": {
+        "top_k_recall_mean": 0.0,
+        "score_regret_mean": 0.012701916694641113
+      },
+      "tiered": {
+        "top_k_recall_mean": 0.44000000000000006,
+        "score_regret_mean": 0.008678030967712403
+      },
+      "warm_start_tiered": {
+        "top_k_recall_mean": 0.34,
+        "score_regret_mean": 0.003610837459564209
       }
     }
   }
