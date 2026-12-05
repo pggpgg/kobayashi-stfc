@@ -1722,12 +1722,21 @@ fn run_local_refinement_pass(
             )
         })
         .collect();
+    // Neighbors are capped per round, so each seat's best replacements must come first: rank the
+    // pools with the same scenario-folded LCARS scorer the beam and deep search use.
+    let pools = crate::optimizer::refinement::order_pools_by_rank(
+        &pools,
+        &crate::optimizer::beam::rank_officer_seats_from_pools(registry, &shared, &pools),
+    );
     let ctx = RefinementContext {
         shared: &shared,
         pools: &pools,
         constraints: scenario.constraints.as_ref(),
         chain_grind: scenario.chain_grind.clone(),
         seed: scenario.seed,
+        // Every lane that refines (tiered, genetic, portfolio) confirms its finalists at
+        // `simulation_count` sims per crew.
+        finalist_confirm_sims: scenario.simulation_count.max(1),
     };
     let outcome = refine_finalists(&ctx, &seeds, params, should_continue);
     // Logged unconditionally: a pass that generated neighbors and accepted none is the interesting
@@ -1742,6 +1751,9 @@ fn run_local_refinement_pass(
         neighbors_scouted = outcome.stats.neighbors_scouted as u64,
         neighbors_confirmed = outcome.stats.neighbors_confirmed as u64,
         improvements_accepted = outcome.stats.improvements_accepted as u64,
+        refined_crews_reconfirmed = outcome.stats.refined_crews_reconfirmed as u64,
+        refined_crews_returned = outcome.stats.refined_crews_returned as u64,
+        trials_executed = outcome.stats.trials_executed,
         "optimize_local_refinement_completed"
     );
     let mut provenance = outcome.provenance;
