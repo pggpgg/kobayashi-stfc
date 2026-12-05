@@ -49,6 +49,10 @@ pub struct RacingConfig {
     pub max_ci_overlap_extra: usize,
     /// Optional hard cap on total newly executed trials across all racing brackets.
     pub total_trial_budget: Option<u64>,
+    /// Crews (by stable hash) that always survive every bracket cut in addition to the normal
+    /// survivors, so they are compared against the field at equal depth on identical trials.
+    /// Empty by default.
+    pub pinned_hashes: HashSet<u64>,
 }
 
 impl RacingConfig {
@@ -68,6 +72,7 @@ impl RacingConfig {
             max_protected_strata: top_k.saturating_mul(2).clamp(16, 48),
             max_ci_overlap_extra: top_k.saturating_mul(2).clamp(8, 32),
             total_trial_budget,
+            pinned_hashes: HashSet::new(),
         }
     }
 }
@@ -503,6 +508,15 @@ where
             }
         }
 
+        // Pinned crews always survive the cut (equal-depth comparison for an incumbent).
+        if !config.pinned_hashes.is_empty() {
+            for row in scored_active.iter() {
+                if config.pinned_hashes.contains(&row.5) && kept_set.insert(row.0) {
+                    kept_indices.push(row.0);
+                }
+            }
+        }
+
         bracket_telemetry.push(RacingBracketTelemetry {
             bracket_index,
             target_trials: effective_target,
@@ -658,6 +672,7 @@ mod tests {
             max_protected_strata: 0,
             max_ci_overlap_extra: 0,
             total_trial_budget: Some(120),
+            pinned_hashes: HashSet::new(),
         };
         let strata = HashMap::new();
         let r1 =
@@ -672,5 +687,74 @@ mod tests {
         assert_eq!(r1.executed_trials, r2.executed_trials);
         assert_eq!(r1.finalist_hashes, r2.finalist_hashes);
         assert_eq!(r1.all_results.len(), 4);
+    }
+
+    #[test]
+    fn pinned_hashes_survive_every_bracket_cut() {
+        let registry = DataRegistry::load().expect("registry loads");
+        let shared = build_shared_scenario_data_from_registry(
+            &registry,
+            "uss_saladin",
+            "2918121098",
+            None,
+            None,
+            Some(DEMO_PROFILE_ID),
+            SupportBuffScenarioRequest::default(),
+            DefenderOpponent::Hostile,
+            None,
+            None,
+        );
+        let names = ["Spock", "Bones", "Uhura", "Sulu", "Scotty", "Chekov"];
+        let crews: Vec<CrewCandidate> = (0..6)
+            .map(|i| CrewCandidate {
+                captain: "James T. Kirk".to_string(),
+                bridge: vec![names[i].to_string(), names[(i + 1) % 6].to_string()],
+                below_decks: vec![names[(i + 2) % 6].to_string()],
+            })
+            .collect();
+        let hashes: Vec<u64> = crews.iter().map(crew_candidate_stable_hash).collect();
+        let mut cfg = RacingConfig {
+            brackets: vec![8, 16, 32],
+            halving_factor: 3,
+            min_survivors: 1,
+            protect_captain_strata: false,
+            max_protected_strata: 0,
+            max_ci_overlap_extra: 0,
+            total_trial_budget: None,
+            pinned_hashes: HashSet::new(),
+        };
+        let strata = HashMap::new();
+        let unpinned =
+            run_hyperband_racing_with_shared(&shared, &crews, 3, None, &cfg, &strata, None, |_| {
+                true
+            });
+        // Pin the crew that finished worst at the shallowest depth it was cut at.
+        let worst = hashes
+            .iter()
+            .copied()
+            .find(|h| !unpinned.finalist_hashes.contains(h))
+            .expect("some crew is cut with min_survivors = 1");
+        let worst_depth = |out: &RacingOutcome| {
+            out.all_results
+                .iter()
+                .find(|r| crew_candidate_stable_hash(&r.candidate) == worst)
+                .map(|r| r.trials_run)
+                .unwrap_or(0)
+        };
+        assert!(
+            worst_depth(&unpinned) < 32,
+            "unpinned crew should be cut early"
+        );
+        cfg.pinned_hashes.insert(worst);
+        let pinned =
+            run_hyperband_racing_with_shared(&shared, &crews, 3, None, &cfg, &strata, None, |_| {
+                true
+            });
+        assert_eq!(
+            worst_depth(&pinned),
+            32,
+            "pinned crew reaches the deepest bracket"
+        );
+        assert!(pinned.finalist_hashes.contains(&worst));
     }
 }

@@ -16,6 +16,7 @@ interface Props {
     | "optimizerStrategy"
     | "enableLearnedPairPrior"
     | "localRefinement"
+    | "searchEffort"
     | "tieredScoutSims"
     | "tieredTopK"
     | "tieredRandomExplorationPct"
@@ -27,6 +28,7 @@ export default function StrategySection({ settings, onChange }: Props) {
     optimizerStrategy,
     enableLearnedPairPrior,
     localRefinement,
+    searchEffort,
     tieredScoutSims,
     tieredTopK,
     tieredRandomExplorationPct,
@@ -120,6 +122,28 @@ export default function StrategySection({ settings, onChange }: Props) {
             </span>
           </label>
         )}
+      {optimizerStrategy === "portfolio" && (
+        <div style={{ fontSize: "0.85rem" }}>
+          <FieldLabelWithHint hint="Deep search hill-climbs the top crews and the best crew of each captain group with single and paired officer swaps. It accepts a swap only when it wins on a fresh set of fights, and it marks crews where no tested swap helps. It adds a roughly fixed amount of work: about 5–10 times the time of a 10,000-crew standard search, and a larger factor for smaller searches.">
+            <span>Search effort</span>
+          </FieldLabelWithHint>
+          <select
+            aria-label="Search effort"
+            value={searchEffort}
+            onChange={(e) =>
+              update("searchEffort")(
+                e.target.value === "deep" ? "deep" : "standard",
+              )
+            }
+            style={selectStyle}
+          >
+            <option value="standard">Standard</option>
+            <option value="deep">
+              Deep — polish top crews until no swap helps (about 5–10× longer)
+            </option>
+          </select>
+        </div>
+      )}
       {(optimizerStrategy === "tiered" ||
         optimizerStrategy === "genetic" ||
         optimizerStrategy === "portfolio") && (

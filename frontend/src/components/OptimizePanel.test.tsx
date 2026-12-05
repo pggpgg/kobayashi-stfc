@@ -328,6 +328,30 @@ describe("OptimizePanel", () => {
       view.unmount();
     }
   });
+  it("offers a search effort select on portfolio only and reports changes", () => {
+    const fn = vi.fn();
+    renderPanel({ optimizerStrategy: "portfolio" }, { onChange: fn });
+    const select = screen.getByRole("combobox", { name: "Search effort" });
+    expect((select as HTMLSelectElement).value).toBe("standard");
+    fireEvent.change(select, { target: { value: "deep" } });
+    expect(fn).toHaveBeenCalledWith({ searchEffort: "deep" });
+    expect(
+      screen.getByText(/polish top crews until no swap helps/i),
+    ).toBeTruthy();
+  });
+  it("hides the search effort select on other strategies", () => {
+    for (const optimizerStrategy of [
+      "tiered",
+      "genetic",
+      "exhaustive",
+    ] as const) {
+      const view = renderPanel({ optimizerStrategy });
+      expect(
+        screen.queryByRole("combobox", { name: "Search effort" }),
+      ).toBeNull();
+      view.unmount();
+    }
+  });
   it("toggles refine finalists", () => {
     const fn = vi.fn();
     renderPanel({ optimizerStrategy: "tiered" }, { onChange: fn });

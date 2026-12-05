@@ -1401,6 +1401,31 @@ async fn optimize_endpoint_rejects_out_of_range_local_refinement_seeds() {
 
 #[serial_test::serial]
 #[tokio::test]
+async fn optimize_endpoint_rejects_unknown_search_effort() {
+    let response = route_request(
+        "POST",
+        "/api/optimize",
+        r#"{"ship":"uss_saladin","hostile":"2918121098","sims":1000,"strategy":"portfolio","search_effort":"turbo"}"#,
+    )
+    .await;
+
+    assert_eq!(response.status_code, 400);
+
+    let payload: serde_json::Value =
+        serde_json::from_str(&response.body).expect("response should be valid json");
+    let errors = payload["errors"]
+        .as_array()
+        .expect("errors should be array");
+    let issue = errors
+        .iter()
+        .find(|error| error["field"] == "search_effort")
+        .expect("search_effort error");
+    let message = issue["messages"].to_string();
+    assert!(message.contains("standard") && message.contains("deep"));
+}
+
+#[serial_test::serial]
+#[tokio::test]
 async fn optimize_endpoint_rejects_out_of_range_random_exploration_pct() {
     let response = route_request(
         "POST",

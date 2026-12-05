@@ -3587,6 +3587,18 @@ components:
           type:
             - string
             - "null"
+        search_effort:
+          default: null
+          description: >-
+            Portfolio strategy only: `"standard"` (default, same as omitted) or `"deep"`. Deep search
+            hill-climbs the top raced crews and the best crew of each captain group with single and
+            paired officer swaps until no tested swap helps, accepting a swap only when it also wins on
+            a fresh set of fights. Adds roughly 2-3 million simulated fights: about 5-10x a
+            10,000-candidate standard run, and a larger factor for smaller runs. Other strategies
+            ignore it.
+          type:
+            - string
+            - "null"
         seed:
           format: uint64
           minimum: 0
@@ -3965,6 +3977,12 @@ components:
         fidelity:
           description: Seat-accurate modeling fidelity summary across this crew's active abilities.
           $ref: "#/components/schemas/CrewFidelitySummary"
+        local_optimum_certified:
+          description: >-
+            Deep search only (`search_effort: "deep"`): true when no tested single or paired swap beat
+            this crew on a fresh set of fights; false when the search did not certify it (it ran out of
+            rounds, or the crew was not polished). Absent when deep search did not run.
+          type: boolean
         loss_rate:
           format: double
           type: number
@@ -4391,6 +4409,9 @@ components:
           type: integer
         chain:
           $ref: "#/components/schemas/ChainGrindRequest"
+        deep_search:
+          description: "Portfolio deep search (`search_effort: \"deep\"`) accounting. Absent when it did not run."
+          $ref: "#/components/schemas/DeepPolishReport"
         effective_strategy:
           description: Strategy actually run (`exhaustive`, `tiered`, or `genetic`).
           type: string
@@ -4734,4 +4755,46 @@ components:
         - opponent_kind
         - primary_enemy_type
         - wave_defense
+      type: object
+
+    DeepPolishReport:
+      description: Accounting for a deep-polish pass (also the API's `deep_search` object).
+      properties:
+        improvements_accepted:
+          description: Moves accepted after fresh-panel verification.
+          format: uint32
+          minimum: 0
+          type: integer
+        local_optima_certified:
+          description: Crews certified as local optima (no tested swap helped).
+          format: uint32
+          minimum: 0
+          type: integer
+        neighbors_raced:
+          description: Neighbor crews raced against an incumbent.
+          format: uint32
+          minimum: 0
+          type: integer
+        rounds_run:
+          description: Race rounds run across all seeds.
+          format: uint32
+          minimum: 0
+          type: integer
+        seeds_polished:
+          description: Seed crews polished.
+          format: uint32
+          minimum: 0
+          type: integer
+        trials_executed:
+          description: Monte Carlo trials executed by races and verification.
+          format: uint64
+          minimum: 0
+          type: integer
+      required:
+        - improvements_accepted
+        - local_optima_certified
+        - neighbors_raced
+        - rounds_run
+        - seeds_polished
+        - trials_executed
       type: object

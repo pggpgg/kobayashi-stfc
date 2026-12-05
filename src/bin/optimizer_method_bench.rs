@@ -47,6 +47,7 @@ use kobayashi::optimizer::crew_generator::{
     build_officer_pools_with_constraints_from_registry, resolve_below_decks_slots_for_ship,
     CrewCandidate, OfficerPools,
 };
+use kobayashi::optimizer::deep_polish::DeepPolishParams;
 use kobayashi::optimizer::genetic::{run_genetic_optimizer_ranked_with_stats, GeneticConfig};
 use kobayashi::optimizer::method_bench::{
     aggregate_stability, confirmation_seed, plan_flat_equal_trials, plan_genetic_equal_trials,
@@ -182,6 +183,10 @@ struct Args {
     /// Max accepted moves per seed crew. Unset uses the server default. Requires --local-refinement.
     #[arg(long)]
     local_refinement_rounds: Option<usize>,
+    /// Search effort for the portfolio lane only: `standard` (default) or `deep` (opt-in deep
+    /// polish of the top crews and each captain group's best crew). Other lanes ignore it.
+    #[arg(long, default_value = "standard", value_parser = ["standard", "deep"])]
+    search_effort: String,
     /// Common-panel rescoring: sims per crew. 0 disables. Rescored crews are every distinct crew
     /// in any lane run's top --diversity-top-k rows, across the whole seed panel.
     #[arg(long, default_value_t = 0)]
@@ -352,6 +357,8 @@ struct LaneBudget {
     /// Effective local-refinement seeds/rounds when `--local-refinement` is on (defaults filled
     /// in), `None` when off. Only applied on strategies the server supports it for.
     refinement: Option<(usize, usize)>,
+    /// `--search-effort deep`: only the portfolio lane honors it.
+    deep_search: bool,
 }
 
 impl LaneBudget {
@@ -367,6 +374,7 @@ impl LaneBudget {
             ga_sims_per_eval: args.ga_sims_per_eval,
             random_sims: args.random_sims,
             portfolio_racing_trial_budget: None,
+            deep_search: args.search_effort == "deep",
             refinement: args.local_refinement.then(|| {
                 let defaults = LocalRefinementParams::default();
                 (
@@ -498,6 +506,22 @@ struct BenchRecord {
     local_refinement_seeds: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     local_refinement_rounds: Option<usize>,
+    /// `deep` when the portfolio lane ran with deep polish; absent for standard effort.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    search_effort: Option<&'static str>,
+    /// Trials spent by the deep search's races and fresh-panel verification. Not included in
+    /// `realized_trials`, which keeps its existing meaning; add the two for total cost.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    deep_search_trials: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    deep_search_improvements: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    deep_search_certified: Option<u32>,
+    /// Estimated trials spent by local refinement (`neighbors_scouted * scout_sims +
+    /// neighbors_confirmed * confirm_sims`; refinement has no exact trial counter). Not included in
+    /// `realized_trials`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    refinement_trials_estimated: Option<u64>,
 }
 
 /// A reference sweep, reported so recall numbers can be read with their coverage.
@@ -580,6 +604,14 @@ fn lane_refinement_params(
     })
 }
 
+/// Deep-polish params for a strategy, mirroring the server: portfolio only.
+fn lane_deep_polish_params(
+    budget: &LaneBudget,
+    strategy: OptimizerStrategy,
+) -> Option<DeepPolishParams> {
+    (budget.deep_search && strategy == OptimizerStrategy::Portfolio).then(DeepPolishParams::deep)
+}
+
 fn scenario<'a>(
     case: &'a BenchCase,
     profile: Option<&'a str>,
@@ -637,6 +669,7 @@ fn scenario<'a>(
 
         local_refinement: lane_refinement_params(budget, strategy),
         portfolio_racing_trial_budget: budget.portfolio_racing_trial_budget,
+        deep_polish: lane_deep_polish_params(budget, strategy),
     }
 }
 
@@ -805,6 +838,11 @@ fn summarize_record(
         reference: None,
         local_refinement_seeds: None,
         local_refinement_rounds: None,
+        search_effort: None,
+        deep_search_trials: None,
+        deep_search_improvements: None,
+        deep_search_certified: None,
+        refinement_trials_estimated: None,
     }
 }
 
@@ -930,9 +968,23 @@ fn run_optimizer_lane(
         plan,
     );
     record.candidate_funnel = Some(outcome.candidate_funnel.into());
+    if lane_deep_polish_params(budget, strategy).is_some() {
+        record.search_effort = Some("deep");
+    }
     if let Some(p) = lane_refinement_params(budget, strategy) {
         record.local_refinement_seeds = Some(p.seed_crews);
         record.local_refinement_rounds = Some(p.max_rounds);
+        if let Some(stats) = outcome.refinement_stats.as_ref() {
+            record.refinement_trials_estimated = Some(
+                (stats.neighbors_scouted as u64).saturating_mul(p.scout_sims as u64)
+                    + (stats.neighbors_confirmed as u64).saturating_mul(p.confirm_sims as u64),
+            );
+        }
+    }
+    if let Some(report) = outcome.deep_polish_report.as_ref() {
+        record.deep_search_trials = Some(report.trials_executed);
+        record.deep_search_improvements = Some(report.improvements_accepted);
+        record.deep_search_certified = Some(report.local_optima_certified);
     }
     if let Some((n, scout, top_k)) = outcome.tiered_resolved {
         record.tiered_candidates = Some(n);

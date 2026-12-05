@@ -780,6 +780,34 @@ describe("SimResults", () => {
     expect(methodCell?.getAttribute("title")).toContain("Beam, Archive");
   });
 
+  it("marks rows certified as a local optimum by deep search", () => {
+    const certified = {
+      ...crewRec({
+        captain: "Kirk",
+        bridge: ["Spock", "McCoy"],
+        below_decks: ["Uhura"],
+        win_rate: 0.9,
+        stall_rate: 0,
+        loss_rate: 0.1,
+        avg_hull_remaining: 0.7,
+      }),
+      method_provenance: "deep_polish",
+      proposing_methods: ["deep_polish"],
+      local_optimum_certified: true,
+    } satisfies CrewRecommendation;
+    const other = {
+      ...certified,
+      captain: "Picard",
+      local_optimum_certified: false,
+    } satisfies CrewRecommendation;
+    render(<SimResults {...baseProps} recommendations={[certified, other]} />);
+    const marks = screen.getAllByText("✓ local optimum");
+    expect(marks).toHaveLength(1);
+    expect(marks[0].getAttribute("title")).toBe(
+      "No tested single or paired swap beat this crew",
+    );
+  });
+
   it("supports portfolio archive exploration, lane filtering, and one-click diverse side-by-side comparison", () => {
     const recs: CrewRecommendation[] = [
       {

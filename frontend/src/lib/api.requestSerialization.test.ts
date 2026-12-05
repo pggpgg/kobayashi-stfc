@@ -133,6 +133,28 @@ describe("real API request serialization", () => {
     });
   });
 
+  it("forwards deep search effort", async () => {
+    const request = captureRequest();
+    await optimizeStart({
+      ship: "enterprise",
+      hostile: "hostile-1",
+      strategy: "portfolio",
+      search_effort: "deep",
+    });
+    expect(request().body.search_effort).toBe("deep");
+  });
+
+  it("omits standard search effort", async () => {
+    const request = captureRequest();
+    await optimizeStart({
+      ship: "enterprise",
+      hostile: "hostile-1",
+      strategy: "portfolio",
+      search_effort: "standard",
+    });
+    expect(request().body).not.toHaveProperty("search_effort");
+  });
+
   it("#341/#330 sends an explicit exhaustive strategy", async () => {
     const request = captureRequest();
     await optimizeStart({

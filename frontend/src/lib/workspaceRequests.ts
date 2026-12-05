@@ -198,6 +198,8 @@ export function buildWorkspaceOptimizeStartBody(args: {
   tieredRandomExplorationPct?: number | null;
   /** Tiered and genetic: hill-climb around the top finalists after the main search (omit = off). */
   localRefinement?: boolean;
+  /** Portfolio only: `deep` polishes the top crews until no swap helps (omit = standard). */
+  searchEffort?: "standard" | "deep";
   /** Merge heuristic seeds into main optimize warm-start (requires non-empty selected seeds). */
   fastDiscovery?: boolean;
   /** MMR blend in (0, 1]; blank = omit (pure strength ordering). */
@@ -297,6 +299,10 @@ export function buildWorkspaceOptimizeStartBody(args: {
       args.optimizerStrategy === "genetic" ||
       args.optimizerStrategy === "portfolio")
       ? { local_refinement: true }
+      : {}),
+    // Portfolio-only knob; omitted for standard effort so default requests are unchanged.
+    ...(args.searchEffort === "deep" && args.optimizerStrategy === "portfolio"
+      ? { search_effort: "deep" as const }
       : {}),
     ...(args.fastDiscovery === true ? { fast_discovery: true } : {}),
     ...noveltyFieldsForOptimizeBody({

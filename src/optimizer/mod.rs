@@ -5,6 +5,7 @@ pub mod chain;
 pub mod constraints;
 pub mod counterfactual;
 pub mod crew_generator;
+pub mod deep_polish;
 pub(crate) mod exhaustive_adaptive;
 pub mod fleet;
 pub mod genetic;
@@ -578,6 +579,10 @@ pub struct OptimizeRunOutcome {
     /// Quality-Diversity (MAP-Elites) behavioral cell label (`group|speed|survival`) per canonical
     /// crew hash (populated by `Portfolio`). Empty when no archive ran.
     pub qd_cells_by_hash: HashMap<u64, String>,
+    /// Portfolio deep search accounting; `Some` only when [`OptimizationScenario::deep_polish`] ran.
+    pub deep_polish_report: Option<deep_polish::DeepPolishReport>,
+    /// Canonical hashes of crews the deep search certified as local optima (no tested swap helped).
+    pub local_optimum_certified_hashes: HashSet<u64>,
 }
 
 /// Progress update for async optimize jobs (SSE / polling): phase label, counts, optional partial top crews.
@@ -585,7 +590,7 @@ pub struct OptimizeRunOutcome {
 pub struct OptimizeProgressTick {
     pub crews_done: u32,
     pub total_crews: u32,
-    /// Stable labels: `heuristics`, `monte_carlo`, `genetic`, `tiered_scout`, `tiered_scout_refine`, `tiered_confirm`, `exhaustive_scout`, `exhaustive_confirm`, `linear_eval`, `portfolio_race_coarse`, `portfolio_race_refine`, `portfolio_confirm`.
+    /// Stable labels: `heuristics`, `monte_carlo`, `genetic`, `tiered_scout`, `tiered_scout_refine`, `tiered_confirm`, `exhaustive_scout`, `exhaustive_confirm`, `linear_eval`, `portfolio_race_coarse`, `portfolio_race_refine`, `portfolio_deep_polish`, `portfolio_confirm`.
     pub phase: &'static str,
     pub partial_top: Option<Vec<RankedCrewResult>>,
 }
@@ -767,6 +772,11 @@ pub struct OptimizationScenario<'a> {
     /// (initial pool racing + elite neighborhood racing), excluding final confirmation. Used by
     /// equal-trials benchmarking and budget-bounded runs; `None` runs the full bracket schedule.
     pub portfolio_racing_trial_budget: Option<u64>,
+    /// Portfolio strategy only: opt-in "deep search" that hill-climbs the top raced crews and the
+    /// best crew of each captain group until no tested swap helps (see
+    /// [`deep_polish`]). `None` = standard portfolio, byte-identical to before; ignored by every
+    /// other strategy.
+    pub deep_polish: Option<deep_polish::DeepPolishParams>,
 }
 
 impl Default for OptimizationScenario<'_> {
@@ -818,6 +828,7 @@ impl Default for OptimizationScenario<'_> {
             learned_officer_scores: None,
             local_refinement: None,
             portfolio_racing_trial_budget: None,
+            deep_polish: None,
         }
     }
 }
@@ -1980,6 +1991,8 @@ where
                 refinement_stats: refinement.stats,
                 proposing_methods_by_hash: HashMap::new(),
                 qd_cells_by_hash: HashMap::new(),
+                deep_polish_report: None,
+                local_optimum_certified_hashes: HashSet::new(),
             }
         }
         OptimizerStrategy::Exhaustive => {
@@ -2102,6 +2115,8 @@ where
                     refinement_stats: None,
                     proposing_methods_by_hash: HashMap::new(),
                     qd_cells_by_hash: HashMap::new(),
+                    deep_polish_report: None,
+                    local_optimum_certified_hashes: HashSet::new(),
                 };
             }
 
@@ -2148,6 +2163,8 @@ where
                         refinement_stats: None,
                         proposing_methods_by_hash: HashMap::new(),
                         qd_cells_by_hash: HashMap::new(),
+                        deep_polish_report: None,
+                        local_optimum_certified_hashes: HashSet::new(),
                     };
                 }
                 return OptimizeRunOutcome {
@@ -2163,6 +2180,8 @@ where
                     refinement_stats: None,
                     proposing_methods_by_hash: HashMap::new(),
                     qd_cells_by_hash: HashMap::new(),
+                    deep_polish_report: None,
+                    local_optimum_certified_hashes: HashSet::new(),
                 };
             }
 
@@ -2185,6 +2204,8 @@ where
                     refinement_stats: None,
                     proposing_methods_by_hash: HashMap::new(),
                     qd_cells_by_hash: HashMap::new(),
+                    deep_polish_report: None,
+                    local_optimum_certified_hashes: HashSet::new(),
                 };
             }
 
@@ -2260,6 +2281,8 @@ where
                 refinement_stats: None,
                 proposing_methods_by_hash: HashMap::new(),
                 qd_cells_by_hash: HashMap::new(),
+                deep_polish_report: None,
+                local_optimum_certified_hashes: HashSet::new(),
             }
         }
         OptimizerStrategy::Genetic => {
@@ -2305,6 +2328,8 @@ where
                 refinement_stats: refinement.stats,
                 proposing_methods_by_hash: HashMap::new(),
                 qd_cells_by_hash: HashMap::new(),
+                deep_polish_report: None,
+                local_optimum_certified_hashes: HashSet::new(),
             }
         }
         OptimizerStrategy::LinearEval => {
@@ -2332,6 +2357,8 @@ where
                 refinement_stats: None,
                 proposing_methods_by_hash: HashMap::new(),
                 qd_cells_by_hash: HashMap::new(),
+                deep_polish_report: None,
+                local_optimum_certified_hashes: HashSet::new(),
             }
         }
         OptimizerStrategy::RandomStratified => {
@@ -2412,6 +2439,8 @@ where
                 refinement_stats: None,
                 proposing_methods_by_hash: HashMap::new(),
                 qd_cells_by_hash: HashMap::new(),
+                deep_polish_report: None,
+                local_optimum_certified_hashes: HashSet::new(),
             }
         }
         OptimizerStrategy::Portfolio => {
@@ -2447,6 +2476,8 @@ where
                 refinement_stats: refinement.stats,
                 proposing_methods_by_hash: outcome.proposing_methods_by_hash,
                 qd_cells_by_hash: outcome.qd_cells_by_hash,
+                deep_polish_report: outcome.deep_polish_report,
+                local_optimum_certified_hashes: outcome.local_optimum_certified_hashes,
             }
         }
     }
@@ -2505,6 +2536,7 @@ pub fn optimize_crew(
         learned_officer_scores: None,
         local_refinement: None,
         portfolio_racing_trial_budget: None,
+        deep_polish: None,
     })
 }
 
@@ -3104,6 +3136,7 @@ mod tests {
             learned_officer_scores: None,
             local_refinement: None,
             portfolio_racing_trial_budget: None,
+            deep_polish: None,
         };
         let results = super::optimize_scenario(&scenario);
         for r in &results {
@@ -3267,6 +3300,7 @@ mod tests {
             learned_officer_scores: None,
             local_refinement: None,
             portfolio_racing_trial_budget: None,
+            deep_polish: None,
         };
         let strat = super::candidate_strategy_from_scenario(&scenario);
         let n = count_effective_optimize_candidates(
@@ -3349,6 +3383,7 @@ mod tests {
             learned_officer_scores: None,
             local_refinement: None,
             portfolio_racing_trial_budget: None,
+            deep_polish: None,
         };
         let out =
             optimize_scenario_with_progress_with_registry(&registry, &scenario, |_| true, || true);
@@ -3425,6 +3460,7 @@ mod tests {
             learned_officer_scores: None,
             local_refinement: None,
             portfolio_racing_trial_budget: None,
+            deep_polish: None,
         };
         let mut adaptive = uniform.clone();
         adaptive.tiered_scout_uniform = false;

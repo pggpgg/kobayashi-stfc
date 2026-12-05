@@ -479,6 +479,44 @@ describe("buildWorkspaceOptimizeStartBody", () => {
     }
   });
 
+  it("sends search_effort only for deep portfolio runs", () => {
+    const base = {
+      shipId: "S",
+      scenarioId: "H",
+      simsPerCrew: 1000,
+      maxCandidates: null,
+      belowDecksPoolMode: "strict" as const,
+      selectedSeeds: [],
+      heuristicsOnly: false,
+      belowDecksStrategy: "ordered" as const,
+      shipTier: 1,
+      shipLevel: 50,
+    };
+    expect(
+      buildWorkspaceOptimizeStartBody({
+        ...base,
+        optimizerStrategy: "portfolio",
+        searchEffort: "deep",
+      }).search_effort,
+    ).toBe("deep");
+    for (const searchEffort of ["standard", undefined] as const) {
+      expect(
+        buildWorkspaceOptimizeStartBody({
+          ...base,
+          optimizerStrategy: "portfolio",
+          searchEffort,
+        }),
+      ).not.toHaveProperty("search_effort");
+    }
+    expect(
+      buildWorkspaceOptimizeStartBody({
+        ...base,
+        optimizerStrategy: "tiered",
+        searchEffort: "deep",
+      }),
+    ).not.toHaveProperty("search_effort");
+  });
+
   it("omits local_refinement when the toggle is off", () => {
     const body = buildWorkspaceOptimizeStartBody({
       shipId: "S",

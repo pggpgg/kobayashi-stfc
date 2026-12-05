@@ -123,6 +123,7 @@ fn scenario(row: &BenchRow, scheduler: ScoutScheduler) -> OptimizationScenario<'
 
         local_refinement: None,
         portfolio_racing_trial_budget: None,
+        deep_polish: None,
     }
 }
 

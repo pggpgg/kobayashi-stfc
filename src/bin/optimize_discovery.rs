@@ -276,6 +276,7 @@ fn main() {
 
         local_refinement: None,
         portfolio_racing_trial_budget: None,
+        deep_polish: None,
     };
 
     let outcome = optimize_scenario_with_progress_with_registry(

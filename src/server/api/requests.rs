@@ -23,6 +23,8 @@ pub const MAX_CANDIDATES: u32 = 2_000_000;
 pub const MAX_ANALYTICAL_PREFILTER_KEEP: u32 = 500_000;
 pub const MAX_TIERED_SCOUT_SIMS: u32 = 100_000;
 pub const MAX_TIERED_TOP_K: u32 = 500;
+/// Accepted `search_effort` values (portfolio strategy only).
+pub const SEARCH_EFFORT_VALUES: [&str; 2] = ["standard", "deep"];
 /// Upper bound for `local_refinement_seeds` (tiered and genetic strategies).
 pub const MAX_LOCAL_REFINEMENT_SEEDS: u32 = 16;
 /// Upper bound for `local_refinement_rounds` (tiered and genetic strategies).
@@ -219,6 +221,14 @@ pub struct OptimizeRequest {
     /// uses the refinement module's default (3).
     #[serde(default)]
     pub local_refinement_rounds: Option<u32>,
+    /// Portfolio strategy only: `"standard"` (default, same as omitted) or `"deep"`. Deep search
+    /// hill-climbs the top raced crews and the best crew of each captain group with single and
+    /// paired officer swaps until no tested swap helps, accepting a swap only when it also wins on
+    /// a fresh set of fights. Adds roughly 2-3 million simulated fights: about 5-10x a
+    /// 10,000-candidate standard run, and a larger factor for smaller runs. Other strategies
+    /// ignore it.
+    #[serde(default)]
+    pub search_effort: Option<String>,
     /// Exhaustive strategy only: scout-phase sims per crew before ranking (pair with `exhaustive_scout_top_keep`).
     #[serde(default)]
     pub exhaustive_scout_sims: Option<u32>,
@@ -544,6 +554,18 @@ pub fn validate_request(
             errors.push(ValidationIssue {
                 field: "tiered_top_k",
                 messages: vec![format!("if set, must be between 1 and {MAX_TIERED_TOP_K}")],
+            });
+        }
+    }
+
+    if let Some(effort) = request.search_effort.as_deref() {
+        if !SEARCH_EFFORT_VALUES.contains(&effort) {
+            errors.push(ValidationIssue {
+                field: "search_effort",
+                messages: vec![format!(
+                    "if set, must be one of: {}",
+                    SEARCH_EFFORT_VALUES.join(", ")
+                )],
             });
         }
     }
@@ -1309,5 +1331,41 @@ mod parse_optimize_body_tests {
         assert_eq!(t.strategy, Some(OptimizerStrategy::Tiered));
         let u = parse_optimize_estimate_query("ship=s&hostile=h&strategy=bogus").expect("parse");
         assert_eq!(u.strategy, None);
+    }
+}
+
+#[cfg(test)]
+mod search_effort_tests {
+    use super::{validate_request, OptimizeRequest};
+    use crate::data::data_registry::DataRegistry;
+
+    fn issues_for(effort: &str) -> Vec<&'static str> {
+        let registry = DataRegistry::load().expect("registry loads");
+        let request: OptimizeRequest = serde_json::from_str(&format!(
+            r#"{{"ship":"uss_saladin","hostile":"2918121098","strategy":"portfolio","search_effort":"{effort}"}}"#
+        ))
+        .expect("json");
+        match validate_request(&registry, &request, 100) {
+            Ok(()) => Vec::new(),
+            Err(super::OptimizePayloadError::Validation(e)) => {
+                e.errors.iter().map(|i| i.field).collect()
+            }
+            Err(other) => panic!("unexpected error {other:?}"),
+        }
+    }
+
+    #[test]
+    fn search_effort_accepts_standard_and_deep_only() {
+        assert!(!issues_for("standard").contains(&"search_effort"));
+        assert!(!issues_for("deep").contains(&"search_effort"));
+        assert!(issues_for("turbo").contains(&"search_effort"));
+        assert!(issues_for("Deep").contains(&"search_effort"));
+    }
+
+    #[test]
+    fn search_effort_is_optional() {
+        let request: OptimizeRequest =
+            serde_json::from_str(r#"{"ship":"s","hostile":"h"}"#).expect("json");
+        assert!(request.search_effort.is_none());
     }
 }

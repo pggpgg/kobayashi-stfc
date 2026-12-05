@@ -894,6 +894,9 @@ function optimizerRequestBody(
   if (params.local_refinement === true) {
     body.local_refinement = true;
   }
+  if (params.search_effort === "deep") {
+    body.search_effort = "deep";
+  }
   if (params.optimize_cache_key?.trim()) {
     body.optimize_cache_key = params.optimize_cache_key.trim();
   }
@@ -944,6 +947,7 @@ export function formatOptimizePhaseLabel(
     linear_eval: "Linear eval",
     portfolio_race_coarse: "Portfolio (coarse race)",
     portfolio_race_refine: "Portfolio (refine race)",
+    portfolio_deep_polish: "Portfolio (deep polish)",
     portfolio_confirm: "Portfolio (confirm)",
   };
   return map[phase] ?? phase.replace(/_/g, " ");

@@ -224,6 +224,7 @@ export function useWorkspace() {
     tieredRandomExplorationPct,
     enableLearnedPairPrior,
     localRefinement,
+    searchEffort,
     noveltyLambdaText,
     noveltyDiverseTopText,
     noveltyPoolText,
@@ -1218,6 +1219,7 @@ export function useWorkspace() {
           tieredTopK,
           tieredRandomExplorationPct,
           localRefinement,
+          searchEffort,
           fastDiscovery:
             fastDiscovery && selectedSeeds.length > 0 ? true : undefined,
           noveltyLambdaText,
