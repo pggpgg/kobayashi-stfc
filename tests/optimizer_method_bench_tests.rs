@@ -22,7 +22,7 @@ fn records(stdout: &str) -> Vec<serde_json::Value> {
 fn optimizer_method_bench_random_smoke_emits_jsonl_with_diversity() {
     let output = run_bench(&[
         "--case",
-        "saladin_corvus",
+        "saladin_t9_corvus",
         "--seed-panel",
         "7,8",
         "--methods",
@@ -47,8 +47,18 @@ fn optimizer_method_bench_random_smoke_emits_jsonl_with_diversity() {
 
     let mut seeds = Vec::new();
     for row in lanes {
-        assert_eq!(row["case"], "saladin_corvus");
+        assert_eq!(row["case"], "saladin_t9_corvus");
         assert_eq!(row["method"], "random_stratified");
+        // Built-in cases pin tier and level, so a level 45 Saladin seats all seven below-decks
+        // officers. An untiered case resolves 0 slots and benchmarks captain + bridge only.
+        assert_eq!(row["ship_tier"], 9);
+        assert_eq!(row["ship_level"], 45);
+        assert_eq!(row["below_decks_slots"], 7);
+        assert_eq!(
+            row["best_below_decks"].as_array().map(Vec::len),
+            Some(7),
+            "the winning crew should fill every below-decks seat: {row}"
+        );
         assert_eq!(row["ranked_count"], 2);
         assert_eq!(row["trials_run_total"], 8);
         assert_eq!(row["diversity_top_k"], 2);
@@ -81,7 +91,7 @@ fn optimizer_method_bench_random_smoke_emits_jsonl_with_diversity() {
 fn equal_trial_budget_sizes_every_lane_to_the_same_trial_count() {
     let output = run_bench(&[
         "--case",
-        "saladin_corvus",
+        "saladin_t9_corvus",
         "--methods",
         "tiered,random_stratified,portfolio",
         "--budget-mode",

@@ -1,11 +1,11 @@
 //! Compare optimizer methods under reproducible scenario/budget settings.
 //!
 //! Usage:
-//!   cargo run --release --bin optimizer_method_bench -- --case saladin_corvus,nx01_l58_interceptor
+//!   cargo run --release --bin optimizer_method_bench -- --case saladin_t9_corvus,nx01_t8_l58_interceptor
 //!   cargo run --release --bin optimizer_method_bench -- --methods tiered,random_stratified
 //!   cargo run --release --bin optimizer_method_bench -- --budget-mode equal-trials --trial-budget 40000
 //!   cargo run --release --bin optimizer_method_bench -- --reference-sweep --prefilter-keep 64,128
-//!   cargo run --release --bin optimizer_method_bench -- --ship uss_saladin --hostile 1140710508
+//!   cargo run --release --bin optimizer_method_bench -- --ship uss_saladin --hostile 1140710508 --ship-tier 9 --ship-level 45
 //!   cargo run --release --bin optimizer_method_bench -- --local-refinement --local-refinement-seeds 3 --local-refinement-rounds 3
 //!   cargo run --release --bin optimizer_method_bench -- --seed-panel 1,2,3 --rescore-sims 5000
 //!
@@ -107,7 +107,8 @@ struct Args {
     /// Optional comma-separated seed panel. Omit to use each built-in case's default seed.
     #[arg(long, value_delimiter = ',')]
     seed_panel: Vec<u64>,
-    /// Comma-separated methods: tiered,genetic,linear_eval,warm_start_tiered,random_stratified,portfolio,all.
+    /// Comma-separated methods: tiered,genetic,linear_eval,warm_start_tiered,random_stratified,
+    /// portfolio,portfolio_deep,all.
     #[arg(
         long,
         value_delimiter = ',',
@@ -184,7 +185,9 @@ struct Args {
     #[arg(long)]
     local_refinement_rounds: Option<usize>,
     /// Search effort for the portfolio lane only: `standard` (default) or `deep` (opt-in deep
-    /// polish of the top crews and each captain group's best crew). Other lanes ignore it.
+    /// polish of the top crews and each captain group's best crew). Other lanes ignore it. To
+    /// score both efforts in one run, select the `portfolio_deep` lane instead: it always runs
+    /// deep, and the `portfolio` lane stays standard.
     #[arg(long, default_value = "standard", value_parser = ["standard", "deep"])]
     search_effort: String,
     /// Common-panel rescoring: sims per crew. 0 disables. Rescored crews are every distinct crew
@@ -214,16 +217,16 @@ fn built_in_case(
     label: &str,
     ship: &str,
     hostile: &str,
-    ship_tier: Option<u32>,
-    ship_level: Option<u32>,
+    ship_tier: u32,
+    ship_level: u32,
     seed: u64,
 ) -> BenchCase {
     BenchCase {
         label: label.to_string(),
         ship: ship.to_string(),
         hostile: hostile.to_string(),
-        ship_tier,
-        ship_level,
+        ship_tier: Some(ship_tier),
+        ship_level: Some(ship_level),
         seed,
         enemy_type: EnemyType::RedMovingSpace,
     }
@@ -232,19 +235,28 @@ fn built_in_case(
 /// Cases to run: the ad-hoc case when `--ship`/`--hostile` are given, otherwise the built-ins.
 fn cases(args: &Args) -> Vec<BenchCase> {
     match (args.ship.as_deref(), args.hostile.as_deref()) {
-        (Some(ship), Some(hostile)) => vec![BenchCase {
-            label: args
-                .case
-                .first()
-                .cloned()
-                .unwrap_or_else(|| format!("ad_hoc_{ship}_{hostile}")),
-            ship: ship.to_string(),
-            hostile: hostile.to_string(),
-            ship_tier: args.ship_tier,
-            ship_level: args.ship_level,
-            seed: args.ad_hoc_seed,
-            enemy_type: EnemyType::RedMovingSpace,
-        }],
+        (Some(ship), Some(hostile)) => {
+            if args.ship_tier.is_none() || args.ship_level.is_none() {
+                eprintln!(
+                    "ad-hoc case without --ship-tier and --ship-level: a value left out falls back \
+                     to 1, and below-decks slots resolve to {}",
+                    resolve_below_decks_slots_for_ship(ship, args.ship_tier, args.ship_level, None)
+                );
+            }
+            vec![BenchCase {
+                label: args
+                    .case
+                    .first()
+                    .cloned()
+                    .unwrap_or_else(|| format!("ad_hoc_{ship}_{hostile}")),
+                ship: ship.to_string(),
+                hostile: hostile.to_string(),
+                ship_tier: args.ship_tier,
+                ship_level: args.ship_level,
+                seed: args.ad_hoc_seed,
+                enemy_type: EnemyType::RedMovingSpace,
+            }]
+        }
         (Some(_), None) | (None, Some(_)) => {
             eprintln!(
                 "--ship and --hostile must be given together; falling back to built-in cases"
@@ -255,8 +267,8 @@ fn cases(args: &Args) -> Vec<BenchCase> {
     }
 }
 
-/// A case earns its place only if the ranking score separates crews **and** every lane wins on
-/// every seed. Both halves matter:
+/// A case earns its place only if the ranking score separates crews **and** every gated lane wins
+/// on every seed. Both halves matter:
 ///
 /// - A matchup no crew survives scores 0.0 for every lane, so the gate's regret and recall rules
 ///   have nothing to measure. `enterprise_d_numeric` (`uss_enterprise_d` vs `2918121098`, a level
@@ -266,16 +278,31 @@ fn cases(args: &Args) -> Vec<BenchCase> {
 ///   and losing across seeds, regret jumps to ~0.4-1.0, and the gate fires on which side of the
 ///   cliff a seed landed rather than on search quality. Several otherwise-attractive matchups were
 ///   rejected for this — see the case-selection note in `optimizer_method_bench_baseline.json`.
+///   A lane that sits on the cliff in a case that is otherwise useful is listed under that case in
+///   the baseline's `config.ungated_methods`: it still runs, but the gate does not score it there.
+///
+/// Every built-in case pins a ship tier and level, which is why [`built_in_case`] takes them as
+/// plain numbers. Without them below-decks slots resolve to 0 and the ship to tier 1 / level 1, so
+/// every crew is a captain plus two bridge officers on a ship nobody flies at that hostile level.
+/// The untiered `saladin_corvus` and `nx01_l58_interceptor` were exactly that until 2026-12-05.
 fn built_in_cases() -> Vec<BenchCase> {
     vec![
-        built_in_case("saladin_corvus", "uss_saladin", "1140710508", None, None, 7),
+        built_in_case("saladin_t9_corvus", "uss_saladin", "1140710508", 9, 45, 7),
         built_in_case(
-            "nx01_l58_interceptor",
+            "nx01_t8_l58_interceptor",
             "enterprise_nx_01",
             "1120713907",
-            None,
-            None,
+            8,
+            50,
             13,
+        ),
+        built_in_case(
+            "eviscerator_t10_acrocanth_l63",
+            "gorn_eviscerator",
+            "3233465569",
+            10,
+            60,
+            7,
         ),
     ]
 }
@@ -310,16 +337,22 @@ enum Lane {
     WarmStartTiered,
     RandomStratified,
     Portfolio,
+    /// The portfolio strategy with deep polish (`--search-effort deep` in the API). Sized like the
+    /// `portfolio` lane; the deep pass spends its own trials on top, reported as
+    /// `deep_search_trials`. Running both lanes in one invocation puts the deep winner into the
+    /// shared confirmation pass, so the standard lane is judged against a stronger optimum.
+    PortfolioDeep,
 }
 
 impl Lane {
-    const ALL: [Lane; 6] = [
+    const ALL: [Lane; 7] = [
         Lane::Tiered,
         Lane::Genetic,
         Lane::LinearEval,
         Lane::WarmStartTiered,
         Lane::RandomStratified,
         Lane::Portfolio,
+        Lane::PortfolioDeep,
     ];
 
     fn label(self) -> &'static str {
@@ -330,6 +363,7 @@ impl Lane {
             Lane::WarmStartTiered => "warm_start_tiered",
             Lane::RandomStratified => "random_stratified",
             Lane::Portfolio => "portfolio",
+            Lane::PortfolioDeep => "portfolio_deep",
         }
     }
 
@@ -357,7 +391,8 @@ struct LaneBudget {
     /// Effective local-refinement seeds/rounds when `--local-refinement` is on (defaults filled
     /// in), `None` when off. Only applied on strategies the server supports it for.
     refinement: Option<(usize, usize)>,
-    /// `--search-effort deep`: only the portfolio lane honors it.
+    /// `--search-effort deep` (portfolio lane), or always for the `portfolio_deep` lane. Only the
+    /// portfolio strategy honors it.
     deep_search: bool,
 }
 
@@ -1197,6 +1232,21 @@ fn run_lane(
             plan,
             args.diversity_top_k,
         ),
+        Lane::PortfolioDeep => run_optimizer_lane(
+            registry,
+            case,
+            profile,
+            lane.label(),
+            OptimizerStrategy::Portfolio,
+            below_decks_slots,
+            Vec::new(),
+            &LaneBudget {
+                deep_search: true,
+                ..*budget
+            },
+            plan,
+            args.diversity_top_k,
+        ),
     }
 }
 
@@ -1244,7 +1294,7 @@ fn equal_trial_budget(args: &Args, lane: Lane, trial_budget: u64) -> (LaneBudget
             budget.random_candidates = plan_flat_equal_trials(trial_budget, args.random_sims);
             plan.projected_trials = Some(budget.random_candidates as u64 * args.random_sims as u64);
         }
-        Lane::Portfolio => {
+        Lane::Portfolio | Lane::PortfolioDeep => {
             let p =
                 plan_portfolio_equal_trials(trial_budget, args.scout_sims, args.sims, args.top_k);
             budget.candidates = p.candidates;
@@ -1253,6 +1303,13 @@ fn equal_trial_budget(args: &Args, lane: Lane, trial_budget: u64) -> (LaneBudget
             budget.top_k = p.top_k;
             budget.portfolio_racing_trial_budget = Some(p.racing_trial_budget);
             plan.projected_trials = Some(p.projected_trials);
+            if lane == Lane::PortfolioDeep {
+                plan.note = Some(
+                    "deep polish is not sized by this budget: its trials are extra and reported \
+                     as deep_search_trials"
+                        .to_string(),
+                );
+            }
         }
         Lane::LinearEval => {
             plan.applied = false;

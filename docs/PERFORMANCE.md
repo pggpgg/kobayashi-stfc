@@ -143,6 +143,9 @@ optimizer_method_bench --case saladin_corvus --methods tiered,linear_eval \
   --max-candidates 6000 --scout-sims 300 --top-k 16 --sims 2000
 ```
 
+The built-in `saladin_corvus` case was retired on 2026-12-05. To rerun this untiered matchup on a
+later revision, replace `--case saladin_corvus` with `--ship uss_saladin --hostile 1140710508`.
+
 | Pipeline | Wall time | Scout trials executed | Confirm trials | Winner hash |
 |---|---:|---:|---:|---:|
 | `main` at `2d0c381e` | 1.52 s | 198,000 | 32,001 | 763719863688283222 |
