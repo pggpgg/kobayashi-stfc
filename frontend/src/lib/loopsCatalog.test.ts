@@ -490,4 +490,79 @@ describe("loops catalog liveness against the installed hostile catalog", () => {
         .sort(),
     ).toEqual(["1086833165", "25478842"]);
   });
+
+  it("resolves Academy Drones across all 20 spawned Academy Space systems (L61–80) and separates Duo Wave Defense variants", () => {
+    const loop = findLoop("academy-drones");
+    expect(defaultLoopVariantId(loop)).toBe("all");
+
+    const expectedLevels = Array.from({ length: 20 }, (_, idx) => 61 + idx);
+
+    const allSpace = resolveLoopHostilesForVariant(
+      installedHostiles,
+      loop,
+      "all",
+    );
+    const defaultSpace = resolveLoopHostiles(installedHostiles, loop);
+    expect(allSpace).toHaveLength(80);
+    expect(defaultSpace.map((row) => row.id)).toEqual(
+      allSpace.map((row) => row.id),
+    );
+    expect(
+      allSpace.every(
+        (row) =>
+          row.level >= 61 &&
+          row.level <= 80 &&
+          row.has_loot === true &&
+          (row.system_names?.length ?? 0) > 0 &&
+          !/combat drone/i.test(hostileLabel(row)),
+      ),
+    ).toBe(true);
+
+    for (const [variantId, shipClass] of [
+      ["battleship", "battleship"],
+      ["explorer", "explorer"],
+      ["interceptor", "interceptor"],
+      ["survey", "survey"],
+    ] as const) {
+      const ladder = resolveLoopHostilesAscendingForVariant(
+        installedHostiles,
+        loop,
+        variantId,
+      );
+      expect(ladder.map((row) => row.level)).toEqual(expectedLevels);
+      expect(
+        ladder.every(
+          (row) => row.ship_class === shipClass && row.has_loot === true,
+        ),
+      ).toBe(true);
+    }
+
+    const waveTraining = resolveLoopHostilesForVariant(
+      installedHostiles,
+      loop,
+      "wave-training",
+    );
+    expect(waveTraining).toHaveLength(66);
+    expect(Math.min(...waveTraining.map((row) => row.level))).toBe(61);
+    expect(Math.max(...waveTraining.map((row) => row.level))).toBe(82);
+    expect(
+      waveTraining.every((row) =>
+        /academy training drone\s*↿$/i.test(hostileLabel(row)),
+      ),
+    ).toBe(true);
+
+    const waveCombat = resolveLoopHostilesForVariant(
+      installedHostiles,
+      loop,
+      "wave-combat",
+    );
+    expect(waveCombat).toHaveLength(66);
+    expect(Math.min(...waveCombat.map((row) => row.level))).toBe(61);
+    expect(Math.max(...waveCombat.map((row) => row.level))).toBe(82);
+    expect(
+      waveCombat.every((row) =>
+        /academy combat drone/i.test(hostileLabel(row)),
+      ),
+    ).toBe(true);
+  });
 });

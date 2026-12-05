@@ -240,6 +240,66 @@ const POLARON_ARMADA_VARIANTS: LoopHostileVariant[] = [
   },
 ];
 
+const ACADEMY_SPACE_PATTERNS: readonly RegExp[] = [
+  /^academy training drone(\s*⇔)?$/i,
+];
+
+const ACADEMY_DRONE_VARIANTS: LoopHostileVariant[] = [
+  {
+    id: "all",
+    label: "All Academy Training Drones (L61–80)",
+    description:
+      "Spawned Academy Space targets across all 20 systems (Itraneia L61 to Yirohef L80) dropping 6★ and 7★ Training Merits.",
+    hostilePatterns: ACADEMY_SPACE_PATTERNS,
+  },
+  {
+    id: "battleship",
+    label: "Battleship — Apex Defense (+10k/20k Barrier)",
+    description:
+      "Academy Training Drone (Battleship): Critical Training (+5,000% Crit Damage/Floor), +1,000% Isolytic Defense, and +10,000 (L61–70) / +20,000 (L71–80) Apex Barrier.",
+    hostilePatterns: [/^academy training drone$/i],
+    shipClasses: ["battleship"],
+  },
+  {
+    id: "explorer",
+    label: "Explorer — Isolytic Simulator (Isolytic only)",
+    description:
+      "Academy Training Drone (Explorer): Critical Training (+5,000% Crit Damage/Floor), +1,000% Isolytic Defense, and takes only Isolytic Damage.",
+    hostilePatterns: [/^academy training drone$/i],
+    shipClasses: ["explorer"],
+  },
+  {
+    id: "interceptor",
+    label: "Interceptor — Apex Offense (+50%/+100% Shred)",
+    description:
+      "Academy Training Drone (Interceptor): Critical Training (+5,000% Crit Damage/Floor), +1,000% Isolytic Defense, and +50% (L61–70) / +100% (L71–80) Apex Shred.",
+    hostilePatterns: [/^academy training drone$/i],
+    shipClasses: ["interceptor"],
+  },
+  {
+    id: "survey",
+    label: "Survey ⇔ — Critical Defense (50k Crit Mit, 2× Merits)",
+    description:
+      "Academy Training Drone ⇔ (Survey): Critical Training (+5,000% Crit Damage/Floor), +1,000% Isolytic Defense, 50,000 Critical Mitigation against player crits, and 2× Training Merits.",
+    hostilePatterns: [/^academy training drone\s*⇔$/i],
+    shipClasses: ["survey"],
+  },
+  {
+    id: "wave-training",
+    label: "Duo Wave Defense — Training Drones ↿ (L61–82)",
+    description:
+      "Duo Wave Defense Training Drones (Battleship, Explorer, Interceptor; levels 61–82).",
+    hostilePatterns: [/^academy training drone\s*↿$/i],
+  },
+  {
+    id: "wave-combat",
+    label: "Duo Wave Defense — Combat Drones ⇆ ↿↿ (L61–82, Hull Decay)",
+    description:
+      "Duo Wave Defense Combat Drones (Battleship, Explorer, Interceptor; levels 61–82) adding 8% Round-1 Hyperthermic Decay.",
+    hostilePatterns: [/^academy combat drone\b/i],
+  },
+];
+
 export function loopIdForSavedTarget(
   loopId: string,
   targetName: string,
@@ -668,15 +728,20 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   {
     id: "academy-drones",
     name: "Academy drones",
-    summary: "Training Drone hostiles tied to Academy Space progression.",
-    progression: "Remote Campus, Academy refinery, and Duo Wave Defense",
+    summary:
+      "Hunt Academy Training Drones across 20 Academy Space systems (Itraneia L61 to Yirohef L80) or Duo Wave Defense (L61–82). All drones open with Critical Training (+1,000% Crit Chance, +5,000% Crit Damage & Floor) and +1,000% Isolytic Defense.",
+    progression:
+      "6★ (L61–70) and 7★ (L71–80) Training Merits for Academy Refinery Engineering, Science, and Command Credits, Remote Campus upgrades, Academy officers, and Officer Laurels.",
+    research:
+      "Upgrade Starfleet Academy: Remote Campus to stack Academy Critical Mitigation (reduces drone crits past their +5,000% Critical Damage Floor via R / (R + 50,000)). Match the combat triangle and class gimmick: bring Isolytic Damage for Explorers, Apex Shred for Battleships, survivability vs Apex Shred for Interceptors, and high base/isolytic damage for Surveys ⇔ (2× Merits).",
     engagement: "hostile",
     minOps: 61,
-    hostilePatterns: [/academy training drone/i],
+    hostilePatterns: ACADEMY_SPACE_PATTERNS,
+    hostileVariants: ACADEMY_DRONE_VARIANTS,
     shipPolicy: "open",
     specialtyShipIds: [],
     specialtyShipLabel:
-      "Remote Campus progression matters more than a single ship",
+      "Remote Campus Critical Mitigation is the primary gate; match your strongest counter-class warship",
     goals: ALL_GOALS,
     sourceUrl:
       "https://startrekfleetcommand.com/news/starfleet-academy-remote-campus-critical-mitigation/",

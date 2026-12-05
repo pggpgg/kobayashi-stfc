@@ -697,6 +697,10 @@ def classify_hostile_ability(_loca: int, text: str) -> tuple[dict, str]:
                 )
             if re.search(r"increases apex barrier by \{0[^}]*\}", p):
                 extras.append(modeled("combat_begin", "apex_barrier"))
+            if re.search(r"increases apex shred by \{0[^}]*%\}", p):
+                extras.append(modeled("combat_begin", "apex_shred"))
+            if re.search(r"increases critical mitigation by \{0[^}]*\}", p):
+                extras.append(modeled("combat_begin", "crit_mitigation_rating"))
             # Programmable Matter: round-start final-damage reduction {0:%} + full player
             # shield drain (modeled as forced-zero player shield mitigation, as Strike Down).
             if re.search(r"reduces the final damage done by player weapons by \{0[^}]*%\}", p):

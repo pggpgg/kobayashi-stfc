@@ -20,6 +20,10 @@ pub const HOSTILE_TAG_MASK_XINDI_AQUATIC: u32 = 1 << 7;
 /// Augment Exile [WOK] hostile faction (`faction.id` 1306860549, `loca_id` 78000):
 /// Hijacked D3/D7/Legionary/Mayflower and DY-200-class; U.S.S. Reliant counter gates.
 pub const HOSTILE_TAG_MASK_AUGMENT_EXILE: u32 = 1 << 8;
+/// Starfleet Academy [ACAD] hostile faction (`faction.id` 2074216339, `loca_id` 90000):
+/// Academy Training/Combat Drones and Repair Drones (Academy Space + Duo Wave Defense);
+/// Starfleet Academy Remote Campus Critical Mitigation gate.
+pub const HOSTILE_TAG_MASK_ACADEMY: u32 = 1 << 9;
 
 /// Native faction ids are a stable gate even when a legacy normalized row has no tags.
 pub fn mask_from_native_faction(faction_id: i64) -> u32 {
@@ -27,6 +31,7 @@ pub fn mask_from_native_faction(faction_id: i64) -> u32 {
         2_796_195_869 => HOSTILE_TAG_MASK_TEXAS_CLASS,
         2_745_774_076 => HOSTILE_TAG_MASK_XINDI_AQUATIC,
         1_306_860_549 => HOSTILE_TAG_MASK_AUGMENT_EXILE,
+        2_074_216_339 => HOSTILE_TAG_MASK_ACADEMY,
         _ => 0,
     }
 }
@@ -44,6 +49,7 @@ pub fn hostile_tag_mask_for_slug(slug: &str) -> Option<u32> {
         "texas_class" => Some(HOSTILE_TAG_MASK_TEXAS_CLASS),
         "xindi_aquatic" => Some(HOSTILE_TAG_MASK_XINDI_AQUATIC),
         "augment_exile" => Some(HOSTILE_TAG_MASK_AUGMENT_EXILE),
+        "academy_hostile" | "academy" => Some(HOSTILE_TAG_MASK_ACADEMY),
         _ => None,
     }
 }

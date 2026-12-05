@@ -580,6 +580,7 @@ pub(crate) fn normalize_profile_combat_stat(stat: &str) -> Option<&'static str> 
         "hyperthermic_stabilizer_vs_aggregation_hostile" => {
             Some("hyperthermic_stabilizer_vs_aggregation_hostile")
         }
+        "academy_crit_mitigation_rating" => Some("academy_crit_mitigation_rating"),
         "crit_chance" => Some("crit_chance"),
         "crit_damage" => Some("crit_damage"),
         "crit_damage_flat" => Some("crit_damage_flat"),
@@ -5981,9 +5982,13 @@ mod tests {
                 .contains_key("apex_barrier_vs_player_tal_not_on_bridge"),
             "academy PvP apex must not merge in PvE context"
         );
-        assert!(
-            !pve_profile.bonuses.contains_key("buff_341625291"),
-            "academy ACAD crit mitigation (buff_341625291) is allowlisted and must not merge"
+        assert_eq!(
+            pve_profile
+                .bonuses
+                .get("academy_crit_mitigation_rating")
+                .copied(),
+            Some(150_000.0),
+            "academy L30 ACAD crit mitigation (buff_341625291)"
         );
 
         let mut pvp_profile = PlayerProfile::default();
@@ -5994,6 +5999,12 @@ mod tests {
             &building_index,
             data_dir.as_path(),
             &pvp_ctx,
+        );
+        assert!(
+            !pvp_profile
+                .bonuses
+                .contains_key("academy_crit_mitigation_rating"),
+            "academy ACAD crit mitigation must not merge in PvP context"
         );
         assert!(
             !pvp_profile

@@ -5140,15 +5140,9 @@ fn fire_attacker_weapon(p: FireAttackerWeapon) {
             let outbound_mult_crit_red = if attacker_is_polaron_weapon {
                 0.0
             } else {
-                let base_mult = effective_attacker_crit_reduction
+                effective_attacker_crit_reduction
                     .multiplicative_fraction
-                    .clamp(0.0, 0.95);
-                let cm_red = effective_attacker_crit_reduction.crit_mitigation_reduction();
-                if cm_red > 0.0 {
-                    (1.0 - (1.0 - base_mult) * (1.0 - cm_red)).clamp(0.0, 0.95)
-                } else {
-                    effective_attacker_crit_reduction.multiplicative_fraction
-                }
+                    .clamp(0.0, 0.95)
             };
             let crit = resolve_vehicle_weapon_crit(
                 attacker.weapon_crit_chance(weapon_index),
@@ -5168,8 +5162,16 @@ fn fire_attacker_weapon(p: FireAttackerWeapon) {
                 hull_breach_active,
                 &mut *rng,
             );
-            let crit_multiplier = crit.multiplier;
+            let mut crit_multiplier = crit.multiplier;
             let is_crit = crit.is_crit;
+            // True Critical Mitigation (Academy Survey Critical Defense, Toryn, ...) applies
+            // AFTER crit damage floor and Hull Breach; bypassed by Polaron weapons.
+            if is_crit && !attacker_is_polaron_weapon {
+                let cm_red = effective_attacker_crit_reduction.crit_mitigation_reduction();
+                if cm_red > 0.0 {
+                    crit_multiplier *= (1.0 - cm_red).max(0.05);
+                }
+            }
             if is_crit {
                 *outbound_crit_hit_this_subround = true;
             }
@@ -6612,16 +6614,11 @@ fn fire_defender_counter(p: FireDefenderCounter) {
         }
         let mut def_crit_mult = def_crit.multiplier;
         // Hostile crit-damage reduction (U.S.S. Crozier "Gunboat Diplomacy", Borg
-        // Operating Table tech, Toryn Critical Mitigation rating, profile
-        // `player_crit_damage_reduction`, …). Polaron Weapons bypass Critical Mitigation.
-        if def_is_crit && !is_polaron_weapon {
-            if hostile_crit_reduction.multiplicative_fraction > 0.0 {
-                def_crit_mult *= (1.0 - hostile_crit_reduction.multiplicative_fraction).max(0.05);
-            }
-            let cm_red = hostile_crit_reduction.crit_mitigation_reduction();
-            if cm_red > 0.0 {
-                def_crit_mult *= (1.0 - cm_red).max(0.05);
-            }
+        // Operating Table tech, profile `player_crit_damage_reduction`, …) applies before
+        // hostile crit-damage floor; Polaron Weapons bypass crit reduction & Critical Mitigation.
+        if def_is_crit && !is_polaron_weapon && hostile_crit_reduction.multiplicative_fraction > 0.0
+        {
+            def_crit_mult *= (1.0 - hostile_crit_reduction.multiplicative_fraction).max(0.05);
         }
         if def_is_crit && defender.crit_damage_floor > 0.0 {
             // Hostile critical-damage floors are modeled as protection against player CDR:
@@ -6632,6 +6629,14 @@ fn fire_defender_counter(p: FireDefenderCounter) {
                 1.0
             };
             def_crit_mult = def_crit_mult.max(defender.crit_damage_floor * hb);
+        }
+        // True Critical Mitigation (Remote Campus, Toryn, ...) applies AFTER crit damage floor
+        // and Hull Breach; bypassed by Polaron weapons.
+        if def_is_crit && !is_polaron_weapon {
+            let cm_red = hostile_crit_reduction.crit_mitigation_reduction();
+            if cm_red > 0.0 {
+                def_crit_mult *= (1.0 - cm_red).max(0.05);
+            }
         }
         trace.record_if(|| CombatEvent {
             event_type: "crit_resolution".to_string(),
