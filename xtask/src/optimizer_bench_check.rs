@@ -61,9 +61,47 @@ pub struct BenchConfig {
     /// `recall_floor` and `regret_ceiling` baselines.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub control_gated_methods: Vec<String>,
+    /// case -> methods the gate runs on that case but does not score there. For a lane that sits
+    /// on the win/lose cliff in a case that is useful for the other lanes: its regret there is
+    /// which side of the cliff each seed landed on, not search quality. An ungated method gets no
+    /// baseline entry for that case and no recall, regret or control-ordering rule; the run still
+    /// records it, and its winner still joins the shared confirmation pass. A denylist rather than
+    /// an allowlist, so a newly added lane is gated everywhere until someone measures otherwise.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub ungated_methods: BTreeMap<String, Vec<String>>,
 }
 
 impl BenchConfig {
+    fn is_ungated(&self, case: &str, method: &str) -> bool {
+        self.ungated_methods
+            .get(case)
+            .is_some_and(|methods| methods.iter().any(|m| m == method))
+    }
+
+    /// Refuse an `ungated_methods` entry that would silently gate less than it appears to: a case
+    /// or method the run does not include (a typo exempts nothing and hides the intent), or a case
+    /// with every method exempted, which would run and score nothing.
+    fn validate(&self) -> Result<()> {
+        for (case, methods) in &self.ungated_methods {
+            if !self.cases.contains(case) {
+                bail!(
+                    "config.ungated_methods names case {case:?}, which config.cases does not run"
+                );
+            }
+            for method in methods {
+                if !self.methods.contains(method) {
+                    bail!(
+                        "config.ungated_methods[{case:?}] names method {method:?}, which config.methods does not run"
+                    );
+                }
+            }
+            if self.methods.iter().all(|m| methods.contains(m)) {
+                bail!("config.ungated_methods[{case:?}] exempts every method; the case would gate nothing");
+            }
+        }
+        Ok(())
+    }
+
     fn to_args(&self) -> Vec<String> {
         let mut args = vec![
             "--profile".into(),
@@ -160,6 +198,7 @@ pub struct RunArgs {
 
 pub fn run(args: RunArgs) -> Result<()> {
     let baseline = read_baseline(&args.baseline)?;
+    baseline.config.validate()?;
     let jsonl = match &args.input {
         Some(path) => std::fs::read_to_string(path)
             .with_context(|| format!("read bench output {}", path.display()))?,
@@ -181,24 +220,7 @@ pub fn run(args: RunArgs) -> Result<()> {
 
     if args.write_baseline {
         let updated = Baseline {
-            methods: observed
-                .iter()
-                .map(|(case, rows)| {
-                    let methods = rows
-                        .iter()
-                        .map(|(method, row)| {
-                            (
-                                method.clone(),
-                                MethodBaseline {
-                                    top_k_recall_mean: row.top_k_recall_mean,
-                                    score_regret_mean: row.score_regret_mean,
-                                },
-                            )
-                        })
-                        .collect();
-                    (case.clone(), methods)
-                })
-                .collect(),
+            methods: expectations_from(&baseline.config, &observed),
             ..baseline
         };
         let text = serde_json::to_string_pretty(&updated)? + "\n";
@@ -227,6 +249,33 @@ pub fn run(args: RunArgs) -> Result<()> {
         );
     }
     Ok(())
+}
+
+/// The per-case expectations `--write-baseline` records: every observed method except those the
+/// case exempts in `config.ungated_methods`.
+fn expectations_from(
+    config: &BenchConfig,
+    observed: &ObservedByCase,
+) -> BTreeMap<String, BTreeMap<String, MethodBaseline>> {
+    observed
+        .iter()
+        .map(|(case, rows)| {
+            let methods = rows
+                .iter()
+                .filter(|(method, _)| !config.is_ungated(case, method))
+                .map(|(method, row)| {
+                    (
+                        method.clone(),
+                        MethodBaseline {
+                            top_k_recall_mean: row.top_k_recall_mean,
+                            score_regret_mean: row.score_regret_mean,
+                        },
+                    )
+                })
+                .collect();
+            (case.clone(), methods)
+        })
+        .collect()
 }
 
 fn read_baseline(path: &Path) -> Result<Baseline> {
@@ -328,6 +377,10 @@ fn compare_case(
 ) -> Vec<Failure> {
     let mut failures = Vec::new();
     for (method, expected) in expected_methods {
+        // A hand-edited baseline can still carry an entry for an exempted lane; the exemption wins.
+        if baseline.config.is_ungated(case, method) {
+            continue;
+        }
         let Some(row) = observed.get(method) else {
             failures.push(Failure {
                 case: case.to_string(),
@@ -382,7 +435,7 @@ fn compare_case(
             return failures;
         };
         for (method, row) in observed {
-            if method == CONTROL_METHOD {
+            if method == CONTROL_METHOD || baseline.config.is_ungated(case, method) {
                 continue;
             }
             if !baseline.config.control_gated_methods.is_empty()
@@ -440,6 +493,13 @@ fn markdown_report(baseline: &Baseline, observed: &ObservedByCase, failures: &[F
             let ok = !failures
                 .iter()
                 .any(|f| &f.method == method && &f.case == case);
+            let status = if baseline.config.is_ungated(case, method) {
+                "not gated"
+            } else if ok {
+                "✅"
+            } else {
+                "❌"
+            };
             s.push_str(&format!(
                 "| `{}` | {} | {} | {} | {} | {} | {} |\n",
                 method,
@@ -448,7 +508,7 @@ fn markdown_report(baseline: &Baseline, observed: &ObservedByCase, failures: &[F
                 fmt_opt(expected.top_k_recall_mean, 3),
                 fmt_opt(row.score_regret_mean, 5),
                 fmt_opt(expected.score_regret_mean, 5),
-                if ok { "✅" } else { "❌" },
+                status,
             ));
         }
     }
@@ -505,6 +565,7 @@ mod tests {
                 prefilter_keep: vec![],
                 profile: "demo".into(),
                 control_gated_methods: vec![],
+                ungated_methods: BTreeMap::new(),
             },
             tolerances: Tolerances {
                 recall_drop: 0.2,
@@ -716,5 +777,114 @@ mod tests {
                 .any(|f| f.method == "portfolio" && f.rule == "control ordering"),
             "{failures:?}"
         );
+    }
+
+    /// `tiered` sits on the cliff in `case_a`, so the config exempts it there.
+    fn baseline_with_tiered_ungated() -> Baseline {
+        let mut b = baseline();
+        b.config.methods.push("portfolio".into());
+        b.config
+            .ungated_methods
+            .insert("case_a".into(), vec!["tiered".into()]);
+        b.methods.get_mut("case_a").unwrap().insert(
+            "portfolio".into(),
+            MethodBaseline {
+                top_k_recall_mean: Some(0.0),
+                score_regret_mean: Some(0.01),
+            },
+        );
+        b
+    }
+
+    #[test]
+    fn an_ungated_method_is_never_scored_even_with_a_stale_baseline_entry() {
+        // The fixture still carries a `tiered` entry, as a hand-edited baseline might; a cliff-sized
+        // regret and a recall collapse must not fire for it, and it must not fail control ordering.
+        let b = baseline_with_tiered_ungated();
+        let observed = observed_for(
+            "case_a",
+            BTreeMap::from([
+                ("tiered".to_string(), row("tiered", Some(0.0), Some(0.9))),
+                (
+                    "portfolio".to_string(),
+                    row("portfolio", Some(0.0), Some(0.01)),
+                ),
+                (
+                    CONTROL_METHOD.to_string(),
+                    row(CONTROL_METHOD, Some(0.0), Some(0.5)),
+                ),
+            ]),
+        );
+        assert!(compare(&b, &observed).is_empty());
+        let report = markdown_report(&b, &observed, &[]);
+        assert!(report.contains("| `tiered` | 2 | 0.000 | 0.500 | 0.90000 | 0.00200 | not gated |"));
+
+        // The gated lane in the same case is still held to its ceiling (0.01 + 0.01).
+        let worse = observed_for(
+            "case_a",
+            BTreeMap::from([
+                ("tiered".to_string(), row("tiered", Some(0.0), Some(0.9))),
+                (
+                    "portfolio".to_string(),
+                    row("portfolio", Some(0.0), Some(0.03)),
+                ),
+                (
+                    CONTROL_METHOD.to_string(),
+                    row(CONTROL_METHOD, Some(0.0), Some(0.5)),
+                ),
+            ]),
+        );
+        let failures = compare(&b, &worse);
+        assert_eq!(failures.len(), 1, "{failures:?}");
+        assert_eq!(failures[0].method, "portfolio");
+        assert_eq!(failures[0].rule, "regret ceiling");
+    }
+
+    #[test]
+    fn write_baseline_records_no_expectations_for_ungated_methods() {
+        let b = baseline_with_tiered_ungated();
+        let observed = observed_for(
+            "case_a",
+            BTreeMap::from([
+                ("tiered".to_string(), row("tiered", Some(0.1), Some(0.7))),
+                (
+                    "portfolio".to_string(),
+                    row("portfolio", Some(0.0), Some(0.03)),
+                ),
+                (
+                    CONTROL_METHOD.to_string(),
+                    row(CONTROL_METHOD, Some(0.0), Some(0.4)),
+                ),
+            ]),
+        );
+        let written = expectations_from(&b.config, &observed);
+        let case_a = &written["case_a"];
+        assert!(!case_a.contains_key("tiered"));
+        assert_eq!(case_a["portfolio"].score_regret_mean, Some(0.03));
+        assert_eq!(case_a[CONTROL_METHOD].score_regret_mean, Some(0.4));
+    }
+
+    #[test]
+    fn ungated_methods_must_name_a_configured_case_and_method_and_leave_one_gated() {
+        assert!(baseline_with_tiered_ungated().config.validate().is_ok());
+
+        let mut typo_case = baseline().config;
+        typo_case
+            .ungated_methods
+            .insert("case_b".into(), vec!["tiered".into()]);
+        assert!(typo_case.validate().is_err());
+
+        let mut typo_method = baseline().config;
+        typo_method
+            .ungated_methods
+            .insert("case_a".into(), vec!["teired".into()]);
+        assert!(typo_method.validate().is_err());
+
+        let mut everything = baseline().config;
+        everything.ungated_methods.insert(
+            "case_a".into(),
+            vec!["tiered".into(), CONTROL_METHOD.into()],
+        );
+        assert!(everything.validate().is_err());
     }
 }

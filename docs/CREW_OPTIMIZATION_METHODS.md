@@ -712,19 +712,42 @@ The gate runs **every case in `config.cases`** and scores each one against its o
 (`methods` is keyed by case). Numbers from different matchups are never comparable, so they are
 never pooled. A gate that quietly covers less than it claims is the thing to guard against, so a
 configured case that produces no `stability` rows — or that has no baseline entry to score against
-— fails rather than being skipped. Two cases are committed: `saladin_corvus` (`uss_saladin` vs a
-level 52 battleship) and `nx01_l58_interceptor` (`enterprise_nx_01` vs a level 58 interceptor).
+— fails rather than being skipped. Three cases are committed, each with a pinned ship tier and
+level so the crew includes below decks:
 
-Adding a case is mostly a matter of rejecting degenerate matchups, and there are three kinds:
+| Case | Ship | Below-decks slots | Hostile |
+| --- | --- | ---: | --- |
+| `saladin_t9_corvus` | `uss_saladin` tier 9, level 45 | 7 | `1140710508`, level 52 battleship |
+| `nx01_t8_l58_interceptor` | `enterprise_nx_01` tier 8, level 50 | 6 | `1120713907`, level 58 interceptor |
+| `eviscerator_t10_acrocanth_l63` | `gorn_eviscerator` tier 10, level 60 | 7 | `3233465569`, level 63 battleship (Acrocanth) |
+
+The gate also runs `portfolio_deep`, the portfolio strategy with deep polish (`--search-effort
+deep`). Its winner joins the shared confirmation pass, so the default `portfolio` lane is scored
+against a better crew than it finds itself. Without that, `portfolio` scored 0.0 regret on every
+case and seed, and a regression in it could not raise a number that was already at its floor.
+
+Adding a case is mostly a matter of rejecting degenerate matchups, and there are four kinds:
 
 | Failure | What it looks like | Example |
 | --- | --- | --- |
+| Untiered | no ship tier or level: 0 below-decks slots and a tier 1 / level 1 ship, so every crew is a captain and two bridge officers and below-decks selection is never exercised | `saladin_corvus`, `nx01_l58_interceptor` (retired 2026-12-05) |
 | Unwinnable | every lane scores 0.0 regret and 0.0 recall — no crew survives | `uss_enterprise_d` vs `2918121098` (level 81, 2.2e15 hull) |
 | Trivially winnable | every lane scores exactly 0.0 regret — no separation | `gorn_eviscerator` vs `1665329672` |
-| On the win/lose cliff | regret 0.4–1.0, but `best_win_rate` stddev near 0.5 — the number is which side of the cliff each seed landed on, not search quality | `uss_voyager` vs `1120713907` |
+| On the win/lose cliff | regret 0.4–1.0, but `best_win_rate` stddev near 0.5 — the number is which side of the cliff each seed landed on, not search quality | `uss_voyager` vs `1120713907`, untiered |
 
-The third is the trap, because it looks like the most discriminating case of the three. A usable
-case needs **both** halves: the ranking score separates lanes, *and* every lane wins on every seed.
+The cliff is the trap, because it looks like the most discriminating case of the lot. A usable
+case needs **both** halves: the ranking score separates lanes, *and* every gated lane wins on every
+seed. The built-in harness enforces the first row: a built-in case cannot be declared without a
+tier and level.
+
+A lane can sit on the cliff in a case that is still useful for the others. On
+`eviscerator_t10_acrocanth_l63` only `portfolio` and `portfolio_deep` win reliably; `tiered`,
+`warm_start_tiered`, `genetic` and the random control flip between seeds. Those lanes are listed
+under that case in `config.ungated_methods`: they still run and appear in the report as "not
+gated", their winners still join the confirmation pass, and the random control still anchors the
+control-ordering rule, but the gate writes no expectations for them there. It is a denylist so
+that a new lane is gated everywhere until someone measures otherwise, and the gate refuses an entry
+that names an unknown case or method or exempts every method of a case.
 
 Refresh the baseline with `--write-baseline` and explain the change in the PR. Rebaseline
 deliberately after any **behavior** change, combat or optimizer — a fight-behavior fix moves these
