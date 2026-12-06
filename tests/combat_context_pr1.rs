@@ -35,7 +35,10 @@ use kobayashi::optimizer::monte_carlo::{
 use kobayashi::server::api::{
     compare_crews_payload, crew_counterfactual_payload, fleet_allocate_payload,
     optimize_estimate_payload, parse_optimize_request_body, replay_optimize_seed_payload,
-    sensitivity_payload, simulate_payload, validate_request,
+    simulate_payload, validate_request,
+};
+use kobayashi::server::sensitivity_jobs::{
+    validate_sensitivity_job_request_ids, SensitivityJobRequest,
 };
 
 const SHIP_ID: &str = "uss_enterprise_d";
@@ -897,12 +900,9 @@ fn api_endpoints_validate_enemy_type_and_propagate_wave_defense() {
     let bad_sens = format!(
         r#"{{"ship":"{SHIP_ID}","hostile":"{NORMAL_EXPLORER_HOSTILE}","captain":"Cadet Kirk","bridge":["Cadet McCoy","Cadet Uhura"],"enemy_type":"bogus"}}"#
     );
-    assert!(sensitivity_payload(
-        &registry,
-        &bad_sens,
-        Some(NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS)
-    )
-    .is_err());
+    let bad_sens_request =
+        SensitivityJobRequest::Oat(serde_json::from_str(&bad_sens).expect("sensitivity request"));
+    assert!(validate_sensitivity_job_request_ids(&registry, &bad_sens_request).is_err());
 
     assert!(
         optimize_estimate_payload(

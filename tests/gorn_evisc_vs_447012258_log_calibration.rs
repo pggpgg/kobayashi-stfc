@@ -452,7 +452,6 @@ fn gorn_evisc_fight_export_parses_and_matches_fixture() {
 
 #[test]
 fn gorn_evisc_log_vs_sim_calibration() {
-    std::env::set_var("KOBAYASHI_OFFICER_SOURCE", "lcars");
     let contents =
         std::fs::read_to_string(fight_sample_path()).expect("fight sample CSV should exist");
     let csv = csv_attack_totals(&contents);

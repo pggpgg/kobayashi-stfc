@@ -133,7 +133,6 @@ pub fn run_recorded_suite(
     }
 
     let registry = DataRegistry::load().map_err(|e| format!("DataRegistry::load: {e}"))?;
-    std::env::set_var("KOBAYASHI_OFFICER_SOURCE", "lcars");
 
     let mut all_reports = Vec::with_capacity(suite.fights.len());
     let mut iteration_reports = Vec::new();

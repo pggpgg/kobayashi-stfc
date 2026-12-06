@@ -70,9 +70,9 @@ pub enum SensitivityJobRequest {
     Sobol(SobolRequest),
 }
 
-/// Refuse scenarios that would otherwise reach the deterministic placeholder combatants. Keep
-/// this shared by synchronous payload handlers and async job starts so every sensitivity method
-/// has the same loaded-data boundary.
+/// Refuse scenarios that would otherwise reach the deterministic placeholder combatants. Every
+/// job start runs this (via [`validate_sensitivity_job_request_ids`]), so all three sensitivity
+/// methods share the same loaded-data boundary.
 pub fn validate_sensitivity_scenario_ids(
     registry: &DataRegistry,
     ship: &str,
@@ -136,7 +136,7 @@ pub fn validate_sensitivity_job_request_ids(
     }
 }
 
-/// Tagged result type so the SSE stream / status endpoint can serialize whichever engine
+/// Tagged result type so the SSE stream can serialize whichever engine
 /// produced this job's output without forcing all three into a single response shape.
 #[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 #[serde(tag = "method", rename_all = "snake_case")]
@@ -319,7 +319,7 @@ impl SensitivityJobProgress {
     }
 
     /// Set the total sim budget once the engine has resolved its k / N / r parameters.
-    /// Called once near the top of `run_*_with_progress`. The status endpoint uses this
+    /// Called once near the top of `run_*_with_progress`. The SSE stream uses this
     /// as the denominator for the progress %.
     pub fn set_total_sims(&self, total: u64) {
         self.total_sims.store(total, Ordering::Relaxed);
@@ -339,7 +339,7 @@ impl SensitivityJobProgress {
         let prev = self.sims_done.fetch_add(count, Ordering::Relaxed);
         let new = prev + count;
         // Only flush to the registry once we've crossed a 64-sim boundary (or hit
-        // total_sims so the final %=100 lands). The status endpoint reads the atomics
+        // total_sims so the final %=100 lands). The SSE stream reads the atomics
         // for the % anyway via its own elapsed-time calc on the next poll.
         let total = self.total_sims.load(Ordering::Relaxed);
         let should_flush = (prev / 64) != (new / 64) || new >= total;

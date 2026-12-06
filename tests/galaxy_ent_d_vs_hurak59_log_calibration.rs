@@ -34,7 +34,6 @@ fn hurak59_candidate() -> CrewCandidate {
 
 #[test]
 fn hurak59_log_fixture_and_sim_calibration() {
-    std::env::set_var("KOBAYASHI_OFFICER_SOURCE", "lcars");
     let f: Hurak59LogFixture = serde_json::from_str(FIXTURE).expect("fixture JSON");
     assert_eq!(f.hostile_id, "518459749");
     assert!((f.total_outgoing_damage - 19_243_298_941.0).abs() < 1.0);

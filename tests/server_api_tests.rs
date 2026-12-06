@@ -2095,10 +2095,9 @@ async fn combat_effect_spec_debug_respects_env_gates() {
         disabled.body
     );
 
-    // One test: `DataRegistry::load()` reads `KOBAYASHI_OFFICER_SOURCE` at load time; splitting this
-    // across two tests left the "enabled" case flaky when the sibling ran first in the same binary.
+    // Keep the disabled and enabled cases in one test: splitting them across two tests left the
+    // "enabled" case flaky when the sibling ran first in the same binary.
     let _g_debug = CombatEffectSpecDebugEnvGuard::set("KOBAYASHI_COMBAT_EFFECT_SPEC_DEBUG", "1");
-    let _g_lcars = CombatEffectSpecDebugEnvGuard::set("KOBAYASHI_OFFICER_SOURCE", "lcars");
     let enabled = route_request("GET", path, "").await;
     assert_eq!(enabled.status_code, 200, "{}", enabled.body);
     assert!(

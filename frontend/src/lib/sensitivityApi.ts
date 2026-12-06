@@ -73,24 +73,8 @@ export async function fetchSensitivityDefaults(): Promise<SensitivityDefaultsRes
   return (await res.json()) as SensitivityDefaultsResponse;
 }
 
-export async function runSensitivity(
-  request: SensitivityRequest,
-  profileId?: string | null,
-): Promise<SensitivityResponse> {
-  const res = await fetch(`${API_BASE}/api/sensitivity`, {
-    method: "POST",
-    headers: profileHeaders(profileId),
-    body: JSON.stringify(request),
-  });
-  if (!res.ok) {
-    const body = await res.text();
-    throw await parseApiError(res, body);
-  }
-  return (await res.json()) as SensitivityResponse;
-}
-
 // ---------------------------------------------------------------------------
-// Morris-method screening (`POST /api/sensitivity/morris`)
+// Morris-method screening (`POST /api/sensitivity/morris/start`)
 // ---------------------------------------------------------------------------
 
 export interface MorrisRequest {
@@ -152,24 +136,8 @@ export async function fetchMorrisDefaults(): Promise<MorrisDefaultsResponse> {
   return (await res.json()) as MorrisDefaultsResponse;
 }
 
-export async function runMorris(
-  request: MorrisRequest,
-  profileId?: string | null,
-): Promise<MorrisResponse> {
-  const res = await fetch(`${API_BASE}/api/sensitivity/morris`, {
-    method: "POST",
-    headers: profileHeaders(profileId),
-    body: JSON.stringify(request),
-  });
-  if (!res.ok) {
-    const body = await res.text();
-    throw await parseApiError(res, body);
-  }
-  return (await res.json()) as MorrisResponse;
-}
-
 // ---------------------------------------------------------------------------
-// Sobol variance-based sensitivity (`POST /api/sensitivity/sobol`)
+// Sobol variance-based sensitivity (`POST /api/sensitivity/sobol/start`)
 // ---------------------------------------------------------------------------
 
 export interface SobolRequest {
@@ -244,24 +212,8 @@ export async function fetchSobolDefaults(): Promise<SobolDefaultsResponse> {
   return (await res.json()) as SobolDefaultsResponse;
 }
 
-export async function runSobol(
-  request: SobolRequest,
-  profileId?: string | null,
-): Promise<SobolResponse> {
-  const res = await fetch(`${API_BASE}/api/sensitivity/sobol`, {
-    method: "POST",
-    headers: profileHeaders(profileId),
-    body: JSON.stringify(request),
-  });
-  if (!res.ok) {
-    const body = await res.text();
-    throw await parseApiError(res, body);
-  }
-  return (await res.json()) as SobolResponse;
-}
-
 // ---------------------------------------------------------------------------
-// Async job runner (`POST /api/sensitivity/*/start`, SSE, status, cancel)
+// Async job runner (`POST /api/sensitivity/*/start`, SSE, cancel)
 // ---------------------------------------------------------------------------
 
 /** Discriminator that mirrors `SensitivityJobKind` on the server. */
@@ -287,7 +239,7 @@ export interface SensitivityStatusResponse {
   phase?: string;
   throughput_sims_per_sec?: number;
   eta_seconds?: number;
-  /** Same shape as the synchronous run's response, tagged with the `method` discriminator. */
+  /** The method's response (`SensitivityResponse`, `MorrisResponse` or `SobolResponse`), tagged with `method`. */
   result?: SensitivityJobResultPayload;
   error?: string;
 }
@@ -322,8 +274,7 @@ function startUrl(method: SensitivityMethod): string {
 
 /**
  * Start an async sensitivity job. Returns the job id immediately; subscribe to the SSE
- * stream at {@link getSensitivityStreamUrl} or poll {@link getSensitivityStatus} to
- * follow progress.
+ * stream at {@link getSensitivityStreamUrl} to follow progress.
  *
  * `onCpuBusyWait` mirrors the optimize-start contract — when the CPU semaphore is
  * saturated the server returns 503 cpu_busy and this client transparently retries with
@@ -349,19 +300,6 @@ export async function sensitivityStart<TRequest>(
 
 export function getSensitivityStreamUrl(jobId: string): string {
   return `${API_BASE}/api/sensitivity/jobs/${encodeURIComponent(jobId)}/stream`;
-}
-
-export async function getSensitivityStatus(
-  jobId: string,
-): Promise<SensitivityStatusResponse> {
-  const res = await fetch(
-    `${API_BASE}/api/sensitivity/jobs/${encodeURIComponent(jobId)}/status`,
-  );
-  if (!res.ok) {
-    const body = await res.text();
-    throw await parseApiError(res, body);
-  }
-  return (await res.json()) as SensitivityStatusResponse;
 }
 
 export async function cancelSensitivityJob(jobId: string): Promise<void> {
