@@ -1,5 +1,7 @@
 # Sim performance (after efficiency improvements)
 
+> **Note (2026-12-06): figures on this page predate the v2 hot loop.** PR #449 (commit `24e56be0`, "v2 combat engine hot loop") added static condition folding and a borrowed `ActiveMask`, and the engine reuses per-worker scratch buffers. The Criterion medians, `benchmark_parallel_speedup` results, `benchmark_log.csv` trend, 2-thread scaling and allocation counts below, and the counts in the [2026-10-26 report](performance/2026-10-26.md), were all measured on earlier engines. This page does not hold current numbers. To measure them: run `cargo bench` (Criterion, see the regression gate below) on a release build and let the [benchmark regression workflow](../.github/workflows/benchmark-regression.yml) compare against the committed `benchmark_results.log`; refresh that log only through `bench-refresh-baseline.yml`. For a fixed-work comparison with result parity, freeze release `hot_path_bench` executables and run `scripts/compare_hot_path.py` as in the 2026-10-26 report, and use `hot_path_bench --allocations` from a `--features bench-alloc-count` build for allocation counts (see [scripts/README.md](../scripts/README.md)).
+
 For the current fixed-work experiment, see the [2026-10-26 throughput report](performance/2026-10-26.md).
 It separates executed rounds from configured limits and compares frozen release
 executables with exact result and event parity. The historical figures below
@@ -59,7 +61,7 @@ figure, on current runners.
 So the more likely story is that the bench lost its parallel work to the memoization fix, not that
 the hardware changed. **This is a hypothesis, not a confirmed cause** — proving it needs a run of
 the pre-memoization code on a current runner. If it holds, the paired fallback is guarding against
-something that no longer exists and could be retired.
+something that no longer exists and could be retired. The fallback is still present in `.github/workflows/benchmark-regression.yml` as of 2026-12-06; nothing in the code retires it, and the hypothesis is untested here.
 
 ## benchmark_parallel_speedup (64 candidates × 1000 iterations)
 

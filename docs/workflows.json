@@ -13,7 +13,7 @@
     { "id": "ext-stfcspace",   "group": "external", "label": "data.stfc.space",            "subtitle": "community game DB (HTTP)" },
     { "id": "ext-stfc-mod",    "group": "external", "label": "STFC Community Mod",         "subtitle": "in-game patch (netniV/stfc-mod)" },
 
-    { "id": "fe-workspace",    "group": "frontend", "label": "Workspace",                  "subtitle": "frontend/src/components/Workspace.tsx" },
+    { "id": "fe-workspace",    "group": "frontend", "label": "Workspace",                  "subtitle": "frontend/src/pages/Workspace.tsx" },
     { "id": "fe-optimize",     "group": "frontend", "label": "OptimizePanel",              "subtitle": "components/OptimizePanel.tsx" },
     { "id": "fe-crew",         "group": "frontend", "label": "CrewBuilder",                "subtitle": "components/CrewBuilder.tsx" },
     { "id": "fe-results",      "group": "frontend", "label": "SimResults",                 "subtitle": "components/SimResults.tsx" },
@@ -31,7 +31,7 @@
 
     { "id": "mod-server-api",  "group": "backend", "label": "server::api",       "subtitle": "src/server/api/{requests,execution}.rs" },
     { "id": "mod-sync",        "group": "backend", "label": "server::sync",      "subtitle": "src/server/sync.rs" },
-    { "id": "mod-optimizer",   "group": "backend", "label": "optimizer",         "subtitle": "src/optimizer/ (crew_gen, MC, tiered/genetic, ranking)" },
+    { "id": "mod-optimizer",   "group": "backend", "label": "optimizer",         "subtitle": "src/optimizer/ (crew_gen, MC, portfolio/tiered/genetic, ranking)" },
     { "id": "mod-combat",      "group": "backend", "label": "combat",            "subtitle": "src/combat/engine.rs (hot loop, SplitMix64)" },
     { "id": "mod-lcars",       "group": "backend", "label": "lcars",             "subtitle": "src/lcars/{parser,resolver}.rs → BuffSet" },
     { "id": "mod-data",        "group": "backend", "label": "data",              "subtitle": "src/data/{loader,profile,heuristics}.rs" },
@@ -69,7 +69,7 @@
         { "from": "fe-api",        "to": "api-optimize",       "label": "fetch POST /api/optimize",          "detail": "JSON body: ship_id, hostile_id, sims, strategy?, warm_start_crews?, heuristics_seeds?, support_buffs?, …" },
         { "from": "api-optimize",  "to": "mod-server-api",     "label": "handle_optimize → spawn_blocking", "detail": "CPU-bound work moved off the Tokio runtime; admission semaphore (KOBAYASHI_MAX_CONCURRENT_CPU_JOBS) gates entry → 503 cpu_busy if no slot." },
         { "from": "mod-server-api","to": "mod-data",           "label": "loader::load_*()",                  "detail": "Resolves ship, hostile, support buffs, heuristic seeds from in-memory catalogs." },
-        { "from": "mod-server-api","to": "mod-optimizer",      "label": "optimize_scenario_…()",             "detail": "Auto-routes tiered vs exhaustive from effective candidate count; or honours explicit strategy (tiered|genetic|exhaustive)." },
+        { "from": "mod-server-api","to": "mod-optimizer",      "label": "optimize_scenario_…()",             "detail": "Honours the requested strategy (portfolio|tiered|genetic|exhaustive|linear_eval|random_stratified); the SPA sends portfolio by default. When strategy is omitted, auto-routes tiered vs exhaustive from effective candidate count." },
         { "from": "mod-optimizer", "to": "mod-lcars",          "label": "BuffSet lookup",                    "detail": "Officer abilities come from the in-process LCARS model built from canonical officer data and upstream inputs." },
         { "from": "mod-optimizer", "to": "mod-combat",         "label": "engine::run_fight() × N sims",      "detail": "Rayon-parallel Monte Carlo; one SplitMix64 PRNG per thread; ranking by win_rate, hull_remaining, r1_kill_rate." },
         { "from": "mod-optimizer", "to": "mod-server-api",     "label": "OptimizeOutcome",                   "detail": "Top crews + effective_strategy + strategy_auto + stats." },

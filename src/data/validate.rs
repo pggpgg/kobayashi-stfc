@@ -2044,7 +2044,7 @@ pub fn validate_buildings_dataset(path: &str) -> Result<ValidationReport, String
             severity,
             "buildings.bonuses.opaque_buff",
             format!(
-                "stat `{stat}`: {} bonus row(s); samples: {samples}; not merged via normalize_profile_combat_stat (data/profile.rs)",
+                "stat `{stat}`: {} bonus row(s); samples: {samples}; not merged via normalize_profile_combat_stat (data/profile/mod.rs)",
                 agg.count
             ),
         );

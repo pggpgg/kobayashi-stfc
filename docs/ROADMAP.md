@@ -1,10 +1,10 @@
 # Roadmap
 
-Future work for KOBAYASHI. This document is intentionally forward-looking: it should say what is worth doing next, what order roughly makes sense, and where deeper planning lives. Shipped work belongs in PRs, release notes, or the specialized design docs that describe the current system.
+Future work for KOBAYASHI. This document is intentionally forward-looking: it should say what is worth doing next, what order roughly makes sense, and where deeper planning lives. Shipped work belongs in PRs, release notes, or the specialized design docs that describe the current system; the short "Recently Landed" list below only points at where recent optimizer items now live.
 
 Explicit non-goals live in [NOT_ROADMAP.md](NOT_ROADMAP.md). The next-generation optimizer plan lives in [OPTIMIZER_AMBITIOUS_ROADMAP.md](OPTIMIZER_AMBITIOUS_ROADMAP.md), and the longer-range research-lab vision lives in [KOBAYASHI_MOONSHOT_ROADMAP.md](KOBAYASHI_MOONSHOT_ROADMAP.md).
 
-_Last updated 2026-07-20._
+_Last updated 2026-12-06._
 
 ## Near-Term Priorities
 
@@ -26,12 +26,19 @@ Improve the crews Kobayashi finds without making the optimizer harder to reason 
 
 Planned focus:
 
-- Add local refinement around tiered and genetic finalists: one-slot bridge swaps, below-decks swaps, captain-preserving variants, and small repair neighborhoods.
-- Add Pareto tags and recommendation reasons over existing metrics such as win rate, loss rate, round-1 kills, hull remaining, defender hull remaining, confidence width, and chain-grind utility.
-- Expand benchmark controls so new lanes are judged against current tiered, genetic, analytical, warm-start, and stratified-random baselines.
+- Keep judging new lanes against current tiered, genetic, analytical, warm-start, and stratified-random baselines as the benchmark controls grow.
 - Use observation logs and method provenance to explain which search path found each recommendation and whether it was confirmed deeply enough.
 
 See [OPTIMIZER_AMBITIOUS_ROADMAP.md](OPTIMIZER_AMBITIOUS_ROADMAP.md) for the staged implementation plan.
+
+#### Recently Landed
+
+Pointers only; the linked docs describe current behavior.
+
+- Local refinement around tiered and genetic finalists (opt-in): [`src/optimizer/refinement.rs`](../src/optimizer/refinement.rs).
+- Pareto tags and recommendation reasons on every optimize response: [`src/optimizer/pareto.rs`](../src/optimizer/pareto.rs).
+- Controlled benchmark expansion with equal-trial and equal-wall-clock modes: [`src/optimizer/method_bench.rs`](../src/optimizer/method_bench.rs).
+- Multi-lane discovery portfolio, now the SPA default strategy: [`src/optimizer/portfolio.rs`](../src/optimizer/portfolio.rs), with diversity beam search ([`beam.rs`](../src/optimizer/beam.rs)), Hyperband-style CRN racing ([`racing.rs`](../src/optimizer/racing.rs)), a quality-diversity archive ([`qd_archive.rs`](../src/optimizer/qd_archive.rs)), and opt-in deep search ([`deep_polish.rs`](../src/optimizer/deep_polish.rs)). See [DESIGN.md §6.3.1](DESIGN.md).
 
 ### Evidence and Provenance
 
@@ -56,6 +63,7 @@ Planned focus:
 - Extend hostile faction and ship-type mapping when new upstream ids appear.
 - Improve validation warnings where malformed or unsupported data would otherwise compile to no effect.
 - Preserve deterministic seeded behavior when adding new mechanics or RNG draws.
+- Deferred, blocked on a maintainer calibration snapshot-freeze sitting: the officer stat and ability refresh from catalog m86 to m90. The scoping plan is [OFFICER_CATALOG_M90_REFRESH.md](OFFICER_CATALOG_M90_REFRESH.md).
 
 See [HOSTILE_ABILITY_COMBAT_NOOP_AUDIT.md](HOSTILE_ABILITY_COMBAT_NOOP_AUDIT.md) and [SHIP_ABILITY_COMBAT_NOOP_AUDIT.md](SHIP_ABILITY_COMBAT_NOOP_AUDIT.md) for detailed inventories.
 
@@ -63,13 +71,11 @@ See [HOSTILE_ABILITY_COMBAT_NOOP_AUDIT.md](HOSTILE_ABILITY_COMBAT_NOOP_AUDIT.md)
 
 ### Optimizer Portfolio
 
-After the practical recommendation-quality work, turn the optimizer into an explicit portfolio of search lanes:
+Beam search with diversity lanes, a quality-diversity archive, and Hyperband-style racing have landed in the portfolio strategy (see Recently Landed above). Remaining lanes:
 
-- beam search with diversity lanes
-- quality-diversity archives
-- adaptive simulation budgets and racing
+- a cross-entropy sampler lane (not in `src/optimizer/`; see OPTIMIZER_AMBITIOUS_ROADMAP.md §2.3)
 - surrogate-assisted proposals that nominate, never crown, crews
-- richer substitute search for missing officers or low-rarity alternatives
+- richer substitute search for missing officers or low-rarity alternatives (a counterfactual and substitute planner exists in [`src/optimizer/counterfactual.rs`](../src/optimizer/counterfactual.rs); roster-rarity-aware search is not done)
 
 ### Combat Research Loop
 

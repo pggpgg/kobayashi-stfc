@@ -269,7 +269,7 @@ Treat as ingestion aliases:
 
 Important: stfc.cc naming is input vocabulary, not runtime contract.
 
-**Implementation:** `[src/data/stfc_cc_effect_spec_adapter.rs](../src/data/stfc_cc_effect_spec_adapter.rs)` maps cheat-sheet columns to [`CombatEffectSpec`] where tokens are known; unknown modifiers/triggers/targets/operations/conditions emit stable `unmapped_*:` diagnostics. CLI: `cargo run --bin stfc_cc_cheat_sheet_report` (optional report on `data/upstream/cheat-sheet/raw-officers-m88-17rc.csv`).
+**Implementation:** `[src/data/stfc_cc_effect_spec_adapter.rs](../src/data/stfc_cc_effect_spec_adapter.rs)` maps cheat-sheet columns to [`CombatEffectSpec`] where tokens are known; unknown modifiers/triggers/targets/operations/conditions emit stable `unmapped_*:` diagnostics. CLI: `cargo run --bin stfc_cc_cheat_sheet_report` (optional report on `data/upstream/cheat-sheet/raw-officers-m90-17rc.csv`, its default input).
 
 ## Compile target
 
