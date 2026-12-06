@@ -1,8 +1,7 @@
 //! Officer-resolution sanity checks. Officer abilities resolve **solely** through LCARS
-//! (`resolve_crew_to_buff_set`) — there is no placeholder/stub path (`KOBAYASHI_OFFICER_SOURCE` is
-//! no longer consulted). These pin that the default registry loads LCARS, that the reference crew
-//! resolves end to end, and that resolution is **per seat** (an unresolved captain doesn't drop the
-//! rest of the crew).
+//! (`resolve_crew_to_buff_set`) — there is no placeholder/stub path. These pin that the default
+//! registry loads LCARS, that the reference crew resolves end to end, and that resolution is
+//! **per seat** (an unresolved captain doesn't drop the rest of the crew).
 
 use kobayashi::data::data_registry::DataRegistry;
 use kobayashi::optimizer::crew_generator::CrewCandidate;

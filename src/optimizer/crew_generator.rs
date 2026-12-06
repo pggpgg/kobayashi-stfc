@@ -1048,9 +1048,9 @@ fn build_officer_pools_inner(
         .map(|o| o.name.clone())
         .collect();
 
-    // Borrow LCARS from the registry when its KOBAYASHI_OFFICER_SOURCE-gated cache is populated;
-    // otherwise fall back to a process-wide OnceLock cache so the *.lcars.yaml files are parsed
-    // at most once per process instead of once per GA invocation.
+    // Borrow LCARS from the registry when it built the officer model; otherwise fall back to a
+    // process-wide OnceLock cache so the model is built at most once per process instead of
+    // once per GA invocation.
     let lcars_slice: &[LcarsOfficer] = match registry.and_then(|r| r.lcars_officers()) {
         Some(slice) => slice,
         None => lcars_pool_cache(),

@@ -8,8 +8,8 @@
 //! footer line is the running sum from trace `damage_application` events. Trace `round_index` is **1-based**
 //! (first combat round is `1`).
 //!
-//! **Officer source:** Below-decks Morale comes from LCARS YAML. This test sets `KOBAYASHI_OFFICER_SOURCE=lcars`
-//! before [`DataRegistry::load`] (default registry load uses canonical JSON only).
+//! **Officer source:** Below-decks Morale comes from the LCARS officer model, which
+//! [`DataRegistry::load`] builds from the canonical officer catalog.
 //!
 //! Run: `cargo test galaxy_ent_d_round_damage_sanity_prints_per_round_damage -- --nocapture`
 
@@ -63,31 +63,8 @@ fn trim_trailing_zeros(s: String) -> String {
     s.trim_end_matches('.').to_string()
 }
 
-struct EnvVarGuard {
-    key: &'static str,
-    previous: Option<String>,
-}
-
-impl EnvVarGuard {
-    fn set(key: &'static str, value: &str) -> Self {
-        let previous = std::env::var(key).ok();
-        std::env::set_var(key, value);
-        Self { key, previous }
-    }
-}
-
-impl Drop for EnvVarGuard {
-    fn drop(&mut self) {
-        match &self.previous {
-            Some(p) => std::env::set_var(self.key, p),
-            None => std::env::remove_var(self.key),
-        }
-    }
-}
-
 #[test]
 fn galaxy_ent_d_round_damage_sanity_prints_per_round_damage() {
-    let _lcars = EnvVarGuard::set("KOBAYASHI_OFFICER_SOURCE", "lcars");
     let registry = Arc::new(DataRegistry::load().expect("DataRegistry::load"));
 
     let ship_rec = resolve_ship_with_tier_level("uss_enterprise_d", Some(5), Some(7))

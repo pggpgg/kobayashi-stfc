@@ -1798,74 +1798,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sensitivity": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stat-level Δ-on-outcome sensitivity analysis (paired CRN Monte Carlo)
-         * @description For a fixed scenario (crew + ship + research + hostile + profile + support buffs),
-         *     perturbs each stat in the catalog by a per-stat δ and measures how the outcome
-         *     metric changes. Uses paired Common Random Numbers (same seed sequence for baseline
-         *     and perturbed runs) so per-seed differences cancel most of the variance. Returns one
-         *     row per stat with a 95% confidence interval on the paired mean difference; rows
-         *     whose CI excludes zero are flagged `significant: true`.
-         *     Synchronous v1 — long runs are gated by the process-wide CPU admission semaphore.
-         */
-        post: {
-            parameters: {
-                query?: {
-                    /** @description Profile id (alternative to X-Profile-Id) */
-                    profile?: components["parameters"]["QueryProfile"];
-                };
-                header?: {
-                    "X-Profile-Id"?: components["parameters"]["HeaderProfileId"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SensitivityRequest"];
-                };
-            };
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["SensitivityResponse"];
-                    };
-                };
-                /** @description Validation or parse error */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CpuBusyError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/sensitivity/defaults": {
         parameters: {
             query?: never;
@@ -1906,74 +1838,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sensitivity/morris": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Morris-method screening sensitivity (random trajectories, μ\*\/σ)
-         * @description Walks `r` random trajectories through stat space (cumulative perturbations applied in
-         *     random order). Each trajectory yields one elementary effect (EE) per stat via paired
-         *     CRN Monte Carlo at each `k+1` step. Aggregates across trajectories into per-stat
-         *     **μ\*** (importance, mean of `|EE|`), **μ** (signed direction), and **σ** (interaction
-         *     signal — high σ relative to μ\* means the stat's effect depends on other stats).
-         *     Screening method: σ flags interactions but does not identify specific pairs.
-         *     Synchronous — gated by the CPU admission semaphore. Compute is `r × (k+1) × num_sims`.
-         */
-        post: {
-            parameters: {
-                query?: {
-                    /** @description Profile id (alternative to X-Profile-Id) */
-                    profile?: components["parameters"]["QueryProfile"];
-                };
-                header?: {
-                    "X-Profile-Id"?: components["parameters"]["HeaderProfileId"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["MorrisSensitivityRequest"];
-                };
-            };
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MorrisSensitivityResponse"];
-                    };
-                };
-                /** @description Validation or parse error */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CpuBusyError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/sensitivity/morris/defaults": {
         parameters: {
             query?: never;
@@ -2003,74 +1867,6 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sensitivity/sobol": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Sobol variance-based sensitivity (Saltelli design, Jansen estimators)
-         * @description Decomposes the variance of the outcome metric into per-stat contributions.
-         *     Reports **S_i** (first-order: main effect alone), **S_T_i** (total-order:
-         *     main + all interactions involving i), and **interaction strength** (S_T_i − S_i).
-         *     v1 ships first-order and total-order indices; per-pair S_ij is planned (Sobol
-         *     pairwise needs `N × k(k−1)/2` more evaluations).
-         *     Synchronous — gated by the CPU admission semaphore.
-         *     Compute is `N × (k + 2)` engine calls (`N=512`, `k=18` → ~10k sims by default).
-         */
-        post: {
-            parameters: {
-                query?: {
-                    /** @description Profile id (alternative to X-Profile-Id) */
-                    profile?: components["parameters"]["QueryProfile"];
-                };
-                header?: {
-                    "X-Profile-Id"?: components["parameters"]["HeaderProfileId"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SobolSensitivityRequest"];
-                };
-            };
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["SobolSensitivityResponse"];
-                    };
-                };
-                /** @description Validation or parse error */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CpuBusyError"];
-                    };
-                };
-            };
-        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2298,10 +2094,15 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Start async OAT sensitivity job (same JSON as /api/sensitivity)
-         * @description Returns a `job_id` immediately. Poll `GET /api/sensitivity/jobs/{job_id}/status`
-         *     or subscribe to the SSE stream at `GET /api/sensitivity/jobs/{job_id}/stream`
-         *     for live progress and the final result.
+         * Start async OAT sensitivity job (stat-level Δ-on-outcome, paired CRN Monte Carlo)
+         * @description For a fixed scenario (crew + ship + research + hostile + profile + support buffs),
+         *     perturbs each stat in the catalog by a per-stat δ and measures how the outcome
+         *     metric changes. Uses paired Common Random Numbers (same seed sequence for baseline
+         *     and perturbed runs) so per-seed differences cancel most of the variance. The result
+         *     has one row per stat with a 95% confidence interval on the paired mean difference;
+         *     rows whose CI excludes zero are flagged `significant: true`.
+         *     Returns a `job_id` immediately. Subscribe to the SSE stream at
+         *     `GET /api/sensitivity/jobs/{job_id}/stream` for live progress and the final result.
          */
         post: {
             parameters: {
@@ -2356,7 +2157,17 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start async Morris-screening job (same JSON as /api/sensitivity/morris) */
+        /**
+         * Start async Morris-screening job (random trajectories, μ\*\/σ)
+         * @description Walks `r` random trajectories through stat space (cumulative perturbations applied in
+         *     random order). Each trajectory yields one elementary effect (EE) per stat via paired
+         *     CRN Monte Carlo at each `k+1` step. Aggregates across trajectories into per-stat
+         *     **μ\*** (importance, mean of `|EE|`), **μ** (signed direction), and **σ** (interaction
+         *     signal — high σ relative to μ\* means the stat's effect depends on other stats).
+         *     Screening method: σ flags interactions but does not identify specific pairs.
+         *     Compute is `r × (k+1) × num_sims`. Returns a `job_id` immediately; follow it on
+         *     `GET /api/sensitivity/jobs/{job_id}/stream`.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -2411,10 +2222,15 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Start async Sobol variance-decomposition job (same JSON as /api/sensitivity/sobol)
-         * @description Especially useful with `include_pairwise: true` — the pairwise compute budget is
-         *     `N × k(k − 1)/2` extra sims (≈ 8.6× at defaults), which is meaningfully slow
-         *     synchronously. Async + SSE lets the UI stream progress and offer cancel.
+         * Start async Sobol variance-decomposition job (Saltelli design, Jansen estimators)
+         * @description Decomposes the variance of the outcome metric into per-stat contributions.
+         *     Reports **S_i** (first-order: main effect alone), **S_T_i** (total-order:
+         *     main + all interactions involving i), and **interaction strength** (S_T_i − S_i).
+         *     Compute is `N × (k + 2)` engine calls (`N=512`, `k=18` → ~10k sims by default).
+         *     `include_pairwise: true` adds per-pair S_ij at `N × k(k − 1)/2` extra sims
+         *     (≈ 8.6× at defaults). Returns a `job_id` immediately; follow it on
+         *     `GET /api/sensitivity/jobs/{job_id}/stream` and stop it with
+         *     `POST /api/sensitivity/jobs/{job_id}/cancel`.
          */
         post: {
             parameters: {
@@ -2454,50 +2270,6 @@ export interface paths {
                 };
             };
         };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sensitivity/jobs/{job_id}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** One-shot status snapshot of a sensitivity job */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    job_id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["SensitivityStatusResponse"];
-                    };
-                };
-                /** @description Job not found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;

@@ -2307,73 +2307,6 @@ impl fmt::Display for SimulateError {
 
 impl std::error::Error for SimulateError {}
 
-#[derive(Debug)]
-pub enum SensitivityError {
-    Parse(serde_json::Error),
-    Validation(String),
-    Run(String),
-}
-
-impl fmt::Display for SensitivityError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Parse(e) => write!(f, "{e}"),
-            Self::Validation(m) => write!(f, "{m}"),
-            Self::Run(m) => write!(f, "{m}"),
-        }
-    }
-}
-
-impl std::error::Error for SensitivityError {}
-
-/// POST `/api/sensitivity` — stat-level Δ-on-outcome analysis (paired CRN Monte Carlo).
-/// Synchronous v1; long runs are gated by the process-wide CPU admission semaphore.
-pub fn sensitivity_payload(
-    registry: &DataRegistry,
-    body: &str,
-    profile_id: Option<&str>,
-) -> Result<String, SensitivityError> {
-    use crate::optimizer::sensitivity::{run_sensitivity, SensitivityRequest};
-
-    let mut req: SensitivityRequest =
-        serde_json::from_str(body).map_err(SensitivityError::Parse)?;
-    if req.ship.trim().is_empty() {
-        return Err(SensitivityError::Validation(
-            "ship must not be empty".into(),
-        ));
-    }
-    if req.hostile.trim().is_empty() {
-        return Err(SensitivityError::Validation(
-            "hostile must not be empty".into(),
-        ));
-    }
-    parse_optional_enemy_type(req.enemy_type.as_deref()).map_err(SensitivityError::Validation)?;
-    crate::server::sensitivity_jobs::validate_sensitivity_scenario_ids(
-        registry,
-        &req.ship,
-        req.ship_tier,
-        req.ship_level,
-        &req.hostile,
-    )
-    .map_err(SensitivityError::Validation)?;
-    // Header / query profile id wins when the body did not supply one (matches /api/simulate).
-    if req.profile_id.is_none() {
-        if let Some(pid) = profile_id {
-            if !pid.is_empty() {
-                req.profile_id = Some(pid.to_string());
-            }
-        }
-    }
-    // Bound the sim count so a single request can't monopolise the CPU pool indefinitely.
-    if let Some(n) = req.num_sims {
-        req.num_sims = Some(n.clamp(2, 50_000));
-    }
-
-    let response = run_sensitivity(registry, &req).map_err(SensitivityError::Run)?;
-    serde_json::to_string(&response)
-        .map_err(|e| SensitivityError::Validation(format!("serialize response: {e}")))
-}
-
 /// GET `/api/sensitivity/defaults` — per-stat default delta catalog. Frontend uses this to
 /// pre-fill the override table. Body is `{"deltas":[{"stat":"weapon_damage","delta":0.05}, ...]}`.
 pub fn sensitivity_defaults_payload() -> String {
@@ -2400,48 +2333,6 @@ pub fn sensitivity_defaults_payload() -> String {
         })
         .collect();
     serde_json::to_string(&Resp { deltas }).expect("serialize sensitivity defaults")
-}
-
-/// POST `/api/sensitivity/morris` — Morris-method screening (random trajectories, μ\*/σ).
-/// Synchronous; gated by the CPU admission semaphore.
-pub fn sensitivity_morris_payload(
-    registry: &DataRegistry,
-    body: &str,
-    profile_id: Option<&str>,
-) -> Result<String, SensitivityError> {
-    use crate::optimizer::sensitivity_morris::{run_morris, MorrisRequest};
-
-    let mut req: MorrisRequest = serde_json::from_str(body).map_err(SensitivityError::Parse)?;
-    if req.ship.trim().is_empty() {
-        return Err(SensitivityError::Validation(
-            "ship must not be empty".into(),
-        ));
-    }
-    if req.hostile.trim().is_empty() {
-        return Err(SensitivityError::Validation(
-            "hostile must not be empty".into(),
-        ));
-    }
-    parse_optional_enemy_type(req.enemy_type.as_deref()).map_err(SensitivityError::Validation)?;
-    crate::server::sensitivity_jobs::validate_sensitivity_scenario_ids(
-        registry,
-        &req.ship,
-        req.ship_tier,
-        req.ship_level,
-        &req.hostile,
-    )
-    .map_err(SensitivityError::Validation)?;
-    if req.profile_id.is_none() {
-        if let Some(pid) = profile_id {
-            if !pid.is_empty() {
-                req.profile_id = Some(pid.to_string());
-            }
-        }
-    }
-
-    let response = run_morris(registry, &req).map_err(SensitivityError::Run)?;
-    serde_json::to_string(&response)
-        .map_err(|e| SensitivityError::Validation(format!("serialize response: {e}")))
 }
 
 /// GET `/api/sensitivity/morris/defaults` — defaults for the Morris UI: per-stat δ catalog
@@ -2485,48 +2376,6 @@ pub fn sensitivity_morris_defaults_payload() -> String {
         num_sims_max: MAX_NUM_SIMS_PER_POINT,
     })
     .expect("serialize sensitivity morris defaults")
-}
-
-/// POST `/api/sensitivity/sobol` — Sobol variance-based sensitivity (Saltelli design, Jansen
-/// estimators). Synchronous; gated by the CPU admission semaphore.
-pub fn sensitivity_sobol_payload(
-    registry: &DataRegistry,
-    body: &str,
-    profile_id: Option<&str>,
-) -> Result<String, SensitivityError> {
-    use crate::optimizer::sensitivity_sobol::{run_sobol, SobolRequest};
-
-    let mut req: SobolRequest = serde_json::from_str(body).map_err(SensitivityError::Parse)?;
-    if req.ship.trim().is_empty() {
-        return Err(SensitivityError::Validation(
-            "ship must not be empty".into(),
-        ));
-    }
-    if req.hostile.trim().is_empty() {
-        return Err(SensitivityError::Validation(
-            "hostile must not be empty".into(),
-        ));
-    }
-    parse_optional_enemy_type(req.enemy_type.as_deref()).map_err(SensitivityError::Validation)?;
-    crate::server::sensitivity_jobs::validate_sensitivity_scenario_ids(
-        registry,
-        &req.ship,
-        req.ship_tier,
-        req.ship_level,
-        &req.hostile,
-    )
-    .map_err(SensitivityError::Validation)?;
-    if req.profile_id.is_none() {
-        if let Some(pid) = profile_id {
-            if !pid.is_empty() {
-                req.profile_id = Some(pid.to_string());
-            }
-        }
-    }
-
-    let response = run_sobol(registry, &req).map_err(SensitivityError::Run)?;
-    serde_json::to_string(&response)
-        .map_err(|e| SensitivityError::Validation(format!("serialize response: {e}")))
 }
 
 /// GET `/api/sensitivity/sobol/defaults` — δ catalog + default / max sample count.
@@ -3200,7 +3049,7 @@ pub fn officer_resolved_payload(
 #[derive(Debug)]
 pub enum CombatEffectSpecDebugError {
     Disabled,
-    /// [`DataRegistry::lcars_officers`] is empty because `KOBAYASHI_OFFICER_SOURCE` was not `lcars` at startup.
+    /// [`DataRegistry::lcars_officers`] is empty because the officer model failed to build at startup.
     LcarsOfficersNotLoaded,
     NotFound,
     Serialize(serde_json::Error),
@@ -3915,12 +3764,8 @@ mod profile_loading_tests {
 }
 
 #[cfg(test)]
-mod import_and_sensitivity_boundary_tests {
-    use super::{
-        sensitivity_morris_payload, sensitivity_payload, sensitivity_sobol_payload,
-        write_temp_import_file,
-    };
-    use crate::data::data_registry::DataRegistry;
+mod import_temp_file_tests {
+    use super::write_temp_import_file;
 
     #[test]
     fn concurrent_import_temp_files_with_same_extension_are_distinct() {
@@ -3948,36 +3793,6 @@ mod import_and_sensitivity_boundary_tests {
             !path.exists(),
             "temporary upload must be cleaned up on return"
         );
-    }
-
-    #[test]
-    fn sensitivity_endpoints_reject_unresolved_ship_and_hostile_ids() {
-        let registry = DataRegistry::load().expect("load data registry");
-        let body = r#"{
-            "ship":"missing-ship-for-sensitivity-test",
-            "hostile":"missing-hostile-for-sensitivity-test",
-            "bridge":[],
-            "num_sims":2,
-            "r_trajectories":2,
-            "n_samples":8,
-            "rounds":1,
-            "deltas":{"weapon_damage":0.0}
-        }"#;
-
-        let outcomes = [
-            sensitivity_payload(&registry, body, None).map(|_| ()),
-            sensitivity_morris_payload(&registry, body, None).map(|_| ()),
-            sensitivity_sobol_payload(&registry, body, None).map(|_| ()),
-        ];
-        for outcome in outcomes {
-            let message = outcome
-                .expect_err("unknown scenario IDs must be rejected")
-                .to_string();
-            assert!(
-                message.contains("did not resolve") || message.contains("unknown"),
-                "unexpected validation message: {message}"
-            );
-        }
     }
 }
 

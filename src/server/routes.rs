@@ -250,10 +250,6 @@ pub fn build_router(registry: Arc<DataRegistry>) -> Router {
             get(handle_sensitivity_sobol_defaults),
         )
         .route(
-            "/api/sensitivity/jobs/:job_id/status",
-            get(handle_sensitivity_job_status),
-        )
-        .route(
             "/api/sensitivity/jobs/:job_id/stream",
             get(handle_sensitivity_job_stream),
         )
@@ -286,9 +282,6 @@ pub fn build_router(registry: Arc<DataRegistry>) -> Router {
             post(handle_optimize_replay_seed),
         )
         .route("/api/optimize/start", post(handle_optimize_start))
-        .route("/api/sensitivity", post(handle_sensitivity))
-        .route("/api/sensitivity/morris", post(handle_sensitivity_morris))
-        .route("/api/sensitivity/sobol", post(handle_sensitivity_sobol))
         .route("/api/sensitivity/start", post(handle_sensitivity_oat_start))
         .route(
             "/api/sensitivity/morris/start",
@@ -1118,134 +1111,14 @@ async fn handle_fleet_allocate(
     }
 }
 
-/// POST /api/sensitivity — stat-level Δ-on-outcome analysis (paired CRN Monte Carlo).
-/// Synchronous v1; gated by the CPU admission semaphore.
-async fn handle_sensitivity(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Query(params): Query<HashMap<String, String>>,
-    body: String,
-) -> impl IntoResponse {
-    let permit = match acquire_cpu_or_response(&state).await {
-        Ok(p) => p,
-        Err(resp) => return *resp,
-    };
-    let profile_id = profile_id_from_request(&headers, &params);
-    let registry = state.registry.clone();
-    let result = tokio::task::spawn_blocking(move || {
-        let _permit = permit;
-        api::sensitivity_payload(registry.as_ref(), &body, profile_id.as_deref())
-    })
-    .await;
-    match result {
-        Ok(Ok(payload)) => ok_json(payload).into_response(),
-        Ok(Err(api::SensitivityError::Parse(e))) => error_json(
-            StatusCode::BAD_REQUEST,
-            &format!("Invalid request body: {e}"),
-        )
-        .into_response(),
-        Ok(Err(api::SensitivityError::Validation(msg))) => {
-            error_json(StatusCode::BAD_REQUEST, &msg).into_response()
-        }
-        Ok(Err(api::SensitivityError::Run(msg))) => {
-            error_json(StatusCode::INTERNAL_SERVER_ERROR, &msg).into_response()
-        }
-        Err(e) => error_json(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            &format!("Task panicked: {e}"),
-        )
-        .into_response(),
-    }
-}
-
 /// GET /api/sensitivity/defaults — per-stat default delta catalog.
 async fn handle_sensitivity_defaults(State(_state): State<AppState>) -> impl IntoResponse {
     ok_json(api::sensitivity_defaults_payload())
 }
 
-/// POST /api/sensitivity/morris — Morris-method screening (random trajectories, μ\*/σ).
-/// Synchronous; gated by the CPU admission semaphore.
-async fn handle_sensitivity_morris(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Query(params): Query<HashMap<String, String>>,
-    body: String,
-) -> impl IntoResponse {
-    let permit = match acquire_cpu_or_response(&state).await {
-        Ok(p) => p,
-        Err(resp) => return *resp,
-    };
-    let profile_id = profile_id_from_request(&headers, &params);
-    let registry = state.registry.clone();
-    let result = tokio::task::spawn_blocking(move || {
-        let _permit = permit;
-        api::sensitivity_morris_payload(registry.as_ref(), &body, profile_id.as_deref())
-    })
-    .await;
-    match result {
-        Ok(Ok(payload)) => ok_json(payload).into_response(),
-        Ok(Err(api::SensitivityError::Parse(e))) => error_json(
-            StatusCode::BAD_REQUEST,
-            &format!("Invalid request body: {e}"),
-        )
-        .into_response(),
-        Ok(Err(api::SensitivityError::Validation(msg))) => {
-            error_json(StatusCode::BAD_REQUEST, &msg).into_response()
-        }
-        Ok(Err(api::SensitivityError::Run(msg))) => {
-            error_json(StatusCode::INTERNAL_SERVER_ERROR, &msg).into_response()
-        }
-        Err(e) => error_json(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            &format!("Task panicked: {e}"),
-        )
-        .into_response(),
-    }
-}
-
 /// GET /api/sensitivity/morris/defaults — Morris defaults (δ catalog + r/sims defaults & caps).
 async fn handle_sensitivity_morris_defaults(State(_state): State<AppState>) -> impl IntoResponse {
     ok_json(api::sensitivity_morris_defaults_payload())
-}
-
-/// POST /api/sensitivity/sobol — Sobol variance-based sensitivity (Saltelli design,
-/// Jansen estimators). Synchronous; gated by the CPU admission semaphore.
-async fn handle_sensitivity_sobol(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Query(params): Query<HashMap<String, String>>,
-    body: String,
-) -> impl IntoResponse {
-    let permit = match acquire_cpu_or_response(&state).await {
-        Ok(p) => p,
-        Err(resp) => return *resp,
-    };
-    let profile_id = profile_id_from_request(&headers, &params);
-    let registry = state.registry.clone();
-    let result = tokio::task::spawn_blocking(move || {
-        let _permit = permit;
-        api::sensitivity_sobol_payload(registry.as_ref(), &body, profile_id.as_deref())
-    })
-    .await;
-    match result {
-        Ok(Ok(payload)) => ok_json(payload).into_response(),
-        Ok(Err(api::SensitivityError::Parse(e))) => error_json(
-            StatusCode::BAD_REQUEST,
-            &format!("Invalid request body: {e}"),
-        )
-        .into_response(),
-        Ok(Err(api::SensitivityError::Validation(msg))) => {
-            error_json(StatusCode::BAD_REQUEST, &msg).into_response()
-        }
-        Ok(Err(api::SensitivityError::Run(msg))) => {
-            error_json(StatusCode::INTERNAL_SERVER_ERROR, &msg).into_response()
-        }
-        Err(e) => error_json(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            &format!("Task panicked: {e}"),
-        )
-        .into_response(),
-    }
 }
 
 /// GET /api/sensitivity/sobol/defaults — Sobol defaults (δ catalog + N defaults & caps).
@@ -1470,7 +1343,7 @@ async fn handle_optimize_job_cancel(Path(job_id): Path<String>) -> impl IntoResp
 }
 
 // ---------------------------------------------------------------------------
-// Sensitivity async-job handlers (start / status / stream / cancel)
+// Sensitivity async-job handlers (start / stream / cancel)
 // ---------------------------------------------------------------------------
 
 /// Shared body of the three `*_start` handlers: parse the JSON request, acquire a CPU
@@ -1553,22 +1426,6 @@ async fn handle_sensitivity_sobol_start(
         sensitivity_jobs::SensitivityJobRequest::Sobol,
     )
     .await
-}
-
-/// GET /api/sensitivity/jobs/:job_id/status — one-shot status snapshot.
-async fn handle_sensitivity_job_status(Path(job_id): Path<String>) -> impl IntoResponse {
-    match sensitivity_jobs::get_job_status(&job_id) {
-        Ok(response) => match serde_json::to_string(&response) {
-            Ok(payload) => ok_json(payload).into_response(),
-            Err(e) => error_json(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()).into_response(),
-        },
-        Err(sensitivity_jobs::SensitivityJobError::NotFound) => {
-            error_json(StatusCode::NOT_FOUND, "Job not found").into_response()
-        }
-        Err(sensitivity_jobs::SensitivityJobError::Serialize(e)) => {
-            error_json(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()).into_response()
-        }
-    }
 }
 
 /// GET /api/sensitivity/jobs/:job_id/stream — SSE stream of job progress until done/error.

@@ -25,10 +25,6 @@ name = "import_syndicate_reputation"
 path = "src/bin/import_syndicate_reputation.rs"
 
 [[bin]]
-name = "inspect_syndicate_xlsx"
-path = "src/bin/inspect_syndicate_xlsx.rs"
-
-[[bin]]
 name = "syndicate_bonuses"
 path = "src/bin/syndicate_bonuses.rs"
 
@@ -72,18 +68,6 @@ path = "src/bin/generate_officer_scorecard.rs"
 name = "stfc_cc_cheat_sheet_report"
 path = "src/bin/stfc_cc_cheat_sheet_report.rs"
 
-[[bin]]
-name = "genetic_one_minute"
-path = "src/bin/genetic_one_minute.rs"
-
-[[bin]]
-name = "optimize_discovery"
-path = "src/bin/optimize_discovery.rs"
-
-[[bin]]
-name = "enterprise_d_vger60_discovery"
-path = "src/bin/enterprise_d_vger60_discovery.rs"
-
 [[bench]]
 name = "simulator"
 harness = false
@@ -123,9 +107,7 @@ lru = "0.12"
 rayon = "1.10"
 tokio = { version = "1", features = ["full"] }
 tower-http = { version = "0.5", features = ["fs", "compression-br", "compression-gzip", "trace"] }
-futures-util = "0.3"
 tokio-stream = "0.1"
-getrandom = ">=0.2, <0.4"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
 zip = { version = "9.0.3", default-features = false, features = ["deflate"] }
@@ -139,7 +121,6 @@ criterion = "0.5"
 jsonschema = "0.26"
 proptest = "1"
 serial_test = "3"
-serde_yaml = "0.9"
 tower = { version = "0.4", features = ["util"] }
 
 # Faster local iteration: minimal debuginfo + quick optimizations for test/profile builds.

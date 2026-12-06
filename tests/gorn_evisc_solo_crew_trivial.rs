@@ -9,7 +9,6 @@ use kobayashi::optimizer::crew_generator::CrewCandidate;
 use kobayashi::optimizer::monte_carlo::{run_monte_carlo_with_registry, DefenderOpponent};
 
 fn run_solo(label: &str, crew: &CrewCandidate) -> (f64, f64, f64) {
-    std::env::set_var("KOBAYASHI_OFFICER_SOURCE", "lcars");
     let registry = DataRegistry::load().expect("DataRegistry::load");
     let (results, placeholder) = run_monte_carlo_with_registry(
         registry.as_ref(),

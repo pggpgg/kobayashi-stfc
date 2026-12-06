@@ -770,7 +770,7 @@ Builds a probabilistic model of which crew configurations are likely to score we
 
 ### 6.9 Sensitivity Analysis (stat-level Δ-on-outcome)
 
-**Implemented.** For a fixed scenario (crew + ship + research + hostile + profile + support buffs), rank in-game stats by their measured Δ on a chosen outcome metric — answering "which stat, if it were higher right now, would matter most." Surfaced as `POST /api/sensitivity`, CLI `kobayashi sensitivity`, and the `/sensitivity` SPA page. Engine: [`src/optimizer/sensitivity.rs`](../src/optimizer/sensitivity.rs); perturbation hook: [`src/combat/perturb.rs`](../src/combat/perturb.rs).
+**Implemented.** For a fixed scenario (crew + ship + research + hostile + profile + support buffs), rank in-game stats by their measured Δ on a chosen outcome metric — answering "which stat, if it were higher right now, would matter most." Surfaced as the async job `POST /api/sensitivity/start` (progress over SSE), CLI `kobayashi sensitivity`, and the `/sensitivity` SPA page. Engine: [`src/optimizer/sensitivity.rs`](../src/optimizer/sensitivity.rs); perturbation hook: [`src/combat/perturb.rs`](../src/combat/perturb.rs).
 
 **Perturbation model.** A stat is perturbed by mutating one of two pieces of resolved state immediately before `build_combat_setup` / `simulate_combat_from_setup`:
 
@@ -788,7 +788,7 @@ The catalog covers 18 stats. `crit_damage_reduction` was previously included as 
 
 ### 6.9.1 Morris-method screening (random trajectories, μ\* / σ)
 
-**Implemented.** Where v1 OAT perturbs one stat at a time from a fixed baseline, Morris draws `r` random **trajectories** through stat space and reports interaction-aware statistics. Surfaced as `POST /api/sensitivity/morris`, CLI `kobayashi morris-sensitivity`, and a method toggle on the `/sensitivity` SPA page. Engine: [`src/optimizer/sensitivity_morris.rs`](../src/optimizer/sensitivity_morris.rs).
+**Implemented.** Where v1 OAT perturbs one stat at a time from a fixed baseline, Morris draws `r` random **trajectories** through stat space and reports interaction-aware statistics. Surfaced as the async job `POST /api/sensitivity/morris/start`, CLI `kobayashi morris-sensitivity`, and a method toggle on the `/sensitivity` SPA page. Engine: [`src/optimizer/sensitivity_morris.rs`](../src/optimizer/sensitivity_morris.rs).
 
 **Trajectory definition.** For each trajectory r ∈ [0, R):
 
@@ -818,7 +818,7 @@ For first-order, total-order, and pairwise indices, see the Sobol method in § 6
 
 ### 6.9.2 Sobol variance decomposition (Saltelli design, S_i / S_T_i / S_ij)
 
-**Implemented.** Where Morris reports interaction-aware heuristics (μ\* / σ), Sobol decomposes the variance of the outcome metric into per-stat contributions and reports first-order, total-order, and (opt-in) pairwise indices. Surfaced as `POST /api/sensitivity/sobol`, CLI `kobayashi sobol-sensitivity`, and a method toggle on the `/sensitivity` SPA page. Engine: [`src/optimizer/sensitivity_sobol.rs`](../src/optimizer/sensitivity_sobol.rs).
+**Implemented.** Where Morris reports interaction-aware heuristics (μ\* / σ), Sobol decomposes the variance of the outcome metric into per-stat contributions and reports first-order, total-order, and (opt-in) pairwise indices. Surfaced as the async job `POST /api/sensitivity/sobol/start`, CLI `kobayashi sobol-sensitivity`, and a method toggle on the `/sensitivity` SPA page. Engine: [`src/optimizer/sensitivity_sobol.rs`](../src/optimizer/sensitivity_sobol.rs).
 
 **Saltelli sample design.** Two independent N×k uniform sample matrices `A` and `B` are drawn from `[0, 1]^k` via SplitMix64. For each input `i`, the swapped matrix `A_B^(i)` is `A` with column `i` replaced by B's column `i`. The combat model is evaluated on every row of `A`, `B`, and each `A_B^(i)`. The `[0, 1]` coordinate `u_i` is mapped to a perturbation `δ_i ∈ [0, 2 · base_δ_i]` (uniform; expected δ = base_δ_i). The same `apply_perturbation` hook used by OAT and Morris applies the perturbations cumulatively.
 

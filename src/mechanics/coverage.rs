@@ -287,7 +287,7 @@ fn scan_ship_abilities(index: &ExtendedShipIndex, out: &mut TierCounts) -> u32 {
     ships_with
 }
 
-/// Build a coverage report from bundled data (LCARS dir, extended ships, hostile catalog). Does not require `KOBAYASHI_OFFICER_SOURCE=lcars`.
+/// Build a coverage report from bundled data (LCARS dir, extended ships, hostile catalog).
 pub fn build_mechanics_coverage_report(registry: &DataRegistry) -> MechanicsCoverageReport {
     let mut notes = Vec::new();
     let mut lcars_effects = TierCounts::default();
