@@ -285,7 +285,7 @@ Full regen-safe noop id list: run `python3 scripts/generate_full_hostile_ability
 
 1. Run from repo root: `python3 scripts/generate_full_hostile_ability_catalog.py`
 2. **Overrides:** After heuristics, merges [`hostile_ability_catalog_overrides.json`](../data/upstream/data-stfc-space/hostile_ability_catalog_overrides.json) (`entries`: ability id → full catalog row).
-3. **Audit metadata:** `hostile_ability_audit_meta.json` (bucket + hostile counts per id; not consumed at runtime).
+3. **Audit metadata:** `hostile_ability_audit_meta.json` (bucket + hostile counts per id; not consumed at runtime). The generator writes it next to the catalog for local inspection; it is gitignored.
 4. **Diff:** Compare regenerated catalog to previous commit; port intentional deltas into the Python classifier or overrides file. The nine hand-maintained aggregation/offense/isolytic rows currently live in the overrides file so regeneration is idempotent.
 5. **Parity test:** `cargo test --test hostile_ability_catalog_parity` — catalog keys must cover every upstream ability id.
 

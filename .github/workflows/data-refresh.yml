@@ -4,7 +4,6 @@
 # - Hard gate on core combat/schema tests (`cargo nextest` + `validate_data`)
 # - Soft triage classification on upstream coverage baselines (opens Draft `[Needs Triage]` PR
 #   with structured checklist instead of failing silently when Scopely adds new opaque buffs)
-# Does not run --stfccommunity (PowerShell); see scripts/data-refresh.mjs.
 name: Data refresh (stfc.space)
 
 on:

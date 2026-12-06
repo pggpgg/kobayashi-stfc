@@ -6,7 +6,6 @@
  *   npm run data:refresh
  *   npm run data:refresh -- --stfcspace
  *   npm run data:refresh -- --stfcspace --fetch --write-manifest
- *   npm run data:refresh -- --stfccommunity
  *   npm run data:refresh -- --all
  *   npm run data:refresh -- --stfcspace --dry-run
  *   npm run data:refresh -- --stages stfcspace:buildings,verify:manifest
@@ -14,9 +13,8 @@
  *
  * Flags:
  *   (none)                        Core: CSV importers under data/import/
- *   --stfccommunity               PowerShell fetch + cargo run --bin normalize_stfc_data
  *   --stfcspace                   Normalized stfc.space ship/hostile/building/research pipeline
- *   --all                         core + --stfccommunity + --stfcspace
+ *   --all                         core + --stfcspace
  *   --fetch                       Run live data.stfc.space catalog + detail fetch before normalizing
  *   --full                        Pass --full when --fetch is enabled
  *   --concurrency N               Bounded parallel fetch workers for --fetch (default: 6)
@@ -118,34 +116,6 @@ export function buildPipelineStages(opts) {
       buildCommand: () => ({
         program: "cargo",
         args: ["run", "--bin", "import_syndicate_reputation"],
-      }),
-    },
-
-    // ── STFCcommunity baseline ───────────────────────────────────────────────
-    {
-      id: "stfccommunity:fetch",
-      group: "stfccommunity",
-      title: "Download STFCcommunity/data (PowerShell)",
-      dependsOn: [],
-      buildCommand: () =>
-        process.platform === "win32"
-          ? {
-              program: "powershell",
-              args: ["-ExecutionPolicy", "Bypass", "-File", "scripts/fetch_stfc_data.ps1"],
-            }
-          : {
-              program: "pwsh",
-              args: ["-NoProfile", "-File", "scripts/fetch_stfc_data.ps1"],
-            },
-    },
-    {
-      id: "stfccommunity:normalize",
-      group: "stfccommunity",
-      title: "Normalize STFCcommunity baseline (hostiles, …)",
-      dependsOn: ["stfccommunity:fetch"],
-      buildCommand: () => ({
-        program: "cargo",
-        args: ["run", "--bin", "normalize_stfc_data"],
       }),
     },
 
@@ -327,7 +297,6 @@ export function buildPipelineStages(opts) {
       dependsOn: [
         "core:forbidden_chaos",
         "core:syndicate",
-        "stfccommunity:normalize",
         "stfcspace:ships_extended",
         "stfcspace:hostiles",
         "stfcspace:hostile_abilities",
@@ -391,9 +360,8 @@ Usage:
 
 Flags:
   (none)                        Core: CSV importers under data/import/
-  --stfccommunity               PowerShell fetch + cargo run --bin normalize_stfc_data
   --stfcspace                   Ship registry → ships_extended → hostiles → abilities → hull registry → buildings → research
-  --all                         core + --stfccommunity + --stfcspace
+  --all                         core + --stfcspace
   --fetch                       Also fetch live summaries/translations + ship/hostile/research details first
   --full                        Use --full for detail fetches when --fetch is set
   --concurrency N               Parallel workers for --fetch (1..16, default ${DEFAULT_CONCURRENCY})
@@ -433,7 +401,6 @@ async function main() {
     process.exit(0);
   }
 
-  const stfccommunity = argv.includes("--stfccommunity") || argv.includes("--all");
   const stfcspace = argv.includes("--stfcspace") || argv.includes("--all");
   const fetchLive = argv.includes("--fetch");
   const validate = argv.includes("--validate");
@@ -446,7 +413,6 @@ async function main() {
 
   const groups = new Set(["core"]);
   if (fetchLive) groups.add("fetch");
-  if (stfccommunity) groups.add("stfccommunity");
   if (stfcspace) groups.add("stfcspace");
   if (writeManifest || checkManifest) groups.add("manifest");
   if (validate) groups.add("validate");

@@ -63,7 +63,7 @@
         },
         "hull_type": {
           "type": "int",
-          "description": "Numeric hull type used by normalize_stfcspace_ships.mjs to derive ship_class (battleship, interceptor, explorer, survey, etc.)."
+          "description": "Numeric hull type used by scripts/build_ship_registry.py to derive ship_class (battleship, interceptor, explorer, survey, etc.)."
         }
       }
     },
@@ -182,7 +182,7 @@
             },
             "accuracy": {
               "type": "float",
-              "description": "Weapon accuracy used by normalize_stfcspace_ships.mjs when tag indicates a weapon.",
+              "description": "Weapon accuracy used by src/bin/normalize_data_stfc_space.rs when tag indicates a weapon.",
               "engine_stat": "accuracy"
             },
             "penetration": {
@@ -295,18 +295,6 @@
     }
   ],
   "normalization_targets": [
-    {
-      "entity": "ship_summary",
-      "target_file": "data/ships/index.json",
-      "key_field": "id",
-      "description": "normalize_stfcspace_ships.mjs uses summary-ship.json to seed the canonical ship index."
-    },
-    {
-      "entity": "ship_detail",
-      "target_file": "data/ships/<slug>.json",
-      "key_field": "id",
-      "description": "normalize_stfcspace_ships.mjs derives ShipRecord attack/defense stats from a chosen tier's components and stats."
-    },
     {
       "entity": "ship_detail",
       "target_file": "data/ships_extended/<id>.json",

@@ -426,7 +426,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    // Re-load validation (same as normalize_stfc_data)
+    // Re-load validation: the written index must parse back.
     let hostile_index_path = out_dir.join("index.json");
     let re_index =
         kobayashi::data::hostile::load_hostile_index(hostile_index_path.to_str().unwrap())

@@ -19,7 +19,7 @@ The **index** file is `data/buildings/index.json` (`BuildingIndex`), which lists
 all buildings plus optional provenance:
 
 - `data_version`: short identifier for the upstream snapshot
-  (e.g. `"stfccommunity-main"`, `"stfcspace-2026-02-26"`).
+  (e.g. `"stfcspace-2026-11-30"`).
 - `source_note`: human-readable description of the source and validation.
 
 Each building has its own file `data/buildings/<id>.json` with a single
@@ -27,33 +27,7 @@ Each building has its own file `data/buildings/<id>.json` with a single
 
 ---
 
-### 1. STFCcommunity → normalized buildings
-
-The primary pipeline for buildings mirrors ships/hostiles:
-
-- Upstream JSON from STFCcommunity lives under the configured
-  `UPSTREAM_BUILDINGS_SUFFIX` directory.
-- `src/bin/normalize_stfc_data.rs` reads those files and writes normalized
-  output under `data/buildings/`:
-  - Per-building files `<id>.json` matching `BuildingRecord`.
-  - `index.json` (`BuildingIndex`) with `data_version` and `source_note`.
-- `RawBuildingBonusMeta.percentage` is used to convert percentage-style values
-  into fractional bonuses; see `raw_to_building_record`:
-  - If `percentage == true`, raw values are divided by `100.0`.
-  - Otherwise values are copied as-is.
-- Human-readable upstream bonus labels are mapped to engine stat keys by
-  `bonus_name_to_stat` in `normalize_stfc_data.rs`. This mapping must stay
-  consistent with `src/data/syndicate_combat.rs` and the ship/hostile schemas.
-
-Running the normalizer:
-
-- Fetch upstream data (`scripts/fetch_stfc_data.ps1`).
-- Run the normalizer binary (see project README for exact command).
-- Inspect `data/buildings/index.json` and a few sample `<id>.json` files.
-
----
-
-### 2. Spreadsheets → intermediate raw → normalized buildings
+### 1. Spreadsheets → intermediate raw → normalized buildings
 
 For spreadsheet-based sources (personal sheets, community workbooks):
 
@@ -84,13 +58,13 @@ For spreadsheet-based sources (personal sheets, community workbooks):
        any unmapped/ambiguous columns.
 
 4. **Conflict resolution**:
-   - When spreadsheet values differ from STFCcommunity or other sources,
+   - When spreadsheet values differ from stfc.space or other sources,
      record the precedence rule in `source_note` and/or a short note in
      `data/buildings/_known_issues.md`.
 
 ---
 
-### 3. stfc.space → API → normalized buildings
+### 2. stfc.space → API → normalized buildings
 
 For stfc.space, building data is imported via the public JSON API:
 
@@ -108,15 +82,15 @@ For stfc.space, building data is imported via the public JSON API:
 
 3. **Provenance and comparison**:
    - Use distinct `data_version` values for different sources
-     (e.g. `"stfcspace-2026-02-26"` vs `"stfccommunity-main"`).
-   - When both STFCcommunity and stfc.space provide the same field, either:
+     (e.g. `"stfcspace-2026-02-26"` vs `"spreadsheet-<name>"`).
+   - When both a spreadsheet and stfc.space provide the same field, either:
      - Prefer one source globally and document that in `source_note`, or
      - Prefer per-building/per-field overrides and record exceptions in
        `data/buildings/_known_issues.md`.
 
 ---
 
-### 4. Mapping coverage (validation report)
+### 3. Mapping coverage (validation report)
 
 Building bonus stats and `conditions` tags only affect simulation when they are recognized by the
 combat profile and condition allowlists. Maintainer tooling:
@@ -159,15 +133,14 @@ mapping-coverage categories.
 
 ---
 
-### 5. Logging and issue tracking
+### 4. Logging and issue tracking
 
-Import tools (normalizer, spreadsheet importer, stfc.space importer) should:
+Import tools (spreadsheet importer, stfc.space importer) should:
 
 - Write structured logs under `data/import_logs/`, e.g.:
-  - `data/import_logs/buildings-stfccommunity-2026-02-26.json`
   - `data/import_logs/buildings-stfcspace-2026-02-26.json`
 - Include in each log:
-  - Source descriptor (e.g. `"stfccommunity"`, `"stfc.space"`, `"spreadsheet:<file>"`).
+  - Source descriptor (e.g. `"stfc.space"`, `"spreadsheet:<file>"`).
   - `data_version` used.
   - Counts of buildings and `(building_id, level)` rows processed.
   - Number of unmapped labels and a sample of them.

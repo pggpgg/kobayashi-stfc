@@ -1,4 +1,4 @@
-//! Building data: normalized level → bonuses (from STFCcommunity or manual).
+//! Building data: normalized level → bonuses (from data.stfc.space or manual).
 //! For advanced player profile: building level → stat bonuses.
 //! Each bonus uses engine/LCARS stat keys and additive vs multiplicative
 //! semantics consistent with syndicate combat bonuses.
@@ -89,7 +89,7 @@ impl Default for BuildingBonusContext {
 pub struct BuildingRecord {
     pub id: String,
     pub building_name: String,
-    /// Optional provenance for this building file (e.g. "stfccommunity-main").
+    /// Optional provenance for this building file (e.g. "stfcspace-2026-11-30").
     #[serde(default)]
     pub data_version: Option<String>,
     /// Human-readable source description (e.g. "STFCcommunity baseline", "Manual corrections").

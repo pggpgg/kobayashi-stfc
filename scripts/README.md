@@ -148,9 +148,6 @@ npm run data:refresh -- --stages stfcspace:buildings,verify:manifest --write-man
 cargo xtask pipeline-manifest --check
 cargo xtask pipeline-manifest --write
 
-# STFCcommunity baseline: fetch zip + normalize_stfc_data
-npm run data:refresh -- --stfccommunity
-
 # Everything above (long-running; needs upstream data on disk)
 npm run data:refresh -- --all
 ```
@@ -160,7 +157,6 @@ Implementation: `scripts/data-refresh.mjs` (backed by `scripts/lib/pipeline_dag.
 | Phase | Steps |
 |-------|--------|
 | **Core** (default) | `cargo run --bin import_forbidden_chaos` → `cargo run --bin import_syndicate_reputation` if `data/import/syndicate_reputation.csv` exists |
-| **STFCcommunity** (`--stfccommunity`) | `scripts/fetch_stfc_data.ps1` (PowerShell; use `pwsh` on Linux/macOS if installed) → `cargo run --bin normalize_stfc_data` |
 | **data.stfc.space** (`--stfcspace`) | Requires `summary-ship.json` + `translations-ships.json` under `data/upstream/data-stfc-space/`. Then: `python scripts/build_ship_registry.py` → `cargo run --bin normalize_data_stfc_space` → `cargo run --bin normalize_hostiles_stfc_space` (if `hostiles/*.json` present) → `python3 scripts/generate_full_hostile_ability_catalog.py` (same condition) → `node scripts/build_hull_id_registry.mjs` → `node scripts/import_stfcspace_buildings.mjs` (`--from-upstream` if `summary-building.json` exists, else live fetch) → `node scripts/import_stfcspace_research.mjs --from-upstream --limit 0` if `summary-research.json` + `research/*.json` exist |
 
 **CI:** The integration test `tests/scenario_research_integration_tests.rs` requires a populated `data/research_catalog.json` when `CI=true` (GitHub Actions). If you work without that file, other tests still run; the scenario test skips unless you set `KOBAYASHI_REQUIRE_RESEARCH_CATALOG=1` to match CI.
@@ -279,21 +275,3 @@ This mirrors [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) in order:
 If a tool is not installed locally, you can skip individual steps (not used in CI): `VERIFY_SKIP_CARGO_FMT=1`, `VERIFY_SKIP_CARGO_AUDIT=1`, or `VERIFY_SKIP_PYTHON=1`. If Python is missing entirely, the script exits with a short message instead of an obscure shell error.
 
 After refreshing game data locally, run **`npm run data:refresh`** (with flags as needed), then **`npm run verify`**.
-
----
-
-## Data pipeline (STFCcommunity baseline) — manual detail
-
-The `--stfccommunity` flag runs this sequence for you. Manual equivalent:
-
-1. **Fetch upstream:** From repo root, run  
-   `powershell -ExecutionPolicy Bypass -File scripts/fetch_stfc_data.ps1`  
-   Downloads STFCcommunity/data and extracts hostiles + ships to `data/upstream/stfccommunity-data/`.
-
-2. **Normalize:**  
-   `cargo run --bin normalize_stfc_data`  
-   Reads upstream JSON and adds absent legacy hostiles to `data/hostiles/index.json` while preserving modern numeric entries and unrelated `data/registry.json` rows. It also writes optional buildings/factions. Ship output was removed; use `data/ships_extended/` from `normalize_data_stfc_space` + `build_ship_registry.py` instead.
-
-3. **Optional:** Set `STFC_DATA_VERSION` (e.g. a git commit) when running the normalizer to record the source.
-
-Upstream is treated as a read-only baseline (repo is outdated ~3y). Newer entries can be added under `data/hostiles/` with the same schema. Ships use `data/ships_extended/` (see data/README.md).
