@@ -276,7 +276,10 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   Academy Remote Campus `buff_341625291` (`academy_crit_mitigation_rating`, gated on
 ///   `HOSTILE_TAG_MASK_ACADEMY`), and apply hostile `ApexShredBonus` / `CritMitigationRating`
 ///   seats for Academy Training/Combat Drones.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 54;
+/// * 54 → 55 (2026-12): Route officer Assimilate to the opposing ship and only against player
+///   ships (inert, no RNG draw, vs NPC hostiles); it previously debuffed its own caster. The PvP
+///   attacker/defender routing is not visible to the NPC-only canaries, hence this bump.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 55;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -2735,6 +2738,40 @@ fn canary_fights() -> Vec<CanaryFight> {
             canary_config(6, 67),
             batch_b_crew,
         ),
+        {
+            // (al) Assimilate applied by the attacker is inert against an NPC defender: it must
+            // not self-debuff the attacker's Attack Multiplier seat.
+            let mut al_attacker = canary_combatant("canary_al_attacker");
+            al_attacker.attack = 300.0;
+            let mut al_defender = canary_combatant("canary_al_defender");
+            al_defender.hull_health = 10_000.0;
+            let al_crew = CrewConfiguration {
+                seats: vec![
+                    canary_seat(
+                        CrewSeat::BelowDeck,
+                        AbilityClass::BelowDeck,
+                        TimingWindow::RoundStart,
+                        AbilityEffect::Assimilated {
+                            chance: 1.0,
+                            duration_rounds: 2,
+                        },
+                    ),
+                    canary_seat(
+                        CrewSeat::Bridge,
+                        AbilityClass::BridgeAbility,
+                        TimingWindow::AttackPhase,
+                        AbilityEffect::AttackMultiplier(0.5),
+                    ),
+                ],
+            };
+            (
+                "al_attacker_assimilate_inert_vs_npc",
+                al_attacker,
+                al_defender,
+                canary_config(4, 71),
+                al_crew,
+            )
+        },
     ]
 }
 
@@ -3459,7 +3496,7 @@ mod tests {
     #[test]
     fn canary_fights_are_not_degenerate() {
         let summaries = canary_fight_summaries();
-        assert_eq!(summaries.len(), 47);
+        assert_eq!(summaries.len(), 48);
         assert!(summaries
             .iter()
             .any(|s| s == "ak_academy_crit_mitigation_and_shred:dmg=2000.000000;dhull=98000.000000;ahull=999227.500000;"));

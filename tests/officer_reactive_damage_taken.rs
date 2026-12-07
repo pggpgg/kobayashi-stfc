@@ -891,26 +891,32 @@ fn krell_mirek_mirror_uhura_and_quarantined_officers_behave_correctly() {
         },
     )
     .crew;
-    let assimilated_defender_crew = CrewConfiguration {
-        seats: vec![CrewSeatContext {
-            seat: CrewSeat::Bridge,
-            ability: Ability {
-                weapon_scope: Default::default(),
-                name: "Assimilate Self".into(),
-                class: AbilityClass::BridgeAbility,
-                timing: TimingWindow::RoundStart,
-                boostable: false,
-                effect: AbilityEffect::Assimilated {
-                    chance: 1.0,
-                    duration_rounds: 3,
-                },
-                condition: None,
+    // Assimilate targets the opposing (player) ship, so the attacker side applies it to the PvP
+    // defender; that opens Mirror Uhura's defender-assimilated gate.
+    let assimilate_opponent_seat = CrewSeatContext {
+        seat: CrewSeat::Bridge,
+        ability: Ability {
+            weapon_scope: Default::default(),
+            name: "Assimilate Opponent".into(),
+            class: AbilityClass::BridgeAbility,
+            timing: TimingWindow::RoundStart,
+            boostable: false,
+            effect: AbilityEffect::Assimilated {
+                chance: 1.0,
+                duration_rounds: 3,
             },
-            boosted: false,
-            officer_id: None,
-            contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
-        }],
+            condition: None,
+        },
+        boosted: false,
+        officer_id: None,
+        contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
     };
+    let with_assimilate = |crew: &CrewConfiguration| {
+        let mut crew = crew.clone();
+        crew.seats.push(assimilate_opponent_seat.clone());
+        crew
+    };
+
     let apex_attacker = Combatant {
         id: "player".into(),
         hull_health: 50_000.0,
@@ -942,37 +948,37 @@ fn krell_mirek_mirror_uhura_and_quarantined_officers_behave_correctly() {
         &apex_attacker,
         &pvp_def,
         &pvp_cfg,
-        &CrewConfiguration::default(),
+        &with_assimilate(&CrewConfiguration::default()),
         OpponentFactionTag::Unknown,
         ShipType::Battleship,
         ShipType::Battleship,
         false,
         true,
-        &assimilated_defender_crew,
+        &CrewConfiguration::default(),
     );
     let uhura_res = simulate_combat_with_defender_faction_and_defender_crew(
         &apex_attacker,
         &pvp_def,
         &pvp_cfg,
-        &mirror_uhura,
+        &with_assimilate(&mirror_uhura),
         OpponentFactionTag::Unknown,
         ShipType::Battleship,
         ShipType::Battleship,
         false,
         true,
-        &assimilated_defender_crew,
+        &CrewConfiguration::default(),
     );
     let uhura_tal_res = simulate_combat_with_defender_faction_and_defender_crew(
         &apex_attacker,
         &pvp_def,
         &pvp_cfg,
-        &mirror_uhura_with_tal,
+        &with_assimilate(&mirror_uhura_with_tal),
         OpponentFactionTag::Unknown,
         ShipType::Battleship,
         ShipType::Battleship,
         false,
         true,
-        &assimilated_defender_crew,
+        &CrewConfiguration::default(),
     );
     // Base apex_barrier 10_000 => factor = 1 / (1 + 10000/10000) = 0.5 -> 500/rd -> 49_000.
     // Mirror Uhura R5 doubles barrier in R2 to 20_000 => factor = 1/3 -> R1=500, R2=333.33 -> ~49_166.67.
