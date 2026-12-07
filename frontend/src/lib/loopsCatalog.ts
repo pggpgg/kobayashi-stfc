@@ -171,7 +171,7 @@ const POLARON_PROTOTYPE_FACTIONS = [
   { id: "romulan", label: "Romulan", pattern: /^romulan polaron prototype/i },
 ] as const;
 
-const POLARON_PROTOTYPE_CLASSES = [
+const COMBAT_TRIANGLE_CLASSES = [
   { id: "battleship", label: "Battleship" },
   { id: "explorer", label: "Explorer" },
   { id: "interceptor", label: "Interceptor" },
@@ -186,7 +186,7 @@ const POLARON_PROTOTYPE_VARIANTS: LoopHostileVariant[] = [
     hostilePatterns: POLARON_PROTOTYPE_PATTERNS,
   },
   ...POLARON_PROTOTYPE_FACTIONS.flatMap((faction) =>
-    POLARON_PROTOTYPE_CLASSES.map((shipClass) => ({
+    COMBAT_TRIANGLE_CLASSES.map((shipClass) => ({
       id: `${faction.id}-${shipClass.id}`,
       label: `${faction.label} ${shipClass.label} (Polaron Prototype)`,
       hostilePatterns: [faction.pattern],
@@ -237,6 +237,56 @@ const POLARON_ARMADA_VARIANTS: LoopHostileVariant[] = [
     id: "romulan",
     label: "Romulan Polaron War Strongholds",
     hostilePatterns: [/^romulan polaron war (open )?stronghold/i],
+  },
+];
+
+/**
+ * Aggregation hostiles, in Ops progression order. Each family spawns as a
+ * Battleship, an Explorer and an Interceptor at the same levels, so the combat
+ * triangle decides which crew wins. Each variant is one hostile and one class;
+ * there is deliberately no combined ladder.
+ */
+const AGGREGATION_FAMILIES = [
+  {
+    id: "pawn",
+    label: "Aggregation Pawn",
+    levels: "L45–49",
+    pattern: /^aggregation pawn\b/i,
+  },
+  {
+    id: "capo",
+    label: "Aggregation Capo",
+    levels: "L51–59",
+    pattern: /^aggregation capo\b/i,
+  },
+  {
+    id: "exploiter",
+    label: "Aggregation Exploiter",
+    levels: "L61–66",
+    pattern: /^aggregation exploiter\b/i,
+  },
+  {
+    id: "underboss",
+    label: "Aggregation Underboss",
+    levels: "L67–70",
+    pattern: /^aggregation underboss\b/i,
+  },
+] as const;
+
+const AGGREGATION_VARIANTS: LoopHostileVariant[] = [
+  ...AGGREGATION_FAMILIES.flatMap((family) =>
+    COMBAT_TRIANGLE_CLASSES.map((shipClass) => ({
+      id: `${family.id}-${shipClass.id}`,
+      label: `${family.label} — ${shipClass.label} (${family.levels})`,
+      hostilePatterns: [family.pattern],
+      shipClasses: [shipClass.id],
+    })),
+  ),
+  {
+    id: "extractor-survey",
+    label: "Aggregation Extractor ★ — Survey (L47–70)",
+    hostilePatterns: [/^aggregation extractor\b/i],
+    shipClasses: ["survey"],
   },
 ];
 
@@ -617,6 +667,7 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
     engagement: "hostile",
     minOps: 45,
     hostilePatterns: [/aggregation/i],
+    hostileVariants: AGGREGATION_VARIANTS,
     shipPolicy: "open",
     specialtyShipIds: ["uss_dauntless"],
     specialtyShipLabel: "Recon Locus progression is the key requirement",
