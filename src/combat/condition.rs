@@ -7,7 +7,7 @@
 
 use crate::combat::abilities::{AbilityCondition, CombatContext};
 use crate::combat::hostile_tags::required_mask_from_condition_slugs;
-use crate::combat::types::{OpponentFactionTag, ShipType, MAX_COMBAT_ROUNDS};
+use crate::combat::types::{CombatGameContext, OpponentFactionTag, ShipType, MAX_COMBAT_ROUNDS};
 use crate::data::research::ResearchBonusConditionKey;
 use crate::data::ship::ShipAbility;
 
@@ -401,6 +401,9 @@ pub(crate) fn condition_depends_on_post_proc_status(cond: &AbilityCondition) -> 
 }
 
 /// Hull ability catalog / normalized [`ShipAbility`] → runtime [`AbilityCondition`] (AND of all set gates).
+///
+/// Unknown slugs in any slug-based gate (faction, hull class, hostile tags, game context) fail
+/// closed (`LiteralBool(false)`); the data validator also reports them.
 pub fn ability_condition_from_ship_ability(ability: &ShipAbility) -> Option<AbilityCondition> {
     let mut parts: Vec<AbilityCondition> = Vec::new();
     if ability.condition_morale {
@@ -412,22 +415,24 @@ pub fn ability_condition_from_ship_ability(ability: &ShipAbility) -> Option<Abil
     if ability.condition_defender_hull_breach {
         parts.push(AbilityCondition::DefenderHullBreach);
     }
+    // Slug gates fail closed: an unrecognised slug must never widen the ability to unconditional.
     if let Some(ref slug) = ability.condition_opponent_faction {
-        if let Some(tag) = OpponentFactionTag::from_data_slug(slug) {
-            parts.push(AbilityCondition::DefenderFactionIs(tag));
-        }
+        parts.push(match OpponentFactionTag::from_data_slug(slug) {
+            Some(tag) => AbilityCondition::DefenderFactionIs(tag),
+            None => AbilityCondition::LiteralBool(false),
+        });
     }
     if let Some(ref slug) = ability.condition_opponent_ship_class {
-        if let Some(st) = ShipType::from_data_slug(slug) {
-            parts.push(AbilityCondition::DefenderShipTypeIs(st));
-        }
+        parts.push(match ShipType::from_data_slug(slug) {
+            Some(st) => AbilityCondition::DefenderShipTypeIs(st),
+            None => AbilityCondition::LiteralBool(false),
+        });
     }
     if let Some(ref slug) = ability.condition_opponent_ship_class_not {
-        if let Some(st) = ShipType::from_data_slug(slug) {
-            parts.push(AbilityCondition::Not(Box::new(
-                AbilityCondition::DefenderShipTypeIs(st),
-            )));
-        }
+        parts.push(match ShipType::from_data_slug(slug) {
+            Some(st) => AbilityCondition::Not(Box::new(AbilityCondition::DefenderShipTypeIs(st))),
+            None => AbilityCondition::LiteralBool(false),
+        });
     }
     if ability.condition_defender_is_npc_hostile {
         parts.push(AbilityCondition::DefenderIsNpcHostile);
@@ -437,12 +442,19 @@ pub fn ability_condition_from_ship_ability(ability: &ShipAbility) -> Option<Abil
     }
     if let Some(ref tags) = ability.condition_opponent_hostile_tags {
         if !tags.is_empty() {
-            if let Some(mask) = required_mask_from_condition_slugs(tags) {
-                parts.push(AbilityCondition::DefenderHostileTagsAllPresent {
+            parts.push(match required_mask_from_condition_slugs(tags) {
+                Some(mask) => AbilityCondition::DefenderHostileTagsAllPresent {
                     required_mask: mask,
-                });
-            }
+                },
+                None => AbilityCondition::LiteralBool(false),
+            });
         }
+    }
+    if let Some(ref slug) = ability.condition_game_context {
+        parts.push(match CombatGameContext::from_data_slug(slug) {
+            Some(ctx) => AbilityCondition::CombatGameContextIs(ctx),
+            None => AbilityCondition::LiteralBool(false),
+        });
     }
     if let Some(n) = ability.round_cap.filter(|&n| n > 0) {
         let max_r = n.min(MAX_COMBAT_ROUNDS);
@@ -726,6 +738,7 @@ mod tests {
             condition_defender_is_npc_hostile: false,
             condition_defender_is_player_ship: false,
             condition_opponent_hostile_tags: None,
+            condition_game_context: None,
             round_cap: None,
             level_scaled_values: None,
         };
@@ -763,6 +776,7 @@ mod tests {
             condition_defender_is_npc_hostile: false,
             condition_defender_is_player_ship: false,
             condition_opponent_hostile_tags: None,
+            condition_game_context: None,
             round_cap: None,
             level_scaled_values: None,
         };
@@ -779,6 +793,80 @@ mod tests {
             ..sample_ctx()
         };
         assert!(!evaluate_ability_condition(&cond, &ctx_armada));
+    }
+
+    fn blank_ship_ability() -> ShipAbility {
+        ShipAbility {
+            id: "t".into(),
+            timing: "combat_begin".into(),
+            effect_type: "attack_multiplier".into(),
+            value: 1.0,
+            duration_rounds: None,
+            condition_morale: false,
+            condition_defender_burning: false,
+            condition_defender_hull_breach: false,
+            condition_opponent_faction: None,
+            condition_opponent_ship_class: None,
+            condition_opponent_ship_class_not: None,
+            condition_defender_is_npc_hostile: false,
+            condition_defender_is_player_ship: false,
+            condition_opponent_hostile_tags: None,
+            condition_game_context: None,
+            round_cap: None,
+            level_scaled_values: None,
+        }
+    }
+
+    #[test]
+    fn ship_ability_unknown_slugs_fail_closed() {
+        let bad = "definitely_not_a_slug".to_string();
+        let cases: Vec<ShipAbility> = vec![
+            ShipAbility {
+                condition_opponent_faction: Some(bad.clone()),
+                ..blank_ship_ability()
+            },
+            ShipAbility {
+                condition_opponent_ship_class: Some(bad.clone()),
+                ..blank_ship_ability()
+            },
+            ShipAbility {
+                condition_opponent_ship_class_not: Some(bad.clone()),
+                ..blank_ship_ability()
+            },
+            ShipAbility {
+                condition_opponent_hostile_tags: Some(vec![bad.clone()]),
+                ..blank_ship_ability()
+            },
+            ShipAbility {
+                condition_game_context: Some(bad.clone()),
+                ..blank_ship_ability()
+            },
+        ];
+        for ability in cases {
+            let cond = ability_condition_from_ship_ability(&ability)
+                .expect("unknown slug must produce a condition, not an unconditional ability");
+            assert!(
+                !evaluate_ability_condition(&cond, &sample_ctx()),
+                "{ability:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn ship_ability_game_context_gate_matches_only_that_context() {
+        let ability = ShipAbility {
+            condition_game_context: Some("takeover".into()),
+            ..blank_ship_ability()
+        };
+        let cond = ability_condition_from_ship_ability(&ability).unwrap();
+        assert_eq!(
+            cond,
+            AbilityCondition::CombatGameContextIs(CombatGameContext::Takeover)
+        );
+        let mut ctx = sample_ctx();
+        assert!(!evaluate_ability_condition(&cond, &ctx));
+        ctx.combat_game_context = CombatGameContext::Takeover;
+        assert!(evaluate_ability_condition(&cond, &ctx));
     }
 
     #[test]

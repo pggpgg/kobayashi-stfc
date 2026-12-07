@@ -47,6 +47,9 @@ struct AbilityCatalogEntry {
     condition_defender_is_player_ship: bool,
     #[serde(default)]
     condition_opponent_hostile_tags: Option<Vec<String>>,
+    /// Combat game context gate (`takeover`, …): see [`ShipAbility::condition_game_context`].
+    #[serde(default)]
+    condition_game_context: Option<String>,
     #[serde(default)]
     round_cap: Option<u32>,
     /// Force-emit [`ShipAbility::level_scaled_values`] even when the upstream curve is constant.
@@ -463,6 +466,7 @@ fn raw_to_extended(
                 condition_defender_is_npc_hostile: entry.condition_defender_is_npc_hostile,
                 condition_defender_is_player_ship: entry.condition_defender_is_player_ship,
                 condition_opponent_hostile_tags: entry.condition_opponent_hostile_tags.clone(),
+                condition_game_context: entry.condition_game_context.clone(),
                 round_cap: entry.round_cap,
                 level_scaled_values,
             });

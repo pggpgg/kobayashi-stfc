@@ -98,6 +98,11 @@ fn ship_ability_condition_specs(ability: &ShipAbility) -> Vec<AbilityConditionSp
     if ability.condition_defender_is_player_ship {
         parts.push(AbilityConditionSpec::DefenderIsPlayerShip);
     }
+    if let Some(ref game_context) = ability.condition_game_context {
+        parts.push(AbilityConditionSpec::CombatGameContextIs {
+            game_context: game_context.clone(),
+        });
+    }
     if let Some(ref round_cap) = ability.round_cap {
         parts.push(AbilityConditionSpec::RoundRange {
             min: 1,
@@ -232,6 +237,7 @@ mod tests {
             condition_defender_is_npc_hostile: false,
             condition_defender_is_player_ship: false,
             condition_opponent_hostile_tags: None,
+            condition_game_context: None,
             round_cap: Some(5),
             level_scaled_values: None,
         };
@@ -275,6 +281,7 @@ mod tests {
             condition_defender_is_npc_hostile: false,
             condition_defender_is_player_ship: false,
             condition_opponent_hostile_tags: None,
+            condition_game_context: None,
             round_cap: None,
             level_scaled_values: None,
         };
@@ -306,6 +313,7 @@ mod tests {
             condition_defender_is_npc_hostile: false,
             condition_defender_is_player_ship: false,
             condition_opponent_hostile_tags: None,
+            condition_game_context: None,
             round_cap: None,
             level_scaled_values: None,
         };

@@ -994,6 +994,9 @@ pub fn validate_ships_extended_dataset(path: &str) -> Result<ValidationReport, S
                 serde_json::from_str::<ExtendedShipRecord>(&raw).map_err(|e| e.to_string())
             }) {
             Ok(extended) => {
+                for msg in ship_ability_unknown_gate_slugs(&extended) {
+                    report.push(ValidationSeverity::Error, format!("{ctx}.abilities"), msg);
+                }
                 if extended.tiers.is_empty() {
                     report.push(
                         ValidationSeverity::Error,
@@ -1086,6 +1089,57 @@ pub fn validate_ships_extended_dataset(path: &str) -> Result<ValidationReport, S
     }
 
     Ok(report)
+}
+
+/// Hull-ability `condition_*` slugs that the engine cannot resolve. At runtime such a gate fails
+/// closed (the ability never fires), so a hit here is a data bug, not a silent broadening.
+pub(crate) fn ship_ability_unknown_gate_slugs(
+    extended: &crate::data::ship::ExtendedShipRecord,
+) -> Vec<String> {
+    use crate::combat::hostile_tags::required_mask_from_condition_slugs;
+    use crate::combat::{CombatGameContext, OpponentFactionTag, ShipType};
+    let mut out = Vec::new();
+    for a in extended.abilities.iter().flatten() {
+        let id = &a.id;
+        if let Some(s) = &a.condition_opponent_faction {
+            if OpponentFactionTag::from_data_slug(s).is_none() {
+                out.push(format!(
+                    "ability {id}: unknown condition_opponent_faction '{s}'"
+                ));
+            }
+        }
+        for (field, slug) in [
+            (
+                "condition_opponent_ship_class",
+                &a.condition_opponent_ship_class,
+            ),
+            (
+                "condition_opponent_ship_class_not",
+                &a.condition_opponent_ship_class_not,
+            ),
+        ] {
+            if let Some(s) = slug {
+                if ShipType::from_data_slug(s).is_none() {
+                    out.push(format!("ability {id}: unknown {field} '{s}'"));
+                }
+            }
+        }
+        if let Some(tags) = &a.condition_opponent_hostile_tags {
+            if !tags.is_empty() && required_mask_from_condition_slugs(tags).is_none() {
+                out.push(format!(
+                    "ability {id}: unknown slug in condition_opponent_hostile_tags {tags:?}"
+                ));
+            }
+        }
+        if let Some(s) = &a.condition_game_context {
+            if CombatGameContext::from_data_slug(s).is_none() {
+                out.push(format!(
+                    "ability {id}: unknown condition_game_context '{s}'"
+                ));
+            }
+        }
+    }
+    out
 }
 
 /// Validate hostile index + all per-hostile record files for basic structure and plausible stats.
