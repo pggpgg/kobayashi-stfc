@@ -298,37 +298,39 @@ fn self_all_defenses_officers_scale_raw_mitigation_stats_and_respect_gates() {
         },
     )
     .crew;
-    let assim_def_crew = CrewConfiguration {
-        seats: vec![CrewSeatContext {
-            seat: CrewSeat::Bridge,
-            ability: Ability {
-                weapon_scope: Default::default(),
-                name: "Assimilate".into(),
-                class: AbilityClass::BridgeAbility,
-                timing: TimingWindow::RoundStart,
-                boostable: false,
-                effect: AbilityEffect::Assimilated {
-                    chance: 1.0,
-                    duration_rounds: 5,
-                },
-                condition: None,
+    // Assimilate targets the opposing (player) ship, so the attacker side applies it to the
+    // PvP defender; that opens the defender-assimilated gate.
+    let assim_seat = CrewSeatContext {
+        seat: CrewSeat::Bridge,
+        ability: Ability {
+            weapon_scope: Default::default(),
+            name: "Assimilate".into(),
+            class: AbilityClass::BridgeAbility,
+            timing: TimingWindow::RoundStart,
+            boostable: false,
+            effect: AbilityEffect::Assimilated {
+                chance: 1.0,
+                duration_rounds: 5,
             },
-            boosted: false,
-            officer_id: None,
-            contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
-        }],
+            condition: None,
+        },
+        boosted: false,
+        officer_id: None,
+        contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
     };
+    let mut gossa_crew = gossa.clone();
+    gossa_crew.seats.push(assim_seat);
     let res_gossa = simulate_combat_with_defender_faction_and_defender_crew(
         &attacker,
         &defender,
         &SimulationConfig { rounds: 3, ..cfg },
-        &gossa,
+        &gossa_crew,
         OpponentFactionTag::Unknown,
         ShipType::Battleship,
         ShipType::Battleship,
         false,
         true,
-        &assim_def_crew,
+        &empty,
     );
     assert_eq!(
         counter_effective_armor_by_round(&res_gossa),
@@ -602,26 +604,28 @@ fn badgey_all_defenses_reduction_and_self_all_piercing_scale_outbound_mitigation
         },
     )
     .crew;
-    let assim_def_crew = CrewConfiguration {
-        seats: vec![CrewSeatContext {
-            seat: CrewSeat::Bridge,
-            ability: Ability {
-                weapon_scope: Default::default(),
-                name: "Assimilate".into(),
-                class: AbilityClass::BridgeAbility,
-                timing: TimingWindow::RoundStart,
-                boostable: false,
-                effect: AbilityEffect::Assimilated {
-                    chance: 1.0,
-                    duration_rounds: 5,
-                },
-                condition: None,
+    // Assimilate targets the opposing (player) ship, so the attacker side applies it to the
+    // PvP defender; that opens the defender-assimilated gate.
+    let assim_seat = CrewSeatContext {
+        seat: CrewSeat::Bridge,
+        ability: Ability {
+            weapon_scope: Default::default(),
+            name: "Assimilate".into(),
+            class: AbilityClass::BridgeAbility,
+            timing: TimingWindow::RoundStart,
+            boostable: false,
+            effect: AbilityEffect::Assimilated {
+                chance: 1.0,
+                duration_rounds: 5,
             },
-            boosted: false,
-            officer_id: None,
-            contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
-        }],
+            condition: None,
+        },
+        boosted: false,
+        officer_id: None,
+        contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
     };
+    let mut bq_crew = borg_queen_bd.clone();
+    bq_crew.seats.push(assim_seat);
     let mut very_high_def = defender.clone();
     very_high_def
         .hostile_mitigation_params
@@ -640,13 +644,13 @@ fn badgey_all_defenses_reduction_and_self_all_piercing_scale_outbound_mitigation
                 rounds: 3,
                 ..cfg.clone()
             },
-            &borg_queen_bd,
+            &bq_crew,
             OpponentFactionTag::Unknown,
             ShipType::Battleship,
             ShipType::Battleship,
             false,
             true,
-            &assim_def_crew,
+            &CrewConfiguration::default(),
         ));
     assert_eq!(bq_mits.len(), 3);
     assert!(

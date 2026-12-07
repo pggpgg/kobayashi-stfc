@@ -3812,155 +3812,220 @@ fn multiple_morale_sources_combine_into_one_roll() {
     approx_eq(chances[0], 0.75, 1e-9);
 }
 
-#[test]
-fn assimilated_reduces_officer_effectiveness_by_twenty_five_percent() {
-    let attacker = Combatant {
-        id: "uss_enterprise".to_string(),
-        attack: 100.0,
-        mitigation: 0.0,
-        armor: 0.0,
-        shield_deflection: 0.0,
-        dodge: 0.0,
-        damage_reduction: 0.0,
-        pierce: 0.0,
-        crit_chance: 0.0,
+fn assimilate_test_combatant(id: &str, attack: f64) -> Combatant {
+    Combatant {
+        id: id.to_string(),
+        attack,
         crit_multiplier: 1.0,
-        crit_damage_floor: 0.0,
-        proc_chance: 0.0,
         proc_multiplier: 1.0,
-        end_of_round_damage: 0.0,
         hull_health: 1000.0,
-        shield_health: 0.0,
-        shield_mitigation: 0.8,
-        apex_barrier: 0.0,
-        apex_shred: 0.0,
-        isolytic_damage: 0.0,
-        isolytic_defense: 0.0,
-        weapons: vec![],
-        hostile_mitigation_params: None,
-    };
-    let defender = Combatant {
-        id: "swarm".to_string(),
-        attack: 0.0,
-        mitigation: 0.0,
-        armor: 0.0,
-        shield_deflection: 0.0,
-        dodge: 0.0,
-        damage_reduction: 0.0,
-        pierce: 0.0,
-        crit_chance: 0.0,
-        crit_multiplier: 1.0,
-        crit_damage_floor: 0.0,
-        proc_chance: 0.0,
-        proc_multiplier: 1.0,
-        end_of_round_damage: 0.0,
-        hull_health: 1000.0,
-        shield_health: 0.0,
-        shield_mitigation: 0.8,
-        apex_barrier: 0.0,
-        apex_shred: 0.0,
-        isolytic_damage: 0.0,
-        isolytic_defense: 0.0,
-        weapons: vec![],
-        hostile_mitigation_params: None,
-    };
+        ..Combatant::default()
+    }
+}
 
-    let baseline_crew = CrewConfiguration {
-        seats: vec![CrewSeatContext {
-            seat: CrewSeat::Bridge,
-            ability: Ability {
-                weapon_scope: Default::default(),
-                name: "damage_buff".to_string(),
-                class: AbilityClass::BridgeAbility,
-                timing: TimingWindow::AttackPhase,
-                boostable: true,
-                effect: AbilityEffect::AttackMultiplier(1.0),
-                condition: None,
+fn assimilate_test_seat(
+    seat: CrewSeat,
+    name: &str,
+    timing: TimingWindow,
+    effect: AbilityEffect,
+    condition: Option<AbilityCondition>,
+) -> CrewSeatContext {
+    CrewSeatContext {
+        seat,
+        ability: Ability {
+            weapon_scope: Default::default(),
+            name: name.to_string(),
+            class: match seat {
+                CrewSeat::BelowDeck => AbilityClass::BelowDeck,
+                _ => AbilityClass::BridgeAbility,
             },
-            boosted: false,
-            officer_id: None,
-            contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
-        }],
-    };
+            timing,
+            boostable: true,
+            effect,
+            condition,
+        },
+        boosted: false,
+        officer_id: None,
+        contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+    }
+}
 
-    let assimilated_crew = CrewConfiguration {
-        seats: vec![
-            CrewSeatContext {
-                seat: CrewSeat::BelowDeck,
-                ability: Ability {
-                    weapon_scope: Default::default(),
-                    name: "dezoc_like_assimilate".to_string(),
-                    class: AbilityClass::BelowDeck,
-                    timing: TimingWindow::RoundStart,
-                    boostable: true,
-                    effect: AbilityEffect::Assimilated {
-                        chance: 1.0,
-                        duration_rounds: 2,
-                    },
-                    condition: None,
-                },
-                boosted: false,
-                officer_id: None,
-                contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
-            },
-            CrewSeatContext {
-                seat: CrewSeat::Bridge,
-                ability: Ability {
-                    weapon_scope: Default::default(),
-                    name: "damage_buff".to_string(),
-                    class: AbilityClass::BridgeAbility,
-                    timing: TimingWindow::AttackPhase,
-                    boostable: true,
-                    effect: AbilityEffect::AttackMultiplier(1.0),
-                    condition: None,
-                },
-                boosted: false,
-                officer_id: None,
-                contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
-            },
-        ],
-    };
+fn assimilate_apply_seat(name: &str) -> CrewSeatContext {
+    assimilate_test_seat(
+        CrewSeat::BelowDeck,
+        name,
+        TimingWindow::RoundStart,
+        AbilityEffect::Assimilated {
+            chance: 1.0,
+            duration_rounds: 2,
+        },
+        None,
+    )
+}
 
-    let config = SimulationConfig {
+fn assimilate_damage_seat(
+    name: &str,
+    bonus: f64,
+    condition: Option<AbilityCondition>,
+) -> CrewSeatContext {
+    assimilate_test_seat(
+        CrewSeat::Bridge,
+        name,
+        TimingWindow::AttackPhase,
+        AbilityEffect::AttackMultiplier(bonus),
+        condition,
+    )
+}
+
+fn assimilate_test_config() -> SimulationConfig {
+    SimulationConfig {
         rounds: 1,
         seed: 7,
         trace_mode: TraceMode::Events,
-        initial_attacker_hull_damage: 0.0,
-        weapon_damage_profile_additive_pool: None,
-        profile_weapon_damage_fraction: 0.0,
-        defender_hull_faction_id: 0,
-        defender_hostile_tag_mask: 0,
-        attacker_owner_faction: OpponentFactionTag::Unknown,
-        engagement_enemy_types: Default::default(),
-        defender_level: None,
-        attacker_roster_officer_ids: Default::default(),
-        incoming_shield_mitigation_bonus: 0.0,
-        incoming_shield_mitigation_bonus_rounds: 0,
-        attacker_hyperthermic_decay_fraction: 0.0,
-        emit_state_snapshots: false,
         ..Default::default()
-    };
+    }
+}
 
-    let baseline = simulate_combat(&attacker, &defender, &config, &baseline_crew);
-    let with_assimilated = simulate_combat(&attacker, &defender, &config, &assimilated_crew);
+fn assimilate_pvp(
+    attacker_crew: &CrewConfiguration,
+    defender_crew: &CrewConfiguration,
+) -> kobayashi::combat::SimulationResult {
+    simulate_combat_with_defender_faction_and_defender_crew(
+        &assimilate_test_combatant("uss_enterprise", 100.0),
+        &assimilate_test_combatant("player_defender", 0.0),
+        &assimilate_test_config(),
+        attacker_crew,
+        OpponentFactionTag::Unknown,
+        ShipType::Battleship,
+        ShipType::Battleship,
+        false,
+        true,
+        defender_crew,
+    )
+}
 
-    approx_eq(baseline.total_damage, 200.0, 1e-12);
-    approx_eq(with_assimilated.total_damage, 175.0, 1e-12);
-
-    let attack_activation = with_assimilated
+fn attack_activation_of<'a>(
+    result: &'a kobayashi::combat::SimulationResult,
+    name: &str,
+) -> &'a CombatEvent {
+    result
         .events
         .iter()
         .find(|event| {
             event.event_type == "ability_activation"
                 && event.phase == "attack"
-                && event.source.ship_ability_id.as_deref() == Some("damage_buff")
+                && event.source.ship_ability_id.as_deref() == Some(name)
         })
-        .expect("attack ability activation should be present");
-    assert_eq!(attack_activation.values["assimilated"], Value::Bool(true));
+        .unwrap_or_else(|| panic!("attack activation for {name} should be present"))
+}
+
+#[test]
+fn assimilate_applied_by_attacker_is_inert_against_npc_defender() {
+    let attacker = assimilate_test_combatant("uss_enterprise", 100.0);
+    let defender = assimilate_test_combatant("swarm", 0.0);
+    let config = assimilate_test_config();
+    let baseline_crew = CrewConfiguration {
+        seats: vec![assimilate_damage_seat("damage_buff", 1.0, None)],
+    };
+    let assimilate_crew = CrewConfiguration {
+        seats: vec![
+            assimilate_apply_seat("dezoc_like_assimilate"),
+            assimilate_damage_seat("damage_buff", 1.0, None),
+        ],
+    };
+
+    let baseline = simulate_combat(&attacker, &defender, &config, &baseline_crew);
+    let with_assimilate = simulate_combat(&attacker, &defender, &config, &assimilate_crew);
+
+    approx_eq(baseline.total_damage, 200.0, 1e-12);
+    approx_eq(with_assimilate.total_damage, 200.0, 1e-12);
+
+    let activation = attack_activation_of(&with_assimilate, "damage_buff");
+    assert_eq!(activation.values["assimilated"], Value::Bool(false));
     approx_eq(
-        attack_activation.values["effectiveness_multiplier"]
+        activation.values["effectiveness_multiplier"]
             .as_f64()
-            .expect("effectiveness multiplier as f64"),
+            .unwrap(),
+        1.0,
+        1e-12,
+    );
+
+    let trigger = with_assimilate
+        .events
+        .iter()
+        .find(|event| event.event_type == "assimilated_trigger")
+        .expect("assimilated trigger event should be recorded even when inapplicable");
+    assert_eq!(trigger.values["triggered"], Value::Bool(false));
+    assert_eq!(trigger.values["target_is_player_ship"], Value::Bool(false));
+    assert!(
+        !trigger.values.contains_key("roll"),
+        "no RNG draw against an NPC defender"
+    );
+}
+
+#[test]
+fn assimilate_applied_by_attacker_lands_on_player_defender() {
+    let baseline_crew = CrewConfiguration {
+        seats: vec![assimilate_damage_seat("damage_buff", 1.0, None)],
+    };
+    let assimilate_crew = CrewConfiguration {
+        seats: vec![
+            assimilate_apply_seat("mirror_data_like_assimilate"),
+            assimilate_damage_seat("damage_buff", 1.0, None),
+            assimilate_damage_seat(
+                "gated_buff",
+                0.5,
+                Some(AbilityCondition::DefenderAssimilated),
+            ),
+        ],
+    };
+    let empty = CrewConfiguration::default();
+
+    let baseline = assimilate_pvp(&baseline_crew, &empty);
+    let with_assimilate = assimilate_pvp(&assimilate_crew, &empty);
+    approx_eq(baseline.total_damage, 200.0, 1e-12);
+    // Additive stacking: 100 * (1 + 1.0 + 0.5) with the gated seat open in round 1.
+    approx_eq(with_assimilate.total_damage, 250.0, 1e-12);
+
+    let activation = attack_activation_of(&with_assimilate, "damage_buff");
+    assert_eq!(activation.values["assimilated"], Value::Bool(false));
+    approx_eq(
+        activation.values["effectiveness_multiplier"]
+            .as_f64()
+            .unwrap(),
+        1.0,
+        1e-12,
+    );
+    attack_activation_of(&with_assimilate, "gated_buff");
+
+    let trigger = with_assimilate
+        .events
+        .iter()
+        .find(|event| event.event_type == "assimilated_trigger")
+        .expect("assimilated trigger event should be emitted");
+    assert_eq!(trigger.values["triggered"], Value::Bool(true));
+    assert_eq!(trigger.values["target_is_player_ship"], Value::Bool(true));
+    assert!(trigger.values.contains_key("roll"));
+}
+
+#[test]
+fn assimilate_applied_by_player_defender_lands_on_attacker() {
+    let attacker_crew = CrewConfiguration {
+        seats: vec![assimilate_damage_seat("damage_buff", 1.0, None)],
+    };
+    let defender_crew = CrewConfiguration {
+        seats: vec![assimilate_apply_seat("defender_assimilate")],
+    };
+
+    let result = assimilate_pvp(&attacker_crew, &defender_crew);
+
+    approx_eq(result.total_damage, 175.0, 1e-12);
+    let activation = attack_activation_of(&result, "damage_buff");
+    assert_eq!(activation.values["assimilated"], Value::Bool(true));
+    approx_eq(
+        activation.values["effectiveness_multiplier"]
+            .as_f64()
+            .unwrap(),
         0.75,
         1e-12,
     );
@@ -4040,29 +4105,22 @@ fn dezoc_style_assimilated_can_trigger_from_below_decks() {
         }],
     };
 
-    let result = simulate_combat(
+    let result = simulate_combat_with_defender_faction_and_defender_crew(
         &attacker,
         &defender,
         &SimulationConfig {
             rounds: 1,
             seed: 7,
             trace_mode: TraceMode::Events,
-            initial_attacker_hull_damage: 0.0,
-            weapon_damage_profile_additive_pool: None,
-            profile_weapon_damage_fraction: 0.0,
-            defender_hull_faction_id: 0,
-            defender_hostile_tag_mask: 0,
-            attacker_owner_faction: OpponentFactionTag::Unknown,
-            engagement_enemy_types: Default::default(),
-            defender_level: None,
-            attacker_roster_officer_ids: Default::default(),
-            incoming_shield_mitigation_bonus: 0.0,
-            incoming_shield_mitigation_bonus_rounds: 0,
-            attacker_hyperthermic_decay_fraction: 0.0,
-            emit_state_snapshots: false,
             ..Default::default()
         },
         &crew,
+        OpponentFactionTag::Unknown,
+        ShipType::Battleship,
+        ShipType::Battleship,
+        false,
+        true,
+        &CrewConfiguration::default(),
     );
 
     let trigger_event = result
@@ -4073,9 +4131,33 @@ fn dezoc_style_assimilated_can_trigger_from_below_decks() {
     assert_eq!(trigger_event.phase, "round_start");
     assert_eq!(trigger_event.values["triggered"], Value::Bool(true));
     assert_eq!(
+        trigger_event.values["target_is_player_ship"],
+        Value::Bool(true)
+    );
+    assert_eq!(
         trigger_event.source.ship_ability_id.as_deref(),
         Some("Dezoc")
     );
+
+    // Against an NPC hostile the same seat is inert (covered in detail by
+    // `assimilate_applied_by_attacker_is_inert_against_npc_defender`).
+    let npc = simulate_combat(
+        &attacker,
+        &defender,
+        &SimulationConfig {
+            rounds: 1,
+            seed: 7,
+            trace_mode: TraceMode::Events,
+            ..Default::default()
+        },
+        &crew,
+    );
+    let npc_trigger = npc
+        .events
+        .iter()
+        .find(|event| event.event_type == "assimilated_trigger")
+        .expect("inapplicable trigger is still traced");
+    assert_eq!(npc_trigger.values["triggered"], Value::Bool(false));
 }
 
 #[test]

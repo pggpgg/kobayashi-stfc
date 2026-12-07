@@ -49,7 +49,7 @@ cadet-kirk-a80563: "Captain SelfBridge officer-stat pool and bridge passive weap
 cadet-mccoy-13d460: "Captain SelfBridge Health pool is represented; bridge captain-maneuver effect uses the existing PvP proxy."
 d-jaoki-baa18f: "Captain battle-won Health remains unsupported and diagnosed; bridge RoundStart AllDefenses (1R, Health, while target Burning) is modeled via unified op 5 PRE_ALL defense."
 d-vana-tendi-9fabf0: "Bridge passive OfficerStatHealth; BD passive hull_hp."
-dezoc-381416: "Bridge OfficerStatAll at combat start (AND: solo_armadas + defender hull faction) via pending; BD assimilated on_round_start when defender hull <95%."
+dezoc-381416: "Bridge OfficerStatAll at combat start (AND: solo_armadas + defender hull faction) via pending; BD Assimilate (on_round_start when defender hull <95%) applies to a player defender only (inert vs NPC hostiles)."
 harry-mudd-374d5f: "Cap ShieldMitigation 2R vs hostiles ≤70; bridge on_combat_start shots bonus same gate."
 javaid-fdff59: "Cap passive shield_piercing tag; bridge passive armor."
 kang-55e67a: "Cap on_combat_start hull_breach; bridge CombatStart Accuracy (MultiplyBaseAdd, Attack) is modeled via unified op 5 PRE_ALL single-axis Accuracy."

@@ -1519,7 +1519,7 @@ fn simulate_combat_from_setup_inner(
             st.defender_hull_breach_rounds,
             st.attacker_burning_rounds,
             st.attacker_hull_breach_rounds,
-            st.assimilated_rounds_remaining,
+            &mut st.assimilated_rounds_remaining,
             &mut st.total_hull_damage,
             st.total_attacker_hull_damage,
             &mut st.defender_shield_remaining,
@@ -1639,7 +1639,7 @@ fn simulate_combat_from_setup_inner(
             combat_ctx,
             aux_ctx,
             &mut phase_effects,
-            &mut st.assimilated_rounds_remaining,
+            setup.defender_is_player_ship,
             &mut st.defender_burning_rounds,
             &mut st.defender_hull_breach_rounds,
             &mut st.defender_assimilated_rounds_remaining,
@@ -4382,7 +4382,7 @@ fn roll_attacker_round_start_procs<'a, I>(
     combat_ctx: &CombatContext,
     aux_ctx: &mut CombatContext,
     phase_effects: &mut EffectAccumulator,
-    assimilated_rounds_remaining: &mut u32,
+    defender_is_player_ship: bool,
     defender_burning_rounds: &mut u32,
     defender_hull_breach_rounds: &mut u32,
     defender_assimilated_rounds_remaining: &mut u32,
@@ -4400,28 +4400,29 @@ fn roll_attacker_round_start_procs<'a, I>(
             duration_rounds,
         } = effective_effect
         {
-            let assimilated_roll = (rng.next_u64() as f64) / (u64::MAX as f64);
-            let triggered = assimilated_roll < chance.clamp(0.0, 1.0);
-            if triggered {
-                *assimilated_rounds_remaining =
-                    (*assimilated_rounds_remaining).max(duration_rounds.max(1));
-            }
-            trace.record_if(|| CombatEvent {
-                event_type: "assimilated_trigger".to_string(),
-                round_index,
-                phase: "round_start".to_string(),
-                source: EventSource {
-                    officer_id: Some(attacker.id.clone()),
-                    ship_ability_id: Some(effect.ability_name.clone()),
-                    ..EventSource::default()
-                },
-                weapon_index: None,
-                values: Map::from_iter([
-                    ("roll".to_string(), Value::from(round_f64(assimilated_roll))),
-                    ("triggered".to_string(), Value::Bool(triggered)),
-                    ("chance".to_string(), Value::from(round_f64(chance))),
-                    ("duration_rounds".to_string(), Value::from(duration_rounds)),
-                ]),
+            // Assimilate targets the opponent and only applies to player ships; against an NPC
+            // hostile it is inert (no RNG draw, no state change).
+            let assimilated_roll = if defender_is_player_ship {
+                let roll = (rng.next_u64() as f64) / (u64::MAX as f64);
+                if roll < chance.clamp(0.0, 1.0) {
+                    *defender_assimilated_rounds_remaining =
+                        (*defender_assimilated_rounds_remaining).max(duration_rounds.max(1));
+                }
+                Some(roll)
+            } else {
+                None
+            };
+            trace.record_if(|| {
+                assimilated_trigger_event(
+                    round_index,
+                    "round_start",
+                    &attacker.id,
+                    &effect.ability_name,
+                    assimilated_roll,
+                    chance,
+                    duration_rounds,
+                    defender_is_player_ship,
+                )
             });
         }
 
@@ -5233,28 +5234,29 @@ fn fire_attacker_weapon(p: FireAttackerWeapon) {
                         duration_rounds,
                     } = effective_effect
                     {
-                        let assimilated_roll = (rng.next_u64() as f64) / (u64::MAX as f64);
-                        let triggered = assimilated_roll < chance.clamp(0.0, 1.0);
-                        if triggered {
-                            st.assimilated_rounds_remaining =
-                                st.assimilated_rounds_remaining.max(duration_rounds.max(1));
-                        }
-                        trace.record_if(|| CombatEvent {
-                            event_type: "assimilated_trigger".to_string(),
-                            round_index,
-                            phase: "attack".to_string(),
-                            source: EventSource {
-                                officer_id: Some(attacker.id.clone()),
-                                ship_ability_id: Some(effect.ability_name.clone()),
-                                ..EventSource::default()
-                            },
-                            weapon_index: None,
-                            values: Map::from_iter([
-                                ("roll".to_string(), Value::from(round_f64(assimilated_roll))),
-                                ("triggered".to_string(), Value::Bool(triggered)),
-                                ("chance".to_string(), Value::from(round_f64(chance))),
-                                ("duration_rounds".to_string(), Value::from(duration_rounds)),
-                            ]),
+                        // Opponent-targeted and player-ships-only: inert (no RNG draw) vs NPCs.
+                        let assimilated_roll = if defender_is_player_ship {
+                            let roll = (rng.next_u64() as f64) / (u64::MAX as f64);
+                            if roll < chance.clamp(0.0, 1.0) {
+                                st.defender_assimilated_rounds_remaining = st
+                                    .defender_assimilated_rounds_remaining
+                                    .max(duration_rounds.max(1));
+                            }
+                            Some(roll)
+                        } else {
+                            None
+                        };
+                        trace.record_if(|| {
+                            assimilated_trigger_event(
+                                round_index,
+                                "attack",
+                                &attacker.id,
+                                &effect.ability_name,
+                                assimilated_roll,
+                                chance,
+                                duration_rounds,
+                                defender_is_player_ship,
+                            )
                         });
                     }
 
@@ -6497,7 +6499,7 @@ fn fire_defender_counter(p: FireDefenderCounter) {
                 defender_attack_phase_assimilated,
                 "attack",
                 &defender.id,
-                &mut st.defender_assimilated_rounds_remaining,
+                &mut st.assimilated_rounds_remaining,
             );
         }
 
@@ -7835,7 +7837,7 @@ fn apply_defender_round_start(
     defender_hull_breach_rounds: u32,
     attacker_burning_rounds: u32,
     attacker_hull_breach_rounds: u32,
-    attacker_assimilated_rounds_remaining: u32,
+    attacker_assimilated_rounds_remaining: &mut u32,
     total_hull_damage: &mut f64,
     total_attacker_hull_damage: f64,
     defender_shield_remaining: &mut f64,
@@ -7888,7 +7890,7 @@ fn apply_defender_round_start(
                     defender_hull_breach_active: attacker_hull_breach_rounds > 0,
                     attacker_burning_active: defender_burning_rounds > 0,
                     attacker_hull_breach_active: defender_hull_breach_rounds > 0,
-                    defender_assimilated_active: attacker_assimilated_rounds_remaining > 0,
+                    defender_assimilated_active: *attacker_assimilated_rounds_remaining > 0,
                 },
             );
         } else {
@@ -7932,7 +7934,7 @@ fn apply_defender_round_start(
             def_rs_assim_active,
             "round_start",
             &defender.id,
-            defender_assimilated_rounds_remaining,
+            attacker_assimilated_rounds_remaining,
         );
 
         let def_rs_shield = EffectAccumulator::sum_shield_regen_from_effects(
@@ -8195,46 +8197,80 @@ fn roll_burning_triggers<'a, I>(
     }
 }
 
-/// Extends attacker or defender Assimilate duration from pre-filtered effects (matches legacy inline proc rules).
+#[allow(clippy::too_many_arguments)]
+fn assimilated_trigger_event(
+    round_index: u32,
+    phase: &str,
+    caster_id: &str,
+    ability_name: &str,
+    roll: Option<f64>,
+    chance: f64,
+    duration_rounds: u32,
+    target_is_player_ship: bool,
+) -> CombatEvent {
+    let triggered = roll.is_some_and(|r| r < chance.clamp(0.0, 1.0));
+    let mut values = Map::new();
+    if let Some(r) = roll {
+        values.insert("roll".to_string(), Value::from(round_f64(r)));
+    }
+    values.insert("triggered".to_string(), Value::Bool(triggered));
+    values.insert("chance".to_string(), Value::from(round_f64(chance)));
+    values.insert("duration_rounds".to_string(), Value::from(duration_rounds));
+    values.insert(
+        "target_is_player_ship".to_string(),
+        Value::Bool(target_is_player_ship),
+    );
+    CombatEvent {
+        event_type: "assimilated_trigger".to_string(),
+        round_index,
+        phase: phase.to_string(),
+        source: EventSource {
+            officer_id: Some(caster_id.to_string()),
+            ship_ability_id: Some(ability_name.to_string()),
+            ..EventSource::default()
+        },
+        weapon_index: None,
+        values,
+    }
+}
+
+/// Rolls Assimilate procs cast by one side's crew (pre-filtered effects). Assimilate targets the
+/// opponent: `caster_assimilated_for_scale` (the caster's own Assimilated status) only scales the
+/// proc chance, while a successful proc extends `opponent_assimilated_rounds`.
 fn roll_assimilated_extensions_from_effects<'a, I>(
     pc: &mut RoundPhaseCtx<'_>,
     effects: I,
-    assimilated_active_for_scale: bool,
+    caster_assimilated_for_scale: bool,
     phase: &'static str,
-    ship_id_for_trace: &str,
-    assimilated_rounds: &mut u32,
+    caster_id_for_trace: &str,
+    opponent_assimilated_rounds: &mut u32,
 ) where
     I: IntoIterator<Item = &'a ActiveAbilityEffect>,
 {
     for effect in effects {
-        let effective_effect = scale_effect(effect.effect, assimilated_active_for_scale);
+        let effective_effect = scale_effect(effect.effect, caster_assimilated_for_scale);
         if let AbilityEffect::Assimilated {
             chance,
             duration_rounds,
         } = effective_effect
         {
             let assimilated_roll = (pc.rng.next_u64() as f64) / (u64::MAX as f64);
-            let triggered = assimilated_roll < chance.clamp(0.0, 1.0);
-            if triggered {
-                *assimilated_rounds = (*assimilated_rounds).max(duration_rounds.max(1));
+            if assimilated_roll < chance.clamp(0.0, 1.0) {
+                *opponent_assimilated_rounds =
+                    (*opponent_assimilated_rounds).max(duration_rounds.max(1));
             }
             let round_index = pc.round_index;
-            pc.trace.record_if(|| CombatEvent {
-                event_type: "assimilated_trigger".to_string(),
-                round_index,
-                phase: phase.to_string(),
-                source: EventSource {
-                    officer_id: Some(ship_id_for_trace.to_string()),
-                    ship_ability_id: Some(effect.ability_name.clone()),
-                    ..EventSource::default()
-                },
-                weapon_index: None,
-                values: Map::from_iter([
-                    ("roll".to_string(), Value::from(round_f64(assimilated_roll))),
-                    ("triggered".to_string(), Value::Bool(triggered)),
-                    ("chance".to_string(), Value::from(round_f64(chance))),
-                    ("duration_rounds".to_string(), Value::from(duration_rounds)),
-                ]),
+            pc.trace.record_if(|| {
+                assimilated_trigger_event(
+                    round_index,
+                    phase,
+                    caster_id_for_trace,
+                    &effect.ability_name,
+                    Some(assimilated_roll),
+                    chance,
+                    duration_rounds,
+                    true,
+                )
             });
         }
     }
