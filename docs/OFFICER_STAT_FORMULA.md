@@ -1,6 +1,6 @@
 # Officer-stat formula (STFC)
 
-Canonical reference for how per-officer Attack / Defense / Health stats sum across a crew and feed into a ship's effective combat stats. Authored by the maintainer; consumed by the engine extension that adds first-class officer A/D/H runtime support (see `/Users/pgagnong/.claude/plans/what-should-we-work-recursive-lobster.md`).
+Canonical reference for how per-officer Attack / Defense / Health stats sum across a crew and feed into a ship's effective combat stats. Authored by the maintainer; consumed by the engine extension that adds first-class officer A/D/H runtime support.
 
 Status: **breakpoint routing implemented; stat-source validation incomplete**. The breakpoint model below is informed by in-game observation (Cerritos / Realta+Ghrush experiments), and the engine path is live: Phases 1–4 have shipped (per-side accumulators, breakpoint wiring, `officerstat*` ability modifiers, and Phase 4d dynamic 3-axis per-round gates including attack, defense, and health). The LCARS→engine routing is covered by [`tests/officer_stat_calibration_anchors.rs`](../tests/officer_stat_calibration_anchors.rs), [`tests/officer_kirk_morale_stat.rs`](../tests/officer_kirk_morale_stat.rs), [`tests/officer_round_start_stat.rs`](../tests/officer_round_start_stat.rs), and the unit tests in [`src/data/profile/mod.rs`](../src/data/profile/mod.rs). Remaining gaps include four quarantined native officer-stat sources, Tom Paris’s combat-time Defense source and operator placement, and the **in-game expected damage deltas** for the three anchor cases in the "Examples to validate" section below (still `_TBD_` — they need observed numbers to convert the anchor tests from direction/routing checks into exact-magnitude calibration).
 
@@ -146,7 +146,7 @@ Empirical confirmation (Cerritos, both observations):
 
 Both rows imply identical `shield_per_bonus = 13,338` for the Cerritos. **Confirmed:** `mitigation_added = ship.mit_per_bonus[channel] × defense_bonus`. `defense_rating` itself only feeds the breakpoint lookup.
 
-**Critical:** `defense_rating` (and its bonus) **do not** influence `shield_mitigation` (the multiplicative damage-after-shield knob). An earlier `shield_mitigation += officer_defense` line in [src/data/profile.rs](../src/data/profile/mod.rs) was incorrect per this spec and has been removed (see the §2c comment in `apply_profile_to_attacker`); officer Defense now routes exclusively through the breakpoint + ship-class-mitigation pathway.
+**Critical:** `defense_rating` (and its bonus) **do not** influence `shield_mitigation` (the multiplicative damage-after-shield knob). An earlier `shield_mitigation += officer_defense` line in [src/data/profile/mod.rs](../src/data/profile/mod.rs) was incorrect per this spec and has been removed (see the §2c comment in `apply_profile_to_attacker`); officer Defense now routes exclusively through the breakpoint + ship-class-mitigation pathway.
 
 ### 2d. Health — bonus × per-ship hull/shield constants
 

@@ -75,7 +75,7 @@ const BASE_URL = "https://data.stfc.space";
 
 /**
  * Stats merged into PlayerProfile via normalize_profile_combat_stat (see `normalize_profile_combat_stat` in
- * src/data/profile.rs). Must match that function's engine keys (aliases like armor_pierce fold in Rust only).
+ * src/data/profile/mod.rs). Must match that function's engine keys (aliases like armor_pierce fold in Rust only).
  *
  * Morale-gated isolytic uses `isolytic_damage` + `requires_morale` on catalog rows (compiled to round-start seats).
  */

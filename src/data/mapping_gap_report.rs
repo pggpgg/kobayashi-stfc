@@ -20,6 +20,15 @@ use crate::data::upstream_hostile_ship_type::{
 use crate::data::validate::is_known_building_condition;
 use crate::lcars::is_canonical_officer_condition_resolved;
 
+/// Show `path` relative to the runtime asset root when it lies inside it, so a generated report
+/// does not record the absolute checkout path of the machine that wrote it.
+fn repo_relative_display(path: &Path) -> String {
+    path.strip_prefix(crate::runtime_paths::asset_root())
+        .unwrap_or(path)
+        .display()
+        .to_string()
+}
+
 pub const DEFAULT_OPAQUE_BUFF_ALLOWLIST_PATH: &str = "data/buildings/opaque_buff_allowlist.json";
 pub const DEFAULT_BUILDING_MAPPING_GAPS_BASELINE_PATH: &str =
     "data/buildings/mapping_gaps_baseline.json";
@@ -605,11 +614,14 @@ pub fn format_building_bonus_gaps_markdown(
 
     let mut out = String::new();
     out.push_str("# Building bonus mapping gaps\n\n");
-    out.push_str(&format!("Directory: `{}`\n\n", buildings_dir.display()));
+    out.push_str(&format!(
+        "Directory: `{}`\n\n",
+        repo_relative_display(buildings_dir)
+    ));
 
     out.push_str("## Opaque `buff_*` stats\n\n");
     out.push_str(
-        "These keys are not merged into the player combat profile (see `merge_building_bonuses_into_profile` / `normalize_profile_combat_stat` in `src/data/profile.rs`). Descriptions are from stfc.space / game translations (`starbase_module_buff_description`) matched via `loca_id` in each bonus’s `notes` field.\n\n",
+        "These keys are not merged into the player combat profile (see `merge_building_bonuses_into_profile` / `normalize_profile_combat_stat` in `src/data/profile/mod.rs`). Descriptions are from stfc.space / game translations (`starbase_module_buff_description`) matched via `loca_id` in each bonus’s `notes` field.\n\n",
     );
 
     let table_stats = if let Some(list) = allowlist {
@@ -736,7 +748,7 @@ pub fn format_forbidden_tech_bonus_gaps_markdown(report: &ForbiddenTechBonusGaps
     let mut out = String::new();
     out.push_str("## Forbidden-tech bonus routing\n\n");
     out.push_str(
-        "Catalog bonus rows must reach combat via profile merge or a timed seat builder in `src/data/profile.rs` \
+        "Catalog bonus rows must reach combat via profile merge or a timed seat builder in `src/data/profile/mod.rs` \
 (see `forbidden_tech_bonus_combat_route`).\n\n",
     );
     out.push_str(&format!(
@@ -769,7 +781,10 @@ pub fn format_building_bonus_gaps_section_markdown(
 ) -> String {
     let mut out = String::new();
     out.push_str("## Building opaque `buff_*` stats\n\n");
-    out.push_str(&format!("Directory: `{}`\n\n", buildings_dir.display()));
+    out.push_str(&format!(
+        "Directory: `{}`\n\n",
+        repo_relative_display(buildings_dir)
+    ));
     let body = format_building_bonus_gaps_markdown(report, buildings_dir, Some(allowlist));
     if let Some(rest) = body.split_once("## Opaque `buff_*` stats\n\n") {
         out.push_str(rest.1);

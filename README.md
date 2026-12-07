@@ -50,9 +50,10 @@ give the same result.
 
 - A Monte Carlo combat engine that models critical hits, procs, shield mitigation, armor,
   ability timing, decay effects, accumulate effects, and on-kill triggers.
-- Three optimizer strategies: an exhaustive sweep, a tiered scout pass with a confirmation
-  pass, and a genetic algorithm. The server selects the strategy from the size of the
-  search space.
+- Six optimizer strategies. The web interface uses the portfolio strategy by default. It
+  combines several search lanes with a confirmation pass on independent seeds. If a request
+  omits the strategy, the server uses a tiered search for a large search space and an
+  exhaustive sweep for a small one.
 - **LCARS** (Language for Combat Ability Resolution and Simulation). The runtime converts
   canonical officer data into this declarative model. Supported abilities need no engine code changes.
 - Player profile bonuses for the research, the buildings, the reputation, the artifacts,

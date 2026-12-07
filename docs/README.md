@@ -10,6 +10,8 @@ main [README](../README.md) is the front page. The documents here give more deta
 - [DEPLOYMENT_SECURITY.md](DEPLOYMENT_SECURITY.md) — How to make the server available
   outside the loopback address. It describes the optional API key, the sync tokens, the
   loopback trust, and other protections.
+- [PVP.md](PVP.md) — How to find an attacker crew that wins against a fixed opponent ship
+  in the PvP workspace.
 - [workflows.html](workflows.html) — Interactive workflow diagrams. This page shows the
   data in `workflows.json`.
 - [STYLE_STE100.md](STYLE_STE100.md) — The documentation style guide (ASD-STE100
@@ -34,6 +36,14 @@ main [README](../README.md) is the front page. The documents here give more deta
   hot path.
 - [combinatorics-and-optimization-theory.md](combinatorics-and-optimization-theory.md) —
   The mathematics of the search space behind the optimizer strategies.
+- [OPTIMIZATION_SPECIAL_HEURISTICS.md](OPTIMIZATION_SPECIAL_HEURISTICS.md) — The heuristics
+  that the optimizer applies now: the hard filters, the pool rules, the ranking priors, and
+  the strategy selection.
+- [OPTIMIZATION_HEURISTICS.md](OPTIMIZATION_HEURISTICS.md) — A research list of more
+  heuristics for the crew search. The optimizer does not use them now.
+- [PVE_CREW_SEARCH_SPACE_REDUCTION.md](PVE_CREW_SEARCH_SPACE_REDUCTION.md) — The measured
+  effect of each reduction of the search space on the candidate count and on the time of an
+  exhaustive search.
 
 ## API reference
 
@@ -62,13 +72,6 @@ main [README](../README.md) is the front page. The documents here give more deta
   source checks, combat bonus support, and remaining gaps.
 - [SNAPSHOT_REPLAY_VALIDATION.md](SNAPSHOT_REPLAY_VALIDATION.md) — Replay frozen
   capture inputs in an isolated runtime and compare scoped combat observations.
-- [TOM_PARIS_CAPTAIN_SWAP_20261026.md](TOM_PARIS_CAPTAIN_SWAP_20261026.md) — Compare
-  fresh captain controls and retain the older measurement discrepancy.
-- [RESEARCH_COMBAT_VALIDATION.md](RESEARCH_COMBAT_VALIDATION.md) — research correction,
-  recorded combat observations, and limits of the available historical snapshots.
-- [STFC_CLIENT_REVERSE_ENGINEERING.md](STFC_CLIENT_REVERSE_ENGINEERING.md) — REA
-  inspection of the installed client, artifact identities, cached combat
-  configuration, and the evidence needed to improve simulation fidelity.
 - [STFC_SPACE_DATA_STRATEGY.md](STFC_SPACE_DATA_STRATEGY.md) — Where the upstream data
   comes from on data.stfc.space, and how the project refreshes it.
 - [UPSTREAM_HOSTILE_SHIP_TYPES.md](UPSTREAM_HOSTILE_SHIP_TYPES.md) — The taxonomy of the
@@ -80,11 +83,63 @@ main [README](../README.md) is the front page. The documents here give more deta
 - [SHIP_ABILITY_COMBAT_NOOP_AUDIT.md](SHIP_ABILITY_COMBAT_NOOP_AUDIT.md) — The ships whose
   modeled abilities have no effect in combat now. Some rows are intentional, and some rows
   are open work.
+- [HOSTILE_ABILITY_COMBAT_NOOP_AUDIT.md](HOSTILE_ABILITY_COMBAT_NOOP_AUDIT.md) — The
+  upstream hostile abilities that the model supports, ignores on purpose, or does not
+  support yet.
+- [NATIVE_CONSUMABLE_BUFFS.md](NATIVE_CONSUMABLE_BUFFS.md) — The reviewed subset of the
+  synced account buffs and consumable buffs that goes into combat.
+- [RESEARCH_CLIENT_STAT_MAPPING.md](RESEARCH_CLIENT_STAT_MAPPING.md) — How the research
+  importer maps the health, weapon, critical, isolytic, defense, and penetration statistics
+  from the client data.
+- [research_conditional_routing.md](research_conditional_routing.md) — How research rows
+  with conditions get to combat.
+- [research_conditional_inventory.md](research_conditional_inventory.md) — The number of
+  research rows on each route. To make it again, run
+  `node scripts/inventory_research_conditional.mjs --markdown`.
+- [research_unmapped_triage.md](research_unmapped_triage.md) — A triage of the research
+  buffs with no mapping, from June 2026.
 - [building_gaps.md](building_gaps.md) — The opaque `buff_*` building statistics that need
   work. The rows for the economy and the alliance are on an allowlist, and the report
   excludes them. To make the report again, run
   `cargo run --bin report_building_mapping_gaps`. Refer also to
   `data/buildings/opaque_buff_allowlist.json`.
+
+## Evidence and investigation records
+
+These documents record the evidence for combat mechanics and the results of past checks.
+Each record keeps its date and its limits. Code, data, and other documents link to some
+of these records.
+
+- [COMBAT_ENGINE_AUDIT_2026-09-29.md](COMBAT_ENGINE_AUDIT_2026-09-29.md) — The fight
+  exports that corrected the shield overflow, the volley order, and the stop after
+  destruction. It also lists the gaps that remain.
+- [GORN_CALIBRATION_INVESTIGATION_2026-10-25.md](GORN_CALIBRATION_INVESTIGATION_2026-10-25.md)
+  — Why a Gorn calibration check failed. The check compared the kill summary with
+  simulator counters that include overkill damage.
+- [GITHUB_ISSUE_VALIDATION_2026-10-24.md](GITHUB_ISSUE_VALIDATION_2026-10-24.md) and
+  [GITHUB_REMAINING_ISSUE_VALIDATION_2026-10-24.md](GITHUB_REMAINING_ISSUE_VALIDATION_2026-10-24.md)
+  — The check of issues #300 to #303 and #315 to #375 against the code, with the reports
+  that did not reproduce.
+- [OFFICER_REALTA_VALIDATION.md](OFFICER_REALTA_VALIDATION.md) — The controlled Realta
+  fight of October 2026 and the officer corrections that it supports.
+- [TOM_PARIS_CAPTAIN_SWAP_20261026.md](TOM_PARIS_CAPTAIN_SWAP_20261026.md) — New captain
+  controls for a comparison, and the older discrepancy in the measurement.
+- [SNAPSHOT_REPLAY_RESULTS.md](SNAPSHOT_REPLAY_RESULTS.md) — Four replays of frozen
+  controls from October 2026 against the public catalogs.
+- [RESEARCH_COMBAT_VALIDATION.md](RESEARCH_COMBAT_VALIDATION.md) — The research
+  correction, the recorded combat observations, and the limits of the historical
+  snapshots.
+- [STFC_CLIENT_REVERSE_ENGINEERING.md](STFC_CLIENT_REVERSE_ENGINEERING.md) — An
+  inspection of the installed client: the artifact identities, the cached combat
+  configuration, and the evidence that the simulation needs for more fidelity.
+- [MONAVEEN_ENTERPRISE_D_COMBAT.md](MONAVEEN_ENTERPRISE_D_COMBAT.md) — The saved fights
+  that corrected the ship abilities, the launch health pools, and the incoming piercing.
+- [BORG_SPHERE_OMICRON_EVIDENCE.md](BORG_SPHERE_OMICRON_EVIDENCE.md) — The evidence and
+  the limits for the Omicron Particle Charge of the Borg Sphere.
+- [NATIVE_CRITICAL_DAMAGE_UNITS.md](NATIVE_CRITICAL_DAMAGE_UNITS.md) — Why the native
+  critical damage value is the final critical-hit factor and not a bonus.
+- [native-vger-gorn-hunter.md](native-vger-gorn-hunter.md) — The native evidence that
+  identifies the V'ger Gorn Hunter at level 62.
 
 ## Process
 
@@ -97,6 +152,12 @@ main [README](../README.md) is the front page. The documents here give more deta
 - [NOT_ROADMAP.md](NOT_ROADMAP.md) — The work that the project will not do.
 - [HUMAN_INTERVENTION_TASKS.md](HUMAN_INTERVENTION_TASKS.md) — The maintainer tasks that
   need human judgment, for example data curation and calibration decisions.
+- [CALIBRATION_SCOREBOARD.md](CALIBRATION_SCOREBOARD.md) — How close the combat engine is
+  to the reference bands. To make it again, run
+  `cargo xtask calibration-scoreboard --write docs/CALIBRATION_SCOREBOARD.md`.
+- [OFFICER_CATALOG_M90_REFRESH.md](OFFICER_CATALOG_M90_REFRESH.md) — The plan to update the
+  officer catalog from m86 to m90. The update of the statistics waits for a calibration
+  snapshot.
 
 ---
 
