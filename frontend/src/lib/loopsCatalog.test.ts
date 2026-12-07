@@ -244,6 +244,22 @@ describe("loops catalog liveness against the installed hostile catalog", () => {
     expect(matched).toBe(true);
   });
 
+  /**
+   * A "Target hostile" option that resolves nothing renders an empty ladder, the
+   * same failure the per-pattern check above catches for whole loops.
+   */
+  it.each(
+    LOOP_CATALOG.flatMap((loop) =>
+      (loop.hostileVariants ?? []).map(
+        (variant) => [`${loop.id}/${variant.id}`, loop, variant.id] as const,
+      ),
+    ),
+  )("%s target resolves at least one live hostile", (_label, loop, id) => {
+    expect(
+      resolveLoopHostilesForVariant(installedHostiles, loop, id).length,
+    ).toBeGreaterThan(0);
+  });
+
   it("resolves only the twelve requested Mirror Universe targets", () => {
     const loop = findLoop("mu-rep-grind");
     const ladder = resolveLoopHostiles(installedHostiles, loop);
@@ -489,6 +505,66 @@ describe("loops catalog liveness against the installed hostile catalog", () => {
         .map((row) => row.id)
         .sort(),
     ).toEqual(["1086833165", "25478842"]);
+  });
+
+  it("splits Aggregation into one target per hostile and class, defaulting to the Pawn battleship", () => {
+    const loop = findLoop("aggregation");
+    expect(defaultLoopVariantId(loop)).toBe("pawn-battleship");
+
+    const families = [
+      ["pawn", "Aggregation Pawn", [45, 47, 49]],
+      ["capo", "Aggregation Capo", [51, 53, 56, 59]],
+      ["exploiter", "Aggregation Exploiter", [61, 63, 65, 66]],
+      ["underboss", "Aggregation Underboss", [67, 68, 69, 70]],
+    ] as const;
+    const specs = [
+      ...families.flatMap(([familyId, name, levels]) =>
+        (["battleship", "explorer", "interceptor"] as const).map(
+          (shipClass) =>
+            [`${familyId}-${shipClass}`, name, shipClass, levels] as const,
+        ),
+      ),
+      [
+        "extractor-survey",
+        "Aggregation Extractor ★",
+        "survey",
+        [47, 49, 56, 59, 65, 66, 69, 70],
+      ] as const,
+    ];
+    // No combined "all" option: every choice is a single hostile.
+    expect(loop.hostileVariants?.map((variant) => variant.id)).toEqual(
+      specs.map(([id]) => id),
+    );
+
+    const seen = new Set<string>();
+    for (const [variantId, name, shipClass, levels] of specs) {
+      const ladder = resolveLoopHostilesAscendingForVariant(
+        installedHostiles,
+        loop,
+        variantId,
+      );
+      expect(ladder.map((row) => row.level)).toEqual(levels);
+      expect(
+        ladder.every(
+          (row) =>
+            hostileLabel(row) === name &&
+            row.ship_class === shipClass &&
+            row.has_loot === true,
+        ),
+      ).toBe(true);
+      for (const row of ladder) {
+        expect(seen.has(row.id)).toBe(false);
+        seen.add(row.id);
+      }
+    }
+
+    // Together the targets cover exactly the hostiles the loop used to mix.
+    expect([...seen].sort()).toEqual(
+      resolveLoopHostiles(installedHostiles, loop)
+        .map((row) => row.id)
+        .sort(),
+    );
+    expect(seen.size).toBe(53);
   });
 
   it("resolves Academy Drones across all 20 spawned Academy Space systems (L61–80) and separates Duo Wave Defense variants", () => {

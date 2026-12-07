@@ -141,6 +141,24 @@ vi.mock("../lib/api", async (importOriginal) => {
         warp: 185,
         has_loot: true,
       },
+      {
+        id: "agg-pawn-bs",
+        hostile_name: "Aggregation Pawn",
+        level: 45,
+        ship_class: "battleship",
+      },
+      {
+        id: "agg-pawn-int",
+        hostile_name: "Aggregation Pawn",
+        level: 45,
+        ship_class: "interceptor",
+      },
+      {
+        id: "agg-capo-int",
+        hostile_name: "Aggregation Capo",
+        level: 51,
+        ship_class: "interceptor",
+      },
     ]),
     fetchShips: vi.fn().mockResolvedValue([
       { id: "mantis", ship_name: "MANTIS", ship_class: "battleship" },
@@ -828,6 +846,82 @@ describe("LoopsWorkspace", () => {
     fireEvent.change(targetSelect, { target: { value: "all" } });
     await screen.findByText("Hijacked D7 Class");
     expect(screen.getByText("Hijacked D3 Class")).toBeTruthy();
+  });
+
+  it("targets one Aggregation hostile at a time from the Target hostile drop-down", async () => {
+    vi.mocked(optimizeStart).mockClear();
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <Routes>
+            <Route path="/loops" element={<LoopsWorkspace />} />
+            <Route path="/" element={<WorkspaceStateProbe />} />
+          </Routes>
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Aggregation" }));
+    await screen.findByText("Battleship · agg-pawn-bs");
+
+    const targetSelect =
+      screen.getByLabelText<HTMLSelectElement>("Target hostile");
+    expect(targetSelect.value).toBe("pawn-battleship");
+    const options = [...targetSelect.options].map((option) => option.text);
+    expect(options).toHaveLength(13);
+    expect(options[0]).toBe("Aggregation Pawn — Battleship (L45–49)");
+    expect(options.some((label) => /^all\b/i.test(label))).toBe(false);
+    // Same name, other class: not on the battleship ladder.
+    expect(screen.queryByText("Interceptor · agg-pawn-int")).toBeNull();
+    expect(screen.queryByText("Aggregation Capo")).toBeNull();
+
+    fireEvent.change(targetSelect, { target: { value: "capo-interceptor" } });
+    await screen.findByText("Interceptor · agg-capo-int");
+    expect(screen.queryByText("Aggregation Pawn")).toBeNull();
+    expect(
+      JSON.parse(
+        localStorage.getItem("kobayashi_loops_selected_variants") ?? "{}",
+      ),
+    ).toEqual({ aggregation: "capo-interceptor" });
+
+    // The climb simulates the chosen hostile, not the whole Aggregation family.
+    const climbButton = screen.getByRole("button", { name: "Climb this loop" });
+    await waitFor(() =>
+      expect(climbButton.hasAttribute("disabled")).toBe(false),
+    );
+    fireEvent.click(climbButton);
+    await waitFor(() => expect(optimizeStart).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(optimizeStart).mock.calls[0][0]).toMatchObject({
+      hostile: "agg-capo-int",
+    });
+  });
+
+  it("hands the selected Aggregation target to the optimizer", async () => {
+    localStorage.setItem(
+      "kobayashi_loops_selected_variants",
+      JSON.stringify({ aggregation: "pawn-interceptor" }),
+    );
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <Routes>
+            <Route path="/loops" element={<LoopsWorkspace />} />
+            <Route path="/" element={<WorkspaceStateProbe />} />
+          </Routes>
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Aggregation" }));
+    await screen.findByText("Interceptor · agg-pawn-int");
+    expect(
+      screen.getByLabelText<HTMLSelectElement>("Target hostile").value,
+    ).toBe("pawn-interceptor");
+
+    fireEvent.click(screen.getByRole("button", { name: "Optimize" }));
+    expect(
+      await screen.findByText("handoff:aggregation:agg-pawn-int"),
+    ).toBeTruthy();
   });
 
   it("keeps Polaron armadas separate from Polaron Prototypes, defaults to damage_dealt, and climbs past contested rungs", async () => {
