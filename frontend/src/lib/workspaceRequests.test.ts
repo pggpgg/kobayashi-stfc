@@ -119,6 +119,49 @@ describe("buildWorkspaceSimulateParams", () => {
   });
 });
 
+describe("ship-restricted support buffs in requests", () => {
+  const crew = createEmptyCrew(50);
+  crew.captain = "Kirk";
+  const base = {
+    scenarioId: "hostile1",
+    simsPerCrew: 100,
+    shipTier: 1,
+    shipLevel: 50,
+    supportBuffs: ["cerritos_support", "vindicator_taunt"],
+  };
+
+  it("drops Taunt from simulate params for other ships and keeps it for The Vindicator", () => {
+    expect(
+      buildWorkspaceSimulateParams({ ...base, shipId: "uss_saladin", crew })
+        ?.support_buffs,
+    ).toEqual(["cerritos_support"]);
+    expect(
+      buildWorkspaceSimulateParams({ ...base, shipId: "the_vindicator", crew })
+        ?.support_buffs,
+    ).toEqual(["cerritos_support", "vindicator_taunt"]);
+  });
+
+  it("drops Taunt from optimize bodies for other ships and keeps it for The Vindicator", () => {
+    const opt = {
+      ...base,
+      maxCandidates: null,
+      optimizerStrategy: "genetic" as const,
+      belowDecksPoolMode: "strict" as const,
+      selectedSeeds: [],
+      heuristicsOnly: false,
+      belowDecksStrategy: "ordered" as const,
+    };
+    expect(
+      buildWorkspaceOptimizeStartBody({ ...opt, shipId: "uss_saladin" })
+        .support_buffs,
+    ).toEqual(["cerritos_support"]);
+    expect(
+      buildWorkspaceOptimizeStartBody({ ...opt, shipId: "the_vindicator" })
+        .support_buffs,
+    ).toEqual(["cerritos_support", "vindicator_taunt"]);
+  });
+});
+
 describe("buildWorkspaceOptimizeStartBody", () => {
   it("uses simsPerCrew as sims to match single-sim control", () => {
     const body = buildWorkspaceOptimizeStartBody({

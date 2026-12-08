@@ -11,6 +11,7 @@ import { useProfile } from "../contexts/ProfileContext";
 import { useWorkspaceMode } from "../contexts/WorkspaceModeContext";
 import type { OfficerListItem } from "../lib/api";
 import { fetchOfficers } from "../lib/api";
+import { retainSupportBuffsForShip } from "../lib/supportBuffs";
 import { belowDeckSlotCount } from "../lib/types";
 import { useWorkspace } from "../lib/useWorkspace";
 
@@ -34,6 +35,10 @@ export default function Workspace() {
       cancelled = true;
     };
   }, [ownedOnly, activeProfileId]);
+  const applicableSupportBuffs = useMemo(
+    () => retainSupportBuffsForShip(ws.selectedSupportBuffs, ws.shipId),
+    [ws.selectedSupportBuffs, ws.shipId],
+  );
   const compareWorkspace = useMemo(
     () =>
       ws.shipId && ws.scenarioId
@@ -48,8 +53,8 @@ export default function Workspace() {
               ws.belowDeckUnlockLevels,
             ),
             profileId: ws.activeProfileId,
-            ...(ws.selectedSupportBuffs.length > 0
-              ? { supportBuffs: ws.selectedSupportBuffs }
+            ...(applicableSupportBuffs.length > 0
+              ? { supportBuffs: applicableSupportBuffs }
               : {}),
             enemyType: ws.enemyType,
             waveDefense: ws.waveDefense,
@@ -64,7 +69,7 @@ export default function Workspace() {
       ws.simsPerCrew,
       ws.belowDeckUnlockLevels,
       ws.activeProfileId,
-      ws.selectedSupportBuffs,
+      applicableSupportBuffs,
       ws.enemyType,
       ws.waveDefense,
       ws.optimizerSettings?.belowDecksPoolMode,

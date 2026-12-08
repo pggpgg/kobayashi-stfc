@@ -1809,6 +1809,86 @@ fn exact_bound_research_combat_seat(
                 Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
             ))
         }
+        // Vindicator Taunt research (conds 71001 = ship is The Vindicator, 71002 = Taunt active),
+        // strictly gated on `ship_id == the_vindicator` and the `vindicator_taunt` support toggle.
+        // Codes 71001/71002 are inferred from the research descriptions and the matching Dauntless
+        // 83001/83002 pair; the values are not yet fight-verified. Ranked values apply raw
+        // (native op 3 convention, no /100). Rids: Taunt Damage 3236045502, vs Federation
+        // 3386226439, vs Klingon 2690330521, vs Romulan 2184415371, vs Solo 3504357841.
+        // Ultimate Plating (`3_556_967_991`, conds [71001, 208, 252, 137, 71002]) is deliberately
+        // not modeled: its description ("vs Grade 6 Solo Armadas") binds condition 252 to a
+        // Grade 6 opponent for this row, but hostile records carry no hull grade to evaluate it.
+        3_978_421_159 => {
+            let exact = ship_id == Some(crate::data::profile::VINDICATOR_SHIP_ID)
+                && support_gates.vindicator_taunt
+                && spec.sha256
+                    == "70bc5615e4580a14d4de4c72608fd246eb2a8400f3f39e3183f39fc43a0e132d"
+                && spec.modifier_code == 2
+                && spec.operation_code == 3
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [71001, 129, 71002]
+                && spec.attribute_fields.is_empty()
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::BaseWeaponDamageBonus(value),
+                Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
+            ))
+        }
+        3_059_116_659 | 1_233_558_635 | 186_378_507 => {
+            let (expected_sha, faction_id) = match bid {
+                3_059_116_659 => (
+                    "c43f3b9bc71b195780634415cc461038dd421823a5ac6ed6668132d3eddf33fa",
+                    2_064_723_306_i64,
+                ),
+                1_233_558_635 => (
+                    "ecd2a5eda7339bba5d9fd78989c7fe375bc38dc646154d1b939e28c4fe9780e2",
+                    4_153_667_145,
+                ),
+                _ => (
+                    "83dfc6d567200fbd4c0a265c3c98d706c9f39988157bcc985f8fb678dc214fdd",
+                    669_838_839,
+                ),
+            };
+            let exact = ship_id == Some(crate::data::profile::VINDICATOR_SHIP_ID)
+                && support_gates.vindicator_taunt
+                && spec.sha256 == expected_sha
+                && spec.modifier_code == 2
+                && spec.operation_code == 3
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [71001, 17, 129, 71002]
+                && spec.attribute_fields == [8]
+                && spec.faction_id == faction_id
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::BaseWeaponDamageBonus(value),
+                Some(AbilityCondition::And(vec![
+                    AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                    AbilityCondition::DefenderHullFactionIdIs(faction_id),
+                ])),
+            ))
+        }
+        1_351_338_859 => {
+            let exact = ship_id == Some(crate::data::profile::VINDICATOR_SHIP_ID)
+                && support_gates.vindicator_taunt
+                && spec.sha256
+                    == "ac147dc1e5301c8693862270ccc7f4b8af16b48f88aa48533cf742a5cd6677da"
+                && spec.modifier_code == 2
+                && spec.operation_code == 3
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [71001, 208, 71002]
+                && spec.attribute_fields.is_empty()
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::BaseWeaponDamageBonus(value),
+                Some(AbilityCondition::EngagementIncludes(EnemyType::SoloArmadas)),
+            ))
+        }
         // Titan Force (rid 2448831923): +SHP vs Hostiles while Fortified.
         2_177_587_410 => {
             let exact = support_gates.titan_fortify
@@ -2276,6 +2356,7 @@ fn ship_gated_setup_bonuses_from_catalogs(
                 [240] => matches!(owner.as_deref(), Some("federation" | "klingon" | "romulan")),
                 [217] => ship_id == "uss_enterprise_d",
                 [83001] => ship_id == "uss_dauntless",
+                [71001] => ship_id == crate::data::profile::VINDICATOR_SHIP_ID,
                 [class @ (0..=3), 123] => {
                     ship_grade.is_some_and(|grade| grade >= 4)
                         && ship_class
@@ -2641,6 +2722,8 @@ mod tests {
             (217, None, None, "uss_enterprise", false),
             (83001, None, None, "uss_dauntless", true),
             (83001, None, None, "uss_reliant", false),
+            (71001, None, None, "the_vindicator", true),
+            (71001, None, None, "uss_dauntless", false),
         ] {
             let mut row = spec();
             row.condition_codes = vec![condition];
@@ -4338,6 +4421,83 @@ mod tests {
             s.ability.name == "native_66_2226262548"
                 && matches!(s.ability.effect, AbilityEffect::BaseCritDamageBonus(v) if (v - 0.15).abs() < 1e-12)
         }));
+    }
+
+    #[test]
+    fn vindicator_taunt_native_research_seats_gate_strictly_on_ship_and_support_state() {
+        use crate::data::profile::SupportBuffResearchGateState;
+
+        let res_catalog = crate::data::native_research_buffs::embedded_catalog();
+        let rows = [
+            entry(3_978_421_159, 10, None), // Taunt Damage
+            entry(3_059_116_659, 1, None),  // Taunt vs Federation Armadas
+            entry(1_233_558_635, 2, None),  // Taunt vs Klingon Armadas
+            entry(186_378_507, 3, None),    // Taunt vs Romulan Armadas
+            entry(1_351_338_859, 4, None),  // Taunt vs Solo Armadas
+            entry(3_556_967_991, 10, None), // Ultimate Plating (not modeled)
+        ];
+        let seats = |ship: &str, gates: &SupportBuffResearchGateState| {
+            combat_start_research_and_building_seats_from_catalog_for_group_with_support_gates(
+                res_catalog,
+                66,
+                &rows,
+                Some(4),
+                Some(ship),
+                gates,
+                0,
+            )
+        };
+        let taunt = SupportBuffResearchGateState {
+            vindicator_taunt: true,
+            ..Default::default()
+        };
+
+        assert!(seats("the_vindicator", &SupportBuffResearchGateState::default()).is_empty());
+        assert!(seats("uss_dauntless", &taunt).is_empty());
+
+        let on = seats("the_vindicator", &taunt);
+        assert_eq!(on.len(), 5, "Ultimate Plating must stay unmodeled");
+        let armada = AbilityCondition::DefenderShipTypeIs(ShipType::Armada);
+        let faction = |id: i64| {
+            Some(AbilityCondition::And(vec![
+                armada.clone(),
+                AbilityCondition::DefenderHullFactionIdIs(id),
+            ]))
+        };
+        for (bid, value, condition) in [
+            (3_978_421_159_i64, 50.0, Some(armada.clone())),
+            (3_059_116_659, 5.0, faction(2_064_723_306)),
+            (1_233_558_635, 10.0, faction(4_153_667_145)),
+            (186_378_507, 15.0, faction(669_838_839)),
+            (
+                1_351_338_859,
+                20.0,
+                Some(AbilityCondition::EngagementIncludes(EnemyType::SoloArmadas)),
+            ),
+        ] {
+            let name = format!("native_66_{bid}");
+            assert!(
+                on.iter().any(|s| {
+                    s.ability.name == name
+                        && matches!(s.ability.effect, AbilityEffect::BaseWeaponDamageBonus(v) if (v - value).abs() < 1e-9)
+                        && s.ability.condition == condition
+                }),
+                "missing or wrong Taunt seat {name}"
+            );
+        }
+        assert!(!on.iter().any(|s| s.ability.name == "native_66_3556967991"));
+
+        // The Vindicator SHP launch row [71001] must not leak any Taunt (71002) row.
+        let setup = ship_gated_setup_bonuses_from_catalogs(
+            &[res_catalog],
+            &rows,
+            None,
+            None,
+            "the_vindicator",
+            None,
+            100,
+        );
+        assert!(setup.is_empty(), "Taunt rows leaked into setup: {setup:?}");
     }
 
     #[test]

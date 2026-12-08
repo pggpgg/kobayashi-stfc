@@ -401,3 +401,48 @@ fn distinct_unresolvable_ids_do_not_share_a_scenario_fingerprint() {
     assert_ne!(resolved, unknown_hostile_a);
     assert_ne!(resolved, unknown_ship_a);
 }
+
+/// `vindicator_taunt` is ship-restricted: selecting it on another ship is dropped during scenario
+/// build, so it must not split the fingerprint there; on The Vindicator it does change the fight.
+#[test]
+fn ship_restricted_support_buff_only_changes_fingerprint_on_its_ship() {
+    use kobayashi::data::optimize_fingerprint::{scenario_fingerprint, ReuseScenarioInputs};
+
+    let registry = DataRegistry::load().expect("data registry");
+    let taunt = vec!["vindicator_taunt".to_string()];
+    let inputs = |ship: &'static str, buffs: Option<&'_ [String]>| {
+        scenario_fingerprint(
+            &registry,
+            &ReuseScenarioInputs {
+                ship,
+                hostile: "288939176",
+                ship_tier: None,
+                ship_level: None,
+                below_decks_slots: 3,
+                enemy_type: None,
+                wave_defense: false,
+                game_context: None,
+                attacker_is_defending: false,
+                attacker_at_station: false,
+                defender_opponent: "hostile",
+                support_buffs: buffs,
+                defender_support_buffs: None,
+                defender_alliance_debuffs: None,
+                defender_ship: None,
+                defender_ship_tier: None,
+                defender_ship_level: None,
+                defender_profile_id: None,
+            },
+        )
+    };
+    assert_eq!(
+        inputs("uss_saladin", Some(&taunt)),
+        inputs("uss_saladin", None),
+        "Taunt on a non-Vindicator ship is ignored, so it must not change the fingerprint"
+    );
+    assert_ne!(
+        inputs("the_vindicator", Some(&taunt)),
+        inputs("the_vindicator", None),
+        "Taunt on The Vindicator changes the fight"
+    );
+}

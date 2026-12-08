@@ -770,6 +770,13 @@ pub const CERRITOS_SUPPORT_BUFF_ID: &str = "cerritos_support";
 /// Keep in sync with `DEFIANT_REINFORCE_BUFF_ID` in `frontend/src/lib/supportBuffs.ts`.
 pub const DEFIANT_REINFORCE_BUFF_ID: &str = "defiant_reinforce";
 
+/// `data/support_buffs.json` key for The Vindicator's Taunt ship ability (web UI + API).
+/// Keep in sync with `VINDICATOR_TAUNT_BUFF_ID` in `frontend/src/lib/supportBuffs.ts`.
+pub const VINDICATOR_TAUNT_BUFF_ID: &str = "vindicator_taunt";
+
+/// Ship id of The Vindicator (`data/ships_extended/the_vindicator.json`).
+pub const VINDICATOR_SHIP_ID: &str = "the_vindicator";
+
 /// Game research ids whose **catalog combat bonuses** apply only while a Titan-A Fortify support buff
 /// is active (in-game **Fortified** from alliance Titan-A).
 ///
@@ -862,6 +869,8 @@ pub struct SupportBuffResearchGateState {
     pub titan_max_fortification: bool,
     pub cerritos_support: bool,
     pub defiant_reinforce: bool,
+    /// `vindicator_taunt` (The Vindicator's Taunt ship ability is active).
+    pub vindicator_taunt: bool,
 }
 
 impl SupportBuffResearchGateState {
@@ -879,6 +888,9 @@ impl SupportBuffResearchGateState {
             defiant_reinforce: resolved
                 .iter()
                 .any(|id| id.as_str() == DEFIANT_REINFORCE_BUFF_ID),
+            vindicator_taunt: resolved
+                .iter()
+                .any(|id| id.as_str() == VINDICATOR_TAUNT_BUFF_ID),
         }
     }
 }

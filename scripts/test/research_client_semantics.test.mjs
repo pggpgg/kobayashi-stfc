@@ -397,6 +397,19 @@ test("research extractor inventories all officer stats while preserving the exac
   assert.equal(result.buffs[949755120].sha256, crypto.createHash("sha256").update(allPiercing).digest("hex"));
 });
 
+test("research extractor selects the two Vindicator Taunt shield rows by exact BID only", () => {
+  // Modifier 16 is outside the selected families; only the listed BIDs are retained.
+  const row = (id) => concat(integer(1, id), integer(7, 1), integer(8, 18), integer(12, 3),
+    packed(13, [1], 4), integer(17, 71001), integer(17, 129), integer(17, 71002),
+    integer(18, 16), packed(21, [0.06, 0.08], 8));
+  const result = extractResearchBuffSemantics(cache(concat(
+    entry(4181985846, row(4181985846)), entry(2320550224, row(2320550224)),
+    entry(4294000002, row(4294000002)))));
+  assert.deepEqual(Object.keys(result.buffs).sort(), ["2320550224", "4181985846"]);
+  assert.deepEqual(result.buffs[2320550224].condition_codes, [71001, 129, 71002]);
+  assert.equal(clientResearchBuffExclusion(result.buffs[2320550224]), "unsupported_condition");
+});
+
 test("source-supported officer MULT rows preserve raw fraction ramps and reject unsupported predicates", () => {
   const attack = { ...verified, modifier_code: 56, target_code: 5, ranked_values: [0.5, 1, 1.25] };
   assert.deepEqual(mapClientResearchBuff(attack), [

@@ -5,7 +5,10 @@ import type {
   WarmStartCrewBody,
 } from "./api";
 import { validatedOfficerGroups } from "./optimizerGroups";
-import { normalizeSupportBuffSelection } from "./supportBuffs";
+import {
+  normalizeSupportBuffSelection,
+  retainSupportBuffsForShip,
+} from "./supportBuffs";
 import type { CrewState } from "./types";
 
 /** Params for POST /api/simulate from workspace UI (single-crew Monte Carlo). */
@@ -35,7 +38,10 @@ export function buildWorkspaceSimulateParams(args: {
   wave_defense?: boolean;
 } | null {
   if (!args.crew.captain) return null;
-  const support_buffs = normalizeSupportBuffSelection(args.supportBuffs).ids;
+  const support_buffs = retainSupportBuffsForShip(
+    normalizeSupportBuffSelection(args.supportBuffs).ids,
+    args.shipId || "uss_saladin",
+  );
 
   return {
     ship: args.shipId || "uss_saladin",
@@ -221,7 +227,10 @@ export function buildWorkspaceOptimizeStartBody(args: {
     ? buildOptimizeConstraintsFromForm(args.optimizeConstraints)
     : undefined;
 
-  const support_buffs = normalizeSupportBuffSelection(args.supportBuffs).ids;
+  const support_buffs = retainSupportBuffsForShip(
+    normalizeSupportBuffSelection(args.supportBuffs).ids,
+    args.shipId || "uss_saladin",
+  );
 
   // Long constraint namespaces remain usable in localStorage. Server history is
   // optional and has a stricter 512-byte, control-free key contract.

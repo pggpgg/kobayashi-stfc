@@ -8,6 +8,8 @@ interface SupportBuffCatalogEntry {
   source?: string;
   provenance_notes?: string[];
   exclusive_group?: string;
+  /** When non-empty, the buff only applies to these ship ids (e.g. a ship's own ability). */
+  ship_ids?: string[];
   priority?: number;
   stat_targets?: SupportBuffStatTarget[];
   static_bonus_target?:
@@ -58,6 +60,12 @@ export const CERRITOS_SUPPORT_BUFF_ID = "cerritos_support" as const;
  * Sync with `DEFIANT_REINFORCE_BUFF_ID` in `src/data/profile.rs`.
  */
 export const DEFIANT_REINFORCE_BUFF_ID = "defiant_reinforce" as const;
+
+/**
+ * The Vindicator's Taunt ship ability id (`data/support_buffs.json`). Ship-restricted
+ * (`ship_ids`) and armada-only. Sync with `VINDICATOR_TAUNT_BUFF_ID` in `src/data/profile/mod.rs`.
+ */
+export const VINDICATOR_TAUNT_BUFF_ID = "vindicator_taunt" as const;
 
 /** Mantis sting placeholder id (`data/support_buffs.json`); static stats TBD. */
 export const MANTIS_STING_BUFF_ID = "mantis_sting" as const;
@@ -138,6 +146,10 @@ export function supportBuffOptionsForSide(
   side: SupportBuffSide,
 ): readonly SupportBuffOption[] {
   return SUPPORT_BUFF_OPTIONS.filter((option) => {
+    // Ship-restricted entries are not alliance buffs; today's only one (Taunt) is armada-only.
+    if (option.shipIds.length > 0) {
+      return false;
+    }
     const target = staticBonusTargetFor(option.id);
     if (side === "attacker") {
       return target === "attacker" || target === "selected_ship";
@@ -157,6 +169,7 @@ export const SUPPORT_BUFF_OPTION_IDS = [
   CERRITOS_SUPPORT_BUFF_ID,
   DEFIANT_REINFORCE_BUFF_ID,
   MANTIS_STING_BUFF_ID,
+  VINDICATOR_TAUNT_BUFF_ID,
 ] as const;
 
 export type SupportBuffId = (typeof SUPPORT_BUFF_OPTION_IDS)[number];
@@ -169,6 +182,8 @@ export interface SupportBuffOption {
   provenanceNotes: readonly string[];
   statTargets: readonly SupportBuffStatTarget[];
   exclusiveGroup?: string;
+  /** Ship ids this buff is restricted to; empty means it applies to every ship. */
+  shipIds: readonly string[];
   priority: number;
 }
 
@@ -199,6 +214,7 @@ function optionFromCatalog(id: SupportBuffId): SupportBuffOption {
     provenanceNotes: entry.provenance_notes,
     statTargets: entry.stat_targets ?? [],
     exclusiveGroup: entry.exclusive_group,
+    shipIds: entry.ship_ids ?? [],
     priority: entry.priority ?? 0,
   };
 }
@@ -210,6 +226,42 @@ export const SUPPORT_BUFF_OPTIONS: readonly SupportBuffOption[] =
 const SUPPORT_BUFF_OPTIONS_BY_ID = new Map<string, SupportBuffOption>(
   SUPPORT_BUFF_OPTIONS.map((option) => [option.id, option]),
 );
+
+/** True when the buff is unrestricted, or restricted to a ship matching `shipId`. */
+export function supportBuffAppliesToShip(
+  idOrOption: string | SupportBuffOption,
+  shipId: string | null | undefined,
+): boolean {
+  const option =
+    typeof idOrOption === "string"
+      ? SUPPORT_BUFF_OPTIONS_BY_ID.get(idOrOption.trim())
+      : idOrOption;
+  if (!option || option.shipIds.length === 0) {
+    return true;
+  }
+  const ship = shipId?.trim().toLowerCase();
+  if (!ship) {
+    return false;
+  }
+  return option.shipIds.some((id) => id.trim().toLowerCase() === ship);
+}
+
+/** Options that apply to the workspace ship (unrestricted ones plus matching ship abilities). */
+export function supportBuffOptionsForShip(
+  shipId: string | null | undefined,
+): readonly SupportBuffOption[] {
+  return SUPPORT_BUFF_OPTIONS.filter((option) =>
+    supportBuffAppliesToShip(option, shipId),
+  );
+}
+
+/** Drop ship-restricted ids that do not apply to `shipId`; unknown ids pass through unchanged. */
+export function retainSupportBuffsForShip<T extends string>(
+  ids: readonly T[],
+  shipId: string | null | undefined,
+): T[] {
+  return ids.filter((id) => supportBuffAppliesToShip(id, shipId));
+}
 
 export type SupportBuffSelectionIssueType =
   | "duplicate"

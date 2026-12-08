@@ -5,6 +5,8 @@ import {
   type SupportBuffId,
   type SupportBuffOption,
   type SupportBuffSide,
+  supportBuffAppliesToShip,
+  supportBuffOptionsForShip,
   supportBuffOptionsForSide,
 } from "../lib/supportBuffs";
 
@@ -53,6 +55,8 @@ interface SupportBuffSelectProps {
   onChange: (ids: SupportBuffId[]) => void;
   /** When set, only show catalog entries routed to this PvP side. */
   side?: SupportBuffSide;
+  /** Workspace ship id; hides ship-restricted entries (e.g. Taunt) that do not apply to it. */
+  shipId?: string;
   summaryLabel?: string;
   panelTitle?: string;
   helpText?: string;
@@ -103,6 +107,13 @@ function sourceGroupFor(
       key: "mantis",
       label: "Mantis",
       sourceTag: "Syndicate (TBD)",
+    };
+  }
+  if (option.source.startsWith("Vindicator")) {
+    return {
+      key: "vindicator",
+      label: "Vindicator",
+      sourceTag: "Ship ability",
     };
   }
   return {
@@ -164,17 +175,22 @@ function formatStatTarget(option: SupportBuffOption): string | null {
 }
 
 const defaultHelpText =
-  "Choose active alliance support. Fortify, Cerritos, and Defiant unlock their matching catalog research when selected.";
+  "Choose active alliance support and ship abilities. Fortify, Cerritos, Defiant and Taunt unlock their matching research when selected.";
 
 export default memo(function SupportBuffSelect({
   selected,
   onChange,
   side,
+  shipId,
   summaryLabel = "Support buffs",
   panelTitle = "Support Buffs",
   helpText = defaultHelpText,
 }: SupportBuffSelectProps) {
-  const options = side ? supportBuffOptionsForSide(side) : SUPPORT_BUFF_OPTIONS;
+  const options = useMemo(() => {
+    if (side) return supportBuffOptionsForSide(side);
+    if (shipId !== undefined) return supportBuffOptionsForShip(shipId);
+    return SUPPORT_BUFF_OPTIONS;
+  }, [side, shipId]);
   const groups = useMemo(() => groupSupportBuffOptions(options), [options]);
   const validation = normalizeSupportBuffSelection(selected);
   const normalizedSelected = validation.ids;
@@ -192,10 +208,13 @@ export default memo(function SupportBuffSelect({
     [normalizedSelected, onChange],
   );
 
+  const activeCount =
+    shipId === undefined
+      ? normalizedSelected.length
+      : normalizedSelected.filter((id) => supportBuffAppliesToShip(id, shipId))
+          .length;
   const label =
-    normalizedSelected.length === 0
-      ? summaryLabel
-      : `${summaryLabel} (${normalizedSelected.length})`;
+    activeCount === 0 ? summaryLabel : `${summaryLabel} (${activeCount})`;
 
   return (
     <details style={{ position: "relative" }} className="support-buff-select">

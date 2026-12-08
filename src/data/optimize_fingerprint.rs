@@ -283,7 +283,10 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   `condition_game_context: "takeover"` (it previously applied its +860%..+2500% Weapon Damage in
 ///   every fight) and make unknown ship-ability gate slugs fail closed. Ship-ability gating is
 ///   resolved before the engine, so the profile-free canaries cannot see it.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 56;
+/// * 56 → 57 (2026-12): Compile Vindicator Taunt-gated native research seats behind the
+///   `vindicator_taunt` support toggle and the Vindicator SHP `[71001]` launch gate. These are
+///   profile-driven seats the profile-free canaries cannot see.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 57;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -3159,7 +3162,33 @@ pub fn scenario_fingerprint(registry: &DataRegistry, inputs: &ReuseScenarioInput
         )),
     }
 
-    push_buff_ids(&mut canonical, "support_buffs", inputs.support_buffs);
+    // Ship-restricted buffs (e.g. `vindicator_taunt`) the attacker ship cannot use are dropped
+    // during scenario build, so they must not change the fingerprint either.
+    let applicable_support_buffs: Option<Vec<String>> =
+        match (registry.support_buffs_catalog(), inputs.support_buffs) {
+            (Some(cat), Some(ids)) => {
+                let no_imported: &[ShipEntry] = &[];
+                let resolved_ship_id = registry
+                    .resolve_ship_with_tier_level_and_imported_components(
+                        inputs.ship,
+                        inputs.ship_tier,
+                        inputs.ship_level,
+                        no_imported,
+                    )
+                    .map(|record| record.id);
+                Some(crate::data::support_buffs::retain_support_buffs_for_ship(
+                    cat,
+                    ids,
+                    Some(resolved_ship_id.as_deref().unwrap_or(inputs.ship)),
+                ))
+            }
+            (_, ids) => ids.map(<[String]>::to_vec),
+        };
+    push_buff_ids(
+        &mut canonical,
+        "support_buffs",
+        applicable_support_buffs.as_deref(),
+    );
     push_buff_ids(
         &mut canonical,
         "defender_support_buffs",
