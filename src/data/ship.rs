@@ -155,6 +155,10 @@ pub struct ShipAbility {
     /// Gated on defending hostile tags (AND: every listed slug must map to a set bit on the defender mask). See [`crate::combat::hostile_tags`].
     #[serde(default)]
     pub condition_opponent_hostile_tags: Option<Vec<String>>,
+    /// Gated on the combat game context slug (`takeover`, `capture_node`, …); matches
+    /// [`crate::combat::CombatGameContext::from_data_slug`]. An unknown slug fails closed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub condition_game_context: Option<String>,
     /// When set, the hull ability’s combat effects only apply for combat rounds `1..=round_cap` (inclusive).
     /// Combat-begin accuracy folded into static attacker stats ignores this field (see [`crate::data::ship_ability_resolve::sum_combat_begin_accuracy_from_ship_abilities`]).
     #[serde(default)]
@@ -1087,6 +1091,7 @@ impl ShipRecord {
                 || ability.condition_defender_is_npc_hostile
                 || ability.condition_defender_is_player_ship
                 || ability.condition_opponent_hostile_tags.is_some()
+                || ability.condition_game_context.is_some()
                 || !ability.value.is_finite()
             {
                 continue;

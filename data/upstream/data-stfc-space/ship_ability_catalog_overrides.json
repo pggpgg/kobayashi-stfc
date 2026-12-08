@@ -103,7 +103,8 @@
     "593579233": {
       "timing": "combat_begin",
       "effect_type": "attack_multiplier",
-      "value_is_percentage": true
+      "value_is_percentage": true,
+      "condition_game_context": "takeover"
     },
     "701705952": {
       "timing": "combat_begin",

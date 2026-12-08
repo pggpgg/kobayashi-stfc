@@ -382,3 +382,15 @@ Destroy is active" toggle has no engine concept; both bonuses are modeled always
 right approximation for hostile-hunt sims (a Dauntless PvE fight *is* a Seek-and-Destroy fight)
 while the gates keep them inert where the toggle cannot apply (armadas, players).
 Tests: `tests/ship_ability_dauntless_seek_and_destroy.rs`.
+
+### 6.8 Game-context gate and fail-closed slugs (2026-12)
+
+`ShipAbility::condition_game_context` (catalog key `condition_game_context`) gates a hull ability on
+the combat game context slug (`takeover`, `capture_node`, … as parsed by
+`CombatGameContext::from_data_slug`) → `AbilityCondition::CombatGameContextIs`. Sarcophagus
+*Close-Quarters Combat* (`593579233`, `+860%`..`+2500%` Weapon Damage, "on a capture or mining node
+in an active Takeover") carries `condition_game_context: "takeover"`; before this it applied in every
+fight. An unknown slug in any slug-based gate (`condition_opponent_faction`,
+`condition_opponent_ship_class[_not]`, `condition_opponent_hostile_tags`, `condition_game_context`)
+now fails closed (`LiteralBool(false)`: the ability never fires) instead of silently becoming
+unconditional, and `validate_data` reports it as an error. Tests: `tests/ship_ability_takeover_gate.rs`.
