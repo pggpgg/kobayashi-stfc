@@ -474,6 +474,9 @@ pub fn compare_headroom_payload(
             for id in unknown {
                 warnings.push(format!("Unknown support_buff id: {id}"));
             }
+            warnings.extend(support_buffs::ship_restricted_support_buff_warnings(
+                registry, &req.ship, sb,
+            ));
         }
     }
     if let Some(message) = roster_import_fallback_warning_message(profile_id) {

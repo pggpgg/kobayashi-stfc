@@ -84,4 +84,51 @@ describe("SupportBuffSelect", () => {
     );
     expect(screen.getByText("Support buffs (1)")).toBeTruthy();
   });
+
+  it("shows Taunt under a Vindicator ship-ability group for The Vindicator", () => {
+    render(
+      <SupportBuffSelect
+        selected={[]}
+        onChange={vi.fn()}
+        shipId="the_vindicator"
+      />,
+    );
+    const group = screen.getByText("Vindicator").closest("section");
+    expect(group).toBeTruthy();
+    expect(within(group as HTMLElement).getByText("Ship ability")).toBeTruthy();
+    expect(within(group as HTMLElement).getByText("Taunt")).toBeTruthy();
+  });
+
+  it("hides Taunt for other ships", () => {
+    render(
+      <SupportBuffSelect
+        selected={[]}
+        onChange={vi.fn()}
+        shipId="uss_saladin"
+      />,
+    );
+    expect(screen.queryByText("Vindicator")).toBeNull();
+    expect(screen.queryByText("Taunt")).toBeNull();
+    expect(screen.getByText("Cerritos")).toBeTruthy();
+  });
+
+  it("does not count a selected Taunt that does not apply to the ship", () => {
+    const selected: SupportBuffId[] = ["cerritos_support", "vindicator_taunt"];
+    const { rerender } = render(
+      <SupportBuffSelect
+        selected={selected}
+        onChange={vi.fn()}
+        shipId="uss_saladin"
+      />,
+    );
+    expect(screen.getByText("Support buffs (1)")).toBeTruthy();
+    rerender(
+      <SupportBuffSelect
+        selected={selected}
+        onChange={vi.fn()}
+        shipId="the_vindicator"
+      />,
+    );
+    expect(screen.getByText("Support buffs (2)")).toBeTruthy();
+  });
 });

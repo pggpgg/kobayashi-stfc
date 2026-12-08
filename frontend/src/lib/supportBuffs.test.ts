@@ -3,7 +3,10 @@ import {
   isAttackerDebuffWhenPlayerSupportBuff,
   isDefenderRoutedWhenPlayerSupportBuff,
   normalizeSupportBuffSelection,
+  retainSupportBuffsForShip,
   SUPPORT_BUFF_OPTIONS,
+  supportBuffAppliesToShip,
+  supportBuffOptionsForShip,
   supportBuffOptionsForSide,
 } from "./supportBuffs";
 
@@ -14,6 +17,7 @@ interface SupportBuffCatalogEntry {
   description?: string;
   source?: string;
   provenance_notes?: string[];
+  ship_ids?: string[];
   stat_targets?: Array<{
     stat: string;
     value: number;
@@ -30,7 +34,7 @@ const supportBuffCatalog = supportBuffCatalogJson as SupportBuffCatalog;
 
 describe("support buff catalog", () => {
   it("derives selectable options from shared catalog metadata", () => {
-    expect(SUPPORT_BUFF_OPTIONS).toHaveLength(5);
+    expect(SUPPORT_BUFF_OPTIONS).toHaveLength(6);
 
     for (const option of SUPPORT_BUFF_OPTIONS) {
       const catalogEntry = supportBuffCatalog.buffs[option.id];
@@ -42,6 +46,7 @@ describe("support buff catalog", () => {
       expect(option.provenanceNotes).toEqual(catalogEntry.provenance_notes);
       expect(option.provenanceNotes.length).toBeGreaterThan(0);
       expect(option.statTargets).toEqual(catalogEntry.stat_targets ?? []);
+      expect(option.shipIds).toEqual(catalogEntry.ship_ids ?? []);
 
       for (const target of option.statTargets) {
         expect(target.stat.length).toBeGreaterThan(0);
@@ -111,5 +116,52 @@ describe("normalizeSupportBuffSelection", () => {
         keptId: "titan_a_max_fortification",
       }),
     ]);
+  });
+});
+
+describe("ship-restricted support buffs", () => {
+  it("applies Taunt only to The Vindicator (case-insensitive, trimmed)", () => {
+    expect(supportBuffAppliesToShip("vindicator_taunt", "the_vindicator")).toBe(
+      true,
+    );
+    expect(
+      supportBuffAppliesToShip("vindicator_taunt", "  The_Vindicator "),
+    ).toBe(true);
+    expect(supportBuffAppliesToShip("vindicator_taunt", "uss_saladin")).toBe(
+      false,
+    );
+    expect(supportBuffAppliesToShip("vindicator_taunt", null)).toBe(false);
+    expect(supportBuffAppliesToShip("vindicator_taunt", undefined)).toBe(false);
+  });
+
+  it("treats unrestricted and unknown ids as applicable", () => {
+    expect(supportBuffAppliesToShip("cerritos_support", null)).toBe(true);
+    expect(supportBuffAppliesToShip("not_a_buff", "uss_saladin")).toBe(true);
+  });
+
+  it("lists Taunt in ship options only for The Vindicator", () => {
+    const ids = (ship: string | null) =>
+      supportBuffOptionsForShip(ship).map((o) => o.id);
+    expect(ids("the_vindicator")).toContain("vindicator_taunt");
+    expect(ids("uss_saladin")).not.toContain("vindicator_taunt");
+    expect(ids(null)).not.toContain("vindicator_taunt");
+    expect(ids("uss_saladin")).toContain("cerritos_support");
+  });
+
+  it("excludes Taunt from every PvP side", () => {
+    for (const side of ["attacker", "defender", "debuff"] as const) {
+      expect(supportBuffOptionsForSide(side).map((o) => o.id)).not.toContain(
+        "vindicator_taunt",
+      );
+    }
+  });
+
+  it("retainSupportBuffsForShip drops inapplicable ids and keeps unknown ones", () => {
+    const ids = ["cerritos_support", "vindicator_taunt", "mystery"];
+    expect(retainSupportBuffsForShip(ids, "uss_saladin")).toEqual([
+      "cerritos_support",
+      "mystery",
+    ]);
+    expect(retainSupportBuffsForShip(ids, "the_vindicator")).toEqual(ids);
   });
 });

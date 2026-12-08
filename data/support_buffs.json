@@ -111,6 +111,22 @@
       "stat_targets": [],
       "research_levels": [],
       "static_bonuses": {}
+    },
+    "vindicator_taunt": {
+      "id": "vindicator_taunt",
+      "label": "Taunt",
+      "display_name": "Taunt",
+      "description": "The Vindicator's Taunt active ship ability. Checking this marks your Vindicator as Taunting for research that requires Taunt (armada fights only). It has no effect on other ships.",
+      "source": "Vindicator Taunt ship ability",
+      "provenance_notes": [
+        "Taunt makes opponent armadas target The Vindicator for 20 rounds (translations-hud asa 71001). The simulator already models only your ship against the armada, so the targeting effect itself needs no model.",
+        "Taunt research is gated on native conditions 71001 (The Vindicator) and 71002 (Taunt active), inferred from the research descriptions and the matching Dauntless Seek and Destroy pair 83001/83002. Exact-bound seats live in src/data/native_consumable_buffs.rs and apply only when this toggle resolves for the_vindicator.",
+        "Modeled: Taunt Damage (3978421159), Taunt vs Federation/Klingon/Romulan Armadas (3059116659/1233558635/186378507) and Taunt vs Solo Armadas (1351338859) as raw-rank base weapon damage (native op 3 convention). Not modeled: Ultimate Plating (3556967991). Its description ('vs Grade 6 Solo Armadas while using the Taunt ability') binds condition 252 to a Grade 6 opponent for this row, but hostile records carry no hull grade yet; scripts/extract_native_armada_hull_grades.mjs reads armada hull grades from the client cache. Also not modeled: Taunt Shield Mitigation (4181985846, 'Shield Mitigation vs Armadas') and Armada Shield Repair (2320550224, 'SHP every round when fighting Armadas'). Their client definitions (modifier, operation, trigger, conditions) are not in the extracted catalog; scripts/extract_stfc_research_buff_semantics.mjs selects them for the next extraction."
+      ],
+      "ship_ids": ["the_vindicator"],
+      "stat_targets": [],
+      "research_levels": [],
+      "static_bonuses": {}
     }
   }
 }

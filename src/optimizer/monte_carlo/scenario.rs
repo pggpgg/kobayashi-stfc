@@ -3279,7 +3279,15 @@ fn build_shared_scenario_data_standalone_for_profile(
         support_cat.as_ref(),
         support_buffs.attacker.filter(|r| !r.is_empty()),
     ) {
-        (Some(cat), Some(req)) => support_buffs::resolve_selected_support_buff_ids(cat, req),
+        (Some(cat), Some(req)) => {
+            let (resolved, unknown) = support_buffs::resolve_selected_support_buff_ids(cat, req);
+            let resolved = support_buffs::retain_support_buffs_for_ship(
+                cat,
+                &resolved,
+                ship_rec.as_ref().map(|r| r.id.as_str()),
+            );
+            (resolved, unknown)
+        }
         _ => (Vec::new(), Vec::new()),
     };
     let sidecar_active = support_buffs.sidecar_fields_present();
@@ -4156,7 +4164,15 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
         registry.support_buffs_catalog(),
         support_buffs.attacker.filter(|r| !r.is_empty()),
     ) {
-        (Some(cat), Some(req)) => support_buffs::resolve_selected_support_buff_ids(cat, req),
+        (Some(cat), Some(req)) => {
+            let (resolved, unknown) = support_buffs::resolve_selected_support_buff_ids(cat, req);
+            let resolved = support_buffs::retain_support_buffs_for_ship(
+                cat,
+                &resolved,
+                ship_rec.as_ref().map(|r| r.id.as_str()),
+            );
+            (resolved, unknown)
+        }
         _ => (Vec::new(), Vec::new()),
     };
     let sidecar_active = support_buffs.sidecar_fields_present();

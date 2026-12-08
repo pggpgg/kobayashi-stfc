@@ -45,6 +45,7 @@ import {
 } from "./optimizeWarmStart";
 import {
   normalizeSupportBuffSelection,
+  retainSupportBuffsForShip,
   type SupportBuffId,
 } from "./supportBuffs";
 import {
@@ -304,7 +305,7 @@ export function useWorkspace() {
         optimizeGroupsJson,
       ].join("\u001f"),
       defenderOpponent: "Hostile",
-      supportBuffIds: selectedSupportBuffs,
+      supportBuffIds: retainSupportBuffsForShip(selectedSupportBuffs, shipId),
       chainGrindEnabled: chainGrindEnabled,
       chainKillsTarget: chainKillsTarget,
       chainSecondary: chainSecondary,
@@ -888,7 +889,10 @@ export function useWorkspace() {
           recommendations: completedRecommendations,
           // The nearby-level test replays this run's scenario against neighboring rungs.
           scenario: {
-            supportBuffs: [...selectedSupportBuffs],
+            supportBuffs: retainSupportBuffsForShip(
+              selectedSupportBuffs,
+              status.result.scenario?.ship ?? shipId,
+            ),
             enemyType: enemyType || undefined,
             waveDefense,
           },

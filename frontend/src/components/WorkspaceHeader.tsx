@@ -624,6 +624,7 @@ export default memo(function WorkspaceHeader({
       )}
       <SupportBuffSelect
         selected={selectedSupportBuffs}
+        shipId={shipId}
         onChange={onSelectedSupportBuffsChange}
       />
       {rosterLocksShipProgress ? (

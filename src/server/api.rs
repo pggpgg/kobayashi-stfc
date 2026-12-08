@@ -1516,6 +1516,9 @@ pub fn simulate_payload(
             for u in unk {
                 warnings.push(format!("Unknown support_buff id: {u}"));
             }
+            warnings.extend(support_buffs::ship_restricted_support_buff_warnings(
+                registry, &req.ship, sb,
+            ));
             let inactive = support_buffs::inactive_defender_static_support_buff_labels(
                 cat,
                 sb,
@@ -1850,6 +1853,9 @@ pub fn compare_crews_payload(
             for u in unk {
                 warnings.push(format!("Unknown support_buff id: {u}"));
             }
+            warnings.extend(support_buffs::ship_restricted_support_buff_warnings(
+                registry, &req.ship, sb,
+            ));
             let inactive = support_buffs::inactive_defender_static_support_buff_labels(
                 cat,
                 sb,
@@ -2666,6 +2672,9 @@ pub fn replay_optimize_seed_payload(
         warnings.push(format!("Unknown support_buff id: {id}"));
     }
     if let Some(sb) = req.support_buffs.as_deref() {
+        warnings.extend(support_buffs::ship_restricted_support_buff_warnings(
+            registry, &req.ship, sb,
+        ));
         if let Some(cat) = registry.support_buffs_catalog() {
             let inactive = support_buffs::inactive_defender_static_support_buff_labels(
                 cat,

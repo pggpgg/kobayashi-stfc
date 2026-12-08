@@ -80,6 +80,82 @@ pub struct SupportBuffDef {
     /// When set, [`Self::static_bonuses`] route to attacker vs defender (see [`SupportBuffStaticBonusTarget`]).
     #[serde(default)]
     pub static_bonus_target: Option<SupportBuffStaticBonusTarget>,
+    /// When non-empty, the buff applies only to these attacker ship ids; other ships drop it
+    /// during resolution (see [`retain_support_buffs_for_ship`]).
+    #[serde(default)]
+    pub ship_ids: Vec<String>,
+}
+
+/// True when `def` is not ship-restricted, or `ship_id` matches one of its `ship_ids`
+/// (trimmed, ASCII case-insensitive). A restricted buff never applies to an unknown ship.
+pub fn support_buff_applies_to_ship(def: &SupportBuffDef, ship_id: Option<&str>) -> bool {
+    if def.ship_ids.is_empty() {
+        return true;
+    }
+    let Some(ship) = ship_id.map(str::trim) else {
+        return false;
+    };
+    def.ship_ids
+        .iter()
+        .any(|allowed| allowed.trim().eq_ignore_ascii_case(ship))
+}
+
+/// Drops ids whose catalog entry is ship-restricted and does not apply to `ship_id`.
+/// Ids missing from the catalog are kept so unknown-id warnings still work.
+pub fn retain_support_buffs_for_ship(
+    catalog: &SupportBuffCatalog,
+    ids: &[String],
+    ship_id: Option<&str>,
+) -> Vec<String> {
+    ids.iter()
+        .filter(|id| {
+            catalog
+                .get(id.trim())
+                .is_none_or(|def| support_buff_applies_to_ship(def, ship_id))
+        })
+        .cloned()
+        .collect()
+}
+
+/// Ids in `ids` that are ship-restricted and do not apply to `ship_id` (for request warnings).
+pub fn ship_restricted_support_buffs_ignored(
+    catalog: &SupportBuffCatalog,
+    ids: &[String],
+    ship_id: Option<&str>,
+) -> Vec<String> {
+    ids.iter()
+        .map(|id| id.trim())
+        .filter(|id| {
+            catalog
+                .get(id)
+                .is_some_and(|def| !support_buff_applies_to_ship(def, ship_id))
+        })
+        .map(str::to_string)
+        .collect()
+}
+
+/// Request warnings for ship-restricted `support_buffs` ids that the request's attacker ship
+/// cannot use (they are dropped during scenario build). `ship` is the request ship name or id.
+pub fn ship_restricted_support_buff_warnings(
+    registry: &crate::data::data_registry::DataRegistry,
+    ship: &str,
+    ids: &[String],
+) -> Vec<String> {
+    let Some(cat) = registry.support_buffs_catalog() else {
+        return Vec::new();
+    };
+    let resolved = registry.resolve_ship(ship).map(|record| record.id);
+    let ship_id = resolved.as_deref().unwrap_or(ship);
+    ship_restricted_support_buffs_ignored(cat, ids, Some(ship_id))
+        .into_iter()
+        .map(|id| {
+            let allowed = cat
+                .get(&id)
+                .map(|d| d.ship_ids.join(", "))
+                .unwrap_or_default();
+            format!("support_buffs: {id} applies only to {allowed}; ignored")
+        })
+        .collect()
 }
 
 impl SupportBuffDef {
@@ -857,6 +933,57 @@ mod tests {
             },
         );
         SupportBuffCatalog { buffs }
+    }
+
+    fn ship_restricted_catalog() -> SupportBuffCatalog {
+        let mut buffs = HashMap::new();
+        buffs.insert(
+            "taunt".into(),
+            SupportBuffDef {
+                ship_ids: vec!["the_vindicator".into()],
+                ..Default::default()
+            },
+        );
+        buffs.insert("open".into(), SupportBuffDef::default());
+        SupportBuffCatalog { buffs }
+    }
+
+    #[test]
+    fn support_buff_applies_to_ship_matches_trimmed_case_insensitive() {
+        let c = ship_restricted_catalog();
+        let taunt = c.get("taunt").unwrap();
+        assert!(support_buff_applies_to_ship(taunt, Some("the_vindicator")));
+        assert!(support_buff_applies_to_ship(
+            taunt,
+            Some("  The_Vindicator ")
+        ));
+        assert!(!support_buff_applies_to_ship(taunt, Some("uss_saladin")));
+        assert!(!support_buff_applies_to_ship(taunt, None));
+        let open = c.get("open").unwrap();
+        assert!(support_buff_applies_to_ship(open, None));
+        assert!(support_buff_applies_to_ship(open, Some("uss_saladin")));
+    }
+
+    #[test]
+    fn retain_support_buffs_for_ship_drops_only_inapplicable_restricted_ids() {
+        let c = ship_restricted_catalog();
+        let ids: Vec<String> = vec!["open".into(), "taunt".into(), "mystery".into()];
+        assert_eq!(
+            retain_support_buffs_for_ship(&c, &ids, Some("the_vindicator")),
+            ids
+        );
+        assert_eq!(
+            retain_support_buffs_for_ship(&c, &ids, Some("uss_saladin")),
+            vec!["open".to_string(), "mystery".to_string()]
+        );
+        assert_eq!(
+            retain_support_buffs_for_ship(&c, &ids, None),
+            vec!["open".to_string(), "mystery".to_string()]
+        );
+        assert_eq!(
+            ship_restricted_support_buffs_ignored(&c, &ids, Some("uss_saladin")),
+            vec!["taunt".to_string()]
+        );
     }
 
     #[test]

@@ -11,6 +11,7 @@ import type {
   LoopCrewSnapshot,
   MetricCi,
 } from "./loopsWorkspaceStorage";
+import { retainSupportBuffsForShip } from "./supportBuffs";
 
 /**
  * Nearby-level test ("ladder headroom"): how far up the loop's ladder does each finalist still
@@ -128,6 +129,10 @@ export function buildHeadroomRequest(args: {
         }
       : undefined;
   const scenario = record.scenario;
+  const headroomSupportBuffs = retainSupportBuffsForShip(
+    scenario?.supportBuffs ?? [],
+    record.shipId,
+  );
   return {
     ship: record.shipId,
     ship_tier: record.shipTier,
@@ -137,8 +142,8 @@ export function buildHeadroomRequest(args: {
     num_sims: headroomSimsFor(crews.length, rungIds.length, chainKills),
     below_decks_slots: belowDecksSlots,
     ...(chain ? { chain } : {}),
-    ...(scenario?.supportBuffs && scenario.supportBuffs.length > 0
-      ? { support_buffs: scenario.supportBuffs }
+    ...(headroomSupportBuffs.length > 0
+      ? { support_buffs: headroomSupportBuffs }
       : {}),
     ...(scenario?.enemyType ? { enemy_type: scenario.enemyType } : {}),
     ...(scenario?.waveDefense ? { wave_defense: true } : {}),

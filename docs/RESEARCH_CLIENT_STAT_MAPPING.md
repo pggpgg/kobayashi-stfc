@@ -12,7 +12,10 @@ binding to the combat server build.
   contains 1,138 static research definitions, their ranked double curves, chances,
   target/trigger/condition codes, byte spans and payload hashes. It excludes player
   state. Modifiers 0/1/2/9/10/11/12/13/60/61/73/707/808 are selected by family;
-  the penetration extension selects only its 17 audited buff IDs. The manifest
+  the penetration extension selects only its 17 audited buff IDs. The extractor
+  also selects two Vindicator Taunt buff IDs, `4181985846` (Taunt Shield
+  Mitigation) and `2320550224` (Armada Shield Repair). The tracked manifest
+  does not contain them until it is extracted again. The manifest
   records both cache and consumer builds and does not bind either to server behavior.
 - [`client_buff_coverage_2026-10-20.json`](../data/research/client_buff_coverage_2026-10-20.json)
   lists every selected definition with public research project IDs/names, its
@@ -281,3 +284,29 @@ historical research pools: 75.15 hull, 65.15 shield, 18.05 weapon, 0.12 critical
 chance, 1.45 direct critical-multiplier addition, and 3,400/4,000 flat hull/shield.
 Unsupported native conditions remain quarantined even when an active buff ID is
 present; membership does not authorize dropping the buff's remaining predicates.
+
+## Vindicator Taunt: pending client extraction
+
+Three Vindicator Taunt research rows remain unmodeled until a client cache is
+extracted again:
+
+- Taunt Shield Mitigation (buff `4181985846`) and Armada Shield Repair (buff
+  `2320550224`). Their modifier, operation, trigger and condition codes are not
+  in the tracked manifest. The research extractor now selects both IDs.
+- Ultimate Plating (buff `3556967991`). Its description binds condition `252`
+  to Grade 6 Solo Armadas. Hostile records do not contain a hull grade. The
+  armada grade extractor reads the native HullSpec grade for every armada
+  hostile.
+
+Run both extractors from the repository root on the computer that holds the
+cache. Use the retained build 273 cache if available, so that the research
+manifest diff contains only the two new definitions:
+
+```powershell
+New-Item -ItemType Directory -Force target | Out-Null
+node scripts/extract_stfc_research_buff_semantics.mjs <cache.bin> target/research-semantics-new.json
+node scripts/extract_native_armada_hull_grades.mjs <cache.bin> target/armada-hull-grades.json
+```
+
+Both commands read only static entity groups and refuse to overwrite an existing
+output. Review both outputs before any tracked data file is replaced.

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "combined_sha256": "f7c55f38e9ddbc3ad155608cefefc8f12810406b0ba250c8347f9f40bb02020e",
+  "combined_sha256": "5b51a6bf0ccbcf6bd2f9376a38e7fa253e91f46c0e1d876e0269712cd3a2e69c",
   "upstream": {
     "details_forbidden_tech": {
       "path": "data/upstream/data-stfc-space/forbidden_tech",
@@ -180,7 +180,7 @@
     "support_buffs": {
       "path": "data/support_buffs.json",
       "present": true,
-      "sha256": "a42b660b5ed5ce324d609bf3b578265c08f666190694c2dbf1956b1df1845667",
+      "sha256": "eea13f9af653a79b93f827fca067086564f8039b42c6fe4172a9bc6908e8d6c8",
       "records": 1
     },
     "syndicate_reputation": {
