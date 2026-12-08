@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "combined_sha256": "5c0caa22488637b3efa70b54d602de3572c7a44ffa7292c01f4903fa138597b5",
+  "combined_sha256": "de42f73e00c729081adcb1d04ca375fcbc99231a4b0ea1a0e0d9ddb2af99811e",
   "upstream": {
     "details_forbidden_tech": {
       "path": "data/upstream/data-stfc-space/forbidden_tech",
@@ -134,8 +134,8 @@
     "hostiles": {
       "path": "data/hostiles",
       "present": true,
-      "file_count": 6446,
-      "sha256": "233934fcfc88b9af2e6959c5f7163bf82e4f7c0df3dc9f0a4896ca840eeb27fe",
+      "file_count": 6447,
+      "sha256": "134023d6ac0b28769d59fb74db590c48c07ba217370e0d3a769ab4c9ccf839b7",
       "data_version": "stfcspace-hostiles-2026-12-07+native-vger-gorn-l62-2026-11-10"
     },
     "hull_id_registry": {
@@ -143,6 +143,12 @@
       "present": true,
       "sha256": "24efd2265e61ec467a23481a75c02df19ad894aaf9e1580c9b7977c1e220e214",
       "records": 2
+    },
+    "native_armada_hull_grades": {
+      "path": "data/hostiles/native_armada_hull_grades.json",
+      "present": true,
+      "sha256": "f0d585d419610995a25b84f0dd81e7195816242c05c629ac12b9704ea9814620",
+      "records": 8
     },
     "officers_canonical": {
       "path": "data/officers/officers.canonical.json",
@@ -180,7 +186,7 @@
     "support_buffs": {
       "path": "data/support_buffs.json",
       "present": true,
-      "sha256": "eea13f9af653a79b93f827fca067086564f8039b42c6fe4172a9bc6908e8d6c8",
+      "sha256": "97b6e588d3c2ab0f23c656abdabfbb4a212486a6638719bef7972a70fa85cbb6",
       "records": 1
     },
     "syndicate_reputation": {

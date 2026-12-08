@@ -99,6 +99,11 @@ export const NORMALIZED_FILE_ENTRIES = [
   { key: "normalized.forbidden_chaos_tech", path: "data/forbidden_chaos_tech.json", kind: "json_object" },
   { key: "normalized.syndicate_reputation", path: "data/syndicate_reputation.json", kind: "json_object" },
   { key: "normalized.support_buffs", path: "data/support_buffs.json", kind: "json_object" },
+  {
+    key: "normalized.native_armada_hull_grades",
+    path: "data/hostiles/native_armada_hull_grades.json",
+    kind: "json_object",
+  },
 ];
 
 export const NORMALIZED_DIR_ENTRIES = [

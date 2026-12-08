@@ -78,6 +78,7 @@ fn main() {
         weapon_damage_profile_additive_pool: None,
         profile_weapon_damage_fraction: 0.0,
         defender_hull_faction_id: 0,
+        defender_hull_grade: 0,
         defender_hostile_tag_mask: 0,
         attacker_owner_faction: OpponentFactionTag::Unknown,
         engagement_enemy_types: EnemyTypes::default(),

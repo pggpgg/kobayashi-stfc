@@ -85,6 +85,7 @@ fn ctx_vs(defender_ship_type: ShipType) -> CombatContext {
         defender_faction: OpponentFactionTag::Unknown,
         attacker_owner_faction: OpponentFactionTag::Unknown,
         defender_hull_faction_id: 0,
+        defender_hull_grade: 0,
         defender_ship_type,
         attacker_ship_type: ShipType::Interceptor,
         attacker_ship_id: std::sync::Arc::from(DAUNTLESS),

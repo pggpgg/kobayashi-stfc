@@ -318,6 +318,9 @@ pub struct SimulationConfig {
     /// Upstream defender hostile `faction.id` for canonical `EnemyHullFaction` / [`crate::combat::abilities::AbilityCondition::DefenderHullFactionIdIs`]. `0` when unknown or not loaded.
     #[serde(default)]
     pub defender_hull_faction_id: i64,
+    /// Native `HullSpec.grade` for the defending hostile; `0` when unknown or not loaded.
+    #[serde(default)]
+    pub defender_hull_grade: u32,
     /// Bitmask from [`crate::data::hostile::HostileRecord::hostile_tag_mask`] / [`crate::combat::hostile_tags`]; `0` when unset or non-hostile defender.
     #[serde(default)]
     pub defender_hostile_tag_mask: u32,
@@ -384,6 +387,7 @@ impl Default for SimulationConfig {
             profile_weapon_damage_fraction: 0.0,
             defender_profile_weapon_damage_fraction: 0.0,
             defender_hull_faction_id: 0,
+            defender_hull_grade: 0,
             defender_hostile_tag_mask: 0,
             attacker_owner_faction: OpponentFactionTag::Unknown,
             engagement_enemy_types: EnemyTypes::default(),

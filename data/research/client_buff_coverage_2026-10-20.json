@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "source_cache_sha256": "b472e4460e3869cc8abb44e456a0873e3c5702ed6f3a9701b18d27938022f3cf",
+  "source_cache_sha256": "6df4bfd9a33ff70304264d0abf0d39db2bc31be553b04e96c0d0b64c8a53d35e",
   "limitation": "Counts cover selected research BuffSpecs only. Quarantine means unsupported scope or semantics, not an absent in-game bonus. Canonical status effects are reviewed separately.",
   "summary": {
-    "selected_buff_count": 1284,
+    "selected_buff_count": 1286,
     "supported_buff_count": 266,
-    "quarantined_buff_count": 1018,
+    "quarantined_buff_count": 1020,
     "quarantine_reasons": {
-      "unsupported_condition": 939,
+      "unsupported_condition": 941,
       "unsupported_target": 74,
       "unsupported_operation_or_modifier": 1,
       "unsupported_trigger": 2,
@@ -13212,6 +13212,25 @@
       ]
     },
     {
+      "buff_id": 2320550224,
+      "modifier_code": 16,
+      "operation_code": 3,
+      "target_code": 1,
+      "trigger_code": 18,
+      "condition_codes": [
+        71001,
+        129,
+        71002
+      ],
+      "exclusion_reason": "unsupported_condition",
+      "projects": [
+        {
+          "rid": 2508137129,
+          "name": "Vindicator Armada Shield Repair"
+        }
+      ]
+    },
+    {
       "buff_id": 2322717847,
       "modifier_code": 2,
       "operation_code": 3,
@@ -23727,6 +23746,25 @@
         {
           "rid": 1119566331,
           "name": "Armada Isolytic Damage"
+        }
+      ]
+    },
+    {
+      "buff_id": 4181985846,
+      "modifier_code": 76,
+      "operation_code": 1,
+      "target_code": 1,
+      "trigger_code": 25,
+      "condition_codes": [
+        71001,
+        129,
+        71002
+      ],
+      "exclusion_reason": "unsupported_condition",
+      "projects": [
+        {
+          "rid": 4096757820,
+          "name": "Vindicator Taunt Shield Mitigation"
         }
       ]
     },

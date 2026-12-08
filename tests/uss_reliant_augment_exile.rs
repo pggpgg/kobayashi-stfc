@@ -201,6 +201,7 @@ fn uss_reliant_abilities_gate_on_augment_exile_and_block_dilithium_destabilizati
             seed,
             defender_hostile_tag_mask: d7.hostile_tag_mask(),
             defender_hull_faction_id: d7.faction.as_ref().map_or(0, |f| f.id),
+            defender_hull_grade: d7.hull_grade.unwrap_or(0),
             defender_level: Some(d7.level),
             ..Default::default()
         };

@@ -269,6 +269,7 @@ fn raw_to_record(
         crit_chance: stats.critical_chance,
         crit_damage: stats.critical_damage,
         crit_damage_is_bonus: Some(true),
+        hull_grade: None,
         hostile_tags,
         engagement_enemy_types,
         components: raw.components,

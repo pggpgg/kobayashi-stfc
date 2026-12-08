@@ -671,6 +671,7 @@ fn catalog_case() -> Result<Case, String> {
     );
     case.config.defender_level = Some(hostile.level);
     case.config.defender_hull_faction_id = hostile.faction.as_ref().map_or(0, |f| f.id);
+    case.config.defender_hull_grade = hostile.hull_grade.unwrap_or(0);
     case.config.defender_hostile_tag_mask = hostile.hostile_tag_mask();
     case.config.engagement_enemy_types = hostile.engagement_enemy_types_for_combat();
     case.config.attacker_roster_officer_ids =

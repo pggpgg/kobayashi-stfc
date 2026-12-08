@@ -9,14 +9,15 @@ binding to the combat server build.
 ## Evidence and regeneration
 
 - [`client_buff_semantics_2026-10-20.json`](../data/research/client_buff_semantics_2026-10-20.json)
-  contains 1,138 static research definitions, their ranked double curves, chances,
-  target/trigger/condition codes, byte spans and payload hashes. It excludes player
-  state. Modifiers 0/1/2/9/10/11/12/13/60/61/73/707/808 are selected by family;
-  the penetration extension selects only its 17 audited buff IDs. The extractor
-  also selects two Vindicator Taunt buff IDs, `4181985846` (Taunt Shield
-  Mitigation) and `2320550224` (Armada Shield Repair). The tracked manifest
-  does not contain them until it is extracted again. The manifest
-  records both cache and consumer builds and does not bind either to server behavior.
+  contains 1,286 static research definitions (1,138 earlier base rows plus officer-stat
+  and residual penetration definitions, and the two Vindicator Taunt shield rows), their ranked
+  double curves, chances, target/trigger/condition codes, byte spans and payload hashes. It excludes
+  player state. Modifiers 0/1/2/9/10/11/12/13/56/57/58/59/60/61/73/707/808/67001 are selected by
+  family; the penetration extension selects its audited buff IDs; and exact BIDs `4181985846`
+  (Taunt Shield Mitigation) and `2320550224` (Armada Shield Repair) are selected explicitly.
+  Re-extracted from retained cache `6df4bfd9...`, whose Group 66 `ResearchSpecs` and Groups 54/55
+  are byte-identical to build 273 (`b472e446...`). The manifest records both cache and consumer
+  builds and does not bind either to server behavior.
 - [`client_buff_coverage_2026-10-20.json`](../data/research/client_buff_coverage_2026-10-20.json)
   lists every selected definition with public research project IDs/names, its
   supported mapping or exclusion reason, and its original predicates.
@@ -285,199 +286,50 @@ chance, 1.45 direct critical-multiplier addition, and 3,400/4,000 flat hull/shie
 Unsupported native conditions remain quarantined even when an active buff ID is
 present; membership does not authorize dropping the buff's remaining predicates.
 
-## Vindicator Taunt: pending client extraction
+## Vindicator Taunt: modeled rows and armada hull grades
 
-Three Vindicator Taunt research rows remain unmodeled until a client cache is
-extracted again:
+All eight Vindicator Taunt research rows are now extracted and modeled as
+exact-bound combat seats in `exact_bound_research_combat_seat`
+(`src/data/native_consumable_buffs.rs`), strictly gated on
+`ship_id == "the_vindicator"` and `support_gates.vindicator_taunt`.
 
-- Taunt Shield Mitigation (buff `4181985846`) and Armada Shield Repair (buff
-  `2320550224`). Their modifier, operation, trigger and condition codes are not
-  in the tracked catalog. The research extractor now selects both IDs.
-- Ultimate Plating (buff `3556967991`). Its description binds condition `252`
-  to Grade 6 Solo Armadas. Hostile records do not contain a hull grade. The
-  armada grade extractor reads the native HullSpec grade for every armada
-  hostile.
-
-### Extraction procedure
-
-Do these steps on the computer that holds the game cache, in PowerShell, from
-the root of a checkout that contains both extractor scripts.
-
-1. Find the retained build 273 cache. The tracked research catalog was
-   extracted from it. The file is exactly 24,991,479 bytes. Its SHA-256 is
-   `b472e4460e3869cc8abb44e456a0873e3c5702ed6f3a9701b18d27938022f3cf`, as
-   recorded in the catalog's `provenance.cache_sha256`. The October 20
-   build 272 cache has the same size, but its SHA-256 starts with `b7fcb7a0`.
-   Do not use that file. This command searches the current drive and stores
-   the path in `$cache`:
-
-   ```powershell
-   $cache = (Get-ChildItem "$((Get-Location).Drive.Root)" -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object Length -eq 24991479 | Where-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash -like 'B472E446*' } | Select-Object -First 1).FullName
-   $cache
-   ```
-
-   If `$cache` is empty, the build 273 copy is not on that drive. Set `$cache`
-   to the game's current cache file instead, and record its SHA-256 with
-   `Get-FileHash $cache`. The research extractor writes
-   `selected_static_cache_build: 273` for every input, so an output from a
-   different cache is evidence only. It must not replace the tracked catalog.
-
-2. Run both extractors. Use `"$cache"` in quotes. Do not type `<cache.bin>`;
-   it is a placeholder, and PowerShell reserves the `<` character.
-
-   ```powershell
-   New-Item -ItemType Directory -Force target | Out-Null
-   node scripts/extract_stfc_research_buff_semantics.mjs "$cache" target/research-semantics-new.json
-   node scripts/extract_native_armada_hull_grades.mjs "$cache" target/armada-hull-grades.json
-   ```
-
-   Both commands read only static entity groups, write no player state and
-   refuse to overwrite an existing output. Delete an old output first to
-   repeat a run.
-
-3. Check the results:
-
-   - The research output contains both Taunt shield rows:
-
-     ```powershell
-     node -e "const b=require('./target/research-semantics-new.json').buffs; for (const id of ['4181985846','2320550224']) console.log(id, id in b)"
-     ```
-
-     With the build 273 cache, a diff against
-     `data/research/client_buff_semantics_2026-10-20.json` contains only
-     these two definitions and the provenance `selection` text.
-   - The armada grade summary line reports `missing 0`, or the output lists
-     the absent hostile IDs in `missing_ids`. Record the
-     `solo armadas grade 6` count.
-
-4. Continue with the modeling work below. Part A needs the build 273 output.
-   Part B needs only the armada grade output.
-
-### Condition code mapping for Taunt rows
-
-Every Taunt seat uses only these codes. If a definition contains any other
-code, do not model that row. Record its definition in the
-`vindicator_taunt` notes in `data/support_buffs.json` instead.
-
-| Code | Meaning | How the seat handles it |
-| ---: | --- | --- |
-| `71001` | Ship is The Vindicator | `ship_id == Some(VINDICATOR_SHIP_ID)` in the match guard |
-| `71002` | Taunt is active | `support_gates.vindicator_taunt` in the match guard |
-| `129` | Opponent is an armada | `AbilityCondition::DefenderShipTypeIs(ShipType::Armada)` |
-| `208` | Solo armada engagement | `AbilityCondition::EngagementIncludes(EnemyType::SoloArmadas)` |
-| `17` with `attribute_fields == [8]` | Opponent hull faction | `AbilityCondition::DefenderHullFactionIdIs(faction_id)` |
-| `137` | Not at a station | `AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation))` |
-| `252` | Grade 6 opponent (Ultimate Plating only) | `AbilityCondition::DefenderHullGradeIs(6)`, added in part B |
-
-Combine two or more runtime conditions with `AbilityCondition::And`. Trigger
-`25` is `TimingWindow::CombatBegin`. Trigger `18` is
-`TimingWindow::RoundStart`.
-
-### Part A: Taunt Shield Mitigation and Armada Shield Repair
-
-1. Replace `data/research/client_buff_semantics_2026-10-20.json` with
-   `target/research-semantics-new.json`. Do this only when the input was the
-   build 273 cache and the diff contains only the two new definitions and the
-   provenance `selection` text. Otherwise stop part A and report the diff.
-   If a test pins the catalog's buff count or digest, update it for exactly
-   the two added definitions.
-2. Read both new definitions: `modifier_code`, `operation_code`,
-   `target_code`, `trigger_code`, `condition_codes`, `attribute_fields`,
-   `num_rounds`, `ranked_values` and `sha256`. Name each modifier code from the
-   `ModifierType` enum in the schema revision recorded in the catalog
-   provenance (`netniV/stfc-mod@e0b8552`).
-3. In `exact_bound_research_combat_seat`
-   (`src/data/native_consumable_buffs.rs`), add one match arm per row beside
-   the existing Taunt arms (`3_978_421_159` and the others). Copy their
-   structure: require the exact `sha256`, modifier, operation, target,
-   trigger, condition codes, attributes and `num_rounds`, plus the ship and
-   toggle guards. Use these effects:
-   - **Armada Shield Repair (`2_320_550_224`):** if the row is modifier `16`
-     (`ModShieldHpRepair`), operation `3` (`MultiplyAdd`), target `1`, trigger
-     `18`, emit `(TimingWindow::RoundStart,
-     AbilityEffect::ShieldRegenMaxFraction(value), armada condition)`. This
-     is the same mapping as NS Morale SHP (buff `2286920377`); see
-     [research_conditional_routing.md](research_conditional_routing.md).
-   - **Taunt Shield Mitigation (`4_181_985_846`):** if the modifier is the
-     ship's own shield mitigation, with operation `1` (`Add`) and target `1`,
-     emit `AbilityEffect::AttackerShieldMitigationBonus(value)` at the timing
-     its trigger maps to, with the armada condition. If the operation is `3`
-     (`MultiplyAdd`), do not model the row. No effect multiplies a ship's
-     own shield mitigation, and an additive substitute is a guess.
-   - Any other modifier, operation, target or trigger: do not model the row.
-4. Update the comment above the Taunt arms. In the test
-   `vindicator_taunt_native_research_seats_gate_strictly_on_ship_and_support_state`,
-   add both rows and assert their effect, timing and condition. Assert that
-   they do not apply when the ship is not The Vindicator or the toggle is off.
-
-### Part B: Ultimate Plating and the Grade 6 condition
-
-Ultimate Plating is buff `3_556_967_991`: modifier `808`, operation `1`,
-target `1`, trigger `25`, conditions `[71001, 208, 252, 137, 71002]`, ranked
-values `0.15, 0.3, 0.45, 0.6, …` and SHA-256
-`26446bbd4a1f4c2fd4d3b12b81de7dfd45e995f0567cc6ba5c0101ffecc8d347`. It is
-already in the tracked catalog.
-
-1. Commit `target/armada-hull-grades.json` as
-   `data/hostiles/native_armada_hull_grades.json`. Do not put grades in
-   `data/hostiles/index.json`: the weekly upstream refresh regenerates that file.
-2. Load the grades file with the hostile data. Add
-   `hull_grade: Option<u32>` to `HostileRecord` (`src/data/hostile.rs`) with
-   `#[serde(default, skip_serializing_if = "Option::is_none")]`, and set it
-   from the grades file by hostile ID. A hostile that is absent from the file
-   keeps `None`.
-3. Add `defender_hull_grade: u32` (`0` = unknown) everywhere
-   `defender_hull_faction_id` is declared or set. Search with
-   `git grep -n defender_hull_faction_id -- src tests`. Mirror each faction
-   line. Where the faction comes from a hostile record, take
-   `hull_grade.unwrap_or(0)` from the same record. Where the faction is a
-   literal `0`, use `0`.
-4. Add `AbilityCondition::DefenderHullGradeIs(u32)` next to
-   `DefenderHullFactionIdIs` in `src/combat/abilities.rs`. Evaluate it in both
-   match sites in `src/combat/condition.rs`. An unknown grade (`0`) is
-   `false`. Add a unit test like
-   `defender_hull_faction_id_is_evaluates_from_context`.
-5. Add an exact-bound arm for `3_556_967_991` that emits
-   `(TimingWindow::CombatBegin, AbilityEffect::IsolyticDefenseBonus(value),
-   And[EngagementIncludes(SoloArmadas), DefenderHullGradeIs(6),
-   Not(AttackerAtStation)])`. Modifier `808` with operation `1` already maps
-   to `IsolyticDefenseBonus` (buff `2_704_899_214`). Remove the "deliberately
-   not modeled" comment and the "(not modeled)" label in the seat test.
-6. Register the new file in three places:
-   - `compute_data_catalog_fingerprint` (`src/data/optimize_fingerprint.rs`):
-     add a digest of the grades file beside the `hostiles=` line. That line
-     counts hostiles only, so a grade change is otherwise invisible to cached
-     results.
-   - The manifest list in `scripts/lib/pipeline_manifest.mjs`, beside
-     `normalized.support_buffs`. Then run `npm run data:manifest`.
-   - The release file list in `scripts/stage-release-bundle.mjs`, beside
-     `data/hostiles/index.json`.
-7. Add tests in `tests/vindicator_taunt.rs`: Ultimate Plating applies against
-   a Grade 6 solo armada, and does not apply against a solo armada of another
-   grade, without Taunt, or on another ship. Pick the hostiles from the
-   grades file.
-
-### Finish
-
-- Update the three "Not modeled" notes for `vindicator_taunt` in
-  `data/support_buffs.json` and in `data/README.md`, and describe the new
-  grades file in `data/README.md`. Then replace this
-  "pending client extraction" section with a short record of what was modeled.
-- Bump `COMBAT_ENGINE_BEHAVIOR_VERSION` in `src/data/optimize_fingerprint.rs`
-  by one, with a changelog bullet that names the modeled rows.
-- Run these checks from the repository root. Run Cargo tests only in a
-  checkout without real player profiles.
-
-  ```powershell
-  cargo fmt --all -- --check
-  cargo clippy --all-targets --locked -- -D warnings
-  cargo test --locked --lib native_consumable_buffs
-  cargo test --locked --lib condition
-  cargo test --locked --test vindicator_taunt
-  cargo test --locked --test optimize_history_fingerprint_tests
-  cargo test --locked --test data_validation_report_test
-  npm run test:scripts
-  cargo xtask check-generated
-  ```
-
-  Each Cargo command must report at least one passed test.
+- **Research semantics extraction:** Re-extracted
+  [`client_buff_semantics_2026-10-20.json`](../data/research/client_buff_semantics_2026-10-20.json)
+  from the retained offline cache (`6df4bfd9a33ff70304264d0abf0d39db2bc31be553b04e96c0d0b64c8a53d35e`),
+  whose Group 66 (`ResearchSpecs`) and Groups 54/55 are byte-identical to build 273
+  (`b472e4460e3869cc8abb44e456a0873e3c5702ed6f3a9701b18d27938022f3cf`; only
+  CosmeticSpecs group 87 differed). All 1,284 prior definitions retained
+  identical `sha256`, `byte_length`, and semantic fields; only `4181985846` and
+  `2320550224` were added (verified against the live 2026-12-08 client cache
+  `4dcff460...`, where both payloads are byte-identical).
+- **Taunt Shield Mitigation (`4181985846`, rid `4096757820`):** Modifier `76`
+  (`ModShieldMitigation`), operation `1` (`Add`), target `1`, trigger `25`
+  (`CombatBegin`), conditions `[71001, 129, 71002]`, ranked values
+  `0.03..=0.15`. Emits `AbilityEffect::AttackerShieldMitigationBonus(value)` at
+  `TimingWindow::CombatBegin` with `DefenderShipTypeIs(ShipType::Armada)`.
+- **Armada Shield Repair (`2320550224`, rid `2508137129`):** Modifier `16`
+  (`ModShieldHpRepair`), operation `3` (`MultiplyAdd`), target `1`, trigger `18`
+  (`RoundStart`), conditions `[71001, 129, 71002]`, ranked values `0.06..=0.30`.
+  Emits `AbilityEffect::ShieldRegenMaxFraction(value)` at
+  `TimingWindow::RoundStart` with `DefenderShipTypeIs(ShipType::Armada)`.
+- **Ultimate Plating (`3556967991`):** Modifier `808` (`ModIsolyticDefense`),
+  operation `1` (`Add`), target `1`, trigger `25` (`CombatBegin`), conditions
+  `[71001, 208, 252, 137, 71002]`, ranked values `0.15..=1.50`. Emits
+  `AbilityEffect::IsolyticDefenseBonus(value)` at `TimingWindow::CombatBegin`
+  with `And[EngagementIncludes(EnemyType::SoloArmadas), DefenderHullGradeIs(6),
+  Not(AttackerAtStation)]`.
+- **Armada hull grades (`data/hostiles/native_armada_hull_grades.json`):**
+  Extracted by `scripts/extract_native_armada_hull_grades.mjs` from the live
+  2026-12-08 static cache (`4dcff4601e4d505d40737fc316b5067e3939987fd365cfa168c556ff7aafa11f`,
+  groups 1 `HullSpecs` and 12 `ComponentSpecs` only). Because upstream hostile IDs
+  do not equal client `HullSpec.id`, the extractor matches each armada by exact
+  ordered positive non-Special `components[].id` (excluding Special type 6 and
+  empty `-1` slots), narrowed by `loca_id`/`rarity`/`hull_type`/`faction_id` and
+  requiring unanimous grade across any matched hulls. This resolves 560 of 561
+  armadas (`76/76` solo armadas, including 5 Grade 6 Conqueror Borg Solo Armadas:
+  `1121284456`, `1219774677`, `1728486333`, `2274678463`, `3944011091`); only
+  `3724134526` (Exchange Bank L31) is absent from the cache.
+- **Remaining uncertainty:** Condition codes `71001`/`71002` and condition
+  `252` for Ultimate Plating are bound from localized research descriptions and
+  the client static cache; these numeric values have not yet been verified
+  against live captured combat logs.

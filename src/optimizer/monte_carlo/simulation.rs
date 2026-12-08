@@ -830,6 +830,11 @@ fn run_candidate_monte_carlo(
             .as_ref()
             .and_then(|h| h.faction.as_ref().map(|f| f.id))
             .unwrap_or(0),
+        defender_hull_grade: shared
+            .hostile_rec
+            .as_ref()
+            .and_then(|h| h.hull_grade)
+            .unwrap_or(0),
         defender_hostile_tag_mask: shared.defender_hostile_tag_mask_for_combat(),
         attacker_owner_faction: input.attacker_owner_faction,
         engagement_enemy_types: input.engagement_enemy_types.clone(),
@@ -1196,6 +1201,11 @@ impl CandidateTrialAccumulator {
                 .hostile_rec
                 .as_ref()
                 .and_then(|h| h.faction.as_ref().map(|f| f.id))
+                .unwrap_or(0),
+            defender_hull_grade: shared
+                .hostile_rec
+                .as_ref()
+                .and_then(|h| h.hull_grade)
                 .unwrap_or(0),
             defender_hostile_tag_mask: shared.defender_hostile_tag_mask_for_combat(),
             attacker_owner_faction: input.attacker_owner_faction,
@@ -2081,6 +2091,11 @@ pub fn replay_optimize_iteration_with_registry_and_context(
             .hostile_rec
             .as_ref()
             .and_then(|h| h.faction.as_ref().map(|f| f.id))
+            .unwrap_or(0),
+        defender_hull_grade: shared
+            .hostile_rec
+            .as_ref()
+            .and_then(|h| h.hull_grade)
             .unwrap_or(0),
         defender_hostile_tag_mask: shared.defender_hostile_tag_mask_for_combat(),
         attacker_owner_faction: input.attacker_owner_faction,

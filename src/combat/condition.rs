@@ -79,6 +79,9 @@ pub fn evaluate_ability_condition(cond: &AbilityCondition, ctx: &CombatContext) 
         AbilityCondition::DefenderHullFactionIdIs(expected) => {
             ctx.defender_hull_faction_id == *expected
         }
+        AbilityCondition::DefenderHullGradeIs(expected) => {
+            *expected != 0 && ctx.defender_hull_grade == *expected
+        }
         AbilityCondition::DefenderShipTypeIs(expected) => ctx.defender_ship_type == *expected,
         AbilityCondition::AttackerShipTypeIs(expected) => ctx.attacker_ship_type == *expected,
         AbilityCondition::AttackerShipIdIs(expected) => *ctx.attacker_ship_id == *expected,
@@ -195,6 +198,13 @@ fn fold_static_inner(cond: &AbilityCondition, ctx: &CombatContext) -> FoldedCond
         }
         AbilityCondition::DefenderHullFactionIdIs(expected) => {
             if ctx.defender_hull_faction_id == *expected {
+                FoldedCondition::AlwaysTrue
+            } else {
+                FoldedCondition::AlwaysFalse
+            }
+        }
+        AbilityCondition::DefenderHullGradeIs(expected) => {
+            if *expected != 0 && ctx.defender_hull_grade == *expected {
                 FoldedCondition::AlwaysTrue
             } else {
                 FoldedCondition::AlwaysFalse
@@ -544,6 +554,7 @@ mod tests {
             defender_faction: OpponentFactionTag::Unknown,
             attacker_owner_faction: OpponentFactionTag::Unknown,
             defender_hull_faction_id: 0,
+            defender_hull_grade: 0,
             defender_ship_type: ShipType::Battleship,
             attacker_ship_type: ShipType::Explorer,
             attacker_ship_id: std::sync::Arc::from("test_ship"),
@@ -675,6 +686,28 @@ mod tests {
         ));
         assert!(!evaluate_ability_condition(
             &AbilityCondition::DefenderHullFactionIdIs(2943562711),
+            &ctx
+        ));
+    }
+
+    #[test]
+    fn defender_hull_grade_is_evaluates_from_context() {
+        let mut ctx = sample_ctx();
+        assert!(!evaluate_ability_condition(
+            &AbilityCondition::DefenderHullGradeIs(6),
+            &ctx
+        ));
+        assert!(!evaluate_ability_condition(
+            &AbilityCondition::DefenderHullGradeIs(0),
+            &ctx
+        ));
+        ctx.defender_hull_grade = 6;
+        assert!(evaluate_ability_condition(
+            &AbilityCondition::DefenderHullGradeIs(6),
+            &ctx
+        ));
+        assert!(!evaluate_ability_condition(
+            &AbilityCondition::DefenderHullGradeIs(5),
             &ctx
         ));
     }

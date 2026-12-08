@@ -127,6 +127,11 @@ pub(crate) fn static_context_from_shared(shared: &SharedScenarioData) -> CombatC
         .as_ref()
         .and_then(|h| h.faction.as_ref().map(|f| f.id))
         .unwrap_or(0);
+    let defender_hull_grade = shared
+        .hostile_rec
+        .as_ref()
+        .and_then(|h| h.hull_grade)
+        .unwrap_or(0);
     CombatContext {
         round_index: 1,
         defender_hull_pct: 1.0,
@@ -144,6 +149,7 @@ pub(crate) fn static_context_from_shared(shared: &SharedScenarioData) -> CombatC
         defender_faction,
         attacker_owner_faction: shared.attacker_owner_faction,
         defender_hull_faction_id,
+        defender_hull_grade,
         defender_ship_type: shared.defender_ship_type_for_combat(),
         attacker_ship_type: shared.attacker_ship_type_for_combat(),
         attacker_ship_id: Arc::from(shared.ship.as_str()),

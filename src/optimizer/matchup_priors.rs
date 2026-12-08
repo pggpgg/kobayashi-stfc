@@ -66,6 +66,20 @@ fn eval_static_gate(
                 StaticGate::Fail
             }
         }
+        AbilityCondition::DefenderHullGradeIs(grade) => {
+            let actual = shared
+                .hostile_rec
+                .as_ref()
+                .and_then(|h| h.hull_grade)
+                .unwrap_or(0);
+            if actual == 0 {
+                StaticGate::Unknown
+            } else if *grade != 0 && *grade == actual {
+                StaticGate::Pass
+            } else {
+                StaticGate::Fail
+            }
+        }
         AbilityCondition::AttackerShipTypeIs(st) => {
             if *st == shared.attacker_ship_type_for_combat() {
                 StaticGate::Pass
