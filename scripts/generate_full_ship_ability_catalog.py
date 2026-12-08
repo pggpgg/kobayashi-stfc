@@ -13,7 +13,8 @@ Optional catalog fields (omit when false):
   condition_defender_is_npc_hostile, condition_defender_is_player_ship,
   condition_opponent_faction (slug matching OpponentFactionTag serde names, e.g. klingon),
   condition_opponent_ship_class (battleship | explorer | interceptor; defender hull class in PvE),
-  condition_opponent_ship_class_not (negative defender hull class gate, e.g. armada)
+  condition_opponent_ship_class_not (negative defender hull class gate, e.g. armada),
+  condition_game_context (combat game context slug, e.g. takeover; CombatGameContext::from_data_slug)
 
 Usage (repo root):  python3 scripts/generate_full_ship_ability_catalog.py
 """
@@ -90,6 +91,7 @@ def modeled(
     condition_opponent_ship_class: str | None = None,
     condition_opponent_ship_class_not: str | None = None,
     condition_opponent_hostile_tags: list[str] | None = None,
+    condition_game_context: str | None = None,
     round_cap: int | None = None,
     values_scale_with_ship_level: bool = False,
 ) -> dict:
@@ -124,6 +126,8 @@ def modeled(
         d["values_scale_with_ship_level"] = True
     if condition_opponent_hostile_tags:
         d["condition_opponent_hostile_tags"] = list(condition_opponent_hostile_tags)
+    if condition_game_context:
+        d["condition_game_context"] = condition_game_context
     return d
 
 
@@ -704,7 +708,7 @@ def main() -> None:
             "Fields: value_is_percentage, ignore_upstream_value_is_percentage, duration_rounds, value_override; "
             "optional condition_morale, condition_defender_burning, condition_defender_hull_breach, "
             "condition_opponent_faction, condition_opponent_ship_class, condition_opponent_ship_class_not, "
-            "condition_defender_is_npc_hostile, condition_defender_is_player_ship, round_cap. "
+            "condition_defender_is_npc_hostile, condition_defender_is_player_ship, condition_game_context, round_cap. "
             "combat_noop: catalogued only. See src/data/ship_ability_resolve.rs and docs/SHIP_ABILITY_COMBAT_NOOP_AUDIT.md."
         ),
         "entries": dict(sorted(entries.items(), key=lambda kv: int(kv[0]))),

@@ -279,7 +279,11 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 /// * 54 → 55 (2026-12): Route officer Assimilate to the opposing ship and only against player
 ///   ships (inert, no RNG draw, vs NPC hostiles); it previously debuffed its own caster. The PvP
 ///   attacker/defender routing is not visible to the NPC-only canaries, hence this bump.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 55;
+/// * 55 → 56 (2026-12): Gate Sarcophagus *Close-Quarters Combat* (`593579233`) on
+///   `condition_game_context: "takeover"` (it previously applied its +860%..+2500% Weapon Damage in
+///   every fight) and make unknown ship-ability gate slugs fail closed. Ship-ability gating is
+///   resolved before the engine, so the profile-free canaries cannot see it.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 56;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.

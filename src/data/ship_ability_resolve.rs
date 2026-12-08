@@ -332,6 +332,7 @@ pub fn sum_combat_begin_accuracy_from_ship_abilities_for_opponent(
             || a.condition_defender_hull_breach
             || a.condition_opponent_faction.is_some()
             || a.condition_opponent_hostile_tags.is_some()
+            || a.condition_game_context.is_some()
         {
             continue;
         }
@@ -589,6 +590,7 @@ mod tests {
                 condition_defender_is_npc_hostile: false,
                 condition_defender_is_player_ship: false,
                 condition_opponent_hostile_tags: None,
+                condition_game_context: None,
                 round_cap: None,
                 level_scaled_values: None,
             },
@@ -607,6 +609,7 @@ mod tests {
                 condition_defender_is_npc_hostile: false,
                 condition_defender_is_player_ship: false,
                 condition_opponent_hostile_tags: None,
+                condition_game_context: None,
                 round_cap: None,
                 level_scaled_values: None,
             },
@@ -634,7 +637,35 @@ mod tests {
             condition_defender_is_npc_hostile: false,
             condition_defender_is_player_ship: false,
             condition_opponent_hostile_tags: None,
+            condition_game_context: None,
             round_cap: Some(5),
+            level_scaled_values: None,
+        }];
+        assert_eq!(
+            sum_combat_begin_accuracy_from_ship_abilities(&abilities, ShipType::Battleship),
+            0.0
+        );
+    }
+
+    #[test]
+    fn sum_combat_begin_accuracy_skips_game_context_gated_rows() {
+        let abilities = vec![ShipAbility {
+            id: "cb_takeover".into(),
+            timing: "combat_begin".into(),
+            effect_type: "accuracy".into(),
+            value: 50.0,
+            duration_rounds: None,
+            condition_morale: false,
+            condition_defender_burning: false,
+            condition_defender_hull_breach: false,
+            condition_opponent_faction: None,
+            condition_opponent_ship_class: None,
+            condition_opponent_ship_class_not: None,
+            condition_defender_is_npc_hostile: false,
+            condition_defender_is_player_ship: false,
+            condition_opponent_hostile_tags: None,
+            condition_game_context: Some("takeover".into()),
+            round_cap: None,
             level_scaled_values: None,
         }];
         assert_eq!(
@@ -660,6 +691,7 @@ mod tests {
             condition_defender_is_npc_hostile: false,
             condition_defender_is_player_ship: false,
             condition_opponent_hostile_tags: None,
+            condition_game_context: None,
             round_cap: Some(2),
             level_scaled_values: None,
         })
@@ -784,6 +816,7 @@ mod tests {
             condition_defender_is_npc_hostile: false,
             condition_defender_is_player_ship: false,
             condition_opponent_hostile_tags: None,
+            condition_game_context: None,
             round_cap: None,
             level_scaled_values: None,
         })
@@ -814,6 +847,7 @@ mod tests {
             condition_defender_is_npc_hostile: false,
             condition_defender_is_player_ship: false,
             condition_opponent_hostile_tags: None,
+            condition_game_context: None,
             round_cap: None,
             level_scaled_values: None,
         })
@@ -844,6 +878,7 @@ mod tests {
             condition_defender_is_npc_hostile: false,
             condition_defender_is_player_ship: false,
             condition_opponent_hostile_tags: None,
+            condition_game_context: None,
             round_cap: None,
             level_scaled_values: None,
         })
