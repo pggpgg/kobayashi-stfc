@@ -298,15 +298,71 @@ extracted again:
   armada grade extractor reads the native HullSpec grade for every armada
   hostile.
 
-Run both extractors from the repository root on the computer that holds the
-cache. Use the retained build 273 cache if available, so that the research
-manifest diff contains only the two new definitions:
+### Extraction procedure
 
-```powershell
-New-Item -ItemType Directory -Force target | Out-Null
-node scripts/extract_stfc_research_buff_semantics.mjs <cache.bin> target/research-semantics-new.json
-node scripts/extract_native_armada_hull_grades.mjs <cache.bin> target/armada-hull-grades.json
-```
+Do these steps on the computer that holds the game cache, in PowerShell, from
+the root of a checkout that contains both extractor scripts.
 
-Both commands read only static entity groups and refuse to overwrite an existing
-output. Review both outputs before any tracked data file is replaced.
+1. Find the retained build 273 cache. The tracked research catalog was
+   extracted from it. The file is exactly 24,991,479 bytes. Its SHA-256 is
+   `b472e4460e3869cc8abb44e456a0873e3c5702ed6f3a9701b18d27938022f3cf`, as
+   recorded in the catalog's `provenance.cache_sha256`. The October 20
+   build 272 cache has the same size, but its SHA-256 starts with `b7fcb7a0`.
+   Do not use that file. This command searches the current drive and stores
+   the path in `$cache`:
+
+   ```powershell
+   $cache = (Get-ChildItem "$((Get-Location).Drive.Root)" -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object Length -eq 24991479 | Where-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash -like 'B472E446*' } | Select-Object -First 1).FullName
+   $cache
+   ```
+
+   If `$cache` is empty, the build 273 copy is not on that drive. Set `$cache`
+   to the game's current cache file instead, and record its SHA-256 with
+   `Get-FileHash $cache`. The research extractor writes
+   `selected_static_cache_build: 273` for every input, so an output from a
+   different cache is evidence only. It must not replace the tracked catalog.
+
+2. Run both extractors. Use `"$cache"` in quotes. Do not type `<cache.bin>`;
+   it is a placeholder, and PowerShell reserves the `<` character.
+
+   ```powershell
+   New-Item -ItemType Directory -Force target | Out-Null
+   node scripts/extract_stfc_research_buff_semantics.mjs "$cache" target/research-semantics-new.json
+   node scripts/extract_native_armada_hull_grades.mjs "$cache" target/armada-hull-grades.json
+   ```
+
+   Both commands read only static entity groups, write no player state and
+   refuse to overwrite an existing output. Delete an old output first to
+   repeat a run.
+
+3. Check the results:
+
+   - The research output contains both Taunt shield rows:
+
+     ```powershell
+     node -e "const b=require('./target/research-semantics-new.json').buffs; for (const id of ['4181985846','2320550224']) console.log(id, id in b)"
+     ```
+
+     With the build 273 cache, a diff against
+     `data/research/client_buff_semantics_2026-10-20.json` contains only
+     these two definitions and the provenance `selection` text.
+   - The armada grade summary line reports `missing 0`, or the output lists
+     the absent hostile IDs in `missing_ids`. Record the
+     `solo armadas grade 6` count.
+
+4. Hand both output files to the maintainer unchanged. Do not replace tracked
+   data files in this step.
+
+### Modeling after extraction
+
+- Taunt Shield Mitigation and Armada Shield Repair: when the reviewed
+  definitions use supported modifier, operation and trigger families, add
+  exact-bound seats beside the other Taunt rows in
+  `exact_bound_research_combat_seat` (`src/data/native_consumable_buffs.rs`).
+  Gate them the same way: The Vindicator, the `vindicator_taunt` toggle and the
+  armada condition. Keep unsupported codes quarantined.
+- Ultimate Plating: add the armada grades to the hostile data and a defender
+  grade condition for code `252` before the row is modeled.
+- Update the `vindicator_taunt` notes in `data/support_buffs.json`, regenerate
+  the pipeline manifest, and add canary coverage or bump
+  `COMBAT_ENGINE_BEHAVIOR_VERSION`.
