@@ -535,6 +535,7 @@ mod tests {
             crit_chance: 0.0,
             crit_damage: 1.5,
             crit_damage_is_bonus: None,
+            hull_grade: None,
             hostile_tags: vec![],
             engagement_enemy_types: None,
             components: vec![],

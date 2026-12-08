@@ -94,6 +94,7 @@ pub fn resolve_hostile_with_index(
 pub struct FightExportDefenderContext {
     pub defender_faction: OpponentFactionTag,
     pub defender_hull_faction_id: i64,
+    pub defender_hull_grade: u32,
     pub resolved_hostile_id: Option<String>,
 }
 
@@ -281,6 +282,7 @@ fn defender_context_from_hostile(rec: &HostileRecord) -> FightExportDefenderCont
     FightExportDefenderContext {
         defender_faction: rec.opponent_faction_tag(),
         defender_hull_faction_id: rec.faction.as_ref().map(|f| f.id).unwrap_or(0),
+        defender_hull_grade: rec.hull_grade.unwrap_or(0),
         resolved_hostile_id: Some(rec.id.clone()),
     }
 }
@@ -297,6 +299,7 @@ pub fn defender_faction_for_fight_export(
         return Ok(FightExportDefenderContext {
             defender_faction: opponent_faction_tag_from_slug(slug)?,
             defender_hull_faction_id: 0,
+            defender_hull_grade: 0,
             resolved_hostile_id: None,
         });
     }
@@ -307,12 +310,14 @@ pub fn defender_faction_for_fight_export(
             None => Ok(FightExportDefenderContext {
                 defender_faction: OpponentFactionTag::Unknown,
                 defender_hull_faction_id: 0,
+                defender_hull_grade: 0,
                 resolved_hostile_id: None,
             }),
         },
         _ => Ok(FightExportDefenderContext {
             defender_faction: OpponentFactionTag::Unknown,
             defender_hull_faction_id: 0,
+            defender_hull_grade: 0,
             resolved_hostile_id: None,
         }),
     }
@@ -521,11 +526,22 @@ pub fn defender_hull_faction_id_for_cli_simulate(hostile_lookup: Option<&str>) -
         .unwrap_or(0)
 }
 
+/// Native `HullSpec.grade` from a resolved hostile (`--hostile`), or `0` when unknown.
+pub fn defender_hull_grade_for_cli_simulate(hostile_lookup: Option<&str>) -> u32 {
+    let Some(key) = hostile_lookup.map(|s| s.trim()).filter(|s| !s.is_empty()) else {
+        return 0;
+    };
+    resolve_hostile(key)
+        .and_then(|rec| rec.hull_grade)
+        .unwrap_or(0)
+}
+
 #[cfg(test)]
 mod defender_faction_cli_tests {
     use super::defender_faction_for_cli_simulate;
     use super::defender_faction_for_fight_export;
     use super::defender_hull_faction_id_for_cli_simulate;
+    use super::defender_hull_grade_for_cli_simulate;
     use super::disambiguate_hostile_records;
     use super::opponent_faction_tag_from_slug;
     use super::resolve_hostile_by_display_name;
@@ -596,6 +612,16 @@ mod defender_faction_cli_tests {
     fn hostile_lookup_sets_defender_hull_faction_id_when_present() {
         let id = defender_hull_faction_id_for_cli_simulate(Some("2918121098"));
         assert_ne!(id, 0, "bundled hostile should carry faction.id");
+    }
+
+    #[test]
+    fn hostile_lookup_sets_defender_hull_grade_for_armadas() {
+        assert_eq!(
+            defender_hull_grade_for_cli_simulate(Some("2274678463")),
+            6,
+            "Grade 6 solo armada should carry hull_grade 6"
+        );
+        assert_eq!(defender_hull_grade_for_cli_simulate(None), 0);
     }
 
     #[test]

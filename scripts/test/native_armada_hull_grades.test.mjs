@@ -14,10 +14,13 @@ function varint(value) {
 const concat = (...p) => Buffer.concat(p);
 const integer = (number, value) => concat(varint(number * 8), varint(value));
 const bytes = (number, value) => concat(varint(number * 8 + 2), varint(value.length), value);
+const packed = (number, values) => bytes(number, concat(...values.map(v => varint(BigInt.asUintN(64, BigInt(v))))));
 const hullPayload = (o) => concat(
   integer(1, o.payloadId ?? o.id), bytes(2, Buffer.from(o.name)), integer(4, o.hullType),
   integer(6, o.grade), bytes(12, concat(integer(1, 7), integer(2, o.loca))),
+  ...(o.components ? [packed(13, o.components)] : []),
   integer(25, o.rarity), integer(26, o.faction));
+const componentPayload = (nativeType) => integer(1, nativeType);
 const entry = (id, payload) => bytes(1, concat(integer(1, id), bytes(2, payload)));
 const group = (code, entries) => bytes(1, concat(integer(1, code), bytes(2, entries)));
 const cache = (entries, extra = []) => concat(
@@ -109,4 +112,50 @@ test("main refuses input as output and refuses to overwrite", () => {
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("component-signature matching strips -1 slots and Special components", () => {
+  const sigIndex = { hostiles: [
+    { id: "1001", inferred_enemy_type: "solo_armadas", rarity: 2 },
+    { id: "1002", inferred_enemy_type: "group_armadas", rarity: 3 },
+  ] };
+  const h1 = { id: 9001, name: "solo-g6", hullType: 5, grade: 6, loca: 88051, rarity: 2, faction: 356485724, components: [11, 22, -1, 99] };
+  const h2a = { id: 9002, name: "group-a", hullType: 5, grade: 4, loca: 18007, rarity: 3, faction: 4153667145, components: [33, 44, 99] };
+  const h2b = { id: 9003, name: "group-b", hullType: 5, grade: 4, loca: 18007, rarity: 3, faction: 4153667145, components: [33, 44, 99] };
+  const compGroup = group(12, concat(
+    entry(11, componentPayload(0)),
+    entry(22, componentPayload(8)),
+    entry(33, componentPayload(0)),
+    entry(44, componentPayload(8)),
+    entry(99, componentPayload(6)),
+  ));
+  const input = concat(
+    group(1, concat(entry(9001, hullPayload(h1)), entry(9002, hullPayload(h2a)), entry(9003, hullPayload(h2b)))),
+    compGroup,
+    bytes(2, Buffer.from("player-secret")),
+  );
+  const upstream = new Map([
+    [1001, { loca_id: 88051, rarity: 2, hull_type: 5, faction: { id: 356485724 }, components: [{ id: 11 }, { id: 22 }] }],
+    [1002, { loca_id: 18007, rarity: 3, hull_type: 5, faction: { id: 4153667145 }, components: [{ id: 33 }, { id: 44 }] }],
+  ]);
+  const out = extractNativeArmadaHullGrades(input, selectArmadaHostiles(sigIndex), upstream);
+  assert.equal(out.extracted_count, 2);
+  assert.deepEqual(out.provenance.selected_static_groups, [1, 12]);
+  assert.equal(out.hulls[0].id, 1001);
+  assert.equal(out.hulls[0].hull_id, 9001);
+  assert.equal(out.hulls[0].grade, 6);
+  assert.equal(out.hulls[0].match_kind, "component_signature");
+  assert.equal(out.hulls[1].id, 1002);
+  assert.equal(out.hulls[1].hull_id, 9002);
+  assert.deepEqual(out.hulls[1].matched_hull_ids, [9002, 9003]);
+  assert.equal(out.hulls[1].grade, 4);
+
+  const disagree = concat(
+    group(1, concat(entry(9002, hullPayload(h2a)), entry(9003, hullPayload({ ...h2b, grade: 5 })))),
+    compGroup,
+  );
+  assert.throws(
+    () => extractNativeArmadaHullGrades(disagree, selectArmadaHostiles({ hostiles: [sigIndex.hostiles[1]] }), upstream),
+    /Ambiguous armada hull grades/,
+  );
 });

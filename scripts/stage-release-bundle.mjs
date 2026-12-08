@@ -92,6 +92,7 @@ async function verifyBundle(stageDir, binaryName) {
     "data/officers/officers.canonical.json",
     "data/ships_extended/index.json",
     "data/hostiles/index.json",
+    "data/hostiles/native_armada_hull_grades.json",
     "data/buildings/index.json",
     "data/research_catalog.json",
     "data/support_buffs.json",

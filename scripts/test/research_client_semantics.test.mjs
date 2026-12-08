@@ -266,7 +266,11 @@ test("Orlop Defense preserves its native below-decks target and exact rank-10 fr
   assert.equal(detail.id, 282179003);
   assert.equal(original.id, id);
   assert.equal(native.sha256, "90eb257edcaceff8659184bcf2cdf1b41d4ce616dded4db5487b3ad806ec11ac");
-  assert.equal(evidence.cache_sha256, manifest.provenance.cache_sha256);
+  // Historical Oct 23 evidence came from build 273 (b472e446...); the catalog was
+  // re-extracted from 6df4bfd9... whose Group 66 ResearchSpecs is byte-identical
+  // (only CosmeticSpecs group 87 differed). Line 270 verifies exact BuffSpec identity.
+  assert.equal(evidence.cache_sha256, "b472e4460e3869cc8abb44e456a0873e3c5702ed6f3a9701b18d27938022f3cf");
+  assert.equal(manifest.provenance.cache_sha256, "6df4bfd9a33ff70304264d0abf0d39db2bc31be553b04e96c0d0b64c8a53d35e");
   assert.equal(evidence.buff_spec_sha256, native.sha256);
   assert.equal(evidence.research_id, detail.id);
   assert.equal(evidence.project_loca_id, detail.loca_id);
@@ -408,6 +412,22 @@ test("research extractor selects the two Vindicator Taunt shield rows by exact B
   assert.deepEqual(Object.keys(result.buffs).sort(), ["2320550224", "4181985846"]);
   assert.deepEqual(result.buffs[2320550224].condition_codes, [71001, 129, 71002]);
   assert.equal(clientResearchBuffExclusion(result.buffs[2320550224]), "unsupported_condition");
+
+  const tauntMit = manifest.buffs["4181985846"];
+  assert.ok(tauntMit, "tracked manifest must contain Taunt Shield Mitigation 4181985846");
+  assert.equal(tauntMit.modifier_code, 76);
+  assert.equal(tauntMit.operation_code, 1);
+  assert.equal(tauntMit.trigger_code, 25);
+  assert.deepEqual(tauntMit.condition_codes, [71001, 129, 71002]);
+  assert.equal(tauntMit.sha256, "2218c98e8e0c3b87587561db125995220ba90bd43acc6add288a1ec9f8ee54cf");
+
+  const armadaRepair = manifest.buffs["2320550224"];
+  assert.ok(armadaRepair, "tracked manifest must contain Armada Shield Repair 2320550224");
+  assert.equal(armadaRepair.modifier_code, 16);
+  assert.equal(armadaRepair.operation_code, 3);
+  assert.equal(armadaRepair.trigger_code, 18);
+  assert.deepEqual(armadaRepair.condition_codes, [71001, 129, 71002]);
+  assert.equal(armadaRepair.sha256, "399556a7babcf6433097f825437283700ccfaf9ad51a4912dd1d24326575c875");
 });
 
 test("source-supported officer MULT rows preserve raw fraction ramps and reject unsupported predicates", () => {

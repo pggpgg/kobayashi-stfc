@@ -830,6 +830,8 @@ pub struct CombatContext {
     pub attacker_owner_faction: OpponentFactionTag,
     /// Upstream STFC `faction.id` on the defending hostile (canonical `EnemyHullFaction`); `0` when missing or unset (e.g. PvP without metadata).
     pub defender_hull_faction_id: i64,
+    /// Native `HullSpec.grade` on the defending hostile; `0` when unknown or unset.
+    pub defender_hull_grade: u32,
     /// Hull class of the defending [`crate::combat::Combatant`] (hostile in PvE).
     pub defender_ship_type: ShipType,
     /// Hull class of the attacking [`crate::combat::Combatant`] (player ship in PvE).
@@ -895,6 +897,8 @@ pub enum AbilityCondition {
     AttackerOwnerFactionIs(OpponentFactionTag),
     /// True when the defending hostile’s upstream `faction.id` matches (canonical `EnemyHullFaction` + `faction_id` in attributes).
     DefenderHullFactionIdIs(i64),
+    /// True when the defending hostile’s native `HullSpec.grade` matches (`0` = unknown, always `false`).
+    DefenderHullGradeIs(u32),
     /// True when the defending ship’s hull class matches (player hull abilities vs a hostile of that class).
     DefenderShipTypeIs(ShipType),
     /// True when the attacking ship’s hull class matches (e.g. hostile hull abilities vs the player’s class).
@@ -2825,6 +2829,7 @@ mod tests {
             defender_faction: OpponentFactionTag::Unknown,
             attacker_owner_faction: OpponentFactionTag::Unknown,
             defender_hull_faction_id: 0,
+            defender_hull_grade: 0,
             defender_ship_type: ShipType::Battleship,
             attacker_ship_type: ShipType::Battleship,
             attacker_ship_id: std::sync::Arc::from(""),

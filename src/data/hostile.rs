@@ -13,8 +13,10 @@
 //! Node, Orion, Eclipse, Maverick, Krenim, Apex Raiders, Transogen, Aggregation) intentionally resolve
 //! to [`OpponentFactionTag::Unknown`] (faction-gated abilities do not fire).
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
+use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -226,6 +228,11 @@ pub struct HostileRecord {
     /// Absent on legacy/manual records, whose values remain final multipliers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crit_damage_is_bonus: Option<bool>,
+
+    /// Native `HullSpec.grade` (from `data/hostiles/native_armada_hull_grades.json` for armadas).
+    /// `None` when absent or unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hull_grade: Option<u32>,
 
     /// Simulator-only tags for ability gating (e.g. `conqueror_borg` for Update 89 Borg hostiles).
     #[serde(default)]
@@ -771,6 +778,48 @@ pub fn hostile_hull_type_raw_to_ship_class(hull_type: u32) -> Option<&'static st
 }
 
 pub const DEFAULT_HOSTILES_INDEX_PATH: &str = "data/hostiles/index.json";
+pub const DEFAULT_ARMADA_HULL_GRADES_PATH: &str = "data/hostiles/native_armada_hull_grades.json";
+
+#[derive(Deserialize)]
+struct NativeArmadaHullGradesFile {
+    schema_version: u32,
+    hulls: Vec<NativeArmadaHullGradeEntry>,
+}
+
+#[derive(Deserialize)]
+struct NativeArmadaHullGradeEntry {
+    id: u64,
+    grade: u32,
+}
+
+fn load_armada_hull_grades_map() -> HashMap<String, u32> {
+    let resolved = crate::runtime_paths::resolve(DEFAULT_ARMADA_HULL_GRADES_PATH);
+    let raw = fs::read_to_string(&resolved)
+        .or_else(|_| fs::read_to_string(Path::new(DEFAULT_ARMADA_HULL_GRADES_PATH)));
+    let Ok(raw) = raw else {
+        return HashMap::new();
+    };
+    let Ok(parsed) = serde_json::from_str::<NativeArmadaHullGradesFile>(&raw) else {
+        return HashMap::new();
+    };
+    if parsed.schema_version != 1 {
+        return HashMap::new();
+    }
+    parsed
+        .hulls
+        .into_iter()
+        .filter(|entry| entry.grade > 0)
+        .map(|entry| (entry.id.to_string(), entry.grade))
+        .collect()
+}
+
+fn armada_hull_grade_for_id(id: &str) -> Option<u32> {
+    static GRADES: OnceLock<HashMap<String, u32>> = OnceLock::new();
+    GRADES
+        .get_or_init(load_armada_hull_grades_map)
+        .get(id)
+        .copied()
+}
 
 /// Load hostile index from data/hostiles/index.json. Returns None if file missing.
 pub fn load_hostile_index(path: &str) -> Option<HostileIndex> {
@@ -787,6 +836,9 @@ pub fn load_hostile_record(data_dir: &Path, id: &str) -> Option<HostileRecord> {
         && crate::data::native_critical_damage::hostile_has_native_critical_bonus(&record.id)
     {
         record.crit_damage_is_bonus = Some(true);
+    }
+    if record.hull_grade.is_none() {
+        record.hull_grade = armada_hull_grade_for_id(&record.id);
     }
     Some(record)
 }
@@ -1241,5 +1293,15 @@ mod tests {
         assert!(r.is_aggregation_hostile());
         r.hostile_tags.clear();
         assert!(!r.is_aggregation_hostile());
+    }
+
+    #[test]
+    fn load_hostile_record_populates_armada_hull_grade() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("data/hostiles");
+        let g6_solo =
+            load_hostile_record(&dir, "2274678463").expect("Conqueror Borg Solo Armada L65");
+        assert_eq!(g6_solo.hull_grade, Some(6));
+        let non_armada = load_hostile_record(&dir, "1127817100").expect("non-armada hostile");
+        assert_eq!(non_armada.hull_grade, None);
     }
 }

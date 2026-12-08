@@ -9,8 +9,8 @@ use crate::combat::{
 };
 use crate::data::import::{import_roster_csv_to, import_spocks_export_to};
 use crate::data::loader::{
-    defender_faction_for_cli_simulate, defender_hull_faction_id_for_cli_simulate, resolve_hostile,
-    resolve_ship,
+    defender_faction_for_cli_simulate, defender_hull_faction_id_for_cli_simulate,
+    defender_hull_grade_for_cli_simulate, resolve_hostile, resolve_ship,
 };
 use crate::data::profile::{apply_profile_to_attacker, load_profile, OfficerStatRuntimeBonus};
 use crate::data::profile_index::{
@@ -214,6 +214,7 @@ fn handle_simulate(args: &[String]) -> i32 {
         };
     let defender_hull_faction_id =
         defender_hull_faction_id_for_cli_simulate(hostile_lookup.as_deref());
+    let defender_hull_grade = defender_hull_grade_for_cli_simulate(hostile_lookup.as_deref());
     let defender_hostile_tag_mask = hostile_lookup
         .as_deref()
         .and_then(resolve_hostile)
@@ -293,6 +294,7 @@ fn handle_simulate(args: &[String]) -> i32 {
             weapon_damage_profile_additive_pool: None,
             profile_weapon_damage_fraction: 0.0,
             defender_hull_faction_id,
+            defender_hull_grade,
             defender_hostile_tag_mask,
             attacker_owner_faction: OpponentFactionTag::Unknown,
             engagement_enemy_types: EnemyTypes::default(),

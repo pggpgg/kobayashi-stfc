@@ -110,6 +110,9 @@ pub struct FixtureSimulation {
     /// (hull-faction-gated abilities). `None` → `0` (unknown). Mirrors the CLI `--hostile` path.
     #[serde(default)]
     pub defender_hull_faction_id: Option<i64>,
+    /// Native `HullSpec.grade` for [`SimulationConfig::defender_hull_grade`]. `None` → `0` (unknown).
+    #[serde(default)]
+    pub defender_hull_grade: Option<u32>,
 }
 
 fn default_seed() -> u64 {
@@ -428,6 +431,7 @@ fn simulation_config_for_drift(spec: &DriftFixtureFile, trace: TraceMode) -> Sim
         weapon_damage_profile_additive_pool: spec.simulation.weapon_damage_profile_additive_pool,
         profile_weapon_damage_fraction: spec.simulation.profile_weapon_damage_fraction,
         defender_hull_faction_id: spec.simulation.defender_hull_faction_id.unwrap_or(0),
+        defender_hull_grade: spec.simulation.defender_hull_grade.unwrap_or(0),
         defender_hostile_tag_mask: spec.simulation.defender_hostile_tag_mask,
         attacker_owner_faction: OpponentFactionTag::Unknown,
         engagement_enemy_types: crate::combat::EnemyTypes::default(),

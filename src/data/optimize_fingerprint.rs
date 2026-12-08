@@ -286,7 +286,11 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 /// * 56 → 57 (2026-12): Compile Vindicator Taunt-gated native research seats behind the
 ///   `vindicator_taunt` support toggle and the Vindicator SHP `[71001]` launch gate. These are
 ///   profile-driven seats the profile-free canaries cannot see.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 57;
+/// * 57 → 58 (2026-12): Model remaining Vindicator Taunt seats behind `vindicator_taunt` — Taunt
+///   Shield Mitigation (`4181985846`), Armada Shield Repair (`2320550224`), and Ultimate Plating
+///   (`3556967991`) gated on `AbilityCondition::DefenderHullGradeIs(6)` backed by
+///   `data/hostiles/native_armada_hull_grades.json`.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 58;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -2915,6 +2919,12 @@ fn compute_data_catalog_fingerprint(
         )),
         None => canonical.push_str("hostiles=absent;"),
     }
+    canonical.push_str(&format!(
+        "armada_hull_grades={:016x};",
+        file_digest(Path::new(
+            crate::data::hostile::DEFAULT_ARMADA_HULL_GRADES_PATH
+        ))
+    ));
 
     // Hostile ability catalog: loaded lazily outside the registry, and a data refresh changes it.
     canonical.push_str(&format!(

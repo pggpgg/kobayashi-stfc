@@ -53,6 +53,7 @@ fn ctx_with(hull_pct: f64, defender_level: Option<u32>) -> CombatContext {
         defender_assimilated_active: false,
         defender_faction: OpponentFactionTag::Unknown,
         defender_hull_faction_id: 0,
+        defender_hull_grade: 0,
         defender_ship_type: ShipType::Battleship,
         attacker_ship_type: ShipType::Explorer,
         attacker_ship_id: std::sync::Arc::from(""),

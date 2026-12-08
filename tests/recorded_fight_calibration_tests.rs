@@ -264,6 +264,7 @@ fn fight_export_realta_vs_takret_militia_10_matches_simulation() {
         weapon_damage_profile_additive_pool: None,
         profile_weapon_damage_fraction: 0.0,
         defender_hull_faction_id: defender_ctx.defender_hull_faction_id,
+        defender_hull_grade: defender_ctx.defender_hull_grade,
         defender_hostile_tag_mask: 0,
         attacker_owner_faction: OpponentFactionTag::Unknown,
         engagement_enemy_types: Default::default(),

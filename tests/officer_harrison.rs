@@ -255,6 +255,7 @@ fn harrison_sabotage_round_range_gates_bypass_to_first_combat_round() {
         defender_faction: OpponentFactionTag::Unknown,
         attacker_owner_faction: OpponentFactionTag::Unknown,
         defender_hull_faction_id: 0,
+        defender_hull_grade: 0,
         defender_ship_type: ShipType::Explorer,
         attacker_ship_type: ShipType::Battleship,
         attacker_ship_id: std::sync::Arc::from("att"),
