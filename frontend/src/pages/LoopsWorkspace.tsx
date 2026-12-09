@@ -39,6 +39,9 @@ import { useLoopClimb } from "../lib/useLoopClimb";
 
 const SELECTED_LOOP_KEY = "kobayashi_loops_selected";
 const SELECTED_LOOP_VARIANTS_KEY = "kobayashi_loops_selected_variants";
+const SORTED_LOOPS = [...LOOP_CATALOG].sort((a, b) =>
+  a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+);
 
 function loadSelectedLoopVariants(): Record<string, string> {
   try {
@@ -64,7 +67,7 @@ function initialLoop(): LoopDefinition {
       : undefined;
     if (match) return match;
   } catch {}
-  return LOOP_CATALOG[0];
+  return SORTED_LOOPS[0];
 }
 
 function percent(value: number): string {
@@ -691,7 +694,7 @@ export default function LoopsWorkspace() {
       <div className="loops-layout">
         <aside className="loops-catalog" aria-label="Gameplay loops">
           <div className="loops-catalog__heading">Choose a loop</div>
-          {LOOP_CATALOG.map((loop) => {
+          {SORTED_LOOPS.map((loop) => {
             const count = allRecords.filter(
               (record) => record.loopId === loop.id,
             ).length;

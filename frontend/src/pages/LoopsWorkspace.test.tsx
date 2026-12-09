@@ -1043,4 +1043,31 @@ describe("LoopsWorkspace", () => {
       screen.getByRole("button", { name: "Re-climb this loop" }),
     ).toBeTruthy();
   });
+
+  it("lists loops in alphabetical order in the sidebar", async () => {
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <Routes>
+            <Route path="/loops" element={<LoopsWorkspace />} />
+          </Routes>
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+
+    const sidebar = screen.getByRole("complementary", {
+      name: "Gameplay loops",
+    });
+    const loopButtons = sidebar.querySelectorAll("button.loop-picker");
+    const names = Array.from(loopButtons).map(
+      (btn) => btn.querySelector("span")?.textContent ?? "",
+    );
+
+    expect(names.length).toBeGreaterThan(1);
+    const expected = [...names].sort((a, b) =>
+      a.localeCompare(b, undefined, { sensitivity: "base" }),
+    );
+    expect(names).toEqual(expected);
+    expect(names[0]).toBe("Academy drones");
+  });
 });
