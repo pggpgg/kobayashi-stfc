@@ -29,9 +29,7 @@
 //! and only crews that still beat their source finalist are returned, with the re-confirmed result.
 //! The intermediate crews of a climb are not returned: each was beaten by the move after it.
 //!
-//! Scoring goes through [`rank_results`] rather than a local copy of the blend, so refinement can
-//! never rank crews on a different scale than the pipeline it feeds (this matters for chain grinds,
-//! which rank lexicographically rather than on the 0.8/0.2 blend).
+//! Refinement and final ranking use the same [objective](OptimizationObjective::rank).
 //!
 //! Every returned crew records the finalist it came from, the slots that changed, and the measured
 //! before/after score, so the UI can explain *how* refinement improved a recommendation instead of
@@ -47,7 +45,7 @@ use super::monte_carlo::{
     crew_candidate_stable_hash, run_monte_carlo_confirm_topk_with_shared,
     run_monte_carlo_scout_phase_with_shared, run_monte_carlo_with_shared, SimulationResult,
 };
-use super::ranking::rank_results;
+use super::OptimizationObjective;
 use crate::optimizer::chain::ChainGrindParams;
 
 /// Which neighborhood produced a refined crew. Derived from the diff against the source finalist
@@ -660,8 +658,12 @@ fn round_neighbors(
 
 /// Score every result through the shared ranking so refinement can never use a different scale
 /// than the pipeline it feeds. Returns canonical-hash → score.
-fn scores_by_hash(results: &[SimulationResult]) -> HashMap<u64, f64> {
-    rank_results(results.to_vec())
+fn scores_by_hash(
+    objective: OptimizationObjective,
+    results: &[SimulationResult],
+) -> HashMap<u64, f64> {
+    objective
+        .rank(results.to_vec())
         .into_iter()
         .map(|r| {
             let crew = CrewCandidate {
@@ -683,6 +685,7 @@ fn trials_in(results: &[SimulationResult]) -> u64 {
 /// Crate-visible because `SharedScenarioData` is: refinement runs inside the optimizer pipeline,
 /// which has already paid to resolve the scenario once and passes it down by reference.
 pub(crate) struct RefinementContext<'a> {
+    pub objective: OptimizationObjective,
     pub shared: &'a SharedScenarioData,
     /// Officer pools in ranked order, best replacement first ([`order_pools_by_rank`]): the
     /// per-round cap scouts only the front of each pool.
@@ -806,6 +809,7 @@ pub(crate) fn refine_finalists(
             used_seeds.insert(round_seed);
             used_seeds.insert(round_seed.wrapping_add(1));
             let scout = run_monte_carlo_scout_phase_with_shared(
+                ctx.objective,
                 ctx.shared.clone(),
                 &batch,
                 params.scout_sims.max(1),
@@ -819,7 +823,7 @@ pub(crate) fn refine_finalists(
                 evaluated.insert(n.hash);
             }
 
-            let scout_scores = scores_by_hash(&scout);
+            let scout_scores = scores_by_hash(ctx.objective, &scout);
             let incumbent_scout = scout_scores
                 .get(&crew_candidate_stable_hash(&incumbent))
                 .copied()
@@ -852,7 +856,7 @@ pub(crate) fn refine_finalists(
             outcome.stats.trials_executed += trials_in(&confirmed);
             outcome.stats.rounds_run += 1;
 
-            let confirmed_scores = scores_by_hash(&confirmed);
+            let confirmed_scores = scores_by_hash(ctx.objective, &confirmed);
             let best = confirmed
                 .iter()
                 .filter_map(|r| {
@@ -909,7 +913,7 @@ pub(crate) fn refine_finalists(
     );
     outcome.stats.refined_crews_reconfirmed += reconfirmed.len();
     outcome.stats.trials_executed += trials_in(&reconfirmed);
-    let scores = scores_by_hash(&reconfirmed);
+    let scores = scores_by_hash(ctx.objective, &reconfirmed);
     let mut by_hash: HashMap<u64, SimulationResult> = reconfirmed
         .into_iter()
         .map(|r| (canonical_hash(&r.candidate), r))
@@ -1422,6 +1426,7 @@ mod tests {
                 below_decks: pools.below_decks[..BELOW_DECKS].to_vec(),
             };
             let ctx = RefinementContext {
+                objective: Default::default(),
                 shared: &shared,
                 pools: &pools,
                 constraints: None,
@@ -1461,7 +1466,7 @@ mod tests {
             assert_eq!(outcome.stats.refined_crews_reconfirmed, 1);
             assert_eq!(outcome.results.len(), outcome.stats.refined_crews_returned);
             assert_eq!(outcome.provenance.len(), outcome.results.len());
-            let scores = scores_by_hash(&outcome.results);
+            let scores = scores_by_hash(Default::default(), &outcome.results);
             for result in &outcome.results {
                 assert_eq!(result.trials_run, FINALIST_SIMS);
                 let hash = canonical_hash(&result.candidate);

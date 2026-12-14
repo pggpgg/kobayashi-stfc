@@ -75,6 +75,7 @@ enum ScoutScheduler {
 
 fn scenario(row: &BenchRow, scheduler: ScoutScheduler) -> OptimizationScenario<'static> {
     OptimizationScenario {
+        objective: Default::default(),
         ship: row.ship,
         hostile: row.hostile,
         ship_tier: None,

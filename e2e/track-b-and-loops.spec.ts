@@ -6,6 +6,26 @@ const OPTIMIZE_DONE_MS = 240_000;
 test.describe("Track B & Loops E2E flows", () => {
   test.describe.configure({ timeout: 300_000 });
 
+  test("workspace submits the selected objective and shows the confirmed metric", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByLabel("Optimization objective").selectOption("damage_dealt");
+    await page.locator("summary").filter({ hasText: "Search scope" }).click();
+    await page.getByLabel("Max crews (optional)").fill("12");
+    const started = page.waitForRequest(
+      (request) =>
+        request.method() === "POST" &&
+        new URL(request.url()).pathname === "/api/optimize/start",
+    );
+    await page.getByRole("button", { name: "Run optimization" }).click();
+    expect((await started).postDataJSON().objective).toBe("damage_dealt");
+    await expect(page.getByText("Optimized for enemy hull removed.")).toBeVisible({
+      timeout: OPTIMIZE_DONE_MS,
+    });
+    await expect(page.getByText("Enemy hull removed %")).toBeVisible();
+  });
+
   test("workspace optimize → counterfactual ablations → substitute crew planner → load crew", async ({
     page,
   }) => {

@@ -1,5 +1,6 @@
 import type {
   ChainGrindRequestBody,
+  OptimizationObjective,
   OptimizeCrewConstraintsBody,
   OptimizerStrategyType,
   WarmStartCrewBody,
@@ -174,6 +175,7 @@ export function buildWorkspaceOptimizeStartBody(args: {
   scenarioId: string;
   simsPerCrew: number;
   maxCandidates: number | null;
+  objective?: OptimizationObjective;
   optimizerStrategy: OptimizerStrategyType;
   /** Below-decks pool tier — `strict` (default), `scored`, or `relaxed`. */
   belowDecksPoolMode: import("./optimizeWarmStart").BelowDecksPoolMode;
@@ -250,6 +252,12 @@ export function buildWorkspaceOptimizeStartBody(args: {
     sims: args.simsPerCrew,
     max_candidates: args.maxCandidates ?? undefined,
     strategy: args.optimizerStrategy,
+    ...(args.objective &&
+    args.objective !== "balanced" &&
+    args.optimizerStrategy !== "linear_eval" &&
+    !args.chainGrind?.enabled
+      ? { objective: args.objective }
+      : {}),
     below_decks_pool_mode:
       args.belowDecksPoolMode !== "strict"
         ? args.belowDecksPoolMode

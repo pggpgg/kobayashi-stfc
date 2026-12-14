@@ -1,4 +1,4 @@
-import type { LoopGoalId } from "./loopsCatalog";
+import { type LoopGoalId, SMALLEST_SHIP_MIN_WIN_CI_LOW } from "./loopsCatalog";
 import {
   type LoopBestRecord,
   type MetricCi,
@@ -28,18 +28,17 @@ export interface RungStatusInfo {
  * metric rather than its point estimate — a crew whose interval merely touches the
  * threshold has not demonstrated it can farm the rung repeatably.
  *
- * These are judgement calls, not measured constants. `no_hits` sits higher because
- * that goal is explicitly about decisive, clean wins; `smallest_ship` sits lower
- * because it asks "is this cheap hull still viable", which is a weaker claim than
- * "this rung is comfortable".
+ * These thresholds are defaults for the ladder. Win rate and hull remaining
+ * both use 70%. Smallest ship measures viability at a lower win rate.
  */
 export const RUNG_CLEAR_CI_LOW_THRESHOLD: Record<LoopGoalId, number> = {
   one_round: 0.6,
   damage_dealt: 0.6,
   no_hits: 0.7,
+  hull_remaining: 0.7,
   kills_per_hull: 0.6,
   farming_loot: 0.6,
-  smallest_ship: 0.5,
+  smallest_ship: SMALLEST_SHIP_MIN_WIN_CI_LOW,
 };
 
 export function rungStatus(

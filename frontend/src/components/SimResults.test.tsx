@@ -711,6 +711,29 @@ describe("SimResults", () => {
     expect((checkboxes[5] as HTMLInputElement).checked).toBe(false);
   });
 
+  it("reports enemy hull removed with the interval endpoints reversed", () => {
+    const row = crewRec({
+      captain: "Kirk",
+      bridge: ["Spock", "McCoy"],
+      below_decks: [],
+      win_rate: 0.12,
+      stall_rate: 0,
+      loss_rate: 0.88,
+      avg_hull_remaining: 0.04,
+      avg_defender_hull_remaining: 0.25,
+    });
+    render(
+      <SimResults
+        {...baseProps}
+        recommendations={[row]}
+        optimizeObjective="damage_dealt"
+      />,
+    );
+    expect(screen.getByText(/Optimized for enemy hull removed/)).toBeTruthy();
+    expect(screen.getByText("Enemy hull removed %")).toBeTruthy();
+    expect(screen.getByText("75.00 (73.0–77.0)")).toBeTruthy();
+  });
+
   it("linear eval mode shows expected hull damage column only", () => {
     const recs: CrewRecommendation[] = [
       {

@@ -5,7 +5,11 @@ import {
   useMemo,
   useState,
 } from "react";
-import type { ChainSecondaryObjective, OptimizerStrategyType } from "./api";
+import type {
+  ChainSecondaryObjective,
+  OptimizationObjective,
+  OptimizerStrategyType,
+} from "./api";
 import type { BelowDecksPoolMode } from "./optimizeWarmStart";
 
 export interface SeedSettings {
@@ -15,7 +19,16 @@ export interface SeedSettings {
   belowDecksStrategy: "ordered" | "exploration";
 }
 export type SearchEffort = "standard" | "deep";
+export const objectiveLabels = {
+  balanced: "Balanced",
+  win_rate: "Win rate",
+  round_one: "Round-one kills",
+  hull_remaining: "Hull remaining",
+  damage_dealt: "Enemy hull removed",
+} satisfies Record<OptimizationObjective, string>;
+
 export interface StrategySettings {
+  objective: OptimizationObjective;
   optimizerStrategy: OptimizerStrategyType;
   tieredScoutSims: number | null;
   tieredTopK: number | null;
@@ -65,6 +78,7 @@ export function defaultOptimizerSettings(): OptimizerSettings {
   return {
     maxCandidates: 256,
     belowDecksPoolMode: "strict",
+    objective: "balanced",
     optimizerStrategy: "portfolio",
     tieredScoutSims: null,
     tieredTopK: null,

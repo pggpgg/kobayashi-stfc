@@ -2,6 +2,7 @@
 //! Monte Carlo on the top `keep` crews by scout rank (per-crew iterations from ranking-aligned
 //! widths, capped at `simulation_count`; remaining crews keep scout stats).
 
+use crate::optimizer::OptimizationObjective;
 use std::collections::{HashMap, HashSet};
 
 use crate::optimizer::chain::ChainGrindParams;
@@ -11,7 +12,7 @@ use crate::optimizer::monte_carlo::{
     crew_candidate_ordered_hash, run_monte_carlo_scout_phase_with_shared,
     run_monte_carlo_with_shared_variable_iterations, zeroed_loss_result, SimulationResult,
 };
-use crate::optimizer::ranking::{rank_results, RankedCrewResult};
+use crate::optimizer::ranking::RankedCrewResult;
 use crate::optimizer::tiered::{
     apply_confirm_sims_budget_cap, confirm_ranking_uncertainty_width,
     confirm_sims_from_uncertainty_widths, TieredScoutBudgetStats,
@@ -30,6 +31,7 @@ use tracing::info;
 /// Returns `None` if `on_progress` returns false or `eval_should_continue` is false between batches.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn run_exhaustive_scout_then_full_mc<F, G>(
+    objective: OptimizationObjective,
     shared: SharedScenarioData,
     candidates: &[CrewCandidate],
     scout_sims: usize,
@@ -97,6 +99,7 @@ where
         }
         if !batch_scout.is_empty() {
             let fresh = run_monte_carlo_scout_phase_with_shared(
+                objective,
                 shared.clone(),
                 &batch_scout,
                 scout_cap,
@@ -117,7 +120,8 @@ where
                     .clone()
             })
             .collect();
-        let partial_top = rank_results(ordered)
+        let partial_top = objective
+            .rank(ordered)
             .into_iter()
             .take(5)
             .collect::<Vec<_>>();
@@ -145,7 +149,7 @@ where
     budget.scout_trials_final = scout_trials;
     budget.scout_trials_executed_total = scout_trials;
 
-    let ranked_scout: Vec<RankedCrewResult> = rank_results(scout_ordered);
+    let ranked_scout: Vec<RankedCrewResult> = objective.rank(scout_ordered);
     let top_ranked: Vec<RankedCrewResult> = ranked_scout.into_iter().take(k).collect();
     let top_crews: Vec<CrewCandidate> = top_ranked
         .iter()
@@ -160,7 +164,7 @@ where
     let full = full_sims.max(1);
     let uncertainty_widths: Vec<f64> = top_ranked
         .iter()
-        .map(confirm_ranking_uncertainty_width)
+        .map(|r| confirm_ranking_uncertainty_width(objective, r))
         .collect();
     let mut confirm_sims = confirm_sims_from_uncertainty_widths(&uncertainty_widths, full);
     apply_confirm_sims_budget_cap(&mut confirm_sims, k, full, confirm_budget_cap_mult);
@@ -300,7 +304,7 @@ where
         crews_done: total_work as u32,
         total_crews: total_work as u32,
         phase: "exhaustive_confirm",
-        partial_top: Some(rank_results(merged.clone()).into_iter().take(5).collect()),
+        partial_top: Some(objective.rank(merged.clone()).into_iter().take(5).collect()),
     }) {
         return None;
     }

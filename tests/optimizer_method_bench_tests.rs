@@ -19,6 +19,54 @@ fn records(stdout: &str) -> Vec<serde_json::Value> {
 }
 
 #[test]
+fn objective_gate_checks_confirmed_portfolio_and_rescores_the_selected_metric() {
+    let output = run_bench(&[
+        "--methods",
+        "portfolio",
+        "--case",
+        "saladin_t9_corvus",
+        "--seed-panel",
+        "7",
+        "--objective",
+        "round_one",
+        "--reference-sweep",
+        "--reference-max-crews",
+        "32",
+        "--reference-sims",
+        "128",
+        "--max-candidates",
+        "64",
+        "--sims",
+        "100",
+        "--scout-sims",
+        "32",
+        "--top-k",
+        "8",
+        "--max-objective-regret",
+        "0.05",
+        "--rescore-sims",
+        "128",
+        "--diversity-top-k",
+        "1",
+    ]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let rows = records(&String::from_utf8_lossy(&output.stdout));
+    assert!(rows.iter().all(|row| row["objective"] == "round_one"));
+    let lane = rows.iter().find(|r| r["record_kind"] == "lane").unwrap();
+    let gap = lane["reference"]["score_regret_vs_reference"]
+        .as_f64()
+        .unwrap();
+    assert!(gap <= 0.05);
+    let check = rows.iter().find(|r| r["record_kind"] == "rescore").unwrap();
+    assert_eq!(check["score"], check["r1_kill_rate"]);
+    assert_ne!(check["score"], check["avg_hull_remaining"]);
+}
+
+#[test]
 fn optimizer_method_bench_random_smoke_emits_jsonl_with_diversity() {
     let output = run_bench(&[
         "--case",

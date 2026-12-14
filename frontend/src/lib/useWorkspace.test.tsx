@@ -6,6 +6,7 @@ import { ProfileProvider, useProfile } from "../contexts/ProfileContext";
 import { WorkspaceModeProvider } from "../contexts/WorkspaceModeContext";
 import type { Preset } from "./api";
 import { getLoopBestRecord, savePendingLoopRun } from "./loopsWorkspaceStorage";
+import { persistOptimizeJob } from "./optimizeJobStorage";
 import { useWorkspace } from "./useWorkspace";
 
 const { apiMocks, doneOptimizeStatus } = vi.hoisted(() => {
@@ -562,10 +563,7 @@ describe("useWorkspace", () => {
   });
 
   it("restores a pending loop run and saves its completed optimizer best", async () => {
-    sessionStorage.setItem(
-      "kobayashi_active_optimize_job_v1",
-      JSON.stringify({ jobId: "job-loop-1", profileId: "p1" }),
-    );
+    persistOptimizeJob("job-loop-1", "p1", 8192);
     savePendingLoopRun("p1", {
       loopId: "actian",
       loopName: "Actian",
@@ -585,12 +583,16 @@ describe("useWorkspace", () => {
           ...doneOptimizeStatus.result.scenario,
           ship: "mantis",
           hostile: "2918121098",
+          effective_strategy: "exhaustive",
+          objective: "round_one",
+          sims: 10_000,
         },
         recommendations: [
           {
             captain: "Five of Eleven",
             bridge: ["Khan", "Georgiou"],
             below_decks: ["The Doctor"],
+            trials_run: 750,
             win_rate: 0.96,
             r1_kill_rate: 0.72,
             avg_hull_remaining: 0.81,
@@ -604,11 +606,25 @@ describe("useWorkspace", () => {
 
     await waitFor(() => {
       expect(
-        getLoopBestRecord("p1", "actian", "2918121098", "one_round")
-          ?.roundOneKillRate,
-      ).toBe(0.72);
+        getLoopBestRecord("p1", "actian", "2918121098", "one_round"),
+      ).toMatchObject({
+        roundOneKillRate: 0.72,
+        trialsRun: 750,
+        simsPerCrew: 10_000,
+        strategy: "exhaustive",
+        maxCandidates: 8192,
+      });
     });
     expect(result.current.workspaceInfo).toMatch(/New Actian best saved/);
+    expect(result.current.lastOptimizeObjective).toBe("round_one");
+    expect(result.current.optimizerSettings.objective).toBe("round_one");
+    await act(async () => {
+      await result.current.handleRunOptimize();
+    });
+    expect(apiMocks.mockOptimizeStart.mock.calls[0][0]).toMatchObject({
+      objective: "round_one",
+      strategy: "portfolio",
+    });
   });
 
   it("#301 forwards grouped settings without resetting refinement, history or group constraints", async () => {

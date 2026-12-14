@@ -3056,6 +3056,8 @@ export interface components {
             r1_kill_rate_ci_low: number;
             r1_kill_rate_ci_high: number;
             avg_hull_remaining: number;
+            avg_hull_remaining_ci_low: number;
+            avg_hull_remaining_ci_high: number;
             avg_defender_hull_remaining: number;
             avg_defender_hull_remaining_ci_low: number;
             avg_defender_hull_remaining_ci_high: number;
@@ -3442,6 +3444,11 @@ export interface components {
              * @description Strength-sorted pool size considered for MMR (optional; must be ≥ `novelty_diverse_top` when both are set).
              */
             novelty_pool?: number | null;
+            /**
+             * @description Single-fight search target. Defaults to balanced. Enabled chains and linear evaluation use their own scoring.
+             * @default balanced
+             */
+            objective?: components["schemas"]["OptimizationObjective"];
             /**
              * @description Opaque client fingerprint (e.g. workspace warm-start key). When set and the request runs with an active profile, the server may load matching `optimize_history.json` rows for Monte Carlo reuse (tiered / exhaustive two-phase) and for analytical matchup priors (reference crews from history only; same chain fingerprint as this request’s `chain`).
              *     This key is client-supplied and not a trust boundary: reusing stored **metrics** also requires the server-computed reuse fingerprint to match (engine, data catalogs, profile contents, resolved matchup). A mismatch re-simulates every crew and is reported as `scenario.optimize_history_reuse_refused`. Reuse of crew **identities** for matchup priors and novelty anchors is not fingerprint-gated — a good crew composition survives an engine fix — and those crews are re-validated against the live catalog and roster.
@@ -3853,6 +3860,8 @@ export interface components {
             novelty_lambda?: number;
             /** Format: uint32 */
             novelty_pool?: number;
+            /** @description Selected single-fight objective. Chain mode uses its own primary and secondary metrics. */
+            objective: components["schemas"]["OptimizationObjective"];
             optimize_constraints?: components["schemas"]["OptimizeConstraintsSummary"];
             /**
              * Format: uint32
@@ -4064,6 +4073,11 @@ export interface components {
              */
             trials_executed: number;
         };
+        /**
+         * @description Search target for a single fight. Chain simulations have their own objectives.
+         * @enum {string}
+         */
+        OptimizationObjective: "balanced" | "win_rate" | "round_one" | "hull_remaining" | "damage_dealt";
     };
     responses: never;
     parameters: {

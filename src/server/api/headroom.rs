@@ -99,6 +99,8 @@ pub struct HeadroomCell {
     pub r1_kill_rate_ci_high: f64,
     /// Mean attacker hull fraction remaining on wins (the conditional secondary mean under a chain).
     pub avg_hull_remaining: f64,
+    pub avg_hull_remaining_ci_low: f64,
+    pub avg_hull_remaining_ci_high: f64,
     /// Mean defender hull fraction remaining over all trials.
     pub avg_defender_hull_remaining: f64,
     pub avg_defender_hull_remaining_ci_low: f64,
@@ -225,6 +227,8 @@ fn headroom_cell(result: &SimulationResult) -> HeadroomCell {
         r1_kill_rate_ci_low: result.r1_kill_rate_ci_low,
         r1_kill_rate_ci_high: result.r1_kill_rate_ci_high,
         avg_hull_remaining: result.avg_hull_remaining,
+        avg_hull_remaining_ci_low: result.avg_hull_remaining_ci_low,
+        avg_hull_remaining_ci_high: result.avg_hull_remaining_ci_high,
         avg_defender_hull_remaining: result.avg_defender_hull_remaining,
         avg_defender_hull_remaining_ci_low: result.avg_defender_hull_remaining_ci_low,
         avg_defender_hull_remaining_ci_high: result.avg_defender_hull_remaining_ci_high,

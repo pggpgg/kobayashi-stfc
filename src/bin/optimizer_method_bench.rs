@@ -62,8 +62,9 @@ use kobayashi::optimizer::monte_carlo::{
 use kobayashi::optimizer::random_stratified::{
     sample_stratified_random_crews, StratifiedSampleParams,
 };
-use kobayashi::optimizer::ranking::{rank_results, RankedCrewResult};
+use kobayashi::optimizer::ranking::RankedCrewResult;
 use kobayashi::optimizer::refinement::{LocalRefinementParams, SeatGroupCounts};
+use kobayashi::optimizer::OptimizationObjective;
 use kobayashi::optimizer::{
     enforce_candidate_optimization_eligibility_with_registry,
     optimize_scenario_with_progress_with_registry, OptimizationScenario, OptimizeCandidateFunnel,
@@ -85,6 +86,12 @@ const DEFAULT_RESCORE_SEED: u64 = 0x0052_4553_434F_5245;
 
 #[derive(Debug, Parser)]
 struct Args {
+    /// Apply this objective to every Monte Carlo lane, reference sweep and independent rescore.
+    #[arg(long, value_enum, default_value = "balanced")]
+    objective: OptimizationObjective,
+    /// Fail if any winner trails the independent reference by more than this fraction.
+    #[arg(long, requires = "reference_sweep")]
+    max_objective_regret: Option<f64>,
     /// Profile id used for roster/profile-specific pools.
     #[arg(long, default_value = DEMO_PROFILE_ID)]
     profile: String,
@@ -207,6 +214,7 @@ struct Args {
 
 #[derive(Debug, Clone)]
 struct BenchCase {
+    objective: OptimizationObjective,
     label: String,
     ship: String,
     hostile: String,
@@ -225,6 +233,7 @@ fn built_in_case(
     seed: u64,
 ) -> BenchCase {
     BenchCase {
+        objective: Default::default(),
         label: label.to_string(),
         ship: ship.to_string(),
         hostile: hostile.to_string(),
@@ -247,6 +256,7 @@ fn cases(args: &Args) -> Vec<BenchCase> {
                 );
             }
             vec![BenchCase {
+                objective: Default::default(),
                 label: args
                     .case
                     .first()
@@ -484,6 +494,7 @@ impl From<OptimizeCandidateFunnel> for BenchFunnel {
 
 #[derive(Debug, Clone, Serialize)]
 struct BenchRecord {
+    objective: OptimizationObjective,
     schema_version: u8,
     ts_ms: u128,
     simulator_version: &'static str,
@@ -600,6 +611,7 @@ struct TopRowRefinement {
 /// A reference sweep, reported so recall numbers can be read with their coverage.
 #[derive(Debug, Clone, Serialize)]
 struct ReferenceRecord {
+    objective: OptimizationObjective,
     schema_version: u8,
     ts_ms: u128,
     simulator_version: &'static str,
@@ -622,6 +634,7 @@ struct ReferenceRecord {
 
 #[derive(Debug, Clone, Serialize)]
 struct PrefilterRecord {
+    objective: OptimizationObjective,
     schema_version: u8,
     ts_ms: u128,
     simulator_version: &'static str,
@@ -635,6 +648,7 @@ struct PrefilterRecord {
 
 #[derive(Debug, Clone, Serialize)]
 struct StabilityRecord {
+    objective: OptimizationObjective,
     schema_version: u8,
     ts_ms: u128,
     simulator_version: &'static str,
@@ -694,6 +708,7 @@ fn scenario<'a>(
     warm_start: Vec<CrewCandidate>,
 ) -> OptimizationScenario<'a> {
     OptimizationScenario {
+        objective: case.objective,
         ship: case.ship.as_str(),
         hostile: case.hostile.as_str(),
         ship_tier: case.ship_tier,
@@ -863,6 +878,7 @@ fn summarize_record(
     let diversity = diversity_summary(ranked, diversity_top_k);
     let trials_run_total: usize = ranked.iter().map(|r| r.trials_run).sum();
     BenchRecord {
+        objective: case.objective,
         schema_version: BENCH_SCHEMA_VERSION,
         ts_ms: now_ms(),
         simulator_version: env!("CARGO_PKG_VERSION"),
@@ -1119,6 +1135,7 @@ fn run_genetic_lane(
     diversity_top_k: usize,
 ) -> LaneRun {
     let config = GeneticConfig {
+        objective: case.objective,
         population_size: budget.ga_population,
         generations: budget.ga_generations,
         sims_per_eval: budget.ga_sims_per_eval,
@@ -1197,7 +1214,7 @@ fn run_random_lane(
         None,
         None,
     );
-    let ranked = rank_results(results);
+    let ranked = case.objective.rank(results);
     let record = summarize_record(
         case,
         "random_stratified",
@@ -1492,11 +1509,19 @@ fn main() {
     }
     init_from_env();
     let args = Args::parse();
+    if args
+        .max_objective_regret
+        .is_some_and(|v| !(0.0..=1.0).contains(&v))
+    {
+        eprintln!("--max-objective-regret must be between 0 and 1");
+        std::process::exit(2);
+    }
     let registry = DataRegistry::load().expect("DataRegistry::load from repo root");
     let mut output: Vec<BenchOutput> = Vec::new();
     let mut samples: Vec<StabilitySample> = Vec::new();
 
-    for case in cases(&args) {
+    for mut case in cases(&args) {
+        case.objective = args.objective;
         if !args.case.is_empty() && !args.case.contains(&case.label) {
             continue;
         }
@@ -1533,8 +1558,25 @@ fn main() {
         }
     }
 
+    if samples.is_empty() {
+        eprintln!("No matching cases or supported lanes for the selected objective");
+        std::process::exit(2);
+    }
+    let mut failed = false;
+    if let Some(limit) = args.max_objective_regret {
+        for sample in &samples {
+            if !sample.score_regret.is_some_and(|regret| regret <= limit) {
+                eprintln!(
+                    "{} {} seed {} failed objective regret limit {} (observed {:?})",
+                    sample.case, sample.method, sample.seed, limit, sample.score_regret
+                );
+                failed = true;
+            }
+        }
+    }
     for aggregate in aggregate_stability(&samples) {
         output.push(BenchOutput::Stability(Box::new(StabilityRecord {
+            objective: args.objective,
             schema_version: BENCH_SCHEMA_VERSION,
             ts_ms: now_ms(),
             simulator_version: env!("CARGO_PKG_VERSION"),
@@ -1555,6 +1597,9 @@ fn main() {
                 serde_json::to_string(&record).expect("serialize bench record")
             );
         }
+    }
+    if failed {
+        std::process::exit(1);
     }
 }
 
@@ -1577,6 +1622,7 @@ struct RescoreFoundBy {
 /// One crew evaluated on the common rescoring panel.
 #[derive(Debug, Clone, Serialize)]
 struct RescoreRecord {
+    objective: OptimizationObjective,
     schema_version: u8,
     case: String,
     profile: String,
@@ -1592,6 +1638,8 @@ struct RescoreRecord {
     win_rate_ci_low: f64,
     win_rate_ci_high: f64,
     avg_hull_remaining: f64,
+    r1_kill_rate: f64,
+    avg_defender_hull_remaining: f64,
     score: f32,
     found_by: Vec<RescoreFoundBy>,
 }
@@ -1643,7 +1691,9 @@ fn rescore_case(
         None,
         None,
     );
-    let mut records: Vec<RescoreRecord> = rank_results(results)
+    let mut records: Vec<RescoreRecord> = case
+        .objective
+        .rank(results)
         .into_iter()
         .map(|r| {
             let hash = crew_candidate_stable_hash(&ranked_to_candidate(&r));
@@ -1652,6 +1702,7 @@ fn rescore_case(
                 .map(|(_, f)| f.clone())
                 .unwrap_or_default();
             RescoreRecord {
+                objective: case.objective,
                 schema_version: BENCH_SCHEMA_VERSION,
                 case: case.label.clone(),
                 profile: args.profile.clone(),
@@ -1667,6 +1718,8 @@ fn rescore_case(
                 win_rate_ci_low: r.win_rate_ci_low,
                 win_rate_ci_high: r.win_rate_ci_high,
                 avg_hull_remaining: r.avg_hull_remaining,
+                r1_kill_rate: r.r1_kill_rate,
+                avg_defender_hull_remaining: r.avg_defender_hull_remaining,
                 score: r.score.value,
                 found_by,
             }
@@ -1686,6 +1739,7 @@ fn reference_params<'a>(
     below_decks_slots: usize,
 ) -> ReferenceSweepParams<'a> {
     ReferenceSweepParams {
+        objective: case.objective,
         ship: case.ship.as_str(),
         hostile: case.hostile.as_str(),
         ship_tier: case.ship_tier,
@@ -1702,6 +1756,7 @@ fn reference_params<'a>(
 
 fn reference_record(case: &BenchCase, args: &Args, sweep: &ReferenceSweep) -> ReferenceRecord {
     ReferenceRecord {
+        objective: case.objective,
         schema_version: BENCH_SCHEMA_VERSION,
         ts_ms: now_ms(),
         simulator_version: env!("CARGO_PKG_VERSION"),
@@ -1751,6 +1806,7 @@ fn run_case(
                 score_analytical_prefilter(registry, params, sweep, *keep, args.recall_top_k, true);
             output.push(BenchOutput::PrefilterFalseNegatives(Box::new(
                 PrefilterRecord {
+                    objective: case.objective,
                     schema_version: BENCH_SCHEMA_VERSION,
                     ts_ms: now_ms(),
                     simulator_version: env!("CARGO_PKG_VERSION"),
@@ -1769,6 +1825,9 @@ fn run_case(
 
     let mut runs = Vec::new();
     for lane in Lane::ALL {
+        if lane == Lane::LinearEval && args.objective != OptimizationObjective::Balanced {
+            continue;
+        }
         if !method_enabled(args, lane.label()) {
             continue;
         }

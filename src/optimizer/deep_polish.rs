@@ -23,9 +23,9 @@
 
 use std::collections::{HashMap, HashSet};
 
+use super::OptimizationObjective;
 use crate::data::data_registry::DataRegistry;
 use crate::optimizer::beam::RankedOfficerSeats;
-use crate::optimizer::chain::chain_ranking_scalar;
 use crate::optimizer::constraints::{
     filter_candidates, normalize_officer_name, CrewSearchConstraints,
 };
@@ -35,7 +35,7 @@ use crate::optimizer::monte_carlo::{
     crew_candidate_stable_hash, run_monte_carlo_with_shared, SimulationResult,
 };
 use crate::optimizer::racing::{run_hyperband_racing_with_shared, RacingConfig};
-use crate::optimizer::ranking::single_fight_ranking_score;
+
 use crate::optimizer::{apply_crew_constraints, OptimizationScenario, OptimizeProgressTick};
 
 /// Proposing-method label recorded for polished crews that differ from their seed crew.
@@ -142,6 +142,7 @@ pub struct DeepPolishOutcome {
 
 /// Everything the polish needs from the surrounding portfolio run.
 pub(crate) struct DeepPolishInputs<'a> {
+    pub objective: OptimizationObjective,
     pub registry: &'a DataRegistry,
     pub scenario: &'a OptimizationScenario<'a>,
     pub shared: &'a SharedScenarioData,
@@ -155,20 +156,6 @@ fn canonical(crew: &CrewCandidate) -> CrewCandidate {
     c.bridge.sort();
     c.below_decks.sort();
     c
-}
-
-/// Ranking scalar used by `rank_results`, so chain-grind scenarios compare correctly.
-fn ranking_score(r: &SimulationResult) -> f64 {
-    if let Some(ref c) = r.chain {
-        chain_ranking_scalar(
-            r.win_rate,
-            r.avg_hull_remaining,
-            c.secondary_objective,
-            c.secondary_mean_given_primary,
-        ) as f32 as f64
-    } else {
-        single_fight_ranking_score(r) as f64
-    }
 }
 
 fn norm_keys<'a>(names: impl Iterator<Item = &'a String>) -> Vec<String> {
@@ -515,6 +502,7 @@ where
                 params.verify_top_k,
                 None,
             );
+            cfg.objective = inputs.objective;
             cfg.brackets = params.race_brackets.clone();
             cfg.halving_factor = 3;
             cfg.min_survivors = (params.verify_top_k * 3).max(8);
@@ -569,7 +557,7 @@ where
             let Some(incumbent_race) = by_hash.get(&incumbent_hash) else {
                 break;
             };
-            let incumbent_race_score = ranking_score(incumbent_race);
+            let incumbent_race_score = inputs.objective.fitness(incumbent_race) as f64;
             let depth = incumbent_race.trials_run;
 
             // Only crews that reached the incumbent's depth are comparable on identical trials.
@@ -580,7 +568,7 @@ where
                 .map(|r| {
                     (
                         crew_candidate_stable_hash(&r.candidate),
-                        ranking_score(r),
+                        inputs.objective.fitness(r) as f64,
                         r,
                     )
                 })
@@ -613,14 +601,14 @@ where
             else {
                 break;
             };
-            let incumbent_verified_score = ranking_score(incumbent_verified);
+            let incumbent_verified_score = inputs.objective.fitness(incumbent_verified) as f64;
             let best = verified
                 .iter()
                 .filter(|r| crew_candidate_stable_hash(&r.candidate) != incumbent_hash)
                 .map(|r| {
                     (
                         crew_candidate_stable_hash(&r.candidate),
-                        ranking_score(r),
+                        inputs.objective.fitness(r) as f64,
                         r,
                     )
                 })

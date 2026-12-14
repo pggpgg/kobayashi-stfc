@@ -15,6 +15,7 @@ import {
   getOptimizeStatus,
   getOptimizeStreamUrl,
   type OfficerEligibilityResponse,
+  type OptimizationObjective,
   type OptimizeEstimate,
   type OptimizeStatusResponse,
   optimizeStart,
@@ -200,6 +201,8 @@ export function useWorkspace() {
   const [lastOptimizeDurationMs, setLastOptimizeDurationMs] = useState<
     number | null
   >(null);
+  const [lastOptimizeObjective, setLastOptimizeObjective] =
+    useState<OptimizationObjective | null>(null);
   const [lastOptimizeEffectiveStrategy, setLastOptimizeEffectiveStrategy] =
     useState<string | null>(null);
   /** True after last completed optimize reused profile disk cache for tiered scout/confirm. */
@@ -220,6 +223,7 @@ export function useWorkspace() {
     maxCandidates,
     belowDecksPoolMode,
     optimizerStrategy,
+    objective,
     tieredScoutSims,
     tieredTopK,
     tieredRandomExplorationPct,
@@ -248,6 +252,7 @@ export function useWorkspace() {
     maxCandidates: setMaxCandidates,
     belowDecksPoolMode: setBelowDecksPoolMode,
     optimizerStrategy: setOptimizerStrategy,
+    objective: setObjective,
     tieredScoutSims: setTieredScoutSims,
     tieredTopK: setTieredTopK,
     tieredRandomExplorationPct: setTieredRandomExplorationPct,
@@ -288,7 +293,25 @@ export function useWorkspace() {
   const loopRunContextRef = useRef<LoopRunContext | null>(null);
   loopRunContextRef.current = loopRunContext;
 
-  const optimizeWarmStartCacheKey = () =>
+  const applyLoopGoal = (goalId: LoopRunContext["goalId"]) => {
+    const target = loopGoal(goalId).objective;
+    setObjective(target ?? "balanced");
+    setChainGrindEnabled(target == null);
+    if (target == null)
+      setChainSecondary(
+        goalId === "farming_loot" ? "max_expected_loot" : "min_hull_damage",
+      );
+    setOptimizerStrategy((current) =>
+      current === "linear_eval" ? "portfolio" : current,
+    );
+  };
+
+  const optimizeWarmStartCacheKey = (
+    selectedObjective: OptimizationObjective = optimizerStrategy ===
+    "linear_eval"
+      ? "balanced"
+      : objective,
+  ) =>
     buildOptimizeWarmStartKey({
       profileId: activeProfileId,
       shipId,
@@ -307,6 +330,7 @@ export function useWorkspace() {
       defenderOpponent: "Hostile",
       supportBuffIds: retainSupportBuffsForShip(selectedSupportBuffs, shipId),
       chainGrindEnabled: chainGrindEnabled,
+      objective: selectedObjective,
       chainKillsTarget: chainKillsTarget,
       chainSecondary: chainSecondary,
       belowDecksPoolMode,
@@ -409,25 +433,7 @@ export function useWorkspace() {
         setShipLevel(loopRun.shipLevel);
       }
       setScenarioId(loopRun.targetId);
-      if (loopRun.goalId === "kills_per_hull") {
-        setChainGrindEnabled(true);
-        setChainSecondary("min_hull_damage");
-      } else if (loopRun.goalId === "farming_loot") {
-        setChainGrindEnabled(true);
-        setChainSecondary("max_expected_loot");
-      }
-      // Goals that rank on something other than win rate fight the optimizer's own
-      // fitness, which prunes toward a win-rate/hull blend before the client ever
-      // re-ranks. Exhaustive search does no such pruning, so the ranking becomes
-      // meaningful rather than decorative.
-      //
-      // Pre-selected rather than forced: this path is attended — the player sees the
-      // runtime estimate update and can switch strategy before pressing Run
-      // Optimize. The unattended climb runner makes this decision differently, since
-      // nobody is there to read the estimate.
-      if (loopGoal(loopRun.goalId).requestsExhaustiveSearch) {
-        setOptimizerStrategy("exhaustive");
-      }
+      applyLoopGoal(loopRun.goalId);
       setWorkspaceInfo(
         `${loopRun.loopName} · Level ${loopRun.targetLevel} · ${loopRun.targetName}. Run Optimize to update this ladder rung; an improved crew will be saved automatically.`,
       );
@@ -468,13 +474,7 @@ export function useWorkspace() {
         setShipLevel(pending.shipLevel);
       }
       setScenarioId(pending.targetId);
-      if (pending.goalId === "kills_per_hull") {
-        setChainGrindEnabled(true);
-        setChainSecondary("min_hull_damage");
-      } else if (pending.goalId === "farming_loot") {
-        setChainGrindEnabled(true);
-        setChainSecondary("max_expected_loot");
-      }
+      applyLoopGoal(pending.goalId);
     }
   }, [activeProfileId, loopRunContext]);
 
@@ -842,9 +842,13 @@ export function useWorkspace() {
     setUnresolvedOfficers([]);
     setLastOptimizeDurationMs(null);
     setLastOptimizeEffectiveStrategy(null);
+    setLastOptimizeObjective(null);
   };
 
-  const applyOptimizeDone = (status: OptimizeStatusResponse) => {
+  const applyOptimizeDone = (
+    status: OptimizeStatusResponse,
+    submittedCap: number | null,
+  ) => {
     clearPersistedOptimizeJob();
     setOptimizeStreamMode(null);
     currentOptimizeJobIdRef.current = null;
@@ -867,12 +871,15 @@ export function useWorkspace() {
       setRecommendations(completedRecommendations);
       setResultWarnings(status.result.warnings ?? []);
       setUnresolvedOfficers([]);
+      const completedObjective =
+        status.result.scenario?.objective ?? "balanced";
+      setLastOptimizeObjective(completedObjective);
       setLastOptimizeEffectiveStrategy(
         status.result.scenario?.effective_strategy ?? null,
       );
       setResolvedContext(status.result.scenario?.resolved_context ?? null);
       saveWarmStartFromRecommendations(
-        optimizeWarmStartCacheKey(),
+        optimizeWarmStartCacheKey(completedObjective),
         completedRecommendations,
       );
       const activeLoopRun = loopRunContextRef.current;
@@ -887,6 +894,9 @@ export function useWorkspace() {
           shipTier,
           shipLevel,
           recommendations: completedRecommendations,
+          simsPerCrew: status.result.scenario.sims,
+          strategy: status.result.scenario.effective_strategy,
+          maxCandidates: submittedCap,
           // The nearby-level test replays this run's scenario against neighboring rungs.
           scenario: {
             supportBuffs: retainSupportBuffsForShip(
@@ -965,9 +975,12 @@ export function useWorkspace() {
   };
 
   /** Subscribe to job progress (SSE with reconnect + backoff, then polling). */
-  const beginOptimizeTracking = (jobId: string) => {
+  const beginOptimizeTracking = (
+    jobId: string,
+    submittedCap: number | null,
+  ) => {
     currentOptimizeJobIdRef.current = jobId;
-    persistOptimizeJob(jobId, activeProfileId);
+    persistOptimizeJob(jobId, activeProfileId, submittedCap);
     sseAttemptRef.current = 0;
     usePollingOnlyRef.current = false;
     if (sseReconnectTimerRef.current) {
@@ -992,7 +1005,7 @@ export function useWorkspace() {
           if (currentOptimizeJobIdRef.current !== jobId) return;
           applyRunningOptimizeStatus(status);
           if (status.status === "done" || status.status === "error") {
-            applyOptimizeDone(status);
+            applyOptimizeDone(status, submittedCap);
           }
         })
         .catch((e) => {
@@ -1068,7 +1081,7 @@ export function useWorkspace() {
           if (status.status === "done" || status.status === "error") {
             es.close();
             eventSourceRef.current = null;
-            applyOptimizeDone(status);
+            applyOptimizeDone(status, submittedCap);
           }
         } catch {
           /* ignore malformed chunk */
@@ -1134,12 +1147,12 @@ export function useWorkspace() {
         if (status.status === "done" || status.status === "error") {
           clearPersistedOptimizeJob();
           applyRunningOptimizeStatus(status);
-          applyOptimizeDone(status);
+          applyOptimizeDone(status, persisted.maxCandidates);
           return;
         }
         setLoadingOptimize(true);
         applyRunningOptimizeStatus(status);
-        beginOptimizeTracking(persisted.jobId);
+        beginOptimizeTracking(persisted.jobId, persisted.maxCandidates);
       } catch {
         if (!cancelled && generation === optimizeGenerationRef.current)
           clearPersistedOptimizeJob();
@@ -1195,6 +1208,7 @@ export function useWorkspace() {
           simsPerCrew,
           maxCandidates,
           optimizerStrategy,
+          objective,
           belowDecksPoolMode,
           selectedSeeds,
           heuristicsOnly,
@@ -1265,7 +1279,7 @@ export function useWorkspace() {
       }
       optimizeStartAbortRef.current = null;
       setWorkspaceInfo(null);
-      beginOptimizeTracking(job_id);
+      beginOptimizeTracking(job_id, maxCandidates);
     } catch (e) {
       if (generation !== optimizeGenerationRef.current) return;
       optimizeStartAbortRef.current = null;
@@ -1398,6 +1412,7 @@ export function useWorkspace() {
     optimizePreview,
     estimate,
     lastOptimizeDurationMs,
+    lastOptimizeObjective,
     lastOptimizeEffectiveStrategy,
     cachedWarmStartBadge,
     staleCacheRefusedReason,

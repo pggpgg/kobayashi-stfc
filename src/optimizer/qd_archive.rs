@@ -101,9 +101,12 @@ pub struct ArchiveElite {
     pub result: SimulationResult,
 }
 
-/// Fitness proxy aligned with [`crate::optimizer::ranking::rank_results`].
+/// Fitness for the selected single-fight objective or chain proxy.
 #[inline]
-fn archive_fitness(r: &SimulationResult) -> f64 {
+fn archive_fitness(objective: super::OptimizationObjective, r: &SimulationResult) -> f64 {
+    if objective != super::OptimizationObjective::Balanced {
+        return objective.estimate(r).value;
+    }
     if let Some(ref c) = r.chain {
         crate::optimizer::chain::chain_ranking_scalar(
             r.win_rate,
@@ -181,13 +184,21 @@ pub fn resolve_captain_group(captain_name: &str, group_lookup: &HashMap<String, 
 /// Deterministic MAP-Elites archive keyed by [`BehaviorCell`].
 #[derive(Debug, Clone, Default)]
 pub struct QualityDiversityArchive {
+    objective: super::OptimizationObjective,
     cells: BTreeMap<BehaviorCell, ArchiveElite>,
     max_cells: usize,
 }
 
 impl QualityDiversityArchive {
     pub fn new(max_cells: usize) -> Self {
+        Self::with_objective(max_cells, Default::default())
+    }
+    pub(crate) fn with_objective(
+        max_cells: usize,
+        objective: super::OptimizationObjective,
+    ) -> Self {
         Self {
+            objective,
             cells: BTreeMap::new(),
             max_cells: max_cells.max(1),
         }
@@ -211,7 +222,7 @@ impl QualityDiversityArchive {
         let group = resolve_captain_group(&result.candidate.captain, group_lookup);
         let cell = BehaviorCell::from_result(result, group);
         let label = cell.label();
-        let fitness = archive_fitness(result);
+        let fitness = archive_fitness(self.objective, result);
         let hash = crew_candidate_stable_hash(&result.candidate);
 
         let replace = match self.cells.get(&cell) {
@@ -297,7 +308,10 @@ impl QualityDiversityArchive {
         }
 
         if div_slots > 0 && !self.cells.is_empty() {
-            let leader_fit = sorted_raced.first().map(archive_fitness).unwrap_or(0.0);
+            let leader_fit = sorted_raced
+                .first()
+                .map(|r| archive_fitness(self.objective, r))
+                .unwrap_or(0.0);
             let min_competitive_fit = leader_fit * 0.55;
 
             let mut elites: Vec<(&BehaviorCell, &ArchiveElite)> = self.cells.iter().collect();

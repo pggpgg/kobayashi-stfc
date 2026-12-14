@@ -22,6 +22,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use tracing::info;
 
+use super::OptimizationObjective;
 use crate::data::data_registry::DataRegistry;
 use crate::optimizer::beam::{
     propose_diversity_beam_crews_from_pools_with_seats, BeamSearchParams, RankedOfficerSeats,
@@ -51,7 +52,7 @@ use crate::optimizer::qd_archive::{
 };
 use crate::optimizer::racing::{run_hyperband_racing_with_shared, RacingConfig};
 use crate::optimizer::random_stratified::{StratifiedSampleParams, METHOD_RANDOM_STRATIFIED};
-use crate::optimizer::ranking::{rank_results, RankedCrewResult};
+use crate::optimizer::ranking::RankedCrewResult;
 use crate::optimizer::tiered::{
     apply_confirm_sims_budget_cap, confirm_ranking_uncertainty_width,
     confirm_sims_from_uncertainty_widths, tiered_top_k_for_workload, TieredScoutBudgetStats,
@@ -361,9 +362,12 @@ fn select_neighborhood_seed_elites(
     seeds
 }
 
-/// Sort `SimulationResult` rows into the exact ranking order of [`rank_results`], keeping the
+/// Sort `SimulationResult` rows into the exact ranking order of [`OptimizationObjective::rank`], keeping the
 /// deepest evaluation per distinct stable crew hash.
-fn sort_simulation_results_by_rank(results: Vec<SimulationResult>) -> Vec<SimulationResult> {
+fn sort_simulation_results_by_rank(
+    objective: OptimizationObjective,
+    results: Vec<SimulationResult>,
+) -> Vec<SimulationResult> {
     let mut by_hash: BTreeMap<u64, SimulationResult> = BTreeMap::new();
     for row in results {
         let h = crew_candidate_stable_hash(&row.candidate);
@@ -375,7 +379,7 @@ fn sort_simulation_results_by_rank(results: Vec<SimulationResult>) -> Vec<Simula
         }
     }
     let deduped: Vec<SimulationResult> = by_hash.values().cloned().collect();
-    let ranked = rank_results(deduped);
+    let ranked = objective.rank(deduped);
     let mut ordered = Vec::with_capacity(ranked.len());
     for r in ranked {
         let h = crew_candidate_stable_hash(&CrewCandidate {
@@ -598,7 +602,8 @@ where
     );
 
     // Stage 2: Multi-fidelity Hyperband / Successive-Halving CRN racing on initial pool.
-    let stage2_cfg = RacingConfig::for_workload(n_initial, scout_cap, top_k, stage2_budget);
+    let mut stage2_cfg = RacingConfig::for_workload(n_initial, scout_cap, top_k, stage2_budget);
+    stage2_cfg.objective = scenario.objective;
     let stage2 = run_hyperband_racing_with_shared(
         &shared,
         &initial_candidates,
@@ -642,7 +647,8 @@ where
     }
 
     let mut all_raced = stage2.all_results;
-    let mut archive = QualityDiversityArchive::new(DEFAULT_ARCHIVE_MAX_CELLS);
+    let mut archive =
+        QualityDiversityArchive::with_objective(DEFAULT_ARCHIVE_MAX_CELLS, scenario.objective);
     let mut qd_cells_by_hash: HashMap<u64, String> = HashMap::with_capacity(all_raced.len() * 2);
     for sim in &all_raced {
         let cell_label = archive.insert(sim, &group_lookup);
@@ -657,7 +663,7 @@ where
 
     let mut neighbor_count = 0usize;
     if can_expand_neighbors {
-        let sorted_stage2 = sort_simulation_results_by_rank(all_raced.clone());
+        let sorted_stage2 = sort_simulation_results_by_rank(scenario.objective, all_raced.clone());
         let max_elites = if target_total <= 24 { 2 } else { 4 };
         let seed_elites =
             select_neighborhood_seed_elites(&sorted_stage2, &group_lookup, max_elites, 2);
@@ -687,6 +693,7 @@ where
                 remaining_racing_budget,
             );
             // Neighbors are already focused around proven elites; concentrate depth quickly.
+            stage3_cfg.objective = scenario.objective;
             stage3_cfg.protect_captain_strata = false;
             stage3_cfg.max_protected_strata = 0;
 
@@ -727,7 +734,8 @@ where
     let mut polished_sims: Vec<SimulationResult> = Vec::new();
     if let Some(deep_params) = scenario.deep_polish.as_ref() {
         if eval_should_continue() {
-            let sorted_for_deep = sort_simulation_results_by_rank(all_raced.clone());
+            let sorted_for_deep =
+                sort_simulation_results_by_rank(scenario.objective, all_raced.clone());
             let seed_crews = select_neighborhood_seed_elites(
                 &sorted_for_deep,
                 &group_lookup,
@@ -748,6 +756,7 @@ where
                 .collect();
             let polish = run_deep_polish(
                 &DeepPolishInputs {
+                    objective: scenario.objective,
                     registry,
                     scenario,
                     shared: &shared,
@@ -785,7 +794,7 @@ where
     }
 
     // Stage 4: Quality-Diversity archive promotion + independent-seed confirmation.
-    let sorted_raced = sort_simulation_results_by_rank(all_raced);
+    let sorted_raced = sort_simulation_results_by_rank(scenario.objective, all_raced);
     let diverse_quota = (top_k / 3).clamp(1, 6);
     let (mut promoted_sims, archive_promoted_hashes) =
         archive.promote_for_confirmation(&sorted_raced, top_k, diverse_quota, &group_lookup);
@@ -806,7 +815,7 @@ where
                 promoted_sims.push(sim);
             }
         }
-        promoted_sims = sort_simulation_results_by_rank(promoted_sims);
+        promoted_sims = sort_simulation_results_by_rank(scenario.objective, promoted_sims);
     }
 
     let confirm_crews: Vec<CrewCandidate> =
@@ -818,10 +827,10 @@ where
     // per finalist so equal-trials budgeting is exact and variance is balanced across finalists.
     let per_crew_confirm_sims: Option<Vec<usize>> =
         scenario.tiered_confirm_budget_cap_mult.map(|cap_mult| {
-            let ranked_promoted = rank_results(promoted_sims.clone());
+            let ranked_promoted = scenario.objective.rank(promoted_sims.clone());
             let widths: Vec<f64> = ranked_promoted
                 .iter()
-                .map(confirm_ranking_uncertainty_width)
+                .map(|r| confirm_ranking_uncertainty_width(scenario.objective, r))
                 .collect();
             let mut alloc = confirm_sims_from_uncertainty_widths(&widths, base_confirm_sims);
             apply_confirm_sims_budget_cap(&mut alloc, n_confirm, base_confirm_sims, Some(cap_mult));
@@ -896,7 +905,7 @@ where
     budget_stats.confirm_sims_alloc_min = trial_per_crew.iter().min().copied().unwrap_or(0);
     budget_stats.confirm_sims_alloc_max = trial_per_crew.iter().max().copied().unwrap_or(0);
 
-    let ranked = rank_results(confirmed_results);
+    let ranked = scenario.objective.rank(confirmed_results);
     let partial_top = ranked.iter().take(5).cloned().collect();
     let _ = on_progress(OptimizeProgressTick {
         crews_done: n_confirm as u32,
@@ -1037,6 +1046,45 @@ mod tests {
             bridge_pair_top_n: 4,
             captain_pair_top_n: 2,
             captain_partner_top_n: 2,
+        }
+    }
+
+    #[test]
+    fn objective_portfolio_applies_the_requested_metric_to_previews_and_deep_finalists() {
+        let registry = DataRegistry::load().unwrap();
+        for objective in [
+            OptimizationObjective::RoundOne,
+            OptimizationObjective::DamageDealt,
+            OptimizationObjective::HullRemaining,
+            OptimizationObjective::WinRate,
+        ] {
+            let mut scenario = sample_scenario(48, None);
+            scenario.objective = objective;
+            scenario.deep_polish = Some(small_deep_params());
+            let check = |rows: &[RankedCrewResult]| {
+                for r in rows {
+                    assert_eq!(r.score.value, objective.ranked_estimate(r).value as f32);
+                }
+                assert!(rows
+                    .windows(2)
+                    .all(|w| w[0].score.value >= w[1].score.value));
+            };
+            let mut previews = 0;
+            let out = run_portfolio_with_registry_with_progress(
+                &registry,
+                &scenario,
+                |tick| {
+                    if let Some(rows) = tick.partial_top {
+                        check(&rows);
+                        previews += 1;
+                    }
+                    true
+                },
+                || true,
+            );
+            assert!(previews > 0 && out.ranked.len() > 1);
+            assert!(out.deep_polish_report.unwrap().neighbors_raced > 0);
+            check(&out.ranked);
         }
     }
 

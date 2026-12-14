@@ -44,7 +44,7 @@ use crate::optimizer::monte_carlo::{
 };
 use crate::optimizer::officer_learning::OfficerPerformanceScores;
 use crate::optimizer::pareto::highlight_rows;
-use crate::optimizer::ranking::{apply_novelty_mmr_if_configured, rank_results, RankedCrewResult};
+use crate::optimizer::ranking::{apply_novelty_mmr_if_configured, RankedCrewResult};
 use crate::optimizer::refinement::{LocalRefinementParams, RefinementProvenance};
 use crate::optimizer::tiered::TieredScoutBudgetStats;
 use crate::optimizer::{
@@ -863,6 +863,8 @@ fn append_optimize_observations(
 
 #[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct ScenarioSummary {
+    /// Selected single-fight objective. Chain mode uses its own primary and secondary metrics.
+    pub objective: crate::optimizer::OptimizationObjective,
     pub ship: String,
     pub hostile: String,
     pub sims: u32,
@@ -1179,6 +1181,7 @@ impl OptimizeProgressSink {
 
     fn on_heuristics_complete(
         &self,
+        objective: crate::optimizer::OptimizationObjective,
         heuristics_only: bool,
         h_total: u32,
         results: &[SimulationResult],
@@ -1198,7 +1201,7 @@ impl OptimizeProgressSink {
         REGISTRY.with_state_mut(job_id, |state| {
             state.crews_done = h_total;
             state.progress = if heuristics_only { 100 } else { 10 };
-            let ranked = rank_results(results.to_vec());
+            let ranked = objective.rank(results.to_vec());
             state.progress_preview = Some(
                 ranked
                     .iter()
@@ -1414,7 +1417,9 @@ fn persist_optimizer_outcome(
             }
         }
     }
-    if context.strategy != OptimizerStrategy::LinearEval {
+    if context.strategy != OptimizerStrategy::LinearEval
+        && context.request.objective == crate::optimizer::OptimizationObjective::Balanced
+    {
         if let Some(pid) = context.profile_id {
             if !outcome.ranked.is_empty() {
                 let _ = optimize_history::update_officer_scores_from_results(
@@ -1563,14 +1568,7 @@ fn prepare_optimize_run(
             pools.below_decks.len(),
         )
     });
-    let cache_key_normalized = request.optimize_cache_key.as_ref().and_then(|s| {
-        let t = s.trim();
-        if t.is_empty() {
-            None
-        } else {
-            Some(t.to_string())
-        }
-    });
+    let cache_key_normalized = request.history_key();
     // Reuse fingerprint for `optimize_history`: computed once here, before anything reads the
     // history file, and used both to gate metric reuse and to stamp what this run writes.
     let reuse_fingerprint = optimize_fingerprint::compute_reuse_fingerprint(
@@ -1742,7 +1740,10 @@ fn prepare_optimize_run(
     );
 
     let reuse_data_segment = format!("{:016x}", reuse_fingerprint.data_segment());
-    let mut learned_officer_scores = match profile_id {
+    // Profile-wide officer scores and Wilson-margin tuning assume the legacy win/hull goal.
+    let learning_profile = profile_id
+        .filter(|_| request.objective == crate::optimizer::OptimizationObjective::Balanced);
+    let mut learned_officer_scores = match learning_profile {
         Some(pid) => {
             let scores =
                 optimize_history::load_officer_scores(pid, Some(reuse_data_segment.as_str()));
@@ -1761,7 +1762,7 @@ fn prepare_optimize_run(
     // Gated on the reuse fingerprint: these signals are derived from the stored Wilson intervals, so
     // a stale entry would silently reshape *this* run's confirm budget and abandon margin.
     let (auto_tuned_confirm_cap, auto_tuned_abandon_margin) =
-        match (profile_id, cache_key_normalized.as_deref()) {
+        match (learning_profile, cache_key_normalized.as_deref()) {
             (Some(pid), Some(key)) => {
                 let file = optimize_history::load_history_file(pid);
                 let signals = file
@@ -2075,7 +2076,7 @@ fn gather_optimize_simulation_results(
             );
             results.extend(batch_results);
         }
-        sink.on_heuristics_complete(heuristics_only, h_total, &results);
+        sink.on_heuristics_complete(request.objective, heuristics_only, h_total, &results);
         record_phase_duration(&mut phase_durations_ms, "heuristics", heuristics_started);
         info!(
             heuristic_results = results.len() as u64,
@@ -2124,6 +2125,7 @@ fn gather_optimize_simulation_results(
             None
         };
         let scenario = OptimizationScenario {
+            objective: request.objective,
             ship: &request.ship,
             hostile: scenario_hostile.as_str(),
             ship_tier: request.ship_tier,
@@ -2531,14 +2533,7 @@ fn build_optimize_response(
     let mut novelty_anchor_storage: Vec<RankedCrewResult> = Vec::new();
     if request.novelty_lambda.is_some() && request.novelty_history_anchors == Some(true) {
         if let Some(pid) = profile_id {
-            if let Some(ck) = request.optimize_cache_key.as_ref().and_then(|s| {
-                let t = s.trim();
-                if t.is_empty() {
-                    None
-                } else {
-                    Some(t.to_string())
-                }
-            }) {
+            if let Some(ck) = request.history_key() {
                 novelty_anchor_storage =
                     optimize_history::novelty_anchor_rows_for_profile_cache_key(
                         pid,
@@ -2550,7 +2545,7 @@ fn build_optimize_response(
     }
     let novelty_history_anchors_slice: &[RankedCrewResult] = novelty_anchor_storage.as_slice();
 
-    let mut ranked_results = rank_results(all_results);
+    let mut ranked_results = request.objective.rank(all_results);
     if request.novelty_lambda.is_some() {
         ranked_results = apply_novelty_mmr_if_configured(
             ranked_results,
@@ -2921,6 +2916,7 @@ fn build_optimize_response(
         status: "ok",
         engine,
         scenario: ScenarioSummary {
+            objective: request.objective,
             ship: request.ship.clone(),
             hostile: request.hostile.clone(),
             sims,

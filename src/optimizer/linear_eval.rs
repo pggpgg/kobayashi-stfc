@@ -137,6 +137,7 @@ mod tests {
         max_candidates: Option<usize>,
     ) -> OptimizationScenario<'a> {
         OptimizationScenario {
+            objective: Default::default(),
             ship,
             hostile,
             ship_tier: None,

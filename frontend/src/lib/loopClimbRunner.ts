@@ -26,20 +26,6 @@ const POLL_INTERVAL_MS = 500;
 /** Default ceiling per rung before the job is cancelled and the rung marked timed out. */
 export const DEFAULT_PER_RUNG_TIMEOUT_MS = 10 * 60 * 1000;
 
-/**
- * Largest candidate pool an unattended climb will search exhaustively.
- *
- * Goals that rank on something other than win rate want exhaustive search, because
- * the optimizer's own pruning discards candidates they care about. But nobody is
- * watching a climb to notice a runaway rung, so the affordability test here stays a
- * bounded candidate count: that is a hard ceiling on the work, where a predicted
- * runtime is only a cost model. `/api/optimize/estimate` does now charge for
- * chain-grind fights (`chain_kills_target`), so switching to a predicted budget is
- * possible — it would just cost a round-trip per rung and trade a guarantee for an
- * estimate.
- */
-const MAX_EXHAUSTIVE_CANDIDATES = 2000;
-
 export type LoopClimbStopCondition =
   | { type: "first_failure" }
   | { type: "reach_target"; targetId: string }
@@ -172,23 +158,13 @@ function isTerminal(status: string): boolean {
   return status === "done" || status === "error";
 }
 
-/**
- * Strategy for one rung of an unattended climb.
- *
- * Upgrades to exhaustive for goals whose ranking the optimizer's win-rate-first
- * pruning would undermine — but only with a bounded, small candidate pool, since an
- * unattended run has nobody to notice a rung that never finishes.
- */
+/** Linear evaluation only estimates damage and cannot run a loop's Monte Carlo objective. */
 export function resolveClimbStrategy(
   plan: LoopClimbPlan,
 ): OptimizerStrategyType {
-  const wantsExhaustive =
-    loopGoal(plan.goalId).requestsExhaustiveSearch === true;
-  const bounded =
-    plan.settings.maxCandidates != null &&
-    plan.settings.maxCandidates > 0 &&
-    plan.settings.maxCandidates <= MAX_EXHAUSTIVE_CANDIDATES;
-  return wantsExhaustive && bounded ? "exhaustive" : plan.settings.strategy;
+  return plan.settings.strategy === "linear_eval"
+    ? "portfolio"
+    : plan.settings.strategy;
 }
 
 function stopAfter(
@@ -277,6 +253,7 @@ export async function runLoopClimb(
       simsPerCrew: plan.settings.simsPerCrew,
       maxCandidates: plan.settings.maxCandidates,
       optimizerStrategy: resolveClimbStrategy(plan),
+      objective: loopGoal(plan.goalId).objective,
       belowDecksPoolMode: "strict",
       selectedSeeds: [],
       heuristicsOnly: false,
@@ -451,8 +428,10 @@ async function awaitRung(
       shipTier: plan.shipTier,
       shipLevel: plan.shipLevel,
       recommendations,
-      simsPerCrew: plan.settings.simsPerCrew,
-      strategy: plan.settings.strategy,
+      simsPerCrew: status.result.scenario?.sims ?? plan.settings.simsPerCrew,
+      strategy:
+        status.result.scenario?.effective_strategy ??
+        resolveClimbStrategy(plan),
       maxCandidates: plan.settings.maxCandidates,
     });
 

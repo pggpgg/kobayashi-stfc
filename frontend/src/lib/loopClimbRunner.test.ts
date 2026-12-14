@@ -108,6 +108,56 @@ describe("runLoopClimb", () => {
     cancelOptimizeJob.mockResolvedValue(undefined);
   });
 
+  it("records the actual trials and effective strategy for an automatic climb", async () => {
+    optimizeStart.mockResolvedValue({ job_id: "job-1" });
+    const { result } = doneStatus();
+    getOptimizeStatus.mockResolvedValue(
+      doneStatus({
+        result: {
+          ...result,
+          scenario: { ...result.scenario, effective_strategy: "exhaustive" },
+          recommendations: [recommendation({ trials_run: 65 })],
+        },
+      }),
+    );
+    await runLoopClimb(
+      plan({ goalId: "one_round", rungs: [plan().rungs[0]] }),
+      { onPlan: () => {} },
+      () => false,
+      deps,
+    );
+    expect(listLoopRecords("p1")).toMatchObject([
+      {
+        strategy: "exhaustive",
+        simsPerCrew: 100,
+        trialsRun: 65,
+        maxCandidates: 20,
+      },
+    ]);
+  });
+
+  it.each([
+    ["one_round", "round_one"],
+    ["damage_dealt", "damage_dealt"],
+    ["hull_remaining", "hull_remaining"],
+    ["no_hits", "win_rate"],
+    ["smallest_ship", "win_rate"],
+    ["kills_per_hull", undefined],
+    ["farming_loot", undefined],
+  ] as const)("requests the matching search for %s", async (goalId, objective) => {
+    optimizeStart.mockResolvedValue({ job_id: "job" });
+    getOptimizeStatus.mockResolvedValue(doneStatus());
+    await runLoopClimb(
+      plan({ goalId, rungs: [plan().rungs[0]] }),
+      { onPlan: () => {} },
+      () => false,
+      deps,
+    );
+    const body = optimizeStart.mock.calls[0][0];
+    expect(body.objective).toBe(objective);
+    expect(Boolean(body.chain?.enabled)).toBe(objective == null);
+  });
+
   it("never has two optimize jobs in flight at once", async () => {
     // The server takes its single CPU permit *before* returning a job id and holds
     // it for the job's whole life, so a second start issued while one runs does not
@@ -554,16 +604,13 @@ describe("resolveClimbStrategy", () => {
     };
   };
 
-  it("upgrades to exhaustive for goals the default pruning would undermine", () => {
-    // one_round ranks on round-one kills, but genetic/tiered prune toward a
-    // win-rate blend, so the crew this goal wants can be discarded before it is
-    // ever simulated. Exhaustive does no such pruning.
+  it("preserves the configured method for a small single-fight search", () => {
     expect(resolveClimbStrategy(withGoalAndCandidates("one_round", 500))).toBe(
-      "exhaustive",
+      "tiered",
     );
     expect(
       resolveClimbStrategy(withGoalAndCandidates("damage_dealt", 500)),
-    ).toBe("exhaustive");
+    ).toBe("tiered");
   });
 
   it("keeps the configured strategy for goals that match the default fitness", () => {

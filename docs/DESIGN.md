@@ -698,6 +698,35 @@ Modeling every individual research node is a huge data entry burden and may not 
 
 **Analytical prefilter (auto cap):** If the client omits **`analytical_prefilter_keep`**, non-genetic paths may apply **`analytical_prefilter_keep_auto`**, which scales with candidate count and **`tiered_top_k`** and can tighten further when **`max_candidates`** is set (see `src/optimizer/mod.rs`).
 
+### Single-fight objectives
+
+Set `objective` on either optimize endpoint. The completed response reports the selection in `scenario.objective`. The [ranking code](../src/optimizer/ranking.rs) defines each metric. Larger values are better.
+
+| Objective | Metric |
+| --- | --- |
+| `balanced` (default) | 80% win rate plus 20% mean surviving hull. The existing damage tie-break applies when no crew wins. |
+| `win_rate` | Fraction of fights won. |
+| `round_one` | Fraction of fights won in the first round. |
+| `hull_remaining` | Mean fraction of starting hull left across all trials. Losses and round-limit outcomes contribute zero. |
+| `damage_dealt` | One minus the mean fraction of enemy hull left across all trials. Overkill adds no credit. |
+
+The selected metric guides Monte Carlo promotion, racing, genetic selection, refinement, confirmation and ranking. For specialized objectives, final ties favor higher win rate, then surviving hull, then first-round kills. Optional result diversification can still reorder rows. Candidate generation and the analytical prefilter keep their existing heuristics. Specialized runs skip early exits and profile-wide learning based on the default score or win rate. They can use more scout trials. Warm starts and history are separated by objective.
+
+Chain mode and linear evaluation retain their own scoring. The API rejects specialized objectives with either mode. In Loops, existing `no_hits` records remain win-rate records. Hull remaining has its own ladder. Its default viability test requires a 95% lower confidence bound of at least 70% hull.
+
+The [scheduled optimizer benchmark](../.github/workflows/optimizer-method-bench.yml) checks the four specialized goals separately from the Balanced baseline. Each portfolio winner must finish within one percentage point of the best confirmed score for that matchup and seed. The reference pool is bounded, so a pass does not establish a global optimum.
+
+For a smaller local check, run this command in a checkout with the demo profile. The command fails if a comparison is missing or exceeds the limit. Use the rescore rows to compare finalists on a shared seed panel.
+
+```sh
+cargo run --release --locked --bin optimizer_method_bench -- \
+  --methods portfolio --case saladin_t9_corvus --objective round_one \
+  --seed-panel 7,13 --budget-mode equal-trials --trial-budget 10000 \
+  --scout-sims 32 --sims 128 --top-k 8 --reference-sweep \
+  --reference-max-crews 96 --reference-sims 256 --recall-top-k 8 \
+  --max-objective-regret 0.01 --rescore-sims 1000
+```
+
 ### 6.1 Monte Carlo Simulation
 
 The baseline approach. Run N thousand iterations of a given crew vs. a given hostile, with RNG for crit rolls, proc chances, etc. Track win rate, average rounds to kill, average hull remaining, and R1 kill rate. Works well because STFC combat has meaningful randomness.

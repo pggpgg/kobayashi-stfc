@@ -12,6 +12,22 @@ const baseArgs = {
 };
 
 describe("buildOptimizeWarmStartKey", () => {
+  it("isolates objectives while preserving the original Balanced key", () => {
+    const key = buildOptimizeWarmStartKey(baseArgs);
+    expect(
+      buildOptimizeWarmStartKey({ ...baseArgs, objective: "balanced" }),
+    ).toBe(key);
+    const keys = (
+      [
+        "balanced",
+        "win_rate",
+        "hull_remaining",
+        "damage_dealt",
+        "round_one",
+      ] as const
+    ).map((objective) => buildOptimizeWarmStartKey({ ...baseArgs, objective }));
+    expect(new Set(keys).size).toBe(5);
+  });
   it("escapes constraint separators so the server accepts its cache namespace", () => {
     const key = buildOptimizeWarmStartKey(baseArgs);
     expect(key).not.toMatch(/\p{Cc}/u);

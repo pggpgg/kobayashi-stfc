@@ -634,6 +634,7 @@ fn run_dock_portfolio_discovery(
     };
 
     let scenario = OptimizationScenario {
+        objective: Default::default(),
         ship: &slot.ship,
         hostile: &slot.hostile,
         ship_tier: slot.ship_tier,

@@ -288,6 +288,7 @@ export default function Workspace() {
                 optimizeEtaSeconds={ws.optimizeEtaSeconds}
                 optimizeThroughput={ws.optimizeThroughput}
                 optimizePreview={ws.optimizePreview}
+                optimizeObjective={ws.lastOptimizeObjective}
                 optimizeEffectiveStrategy={ws.lastOptimizeEffectiveStrategy}
                 compareWorkspace={compareWorkspace}
                 onLoadCrew={handleLoadCrewFromResults}

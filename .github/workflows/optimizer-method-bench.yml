@@ -57,6 +57,22 @@ jobs:
             --jsonl-out optimizer-method-bench.jsonl \
             --markdown-out optimizer-method-bench.md
 
+      - name: Check portfolio winners for each single-fight objective
+        run: |
+          set -euo pipefail
+          failed=0
+          for objective in win_rate round_one hull_remaining damage_dealt; do
+            cargo run --release --locked --bin optimizer_method_bench -- \
+              --objective "$objective" --methods portfolio --seed-panel 7,11,13,17,23 \
+              --budget-mode equal-trials --trial-budget 10000 \
+              --scout-sims 32 --sims 128 --top-k 8 \
+              --reference-sweep --reference-sims 400 --reference-max-crews 800 \
+              --recall-top-k 8 --max-objective-regret 0.01 \
+              --rescore-sims 1000 --diversity-top-k 1 \
+              > "optimizer-objective-$objective.jsonl" || failed=1
+          done
+          exit "$failed"
+
       - name: Summary
         if: always() && hashFiles('optimizer-method-bench.md') != ''
         run: cat optimizer-method-bench.md >> "$GITHUB_STEP_SUMMARY"
@@ -69,5 +85,6 @@ jobs:
           path: |
             optimizer-method-bench.jsonl
             optimizer-method-bench.md
+            optimizer-objective-*.jsonl
           if-no-files-found: warn
           retention-days: 90

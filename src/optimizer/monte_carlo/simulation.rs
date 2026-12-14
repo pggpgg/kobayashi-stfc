@@ -13,6 +13,7 @@ use crate::optimizer::chain::{
 };
 use crate::optimizer::crew_generator::CrewCandidate;
 use crate::optimizer::loot::{resolve_crew_loot_profile, ChainLootSummary, CrewLootProfile};
+use crate::optimizer::OptimizationObjective;
 use crate::perf_log;
 use rayon::prelude::*;
 use serde_json::{json, Value};
@@ -266,7 +267,7 @@ fn env_usize(key: &str) -> Option<usize> {
 }
 
 /// A finished crew's ranking **score** plus the lower bound of its 95% interval, ordered by score
-/// for the leader heap. The score mirrors how [`rank_results`] orders crews — `0.8·win + 0.2·hull`
+/// for the leader heap. Only Balanced uses this shortcut. It uses `0.8·win + 0.2·hull`
 /// for single fights, primary success rate for chain grinds — so abandonment prunes against the
 /// metric that actually decides the ranking (not win rate alone, which is blind to hull and so
 /// useless on saturated-win matchups where every crew wins and hull is the differentiator).
@@ -361,7 +362,7 @@ pub(super) fn surviving_hull_fraction(
     (result.attacker_hull_remaining / max_hull).clamp(0.0, 1.0)
 }
 
-/// Single-fight ranking score from win rate and mean hull remaining, matching [`rank_results`].
+/// Balanced score used by the legacy within-crew stopping rule.
 #[inline]
 fn blended_score(win_rate: f64, avg_hull_remaining: f64) -> f64 {
     0.8 * win_rate + 0.2 * avg_hull_remaining
@@ -2275,6 +2276,7 @@ pub(crate) fn full_mc_early_stop_enabled() -> bool {
 /// Tiered scout phase: same statistics semantics as full MC when no early stop triggers; may use fewer
 /// iterations per crew via Wilson-bound elimination (deterministic given the same iteration order).
 pub(crate) fn run_monte_carlo_scout_phase_with_shared(
+    objective: OptimizationObjective,
     shared: SharedScenarioData,
     candidates: &[CrewCandidate],
     iterations: usize,
@@ -2283,6 +2285,7 @@ pub(crate) fn run_monte_carlo_scout_phase_with_shared(
     chain_grind: Option<ChainGrindParams>,
 ) -> Vec<SimulationResult> {
     run_monte_carlo_scout_phase_with_shared_top_k(
+        objective,
         shared,
         candidates,
         iterations,
@@ -2295,7 +2298,9 @@ pub(crate) fn run_monte_carlo_scout_phase_with_shared(
 
 /// Tiered scout phase with top-`K` progressive abandonment so a dominant `#1` crew does not
 /// prematurely prune contenders competing for ranks `2..=K`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn run_monte_carlo_scout_phase_with_shared_top_k(
+    objective: OptimizationObjective,
     shared: SharedScenarioData,
     candidates: &[CrewCandidate],
     iterations: usize,
@@ -2312,8 +2317,10 @@ pub(crate) fn run_monte_carlo_scout_phase_with_shared_top_k(
         iterations,
         seed,
         parallel,
-        Some(cfg),
-        Some((abandon, top_k.max(1))),
+        // These within-crew shortcuts use win and blended bounds. Specialized
+        // goals use the same common seeds and prune between scout rounds instead.
+        (objective == OptimizationObjective::Balanced).then_some(cfg),
+        (objective == OptimizationObjective::Balanced).then_some((abandon, top_k.max(1))),
         SeedPanelPolicy::CommonScenario,
         chain_grind,
     )

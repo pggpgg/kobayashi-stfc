@@ -5,16 +5,19 @@ const STORAGE_KEY = "kobayashi_active_optimize_job_v1";
 export interface PersistedOptimizeJob {
   jobId: string;
   profileId: string;
+  /** The result echoes sims and strategy but omits the submitted candidate cap. */
+  maxCandidates: number | null;
 }
 
 export function persistOptimizeJob(
   jobId: string,
   profileId: string | null,
+  maxCandidates: number | null,
 ): void {
   try {
     sessionStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ jobId, profileId: profileId ?? "" }),
+      JSON.stringify({ jobId, profileId: profileId ?? "", maxCandidates }),
     );
   } catch {
     /* quota / private mode */
@@ -33,11 +36,17 @@ export function readPersistedOptimizeJob(): PersistedOptimizeJob | null {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const o = JSON.parse(raw) as { jobId?: unknown; profileId?: unknown };
+    const o = JSON.parse(raw) as Partial<PersistedOptimizeJob>;
     if (typeof o.jobId !== "string" || !o.jobId.trim()) return null;
     return {
       jobId: o.jobId.trim(),
       profileId: typeof o.profileId === "string" ? o.profileId : "",
+      maxCandidates:
+        typeof o.maxCandidates === "number" &&
+        Number.isSafeInteger(o.maxCandidates) &&
+        o.maxCandidates > 0
+          ? o.maxCandidates
+          : null,
     };
   } catch {
     return null;

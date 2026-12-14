@@ -846,6 +846,7 @@ function optimizerRequestBody(
   if (params.max_candidates != null && params.max_candidates > 0) {
     body.max_candidates = params.max_candidates;
   }
+  if (params.objective) body.objective = params.objective;
   if (params.strategy) {
     body.strategy = params.strategy;
   }
@@ -994,6 +995,7 @@ export async function fetchHeuristics(): Promise<string[]> {
   return data.seeds ?? [];
 }
 
+export type OptimizationObjective = NonNullable<OptimizeRequest["objective"]>;
 export type OptimizerStrategyType = NonNullable<OptimizeRequest["strategy"]>;
 
 /** Optional hooks for `optimizeStart` (CPU admission may queue the request). */

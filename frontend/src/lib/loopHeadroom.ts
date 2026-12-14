@@ -164,6 +164,12 @@ export function headroomCellMetric(
   cell: HeadroomCell,
 ): MetricCi {
   switch (goalId) {
+    case "hull_remaining":
+      return interval(
+        cell.avg_hull_remaining,
+        cell.avg_hull_remaining_ci_low,
+        cell.avg_hull_remaining_ci_high,
+      );
     case "one_round":
       return interval(
         cell.r1_kill_rate,
@@ -191,6 +197,8 @@ export function headroomMetricLabel(
   chainKills: number | null,
 ): string {
   switch (goalId) {
+    case "hull_remaining":
+      return "Hull remaining";
     case "one_round":
       return "Round-1 kill rate";
     case "damage_dealt":
