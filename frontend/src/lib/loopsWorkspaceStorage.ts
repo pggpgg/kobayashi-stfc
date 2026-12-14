@@ -2,6 +2,7 @@ import type { ChainSecondaryObjective, CrewRecommendation } from "./api";
 import {
   type LoopGoalId,
   loopIdForSavedTarget,
+  SMALLEST_SHIP_MIN_WIN_CI_LOW,
   XINDI_AQUATIC_LOOP_ID,
 } from "./loopsCatalog";
 
@@ -67,17 +68,7 @@ export interface MetricCi {
   ciHigh: number;
 }
 
-export interface LoopBestRecord {
-  id: string;
-  loopId: string;
-  targetId: string;
-  targetName: string;
-  targetLevel: number;
-  goalId: LoopGoalId;
-  shipId: string;
-  shipTier: number;
-  shipLevel: number;
-  crew: LoopCrewSnapshot;
+interface LoopMetrics {
   winRate: number;
   winRateCiLow: number;
   winRateCiHigh: number;
@@ -106,12 +97,22 @@ export interface LoopBestRecord {
   chainExpectedLootCiHigh?: number;
   chainLootResourceName?: string;
   chainCargoCapped?: boolean;
-  /**
-   * Run settings behind this record. Optional because migrated schema-1 records
-   * genuinely do not know them — and "unknown" must stay distinguishable from
-   * "zero", since unknown sampling forfeits the trust check in
-   * [`isGenuineImprovement`] rather than benefiting from it.
-   */
+  /** Trials performed for the selected crew. Zero means no measured depth. */
+  trialsRun?: number;
+}
+
+export interface LoopBestRecord extends LoopMetrics {
+  id: string;
+  loopId: string;
+  targetId: string;
+  targetName: string;
+  targetLevel: number;
+  goalId: LoopGoalId;
+  shipId: string;
+  shipTier: number;
+  shipLevel: number;
+  crew: LoopCrewSnapshot;
+  /** Requested budget. Older records may have only this value or neither. */
   simsPerCrew?: number;
   strategy?: string;
   maxCandidates?: number | null;
@@ -341,7 +342,7 @@ function invert(metric: MetricCi): MetricCi {
  */
 export function primaryMetricForGoal(
   goalId: LoopGoalId,
-  record: LoopBestRecord,
+  record: LoopMetrics,
 ): MetricCi {
   switch (goalId) {
     case "one_round":
@@ -367,6 +368,12 @@ export function primaryMetricForGoal(
             record.chainSuccessRateCiHigh,
           )
         : ci(record.winRate, record.winRateCiLow, record.winRateCiHigh);
+    case "hull_remaining":
+      return ci(
+        record.averageHullRemaining,
+        record.averageHullRemainingCiLow,
+        record.averageHullRemainingCiHigh,
+      );
     case "no_hits":
     case "smallest_ship":
       return ci(record.winRate, record.winRateCiLow, record.winRateCiHigh);
@@ -374,76 +381,97 @@ export function primaryMetricForGoal(
 }
 
 /**
- * Whether `candidate` should displace `incumbent` as the recorded best.
- *
- * Point estimates alone are not enough: a short, lucky run can post a higher win
- * rate than a long, rigorous one and — under the previous lexicographic comparison
- * — lock the better crew out permanently. So:
- *
- * 1. Non-overlapping intervals decide outright, in either direction.
- * 2. When intervals overlap the runs are not statistically distinguishable, so a
- *    real point-estimate lead is required *and* a challenger sampled far more
- *    thinly than the incumbent is refused.
+ * A record must rank ahead on its goal. When intervals overlap, also
+ * require comparable sampling. Only older records lack per-crew trial counts.
  */
 export function isGenuineImprovement(
   candidate: LoopBestRecord,
   incumbent: LoopBestRecord | null,
 ): boolean {
   if (!incumbent) return true;
+  if (compareGoal(candidate, incumbent) >= 0) return false;
+
   const c = primaryMetricForGoal(candidate.goalId, candidate);
   const i = primaryMetricForGoal(incumbent.goalId, incumbent);
-
-  if (c.ciLow > i.ciHigh) return true;
-  if (c.ciHigh < i.ciLow) return false;
-
-  const passesSamplingTrust = () =>
-    !(
-      incumbent.simsPerCrew != null &&
-      candidate.simsPerCrew != null &&
-      candidate.simsPerCrew < incumbent.simsPerCrew * OVERLAP_TRUST_RATIO
-    );
-
-  if (c.value > i.value + 1e-12) {
-    return passesSamplingTrust();
-  }
-  if (c.value < i.value - 1e-12) {
-    return false;
-  }
-
-  // Primary metric tied (e.g. both crews complete 100% of N-kill chains): break
-  // ties using the chain goal's secondary objective so higher expected farming
-  // loot or better ending hull preservation can displace an equal-survival crew.
-  if (candidate.goalId === "farming_loot") {
-    const cLoot = candidate.chainExpectedLoot ?? 0;
-    const iLoot = incumbent.chainExpectedLoot ?? 0;
-    if (cLoot > iLoot + 1e-6) return passesSamplingTrust();
-    if (cLoot < iLoot - 1e-6) return false;
-    const cHull = candidate.chainEndingHull ?? candidate.averageHullRemaining;
-    const iHull = incumbent.chainEndingHull ?? incumbent.averageHullRemaining;
-    return cHull > iHull + 1e-9 && passesSamplingTrust();
-  }
-  if (candidate.goalId === "kills_per_hull") {
-    const cHull = candidate.chainEndingHull ?? candidate.averageHullRemaining;
-    const iHull = incumbent.chainEndingHull ?? incumbent.averageHullRemaining;
-    if (cHull <= 1 && iHull <= 1 && cHull > iHull + 1e-9) {
-      return passesSamplingTrust();
-    }
-  }
-  return false;
+  const candidateTrials = candidate.trialsRun ?? candidate.simsPerCrew;
+  const incumbentTrials = incumbent.trialsRun ?? incumbent.simsPerCrew;
+  if (candidateTrials == null || incumbentTrials == null) return true;
+  if (candidateTrials === 0 && incumbentTrials > 0) return false;
+  if (c.ciLow > i.ciHigh || c.ciHigh < i.ciLow) return true;
+  return candidateTrials >= incumbentTrials * OVERLAP_TRUST_RATIO;
 }
 
-/**
- * Ordering key for the stored alternates. The leading element always comes from
- * [`primaryMetricForGoal`] so ordering and the improvement gate agree on what the
- * goal optimizes; the remaining elements are goal-specific tie-breaks.
- */
-function score(record: LoopBestRecord): readonly number[] {
-  const primary = primaryMetricForGoal(record.goalId, record).value;
-  switch (record.goalId) {
+/** Use the same metrics for ranking optimizer rows and persisting the winner. */
+function recommendationMetrics(
+  recommendation: CrewRecommendation,
+): LoopMetrics {
+  return {
+    winRate: recommendation.win_rate,
+    winRateCiLow: recommendation.win_rate_ci_low,
+    winRateCiHigh: recommendation.win_rate_ci_high,
+    roundOneKillRate: recommendation.r1_kill_rate,
+    roundOneKillRateCiLow: recommendation.r1_kill_rate_ci_low,
+    roundOneKillRateCiHigh: recommendation.r1_kill_rate_ci_high,
+    averageHullRemaining: recommendation.avg_hull_remaining,
+    averageHullRemainingCiLow: recommendation.avg_hull_remaining_ci_low,
+    averageHullRemainingCiHigh: recommendation.avg_hull_remaining_ci_high,
+    averageDefenderHullRemaining: recommendation.avg_defender_hull_remaining,
+    averageDefenderHullRemainingCiLow:
+      recommendation.avg_defender_hull_remaining_ci_low,
+    averageDefenderHullRemainingCiHigh:
+      recommendation.avg_defender_hull_remaining_ci_high,
+    ...(recommendation.chain
+      ? {
+          chainSuccessRate: recommendation.chain.primary_success_rate,
+          chainSuccessRateCiLow: recommendation.chain.primary_ci_low,
+          chainSuccessRateCiHigh: recommendation.chain.primary_ci_high,
+          chainHullScore: recommendation.chain.secondary_mean_given_primary,
+          chainHullScoreCiLow: recommendation.chain.secondary_ci_low,
+          chainHullScoreCiHigh: recommendation.chain.secondary_ci_high,
+          chainKillsTarget: recommendation.chain.kills_target,
+          chainSecondaryObjective: recommendation.chain.secondary_objective,
+          ...(recommendation.chain.ending_hull_mean_given_primary != null
+            ? {
+                chainEndingHull:
+                  recommendation.chain.ending_hull_mean_given_primary,
+              }
+            : {}),
+          ...(recommendation.chain.loot
+            ? {
+                chainExpectedLoot: recommendation.chain.loot.expected_loot_mean,
+                chainExpectedLootCiLow:
+                  recommendation.chain.loot.expected_loot_ci_low,
+                chainExpectedLootCiHigh:
+                  recommendation.chain.loot.expected_loot_ci_high,
+                chainLootResourceName: recommendation.chain.loot.resource_name,
+                chainCargoCapped: recommendation.chain.loot.cargo_capped,
+              }
+            : {}),
+        }
+      : {}),
+    trialsRun: recommendation.trials_run,
+  };
+}
+
+/** All recommendations in a single run share a ship, so only saved records need its size. */
+function score(
+  goalId: LoopGoalId,
+  record: LoopMetrics & Partial<Pick<LoopBestRecord, "shipTier" | "shipLevel">>,
+): readonly number[] {
+  const metric = primaryMetricForGoal(goalId, record);
+  const primary = metric.value;
+  switch (goalId) {
     case "one_round":
       return [primary, record.winRate, record.averageHullRemaining];
     case "damage_dealt":
-      return [primary, record.winRate, record.averageHullRemaining];
+      return [
+        primary,
+        record.winRate,
+        record.averageHullRemaining,
+        record.roundOneKillRate,
+      ];
+    case "hull_remaining":
+      return [primary, record.winRate, record.roundOneKillRate];
     case "no_hits":
       return [primary, record.averageHullRemaining, record.roundOneKillRate];
     case "kills_per_hull":
@@ -462,71 +490,37 @@ function score(record: LoopBestRecord): readonly number[] {
         record.winRate,
       ];
     case "smallest_ship":
-      // Viability first, then the smallest hull that keeps it: this goal ranks by
-      // cheapness among crews that still win, not by raw performance.
+      // Among contested hulls prioritize getting closer to a win. Once
+      // cleared, tier and level take precedence over an extra win-rate gain.
+      if (metric.ciLow < SMALLEST_SHIP_MIN_WIN_CI_LOW) {
+        return [0, primary, record.averageHullRemaining];
+      }
       return [
-        primary >= 0.5 ? 1 : 0,
-        -record.shipTier,
-        -record.shipLevel,
+        1,
+        -(record.shipTier ?? 0),
+        -(record.shipLevel ?? 0),
         primary,
+        record.averageHullRemaining,
       ];
   }
+}
+
+/** Negative means the left score ranks first. */
+function compareKeys(a: readonly number[], b: readonly number[]): number {
+  for (let i = 0; i < a.length; i += 1) {
+    const delta = b[i] - a[i];
+    if (Math.abs(delta) > 1e-12) return delta;
+  }
+  return 0;
+}
+
+function compareGoal(a: LoopBestRecord, b: LoopBestRecord): number {
+  return compareKeys(score(a.goalId, a), score(b.goalId, b));
 }
 
 function compareScore(a: LoopBestRecord, b: LoopBestRecord): number {
-  const aScore = score(a);
-  const bScore = score(b);
-  for (let i = 0; i < Math.max(aScore.length, bScore.length); i += 1) {
-    const delta = (bScore[i] ?? 0) - (aScore[i] ?? 0);
-    if (Math.abs(delta) > 1e-12) return delta;
-  }
-  return b.recordedAt.localeCompare(a.recordedAt);
-}
-
-function recommendationScore(
-  goalId: LoopGoalId,
-  recommendation: CrewRecommendation,
-): readonly number[] {
-  switch (goalId) {
-    case "one_round":
-      return [
-        recommendation.r1_kill_rate,
-        recommendation.win_rate,
-        recommendation.avg_hull_remaining,
-      ];
-    case "damage_dealt":
-      return [
-        1 - recommendation.avg_defender_hull_remaining,
-        recommendation.win_rate,
-        recommendation.avg_hull_remaining,
-      ];
-    case "no_hits":
-      return [
-        recommendation.win_rate,
-        recommendation.avg_hull_remaining,
-        recommendation.r1_kill_rate,
-      ];
-    case "kills_per_hull":
-      return [
-        recommendation.chain?.primary_success_rate ?? recommendation.win_rate,
-        recommendation.chain?.ending_hull_mean_given_primary ??
-          recommendation.chain?.secondary_mean_given_primary ??
-          recommendation.avg_hull_remaining,
-        recommendation.win_rate,
-      ];
-    case "farming_loot":
-      return [
-        recommendation.chain?.primary_success_rate ?? recommendation.win_rate,
-        recommendation.chain?.loot?.expected_loot_mean ??
-          recommendation.chain?.secondary_mean_given_primary ??
-          0,
-        recommendation.chain?.ending_hull_mean_given_primary ??
-          recommendation.avg_hull_remaining,
-        recommendation.win_rate,
-      ];
-    case "smallest_ship":
-      return [recommendation.win_rate, recommendation.avg_hull_remaining];
-  }
+  // Recency orders historical ties but cannot turn a tie into an improvement.
+  return compareGoal(a, b) || b.recordedAt.localeCompare(a.recordedAt);
 }
 
 export function chooseLoopRecommendation(
@@ -534,22 +528,12 @@ export function chooseLoopRecommendation(
   recommendations: readonly CrewRecommendation[],
 ): CrewRecommendation | null {
   let best: CrewRecommendation | null = null;
+  let bestScore: readonly number[] | null = null;
   for (const candidate of recommendations) {
-    if (!best) {
+    const key = score(goalId, recommendationMetrics(candidate));
+    if (!bestScore || compareKeys(key, bestScore) < 0) {
       best = candidate;
-      continue;
-    }
-    const candidateScore = recommendationScore(goalId, candidate);
-    const bestScore = recommendationScore(goalId, best);
-    for (
-      let i = 0;
-      i < Math.max(candidateScore.length, bestScore.length);
-      i += 1
-    ) {
-      const delta = (candidateScore[i] ?? 0) - (bestScore[i] ?? 0);
-      if (Math.abs(delta) <= 1e-12) continue;
-      if (delta > 0) best = candidate;
-      break;
+      bestScore = key;
     }
   }
   return best;
@@ -581,18 +565,15 @@ export function chooseLoopFinalists(
   recommendations: readonly CrewRecommendation[],
   limit = MAX_LOOP_FINALISTS,
 ): LoopCrewSnapshot[] {
-  const ranked = [...recommendations].sort((a, b) => {
-    const aScore = recommendationScore(goalId, a);
-    const bScore = recommendationScore(goalId, b);
-    for (let i = 0; i < Math.max(aScore.length, bScore.length); i += 1) {
-      const delta = (bScore[i] ?? 0) - (aScore[i] ?? 0);
-      if (Math.abs(delta) > 1e-12) return delta;
-    }
-    return 0;
-  });
+  const ranked = recommendations
+    .map((recommendation) => ({
+      recommendation,
+      key: score(goalId, recommendationMetrics(recommendation)),
+    }))
+    .sort((a, b) => compareKeys(a.key, b.key));
   const seen = new Set<string>();
   const finalists: LoopCrewSnapshot[] = [];
-  for (const recommendation of ranked) {
+  for (const { recommendation } of ranked) {
     const crew = snapshotRecommendation(recommendation);
     const signature = crewSignature(crew);
     if (seen.has(signature)) continue;
@@ -788,54 +769,8 @@ export function saveLoopOptimizationResult(args: {
     shipId: args.shipId,
     shipTier: args.shipTier,
     shipLevel: args.shipLevel,
-    crew: {
-      captain: recommendation.captain,
-      bridge: asStringArray(recommendation.bridge),
-      belowDecks: asStringArray(recommendation.below_decks),
-    },
-    winRate: recommendation.win_rate,
-    winRateCiLow: recommendation.win_rate_ci_low,
-    winRateCiHigh: recommendation.win_rate_ci_high,
-    roundOneKillRate: recommendation.r1_kill_rate,
-    roundOneKillRateCiLow: recommendation.r1_kill_rate_ci_low,
-    roundOneKillRateCiHigh: recommendation.r1_kill_rate_ci_high,
-    averageHullRemaining: recommendation.avg_hull_remaining,
-    averageHullRemainingCiLow: recommendation.avg_hull_remaining_ci_low,
-    averageHullRemainingCiHigh: recommendation.avg_hull_remaining_ci_high,
-    averageDefenderHullRemaining: recommendation.avg_defender_hull_remaining,
-    averageDefenderHullRemainingCiLow:
-      recommendation.avg_defender_hull_remaining_ci_low,
-    averageDefenderHullRemainingCiHigh:
-      recommendation.avg_defender_hull_remaining_ci_high,
-    ...(recommendation.chain
-      ? {
-          chainSuccessRate: recommendation.chain.primary_success_rate,
-          chainSuccessRateCiLow: recommendation.chain.primary_ci_low,
-          chainSuccessRateCiHigh: recommendation.chain.primary_ci_high,
-          chainHullScore: recommendation.chain.secondary_mean_given_primary,
-          chainHullScoreCiLow: recommendation.chain.secondary_ci_low,
-          chainHullScoreCiHigh: recommendation.chain.secondary_ci_high,
-          chainKillsTarget: recommendation.chain.kills_target,
-          chainSecondaryObjective: recommendation.chain.secondary_objective,
-          ...(recommendation.chain.ending_hull_mean_given_primary != null
-            ? {
-                chainEndingHull:
-                  recommendation.chain.ending_hull_mean_given_primary,
-              }
-            : {}),
-          ...(recommendation.chain.loot
-            ? {
-                chainExpectedLoot: recommendation.chain.loot.expected_loot_mean,
-                chainExpectedLootCiLow:
-                  recommendation.chain.loot.expected_loot_ci_low,
-                chainExpectedLootCiHigh:
-                  recommendation.chain.loot.expected_loot_ci_high,
-                chainLootResourceName: recommendation.chain.loot.resource_name,
-                chainCargoCapped: recommendation.chain.loot.cargo_capped,
-              }
-            : {}),
-        }
-      : {}),
+    crew: snapshotRecommendation(recommendation),
+    ...recommendationMetrics(recommendation),
     simsPerCrew: args.simsPerCrew,
     strategy: args.strategy,
     maxCandidates: args.maxCandidates ?? null,

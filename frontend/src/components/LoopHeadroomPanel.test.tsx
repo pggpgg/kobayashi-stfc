@@ -59,6 +59,8 @@ function cell(low: number): HeadroomCell {
     r1_kill_rate_ci_low: 0.1,
     r1_kill_rate_ci_high: 0.1,
     avg_hull_remaining: 0.5,
+    avg_hull_remaining_ci_low: 0.47,
+    avg_hull_remaining_ci_high: 0.53,
     avg_defender_hull_remaining: 0,
     avg_defender_hull_remaining_ci_low: 0,
     avg_defender_hull_remaining_ci_high: 0,

@@ -1,6 +1,7 @@
-import type {
-  OptimizerSettings,
-  UpdateOptimizerSettings,
+import {
+  type OptimizerSettings,
+  objectiveLabels,
+  type UpdateOptimizerSettings,
 } from "../../lib/useOptimizerSettings";
 import {
   checkboxLabelStyle,
@@ -13,6 +14,8 @@ import {
 interface Props {
   settings: Pick<
     OptimizerSettings,
+    | "objective"
+    | "chainGrindEnabled"
     | "optimizerStrategy"
     | "enableLearnedPairPrior"
     | "localRefinement"
@@ -38,6 +41,29 @@ export default function StrategySection({ settings, onChange }: Props) {
   const MAX_TIERED_TOP_K_UI = 500;
   return (
     <>
+      {!settings.chainGrindEnabled && optimizerStrategy !== "linear_eval" && (
+        <div style={{ fontSize: "0.85rem" }}>
+          <FieldLabelWithHint hint="Select the metric used to advance, refine and rank crews.">
+            <span>Optimization objective</span>
+          </FieldLabelWithHint>
+          <select
+            aria-label="Optimization objective"
+            value={settings.objective}
+            onChange={(event) =>
+              update("objective")(
+                event.target.value as OptimizerSettings["objective"],
+              )
+            }
+            style={selectStyle}
+          >
+            {Object.entries(objectiveLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       {/* ── Optimizer strategy ───────────────────────────────────── */}
       <div style={{ fontSize: "0.85rem" }}>
         <FieldLabelWithHint

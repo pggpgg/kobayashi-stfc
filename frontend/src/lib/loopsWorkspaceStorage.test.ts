@@ -66,6 +66,145 @@ describe("loops workspace persistence", () => {
     sessionStorage.clear();
   });
 
+  const run = {
+    profileId: "p1",
+    context: { ...context, goalId: "smallest_ship" as const },
+    shipId: "mantis",
+    shipTier: 5,
+    shipLevel: 25,
+  };
+
+  it("keeps hull-first and win-first results separate on the same rung", () => {
+    const recommendations = [
+      recommendation({ captain: "Pike", win_rate: 1, avg_hull_remaining: 0.5 }),
+      recommendation({
+        captain: "Spock",
+        win_rate: 0.9,
+        avg_hull_remaining: 0.8,
+      }),
+    ];
+    for (const goalId of ["no_hits", "hull_remaining"] as const) {
+      saveLoopOptimizationResult({
+        ...run,
+        context: { ...context, goalId },
+        recommendations,
+      });
+    }
+    expect(
+      getLoopBestRecord("p1", "actian", "apex-49", "no_hits")?.crew.captain,
+    ).toBe("Pike");
+    expect(
+      getLoopBestRecord("p1", "actian", "apex-49", "hull_remaining")?.crew
+        .captain,
+    ).toBe("Spock");
+  });
+
+  it("prefers the lowest viable tier, then level, even at a lower win rate", () => {
+    const save = (shipTier: number, shipLevel: number, win: number) =>
+      saveLoopOptimizationResult({
+        ...run,
+        shipTier,
+        shipLevel,
+        recommendations: [
+          recommendation({
+            win_rate: win,
+            win_rate_ci_low: win - 0.01,
+            win_rate_ci_high: win + 0.01,
+          }),
+        ],
+      });
+    expect(save(6, 30, 0.95).saved).toBe(true);
+    expect(save(4, 20, 0.9).saved).toBe(true);
+    expect(save(4, 18, 0.85).saved).toBe(true);
+    expect(save(5, 25, 0.99).saved).toBe(false);
+    expect(save(4, 19, 0.99).saved).toBe(false);
+    expect(save(4, 18, 0.87).saved).toBe(true);
+    expect(
+      getLoopBestRecord("p1", "actian", "apex-49", "smallest_ship"),
+    ).toMatchObject({ shipTier: 4, shipLevel: 18, winRate: 0.87 });
+  });
+
+  it("uses the ladder clearance bound for viability and ranks contested ships by wins", () => {
+    const save = (shipTier: number, win: number, low: number) =>
+      saveLoopOptimizationResult({
+        ...run,
+        shipTier,
+        recommendations: [
+          recommendation({
+            win_rate: win,
+            win_rate_ci_low: low,
+            win_rate_ci_high: 2 * win - low,
+          }),
+        ],
+      });
+    expect(save(2, 0.35, 0.3).saved).toBe(true);
+    expect(save(3, 0.55, 0.49).saved).toBe(true);
+    expect(save(4, 0.54, 0.5).saved).toBe(true);
+    expect(save(1, 0.56, 0.49).saved).toBe(false);
+    expect(
+      getLoopBestRecord("p1", "actian", "apex-49", "smallest_ship")?.shipTier,
+    ).toBe(4);
+  });
+
+  it("keeps a viable finalist ahead of a higher but uncertain win rate on the same hull", () => {
+    const outcome = saveLoopOptimizationResult({
+      ...run,
+      recommendations: [
+        recommendation({
+          captain: "Pike",
+          win_rate: 0.56,
+          win_rate_ci_low: 0.48,
+          win_rate_ci_high: 0.64,
+        }),
+        recommendation({
+          win_rate: 0.54,
+          win_rate_ci_low: 0.51,
+          win_rate_ci_high: 0.57,
+        }),
+      ],
+    });
+    expect(outcome.record?.crew.captain).toBe("Five of Eleven");
+    expect(outcome.record?.finalists?.[0]).toEqual(outcome.record?.crew);
+  });
+
+  it.each([
+    undefined,
+    20_000,
+  ])("checks actual trials with a budget of %s", (simsPerCrew) => {
+    const options = {
+      ...run,
+      context: { ...context, goalId: "no_hits" as const },
+    };
+    saveLoopOptimizationResult({
+      ...options,
+      simsPerCrew: 20_000,
+      recommendations: [recommendation({ trials_run: 20_000 })],
+    });
+    const challenger = recommendation({
+      captain: "Pike",
+      win_rate: 0.91,
+      win_rate_ci_low: 0.86,
+      win_rate_ci_high: 0.94,
+      trials_run: 200,
+    });
+    const result = saveLoopOptimizationResult({
+      ...options,
+      simsPerCrew,
+      recommendations: [recommendation({ trials_run: 20_000 }), challenger],
+    });
+    expect(result).toMatchObject({
+      saved: false,
+      reason: "not_improved",
+      record: { trialsRun: 20_000, winRate: 0.9 },
+    });
+    expect(
+      saveLoopOptimizationResult({
+        ...options,
+        recommendations: [{ ...challenger, trials_run: 10_000 }],
+      }).saved,
+    ).toBe(true);
+  });
+
   it("keeps an earlier best when a later run is weaker for the selected goal", () => {
     const first = saveLoopOptimizationResult({
       profileId: "p1",
@@ -204,11 +343,14 @@ describe("loops workspace persistence", () => {
       shipLevel: 25,
       recommendations: [recommendation({ r1_kill_rate: 0.5 })],
     });
-    const spy = vi
-      .spyOn(Storage.prototype, "setItem")
-      .mockImplementation(() => {
-        throw new Error("QuotaExceededError");
-      });
+    // The test environment may supply an in-memory store without Storage.prototype.
+    const setItem = vi.fn(() => {
+      throw new Error("QuotaExceededError");
+    });
+    vi.stubGlobal("localStorage", {
+      getItem: localStorage.getItem.bind(localStorage),
+      setItem,
+    });
     try {
       const outcome = saveLoopOptimizationResult({
         profileId: "p1",
@@ -218,12 +360,13 @@ describe("loops workspace persistence", () => {
         shipLevel: 25,
         recommendations: [recommendation({ r1_kill_rate: 0.95 })],
       });
+      expect(setItem).toHaveBeenCalledOnce();
       expect(outcome.saved).toBe(false);
       // The distinction that matters: it *was* better, storage just refused it.
       expect(outcome.improved).toBe(true);
       expect(outcome.reason).toBe("storage_failed");
     } finally {
-      spy.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 });
@@ -312,10 +455,34 @@ describe("isGenuineImprovement", () => {
     expect(isGenuineImprovement(candidate, incumbent)).toBe(false);
   });
 
-  it("never accepts an equal or lower point estimate when intervals overlap", () => {
+  it("does not credit a zero-trial row with the requested simulation budget", () => {
+    const incumbent = record({ trialsRun: 5000 });
+    const candidate = record({
+      roundOneKillRate: 0.9,
+      roundOneKillRateCiLow: 0.9,
+      roundOneKillRateCiHigh: 0.9,
+      trialsRun: 0,
+      simsPerCrew: 5000,
+    });
+    expect(isGenuineImprovement(candidate, incumbent)).toBe(false);
+  });
+
+  it("uses the goal's tie-breaks and ignores recency when all scores tie", () => {
     const incumbent = record({ simsPerCrew: 5000 });
+    const later = {
+      ...incumbent,
+      id: "r2",
+      recordedAt: "2026-08-01T00:00:00.000Z",
+    };
+    expect(isGenuineImprovement(later, incumbent)).toBe(false);
+    expect(isGenuineImprovement({ ...later, winRate: 0.91 }, incumbent)).toBe(
+      true,
+    );
     expect(
-      isGenuineImprovement(record({ id: "r2", simsPerCrew: 5000 }), incumbent),
+      isGenuineImprovement(
+        { ...later, winRate: 0.91, trialsRun: 200 },
+        incumbent,
+      ),
     ).toBe(false);
   });
 
@@ -344,6 +511,7 @@ describe("primaryMetricForGoal", () => {
   it.each<[LoopGoalId, number]>([
     ["one_round", 0.5],
     ["no_hits", 0.9],
+    ["hull_remaining", 0.7],
     ["smallest_ship", 0.9],
     ["damage_dealt", 0.9],
   ])("uses the goal's own metric for %s", (goalId, expected) => {

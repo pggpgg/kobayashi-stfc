@@ -1,64 +1,62 @@
-import type { ChainGrindRequestBody, HostileListItem } from "./api";
+import type {
+  ChainGrindRequestBody,
+  HostileListItem,
+  OptimizationObjective,
+} from "./api";
 
 export type LoopGoalId =
   | "one_round"
   | "damage_dealt"
   | "no_hits"
+  | "hull_remaining"
   | "kills_per_hull"
   | "farming_loot"
   | "smallest_ship";
+
+/** Minimum lower 95% win-rate bound for both ranking and clearing a cheap hull. */
+export const SMALLEST_SHIP_MIN_WIN_CI_LOW = 0.5;
 
 export interface LoopGoal {
   id: LoopGoalId;
   label: string;
   shortLabel: string;
   description: string;
-  /**
-   * Whether the optimizer's built-in win-rate-first pruning works against this
-   * ranking, so an exhaustive search should be requested when it is affordable.
-   */
-  requestsExhaustiveSearch?: boolean;
+  /** Omitted for chain goals, which have their own simulation and ranking. */
+  objective?: OptimizationObjective;
 }
 
-/**
- * What the player is ranking crews by.
- *
- * Called a *ranking* preference rather than an "optimization goal" on purpose.
- * `kills_per_hull` and `farming_loot` change what the server actually searches for
- * (turning on chain-grind simulation for survival vs expected resource payout); the
- * rest re-rank the crews the optimizer already found.
- * That distinction matters because the optimizer's internal fitness is a fixed blend
- * of win rate and hull remaining, so genetic and tiered search *prune* toward that
- * before any client-side re-rank — a crew excellent at round-one kills but middling
- * on win rate can be discarded before it is ever simulated.
- *
- * `requestsExhaustiveSearch` marks the goals where that pruning actively fights the
- * ranking, so the climb/handoff can ask for an exhaustive search when the scenario is
- * small enough to afford one, making the re-rank meaningful instead of decorative.
- */
 export const LOOP_GOALS: readonly LoopGoal[] = [
   {
     id: "one_round",
-    label: "Rank by one-round kills",
+    objective: "round_one",
+    label: "Maximize round-one kills",
     shortLabel: "R1 kill",
-    description:
-      "Ranks the crews found by round-one kill rate. Searches exhaustively when the scenario is small enough; otherwise the default win-rate-first search may never surface the true best round-one crew.",
-    requestsExhaustiveSearch: true,
+    description: "Find the crew most likely to win in the first round.",
   },
   {
     id: "damage_dealt",
-    label: "Rank by damage dealt",
+    objective: "damage_dealt",
+    label: "Maximize damage dealt",
     shortLabel: "Damage",
     description:
-      "Ranks by how low the target's hull ends up, useful before a kill is reliable. Searches exhaustively when affordable, for the same reason as round-one kills.",
-    requestsExhaustiveSearch: true,
+      "Maximize the average fraction of enemy hull removed, even when a kill is unlikely.",
   },
   {
+    // Preserve existing win-first ladder records under their original storage key.
     id: "no_hits",
-    label: "Rank by hull preserved",
-    shortLabel: "Untouched",
+    objective: "win_rate",
+    label: "Maximize win rate",
+    shortLabel: "Win rate",
     description:
-      "Prefers winning crews that keep the most hull. This matches what the optimizer already searches for, so the ranking is reliable.",
+      "Maximize the chance of victory. Break ties by average hull remaining.",
+  },
+  {
+    id: "hull_remaining",
+    objective: "hull_remaining",
+    label: "Maximize hull remaining",
+    shortLabel: "Hull",
+    description:
+      "Maximize average hull remaining across all fights. Losses count as zero.",
   },
   {
     id: "kills_per_hull",
@@ -76,10 +74,11 @@ export const LOOP_GOALS: readonly LoopGoal[] = [
   },
   {
     id: "smallest_ship",
+    objective: "win_rate",
     label: "Rank by smallest viable ship",
     shortLabel: "Smallest ship",
     description:
-      "Among results that still win, prefers the lowest ship tier and level. Note it ranks the ship you selected — it does not yet search across your other ships.",
+      "Prefers the lowest tier, then level, with a 95% win-rate interval starting at 50% or higher. If none qualify, the highest win rate leads. Each run tests only the ship you select.",
   },
 ] as const;
 
@@ -364,6 +363,7 @@ const ALL_GOALS: readonly LoopGoalId[] = [
   "one_round",
   "damage_dealt",
   "no_hits",
+  "hull_remaining",
   "kills_per_hull",
   "farming_loot",
   "smallest_ship",
@@ -829,7 +829,13 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
     specialtyShipIds: [],
     specialtyShipLabel:
       "Bring your highest damage-contribution ship (Burning and Infusion bypass Inertial Diverters & Shield Sweep; no FKR-only restriction)",
-    goals: ["damage_dealt", "no_hits", "one_round", "smallest_ship"],
+    goals: [
+      "damage_dealt",
+      "no_hits",
+      "hull_remaining",
+      "one_round",
+      "smallest_ship",
+    ],
     defaultGoalId: "damage_dealt",
     climbContinuesOnContested: true,
     sourceUrl:

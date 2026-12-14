@@ -3,7 +3,11 @@
  * Schema is versioned so we can invalidate if the payload shape changes.
  */
 
-import type { CrewRecommendation, WarmStartCrewBody } from "./api";
+import type {
+  CrewRecommendation,
+  OptimizationObjective,
+  WarmStartCrewBody,
+} from "./api";
 
 const SCHEMA = 7;
 
@@ -31,6 +35,7 @@ export function buildOptimizeWarmStartKey(args: {
   defenderOpponent?: string;
   /** Support buff ids applied to the optimize scenario (sorted for stability). */
   supportBuffIds?: readonly string[];
+  objective?: OptimizationObjective;
   chainGrindEnabled?: boolean;
   chainKillsTarget?: number;
   chainSecondary?: string;
@@ -88,6 +93,11 @@ export function buildOptimizeWarmStartKey(args: {
     lpp,
     et,
     wd,
+    ...(args.objective &&
+    args.objective !== "balanced" &&
+    !args.chainGrindEnabled
+      ? [args.objective]
+      : []),
   ]);
 }
 

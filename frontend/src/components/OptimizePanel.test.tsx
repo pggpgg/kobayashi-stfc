@@ -411,3 +411,29 @@ describe("OptimizePanel", () => {
     ).toBeNull();
   });
 });
+
+it("explains the selected metric when ranking crews", () => {
+  renderPanel({ objective: "round_one" });
+  expect(screen.getByText(/chance of a first-round kill/)).toBeTruthy();
+  expect(screen.queryByText(/80% win rate/)).toBeNull();
+});
+
+it("lets players select a single-fight objective independently of the search method", () => {
+  const onChange = vi.fn();
+  renderPanel({ optimizerStrategy: "portfolio" }, { onChange });
+  const select = screen.getByRole("combobox", {
+    name: "Optimization objective",
+  });
+  expect((select as HTMLSelectElement).value).toBe("balanced");
+  expect(within(select).getAllByRole("option")).toHaveLength(5);
+  fireEvent.change(select, { target: { value: "round_one" } });
+  expect(onChange).toHaveBeenCalledWith({ objective: "round_one" });
+});
+
+it.each([
+  { chainGrindEnabled: true },
+  { optimizerStrategy: "linear_eval" as const },
+])("hides single-fight objectives for %o", (settings) => {
+  renderPanel(settings);
+  expect(screen.queryByLabelText("Optimization objective")).toBeNull();
+});

@@ -197,6 +197,8 @@ function cell(overrides: Partial<HeadroomCell> = {}): HeadroomCell {
     r1_kill_rate_ci_low: 0.18,
     r1_kill_rate_ci_high: 0.22,
     avg_hull_remaining: 0.5,
+    avg_hull_remaining_ci_low: 0.47,
+    avg_hull_remaining_ci_high: 0.53,
     avg_defender_hull_remaining: 0.3,
     avg_defender_hull_remaining_ci_low: 0.28,
     avg_defender_hull_remaining_ci_high: 0.32,
@@ -217,6 +219,11 @@ describe("headroomCellMetric", () => {
   it("reads each goal's own metric", () => {
     const c = cell();
     expect(headroomCellMetric("no_hits", c).value).toBe(0.9);
+    expect(headroomCellMetric("hull_remaining", c)).toEqual({
+      value: 0.5,
+      ciLow: 0.47,
+      ciHigh: 0.53,
+    });
     expect(headroomCellMetric("kills_per_hull", c).value).toBe(0.9);
     expect(headroomCellMetric("one_round", c)).toEqual({
       value: 0.2,

@@ -15,6 +15,16 @@ import StarterCrewsSection from "./optimize/StarterCrewsSection";
 import StrategySection from "./optimize/StrategySection";
 import { iconButtonStyle } from "./optimize/ui";
 
+const rankingHelp: Record<OptimizerSettings["objective"], string> = {
+  balanced: "Crews rank by 80% win rate plus 20% average hull remaining.",
+  win_rate: "Crews rank by win rate. Ties favor more hull remaining.",
+  round_one: "Crews rank by the chance of a first-round kill.",
+  hull_remaining:
+    "Crews rank by average hull remaining. Losses and stalls count as zero.",
+  damage_dealt:
+    "Crews rank by the average fraction of enemy hull removed across all fights.",
+};
+
 interface OptimizePanelProps {
   collapsed: boolean;
   onToggleCollapsed: () => void;
@@ -105,7 +115,7 @@ export default memo(function OptimizePanel({
           ? "Ranking: estimated hull damage dealt, highest first."
           : settings.chainGrindEnabled
             ? "Ranking: chain success rate first, then secondary among successful trials."
-            : "Ranking: 80% win rate + 20% average hull remaining."}
+            : rankingHelp[settings.objective]}
       </p>
 
       <ChainSection settings={settings} onChange={onChange} />

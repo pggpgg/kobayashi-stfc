@@ -13,12 +13,14 @@ describe("generated optimizer request contract", () => {
       ship: "realta",
       hostile: "123",
       strategy: "tiered",
+      objective: "round_one",
       local_refinement: true,
       constraints: { must_include: ["Tom Paris"] },
       tiered_top_k: 12,
     });
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
       strategy: "tiered",
+      objective: "round_one",
       local_refinement: true,
       constraints: { must_include: ["Tom Paris"] },
       tiered_top_k: 12,
@@ -33,6 +35,7 @@ describe("generated optimizer request contract", () => {
     await optimizeStart({
       ship: "realta",
       hostile: "123",
+      objective: "damage_dealt",
       analytical_prefilter_keep: 30,
       local_refinement_seeds: 4,
       local_refinement_rounds: 2,
@@ -42,6 +45,7 @@ describe("generated optimizer request contract", () => {
       tiered_confirm_budget_cap_mult: 1.5,
     });
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+      objective: "damage_dealt",
       analytical_prefilter_keep: 30,
       local_refinement_seeds: 4,
       local_refinement_rounds: 2,

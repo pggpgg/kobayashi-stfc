@@ -17,6 +17,7 @@ import {
   crewRecommendationToSimulateCrew,
   formatApiError,
   formatOptimizePhaseLabel,
+  type OptimizationObjective,
   type ParetoTag,
   type RefinementDetail,
   type RefinementSlotChange,
@@ -37,6 +38,7 @@ import {
   type RecommendationFilters,
   summarizePortfolioResults,
 } from "../lib/portfolioAnalytics";
+import { objectiveLabels } from "../lib/useOptimizerSettings";
 import CounterfactualPanel, {
   type LoadedCrewTarget,
 } from "./results/CounterfactualPanel";
@@ -388,6 +390,7 @@ interface SimResultsProps {
   optimizePreview?: CrewRecommendation[] | null;
   compareWorkspace?: CompareWorkspaceParams | null;
   /** Last optimize run effective strategy (from API scenario.effective_strategy). */
+  optimizeObjective?: OptimizationObjective | null;
   optimizeEffectiveStrategy?: string | null;
   /** Optional callback to load a substitute/swapped crew back into CrewBuilder. */
   onLoadCrew?: (crew: LoadedCrewTarget) => void;
@@ -409,6 +412,7 @@ export default memo(function SimResults({
   optimizeThroughput = null,
   optimizePreview = null,
   compareWorkspace = null,
+  optimizeObjective = null,
   optimizeEffectiveStrategy = null,
   onLoadCrew,
 }: SimResultsProps) {
@@ -535,6 +539,7 @@ export default memo(function SimResults({
     );
     return depths.size > 1;
   }, [recommendations]);
+  const showDamage = !chainMode && optimizeObjective === "damage_dealt";
   const numericTableHeaders = useMemo(
     () =>
       linearEvalMode
@@ -555,10 +560,11 @@ export default memo(function SimResults({
               "Loss %",
               "R1 %",
               "Your hull %",
-              "Enemy hull %",
+              showDamage ? "Enemy hull removed %" : "Enemy hull %",
             ],
     [
       linearEvalMode,
+      showDamage,
       chainMode,
       chainWinHeader,
       chainR1Header,
@@ -1148,6 +1154,12 @@ export default memo(function SimResults({
               </>
             ) : (
               <>
+                {optimizeObjective && (
+                  <strong>
+                    Optimized for{" "}
+                    {objectiveLabels[optimizeObjective].toLowerCase()}.{" "}
+                  </strong>
+                )}
                 Select 2–5 rows to compare. Optimize columns show point % (95%
                 CI): Wilson for win/stall/loss/R1; normal approx for hull scores
                 per trial (your hull on wins; enemy hull all trials).
@@ -1523,11 +1535,19 @@ export default memo(function SimResults({
                                 )}
                           </td>
                           <td style={styles.tdNumeric}>
-                            {formatPctWithCi(
-                              r.avg_defender_hull_remaining,
-                              r.avg_defender_hull_remaining_ci_low,
-                              r.avg_defender_hull_remaining_ci_high,
-                            )}
+                            {showDamage
+                              ? r.trials_run === 0
+                                ? "—"
+                                : formatPctWithCi(
+                                    1 - r.avg_defender_hull_remaining,
+                                    1 - r.avg_defender_hull_remaining_ci_high,
+                                    1 - r.avg_defender_hull_remaining_ci_low,
+                                  )
+                              : formatPctWithCi(
+                                  r.avg_defender_hull_remaining,
+                                  r.avg_defender_hull_remaining_ci_low,
+                                  r.avg_defender_hull_remaining_ci_high,
+                                )}
                           </td>
                         </>
                       )}
@@ -1538,6 +1558,15 @@ export default memo(function SimResults({
             </table>
           </div>
 
+          {activeCounterfactual &&
+            !chainMode &&
+            optimizeObjective &&
+            optimizeObjective !== "balanced" && (
+              <p>
+                The substitute planner scores swaps using 80% win rate and 20%
+                average hull remaining.
+              </p>
+            )}
           {activeCounterfactual && (
             <CounterfactualPanel
               data={activeCounterfactual.data}
