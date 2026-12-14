@@ -1,0 +1,79 @@
+//! Exercise the same request validation and result assembly as the HTTP optimizer.
+use kobayashi::data::{data_registry::DataRegistry, profile_index::DEMO_PROFILE_ID};
+use kobayashi::server::api::{
+    parse_optimize_request_body, run_optimize, validate_request, OptimizePayloadError,
+};
+use serde_json::{json, Value};
+
+fn run(registry: &DataRegistry, options: Value) -> Value {
+    let mut body = json!({
+        "ship":"uss_saladin", "ship_tier":9, "ship_level":45,
+        "hostile":"1140710508", "max_candidates":32, "sims":64,
+        "seed":7, "tiered_top_k":6, "strategy":"portfolio"
+    });
+    body.as_object_mut()
+        .unwrap()
+        .extend(options.as_object().unwrap().clone());
+    let request = parse_optimize_request_body(&body.to_string()).unwrap();
+    validate_request(registry, &request, 64).unwrap();
+    let response = run_optimize(registry, &request, Some(DEMO_PROFILE_ID)).unwrap();
+    assert!(response.recommendations.len() > 1);
+    serde_json::to_value(response).unwrap()
+}
+
+#[test]
+fn omitted_and_explicit_balanced_give_identical_seeded_recommendations() {
+    let registry = DataRegistry::load().unwrap();
+    let implicit = run(&registry, json!({}));
+    let explicit = run(&registry, json!({"objective":"balanced"}));
+    assert_eq!(implicit["scenario"]["objective"], "balanced");
+    assert_eq!(implicit["recommendations"], explicit["recommendations"]);
+}
+
+#[test]
+fn optimizer_uses_the_same_objective_for_search_and_response_assembly() {
+    let registry = DataRegistry::load().unwrap();
+    for (objective, field, strategy) in [
+        ("round_one", "r1_kill_rate", "tiered"),
+        ("hull_remaining", "avg_hull_remaining", "portfolio"),
+        ("damage_dealt", "avg_defender_hull_remaining", "exhaustive"),
+        ("win_rate", "win_rate", "random_stratified"),
+    ] {
+        let body = run(
+            &registry,
+            json!({"objective":objective,"strategy":strategy}),
+        );
+        assert_eq!(body["scenario"]["objective"], objective);
+        let metric = |r: &Value| {
+            let v = r[field].as_f64().unwrap();
+            if objective == "damage_dealt" {
+                1.0 - v
+            } else {
+                v
+            }
+        };
+        let rows = body["recommendations"].as_array().unwrap();
+        assert!(
+            rows.windows(2).all(|w| metric(&w[0]) >= metric(&w[1])),
+            "{objective}"
+        );
+    }
+}
+
+#[test]
+fn incompatible_objectives_are_rejected_instead_of_silently_changing_the_goal() {
+    let registry = DataRegistry::load().unwrap();
+    let mut body = json!({"ship":"uss_saladin","hostile":"1140710508","objective":"unknown"});
+    assert!(parse_optimize_request_body(&body.to_string()).is_err());
+    body["objective"] = json!("win_rate");
+    for (key, value) in [
+        ("strategy", json!("linear_eval")),
+        ("chain", json!({"enabled":true,"kills_target":3})),
+    ] {
+        let mut request = body.clone();
+        request[key] = value;
+        let parsed = parse_optimize_request_body(&request.to_string()).unwrap();
+        assert!(matches!(validate_request(&registry,&parsed,64),
+            Err(OptimizePayloadError::Validation(e)) if e.errors.iter().any(|i|i.field=="objective")));
+    }
+}

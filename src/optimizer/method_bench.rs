@@ -28,7 +28,7 @@ use crate::optimizer::monte_carlo::scenario::build_shared_scenario_data_from_reg
 use crate::optimizer::monte_carlo::{
     crew_candidate_stable_hash, run_monte_carlo_parallel_with_registry, DefenderOpponent,
 };
-use crate::optimizer::ranking::{rank_results, RankedCrewResult};
+use crate::optimizer::ranking::RankedCrewResult;
 use crate::optimizer::sort_and_analytical_prefilter;
 
 /// Smallest genetic population the equal-trial planner will propose. Below this a GA degenerates
@@ -317,6 +317,7 @@ pub fn trial_budget_from_two_probes(
 /// the lanes see the same ship, hostile, roster, and seat rules.
 #[derive(Debug, Clone)]
 pub struct ReferenceSweepParams<'a> {
+    pub objective: super::OptimizationObjective,
     pub ship: &'a str,
     pub hostile: &'a str,
     pub ship_tier: Option<u32>,
@@ -454,7 +455,7 @@ impl ReferenceSweep {
             None,
         );
         self.confirm_seed = Some(confirm_seed);
-        for row in rank_results(results) {
+        for row in params.objective.rank(results) {
             let hash = crew_candidate_stable_hash(&CrewCandidate {
                 captain: row.captain.clone(),
                 bridge: row.bridge.clone(),
@@ -536,7 +537,9 @@ pub fn run_reference_sweep(
         None,
     );
     let elapsed_ms = started.elapsed().as_millis();
-    let ranked = rank_results(results)
+    let ranked = params
+        .objective
+        .rank(results)
         .into_iter()
         .map(|r| ReferenceCrew {
             hash: crew_candidate_stable_hash(&CrewCandidate {

@@ -2676,6 +2676,8 @@ components:
         - r1_kill_rate_ci_low
         - r1_kill_rate_ci_high
         - avg_hull_remaining
+        - avg_hull_remaining_ci_low
+        - avg_hull_remaining_ci_high
         - avg_defender_hull_remaining
         - avg_defender_hull_remaining_ci_low
         - avg_defender_hull_remaining_ci_high
@@ -2701,6 +2703,10 @@ components:
         r1_kill_rate_ci_high:
           type: number
         avg_hull_remaining:
+          type: number
+        avg_hull_remaining_ci_low:
+          type: number
+        avg_hull_remaining_ci_high:
           type: number
         avg_defender_hull_remaining:
           type: number
@@ -3659,6 +3665,13 @@ components:
           type:
             - integer
             - "null"
+        objective:
+          allOf:
+            - $ref: "#/components/schemas/OptimizationObjective"
+          default: balanced
+          description: >-
+            Single-fight search target. Defaults to balanced. Enabled chains and linear evaluation use
+            their own scoring.
         optimize_cache_key:
           default: null
           description: >
@@ -4530,6 +4543,10 @@ components:
           format: uint32
           minimum: 0
           type: integer
+        objective:
+          allOf:
+            - $ref: "#/components/schemas/OptimizationObjective"
+          description: Selected single-fight objective. Chain mode uses its own primary and secondary metrics.
         optimize_constraints:
           $ref: "#/components/schemas/OptimizeConstraintsSummary"
         optimize_history_confirm_hits:
@@ -4600,6 +4617,7 @@ components:
         - below_decks_slots
         - effective_strategy
         - hostile
+        - objective
         - optimizer_funnel
         - seed
         - ship
@@ -4887,3 +4905,13 @@ components:
         - seeds_polished
         - trials_executed
       type: object
+
+    OptimizationObjective:
+      description: Search target for a single fight. Chain simulations have their own objectives.
+      enum:
+        - balanced
+        - win_rate
+        - round_one
+        - hull_remaining
+        - damage_dealt
+      type: string

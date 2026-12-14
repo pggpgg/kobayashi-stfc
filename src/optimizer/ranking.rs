@@ -1,7 +1,103 @@
 use crate::optimizer::chain::{chain_ranking_scalar, ChainSimulationSummary};
 use crate::optimizer::crew_generator::CrewCandidate;
 use crate::optimizer::monte_carlo::SimulationResult;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+
+/// Search target for a single fight. Chain simulations have their own objectives.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    Deserialize,
+    Serialize,
+    schemars::JsonSchema,
+    PartialEq,
+    Eq,
+    clap::ValueEnum,
+)]
+#[value(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum OptimizationObjective {
+    #[default]
+    Balanced,
+    WinRate,
+    RoundOne,
+    HullRemaining,
+    DamageDealt,
+}
+
+/// Point estimate and interval on the same scale. Higher is always better.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Estimate {
+    pub value: f64,
+    pub low: f64,
+    pub high: f64,
+}
+
+// Both raw and ranked rows carry these exact Monte Carlo measurements.
+macro_rules! estimate {
+    ($objective:expr, $r:expr) => {{
+        let r = $r;
+        use OptimizationObjective::*;
+        let (value, low, high) = match $objective {
+            WinRate => (r.win_rate, r.win_rate_ci_low, r.win_rate_ci_high),
+            RoundOne => (
+                r.r1_kill_rate,
+                r.r1_kill_rate_ci_low,
+                r.r1_kill_rate_ci_high,
+            ),
+            HullRemaining => (
+                r.avg_hull_remaining,
+                r.avg_hull_remaining_ci_low,
+                r.avg_hull_remaining_ci_high,
+            ),
+            // A placeholder has zeroes in all columns, including defender hull.
+            DamageDealt if r.trials_run == 0 => (0.0, 0.0, 1.0),
+            DamageDealt => (
+                1.0 - r.avg_defender_hull_remaining,
+                1.0 - r.avg_defender_hull_remaining_ci_high,
+                1.0 - r.avg_defender_hull_remaining_ci_low,
+            ),
+            Balanced => (
+                r.win_rate * 0.8 + r.avg_hull_remaining * 0.2,
+                r.win_rate_ci_low * 0.8 + r.avg_hull_remaining_ci_low * 0.2,
+                r.win_rate_ci_high * 0.8 + r.avg_hull_remaining_ci_high * 0.2,
+            ),
+        };
+        Estimate { value, low, high }
+    }};
+}
+
+impl OptimizationObjective {
+    pub(crate) fn estimate(self, r: &SimulationResult) -> Estimate {
+        estimate!(self, r)
+    }
+
+    pub(crate) fn ranked_estimate(self, r: &RankedCrewResult) -> Estimate {
+        estimate!(self, r)
+    }
+
+    pub(crate) fn fitness(self, result: &SimulationResult) -> f32 {
+        if let Some(ref c) = result.chain {
+            chain_ranking_scalar(
+                result.win_rate,
+                result.avg_hull_remaining,
+                c.secondary_objective,
+                c.secondary_mean_given_primary,
+            ) as f32
+        } else if self == Self::Balanced {
+            single_fight_ranking_score(result)
+        } else {
+            self.estimate(result).value as f32
+        }
+    }
+
+    pub fn rank(self, simulation_results: Vec<SimulationResult>) -> Vec<RankedCrewResult> {
+        rank_for(self, simulation_results)
+    }
+}
+
 use std::collections::HashSet;
 
 /// Default head size (when the client omits `novelty_diverse_top`) for MMR reordering of optimize results.
@@ -113,19 +209,17 @@ pub(crate) fn single_fight_ranking_score(result: &SimulationResult) -> f32 {
 }
 
 pub fn rank_results(simulation_results: Vec<SimulationResult>) -> Vec<RankedCrewResult> {
+    OptimizationObjective::Balanced.rank(simulation_results)
+}
+
+fn rank_for(
+    objective: OptimizationObjective,
+    simulation_results: Vec<SimulationResult>,
+) -> Vec<RankedCrewResult> {
     let mut ranked: Vec<RankedCrewResult> = simulation_results
         .into_iter()
         .map(|result| {
-            let score = if let Some(ref c) = result.chain {
-                chain_ranking_scalar(
-                    result.win_rate,
-                    result.avg_hull_remaining,
-                    c.secondary_objective,
-                    c.secondary_mean_given_primary,
-                ) as f32
-            } else {
-                single_fight_ranking_score(&result)
-            };
+            let score = objective.fitness(&result);
             RankedCrewResult {
                 unsupported_crew_health_effects: result.unsupported_crew_health_effects,
                 captain: result.candidate.captain,
@@ -157,7 +251,7 @@ pub fn rank_results(simulation_results: Vec<SimulationResult>) -> Vec<RankedCrew
         })
         .collect();
 
-    sort_ranked_rows(&mut ranked);
+    sort_for(objective, &mut ranked);
 
     ranked
 }
@@ -168,6 +262,10 @@ pub fn rank_results(simulation_results: Vec<SimulationResult>) -> Vec<RankedCrew
 /// both [`rank_results`] and any caller that merges extra rows into an already-ranked list
 /// (e.g. local refinement) sort through this same comparator.
 pub fn sort_ranked_rows(rows: &mut [RankedCrewResult]) {
+    sort_for(OptimizationObjective::Balanced, rows);
+}
+
+pub(crate) fn sort_for(objective: OptimizationObjective, rows: &mut [RankedCrewResult]) {
     rows.sort_by(
         |left, right| match (left.expected_hull_damage, right.expected_hull_damage) {
             (Some(l), Some(r)) => r
@@ -182,6 +280,13 @@ pub fn sort_ranked_rows(rows: &mut [RankedCrewResult]) {
                             .total_cmp(&lc.secondary_mean_given_primary)
                     })
                     .then_with(|| right.avg_hull_remaining.total_cmp(&left.avg_hull_remaining)),
+                _ if objective != OptimizationObjective::Balanced => objective
+                    .ranked_estimate(right)
+                    .value
+                    .total_cmp(&objective.ranked_estimate(left).value)
+                    .then_with(|| right.win_rate.total_cmp(&left.win_rate))
+                    .then_with(|| right.avg_hull_remaining.total_cmp(&left.avg_hull_remaining))
+                    .then_with(|| right.r1_kill_rate.total_cmp(&left.r1_kill_rate)),
                 _ => right
                     .score
                     .value
@@ -542,6 +647,69 @@ mod novelty_tests {
             avg_defender_hull_remaining_ci_high: avg_defender_hull_remaining,
             chain: None,
             expected_hull_damage: None,
+        }
+    }
+
+    #[test]
+    fn objective_specialists_beat_the_balanced_leader_before_confirmation() {
+        use OptimizationObjective::*;
+        let row = |name, win, hull, r1, enemy| {
+            let mut r = sim_result_for_score_test(name, 1000, win, hull, enemy);
+            r.r1_kill_rate = r1;
+            r.r1_kill_rate_ci_low = r1;
+            r.r1_kill_rate_ci_high = r1;
+            r
+        };
+        let pool = vec![
+            row("Balanced", 0.95, 0.83, 0.2, 0.04),
+            row("Reliable", 0.98, 0.1, 0.1, 0.02),
+            row("Fast", 0.9, 0.7, 0.88, 0.08),
+            row("Efficient", 0.86, 0.85, 0.3, 0.12),
+            row("Damage", 0.65, 0.2, 0.4, 0.005),
+            sim_result_for_score_test("Missing", 0, 0.0, 0.0, 0.0),
+        ];
+        for (objective, winner) in [
+            (Balanced, "Balanced"),
+            (WinRate, "Reliable"),
+            (RoundOne, "Fast"),
+            (HullRemaining, "Efficient"),
+            (DamageDealt, "Damage"),
+        ] {
+            let ranked = objective.rank(pool.clone());
+            assert_eq!(ranked[0].captain, winner);
+            let best = pool
+                .iter()
+                .max_by(|a, b| objective.fitness(a).total_cmp(&objective.fitness(b)))
+                .unwrap();
+            assert_eq!(best.candidate.captain, winner);
+        }
+        assert_eq!(
+            Balanced.rank(pool.clone())[0].score.value.to_bits(),
+            0.926_f32.to_bits()
+        );
+    }
+
+    #[test]
+    fn objective_damage_inverts_both_bounds_and_round_one_uses_its_own_interval() {
+        let mut r = sim_result_for_score_test("A", 100, 0.2, 0.1, 0.25);
+        r.avg_defender_hull_remaining_ci_low = 0.125;
+        r.avg_defender_hull_remaining_ci_high = 0.5;
+        r.r1_kill_rate = 0.125;
+        r.r1_kill_rate_ci_low = 0.0625;
+        r.r1_kill_rate_ci_high = 0.25;
+        for (objective, expected) in [
+            (OptimizationObjective::DamageDealt, (0.75, 0.5, 0.875)),
+            (OptimizationObjective::RoundOne, (0.125, 0.0625, 0.25)),
+        ] {
+            let m = objective.estimate(&r);
+            assert_eq!((m.value, m.low, m.high), expected);
+            let ranked = objective.rank(vec![r.clone()]);
+            let m = objective.ranked_estimate(&ranked[0]);
+            assert_eq!((m.value, m.low, m.high), expected);
+            assert_eq!(
+                crate::optimizer::tiered::confirm_ranking_uncertainty_width(objective, &ranked[0]),
+                m.high - m.low
+            );
         }
     }
 

@@ -26,7 +26,7 @@ use crate::optimizer::monte_carlo::scenario::SharedScenarioData;
 use crate::optimizer::monte_carlo::{
     crew_candidate_stable_hash, CandidateTrialAccumulator, SimulationResult,
 };
-use crate::optimizer::ranking::rank_results;
+use crate::optimizer::OptimizationObjective;
 use crate::optimizer::OptimizeProgressTick;
 use crate::parallel::{batch_ranges, monte_carlo_batch_count_for_candidates};
 
@@ -35,6 +35,7 @@ const PARTIAL_TOP_MIN_INTERVAL: Duration = Duration::from_millis(200);
 /// Configuration for multi-fidelity Successive Halving / Hyperband racing.
 #[derive(Debug, Clone)]
 pub struct RacingConfig {
+    pub objective: OptimizationObjective,
     /// Strictly increasing cumulative trial counts per bracket (e.g. `[16, 48, 144]`).
     pub brackets: Vec<usize>,
     /// Survival divisor between consecutive brackets (default `3`: keep ~1/3 per rung).
@@ -65,6 +66,7 @@ impl RacingConfig {
         let brackets = default_racing_brackets(scout_cap);
         let min_survivors = top_k.saturating_mul(2).max(16).min(n_candidates.max(1));
         Self {
+            objective: OptimizationObjective::Balanced,
             brackets,
             halving_factor: 3,
             min_survivors,
@@ -142,48 +144,32 @@ pub struct RacingOutcome {
     pub cancelled: bool,
 }
 
-/// Ranking proxy aligned with [`rank_results`] for bracket sorting.
-#[inline]
-fn racing_point_score(r: &SimulationResult) -> f64 {
-    if let Some(ref c) = r.chain {
-        chain_ranking_scalar(
-            r.win_rate,
-            r.avg_hull_remaining,
-            c.secondary_objective,
-            c.secondary_mean_given_primary,
+/// Keep the historical chain proxy and use the selected metric for single fights.
+fn racing_scores(objective: OptimizationObjective, r: &SimulationResult) -> (f64, f64, f64) {
+    if let Some(c) = &r.chain {
+        let score = |win, hull, secondary| {
+            chain_ranking_scalar(win, hull, c.secondary_objective, secondary)
+        };
+        (
+            score(
+                r.win_rate,
+                r.avg_hull_remaining,
+                c.secondary_mean_given_primary,
+            ),
+            score(
+                r.win_rate_ci_low,
+                r.avg_hull_remaining_ci_low,
+                c.secondary_ci_low,
+            ),
+            score(
+                r.win_rate_ci_high,
+                r.avg_hull_remaining_ci_high,
+                c.secondary_ci_high,
+            ),
         )
     } else {
-        r.win_rate * 0.8 + r.avg_hull_remaining * 0.2
-    }
-}
-
-/// Pessimistic lower bound on the ranking proxy using 95% intervals.
-#[inline]
-fn racing_lower_bound(r: &SimulationResult) -> f64 {
-    if let Some(ref c) = r.chain {
-        chain_ranking_scalar(
-            r.win_rate_ci_low,
-            r.avg_hull_remaining_ci_low,
-            c.secondary_objective,
-            c.secondary_ci_low,
-        )
-    } else {
-        r.win_rate_ci_low * 0.8 + r.avg_hull_remaining_ci_low * 0.2
-    }
-}
-
-/// Optimistic upper bound on the ranking proxy using 95% intervals.
-#[inline]
-fn racing_upper_bound(r: &SimulationResult) -> f64 {
-    if let Some(ref c) = r.chain {
-        chain_ranking_scalar(
-            r.win_rate_ci_high,
-            r.avg_hull_remaining_ci_high,
-            c.secondary_objective,
-            c.secondary_ci_high,
-        )
-    } else {
-        r.win_rate_ci_high * 0.8 + r.avg_hull_remaining_ci_high * 0.2
+        let m = objective.estimate(r);
+        (m.value, m.low, m.high)
     }
 }
 
@@ -374,7 +360,7 @@ where
                         }
                     })
                     .collect();
-                let mut ranked = rank_results(snap);
+                let mut ranked = config.objective.rank(snap);
                 ranked.truncate(5);
                 Some(ranked)
             } else {
@@ -412,9 +398,7 @@ where
                 let res = cached_results[idx]
                     .clone()
                     .unwrap_or_else(|| accumulators[idx].to_simulation_result(chain_grind));
-                let pt = racing_point_score(&res);
-                let lo = racing_lower_bound(&res);
-                let hi = racing_upper_bound(&res);
+                let (pt, lo, hi) = racing_scores(config.objective, &res);
                 (idx, res, pt, lo, hi, hashes[idx])
             })
             .collect();
@@ -604,8 +588,15 @@ mod tests {
         assert_eq!(d2, 32);
         let inc = acc.to_simulation_result(None);
 
-        let direct =
-            run_monte_carlo_scout_phase_with_shared(shared.clone(), &[crew], 48, 42, false, None);
+        let direct = run_monte_carlo_scout_phase_with_shared(
+            Default::default(),
+            shared.clone(),
+            &[crew],
+            48,
+            42,
+            false,
+            None,
+        );
         assert_eq!(direct.len(), 1);
         let d = &direct[0];
         assert_eq!(inc.trials_run, d.trials_run);
@@ -665,6 +656,7 @@ mod tests {
             },
         ];
         let cfg = RacingConfig {
+            objective: Default::default(),
             brackets: vec![12, 36],
             halving_factor: 2,
             min_survivors: 2,
@@ -714,6 +706,7 @@ mod tests {
             .collect();
         let hashes: Vec<u64> = crews.iter().map(crew_candidate_stable_hash).collect();
         let mut cfg = RacingConfig {
+            objective: Default::default(),
             brackets: vec![8, 16, 32],
             halving_factor: 3,
             min_survivors: 1,

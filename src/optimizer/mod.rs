@@ -66,7 +66,9 @@ use crate::optimizer::monte_carlo::{
 use crate::optimizer::random_stratified::{
     sample_stratified_random_crews, StratifiedSampleParams, DEFAULT_RANDOM_STRATIFIED_CANDIDATES,
 };
-use crate::optimizer::ranking::{rank_results, sort_ranked_rows, RankedCrewResult};
+pub use crate::optimizer::ranking::OptimizationObjective;
+use crate::optimizer::ranking::{sort_for, RankedCrewResult};
+
 use crate::optimizer::refinement::{refine_finalists, RefinementContext, RefinementProvenance};
 use crate::optimizer::tiered::{
     run_tiered_with_registry_with_progress, tiered_scout_sims_for_workload,
@@ -634,6 +636,7 @@ impl OptimizerStrategy {
 
 #[derive(Debug, Clone)]
 pub struct OptimizationScenario<'a> {
+    pub objective: OptimizationObjective,
     pub ship: &'a str,
     pub hostile: &'a str,
     /// Ship tier (1-based). When set, uses data/ships_extended if present for accurate stats.
@@ -782,6 +785,7 @@ pub struct OptimizationScenario<'a> {
 impl Default for OptimizationScenario<'_> {
     fn default() -> Self {
         Self {
+            objective: OptimizationObjective::Balanced,
             ship: "",
             hostile: "",
             ship_tier: None,
@@ -1231,6 +1235,7 @@ fn optimize_scenario_tiered_with_registry(
         .profile_id
         .and_then(crate::optimizer::budget_hints::load_for_profile);
     run_tiered_with_registry_with_progress(
+        scenario.objective,
         registry,
         scenario.ship,
         scenario.hostile,
@@ -1340,6 +1345,7 @@ fn optimize_scenario_exhaustive_with_registry(
             Some(&pre_map)
         };
         if let Some((merged, _)) = run_exhaustive_scout_then_full_mc(
+            scenario.objective,
             shared_ex,
             &candidates,
             scout_s,
@@ -1352,7 +1358,7 @@ fn optimize_scenario_exhaustive_with_registry(
             |_| true,
             || true,
         ) {
-            return rank_results(merged);
+            return scenario.objective.rank(merged);
         }
         return Vec::new();
     }
@@ -1360,28 +1366,29 @@ fn optimize_scenario_exhaustive_with_registry(
     // Top-K progressive abandonment is opt-in (KOBAYASHI_FULLMC_EARLY_STOP=1): on this codebase's
     // saturated win/loss matchups it rarely fires and adds leader-lock overhead, so the default is
     // the plain full pass. See docs/PERFORMANCE.md.
-    let simulation_results = if full_mc_early_stop_enabled() {
-        let abandon_k = exhaustive_abandon_top_k(scenario, candidates.len());
-        run_monte_carlo_confirm_topk_with_shared(
-            shared_ex,
-            &candidates,
-            sims,
-            scenario.seed,
-            true,
-            scenario.chain_grind.clone(),
-            abandon_k,
-        )
-    } else {
-        run_monte_carlo_with_shared(
-            shared_ex,
-            &candidates,
-            sims,
-            scenario.seed,
-            true,
-            scenario.chain_grind.clone(),
-        )
-    };
-    rank_results(simulation_results)
+    let simulation_results =
+        if scenario.objective == OptimizationObjective::Balanced && full_mc_early_stop_enabled() {
+            let abandon_k = exhaustive_abandon_top_k(scenario, candidates.len());
+            run_monte_carlo_confirm_topk_with_shared(
+                shared_ex,
+                &candidates,
+                sims,
+                scenario.seed,
+                true,
+                scenario.chain_grind.clone(),
+                abandon_k,
+            )
+        } else {
+            run_monte_carlo_with_shared(
+                shared_ex,
+                &candidates,
+                sims,
+                scenario.seed,
+                true,
+                scenario.chain_grind.clone(),
+            )
+        };
+    scenario.objective.rank(simulation_results)
 }
 
 /// Conservative leaderboard size for full-MC progressive abandonment on the exhaustive path.
@@ -1430,7 +1437,7 @@ fn optimize_scenario_exhaustive(scenario: &OptimizationScenario<'_>) -> Vec<Rank
         true,
         scenario.chain_grind.clone(),
     );
-    rank_results(simulation_results)
+    scenario.objective.rank(simulation_results)
 }
 
 /// Genetic path: GA with progress callback, then final MC on top candidates, then rank.
@@ -1465,6 +1472,7 @@ where
 
     let config = if filtered_seeds.is_empty() {
         GeneticConfig {
+            objective: scenario.objective,
             below_decks_pool_mode: scenario.below_decks_pool_mode,
             pvp_mode: scenario.pvp.is_some(),
             below_decks_slots: scenario.below_decks_slots,
@@ -1482,6 +1490,7 @@ where
         }
     } else {
         let mut cfg = GeneticConfig::seeded(filtered_seeds);
+        cfg.objective = scenario.objective;
         cfg.below_decks_pool_mode = scenario.below_decks_pool_mode;
         cfg.pvp_mode = scenario.pvp.is_some();
         cfg.below_decks_slots = scenario.below_decks_slots;
@@ -1610,7 +1619,9 @@ where
                     total_candidates = total as u64,
                     "optimize_sim_batch_completed"
                 );
-                let partial_top = rank_results(all_results.clone())
+                let partial_top = scenario
+                    .objective
+                    .rank(all_results.clone())
                     .into_iter()
                     .take(5)
                     .collect::<Vec<_>>();
@@ -1624,7 +1635,7 @@ where
                 }
             }
 
-            rank_results(all_results)
+            scenario.objective.rank(all_results)
         }
         OptimizerStrategy::Genetic => optimize_scenario_genetic(
             scenario,
@@ -1729,6 +1740,7 @@ fn run_local_refinement_pass(
         &crate::optimizer::beam::rank_officer_seats_from_pools(registry, &shared, &pools),
     );
     let ctx = RefinementContext {
+        objective: scenario.objective,
         shared: &shared,
         pools: &pools,
         constraints: scenario.constraints.as_ref(),
@@ -1761,8 +1773,8 @@ fn run_local_refinement_pass(
         // Score each merged batch through the shared ranking independently, then re-sort the
         // combined list: per-row score does not depend on the other rows, so this is equivalent
         // to ranking them together.
-        let refined_rows = rank_results(outcome.results);
-        let inserted = merge_refinement_ranked_rows(ranked, refined_rows);
+        let refined_rows = scenario.objective.rank(outcome.results);
+        let inserted = merge_refinement_ranked_rows(scenario.objective, ranked, refined_rows);
         provenance.retain(|hash, _| inserted.contains(hash));
     }
     LocalRefinementPassReport {
@@ -1782,6 +1794,7 @@ fn ranked_crew_identity(row: &RankedCrewResult) -> u64 {
 /// Keep the earlier full-confirmation row when a refinement result names the same crew.
 /// Return the identities actually added so provenance only labels emitted rows.
 fn merge_refinement_ranked_rows(
+    objective: OptimizationObjective,
     ranked: &mut Vec<RankedCrewResult>,
     refined_rows: Vec<RankedCrewResult>,
 ) -> HashSet<u64> {
@@ -1794,7 +1807,7 @@ fn merge_refinement_ranked_rows(
             inserted.insert(hash);
         }
     }
-    sort_ranked_rows(ranked);
+    sort_for(objective, ranked);
     inserted
 }
 
@@ -1935,6 +1948,7 @@ where
                 .profile_id
                 .and_then(crate::optimizer::budget_hints::load_for_profile);
             let (mut ranked, scout_budget) = run_tiered_with_registry_with_progress(
+                scenario.objective,
                 registry,
                 scenario.ship,
                 scenario.hostile,
@@ -2150,6 +2164,7 @@ where
                 };
                 let confirmed_target = top_keep.max(1).min(total);
                 if let Some((merged, budget)) = run_exhaustive_scout_then_full_mc(
+                    scenario.objective,
                     shared_ex,
                     &candidates,
                     scout_s,
@@ -2163,7 +2178,7 @@ where
                     &mut eval_should_continue,
                 ) {
                     return OptimizeRunOutcome {
-                        ranked: rank_results(merged),
+                        ranked: scenario.objective.rank(merged),
                         candidate_funnel: candidate_funnel(confirmed_target),
                         analytical_prefilter,
                         tiered_resolved: None,
@@ -2264,7 +2279,9 @@ where
                     total_candidates = total as u64,
                     "optimize_sim_batch_completed"
                 );
-                let partial_top = rank_results(all_results.clone())
+                let partial_top = scenario
+                    .objective
+                    .rank(all_results.clone())
                     .into_iter()
                     .take(5)
                     .collect::<Vec<_>>();
@@ -2278,7 +2295,7 @@ where
                 }
             }
 
-            let ranked = rank_results(all_results);
+            let ranked = scenario.objective.rank(all_results);
             let confirmed_candidates = ranked.len();
             OptimizeRunOutcome {
                 ranked,
@@ -2398,6 +2415,7 @@ where
                 .profile_id
                 .and_then(crate::optimizer::budget_hints::load_for_profile);
             let (ranked, scout_budget) = run_tiered_with_registry_with_progress(
+                scenario.objective,
                 registry,
                 scenario.ship,
                 scenario.hostile,
@@ -2502,6 +2520,7 @@ pub fn optimize_crew(
     profile_id: Option<&str>,
 ) -> Vec<RankedCrewResult> {
     optimize_scenario(&OptimizationScenario {
+        objective: OptimizationObjective::Balanced,
         ship,
         hostile,
         ship_tier: None,
@@ -2598,7 +2617,11 @@ mod tests {
             zeroed_loss_result(existing_neighbor.clone()),
         ]);
         let refined_rows = rank_results(vec![zeroed_loss_result(existing_neighbor)]);
-        let inserted = super::merge_refinement_ranked_rows(&mut ranked, refined_rows);
+        let inserted = super::merge_refinement_ranked_rows(
+            super::OptimizationObjective::Balanced,
+            &mut ranked,
+            refined_rows,
+        );
         assert!(inserted.is_empty());
         let hashes: std::collections::HashSet<_> = ranked
             .iter()
@@ -3102,6 +3125,7 @@ mod tests {
     #[test]
     fn genetic_strategy_returns_ranked_results_shape() {
         let scenario = OptimizationScenario {
+            objective: Default::default(),
             ship: "enterprise",
             hostile: "swarm",
             ship_tier: None,
@@ -3266,6 +3290,7 @@ mod tests {
     fn analytical_prefilter_truncates_before_monte_carlo() {
         let registry = DataRegistry::load().expect("data registry");
         let scenario = OptimizationScenario {
+            objective: Default::default(),
             ship: "saladin",
             hostile: "2918121098",
             ship_tier: None,
@@ -3349,6 +3374,7 @@ mod tests {
     fn exhaustive_two_phase_scout_then_confirm_budgets() {
         let registry = DataRegistry::load().expect("data registry");
         let scenario = OptimizationScenario {
+            objective: Default::default(),
             ship: "saladin",
             hostile: "2918121098",
             ship_tier: None,
@@ -3426,6 +3452,7 @@ mod tests {
     fn tiered_adaptive_scout_executed_trials_stay_within_uniform_requested_budget() {
         let registry = DataRegistry::load().expect("data registry");
         let uniform = OptimizationScenario {
+            objective: Default::default(),
             ship: "defiant",
             hostile: "romulan",
             ship_tier: None,

@@ -7,17 +7,19 @@
 //! uses two stages:
 //! 1. **Coarse** — every non-cached crew is simulated at [`scout_coarse_sims_from_cap`] trials
 //!    (derived from the resolved ceiling `S`, candidate count `N`, and top-`K`; see function docs).
-//! 2. **Refine** — crews whose **95% win-rate Wilson interval** overlaps the **top-K cut band**
+//! 2. **Refine** — crews whose 95% interval overlaps the **top-K cut band**
 //!    get a fresh scout at the full cap `S` (replacing the coarse row). The cut band is the union
-//!    of Wilson intervals for coarse ranks `K−1` through `K−1 + SCOUT_REFINE_BAND_BUFFER` (0-based
+//!    of intervals for coarse ranks `K−1` through `K−1 + SCOUT_REFINE_BAND_BUFFER` (0-based
 //!    ranks on the strength-sorted coarse list). If more than [`max_scout_refine_contenders`]
-//!    crews overlap, the widest Wilson bands are kept (most uncertainty near the cut).
+//!    crews overlap, the widest bands are kept. Balanced uses the win-rate Wilson interval.
+//!    Specialized goals use their own metric and confidence interval.
 //!    The fresh reruns share a global executed-trial cap equal to one uniform `N × S` scout;
 //!    eligible contenders may retain their coarse rows when the remaining cap is too small.
 //!
 //! When `scout_adaptive` is false, behavior matches legacy tiered: a single scout pass at `S` for
 //! every non-cached crew.
 
+use crate::optimizer::OptimizationObjective;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
@@ -36,7 +38,7 @@ use crate::optimizer::monte_carlo::{
     crew_candidate_ordered_hash, run_monte_carlo_scout_phase_with_shared_top_k,
     run_monte_carlo_with_shared_variable_iterations, zeroed_loss_result, SimulationResult,
 };
-use crate::optimizer::ranking::{rank_results, RankedCrewResult};
+use crate::optimizer::ranking::RankedCrewResult;
 use crate::optimizer::OptimizeProgressTick;
 use crate::parallel::{batch_ranges, monte_carlo_batch_count_for_candidates};
 
@@ -45,7 +47,7 @@ pub const DEFAULT_SCOUT_SIMS: usize = 500;
 /// Default number of top crews to run full confirmation.
 pub const DEFAULT_TOP_K: usize = 20;
 
-/// Extra coarse ranks (beyond `K−1`) whose Wilson intervals merge into the top-K cut band.
+/// Extra coarse ranks (beyond `K−1`) whose intervals merge into the top-K cut band.
 const SCOUT_REFINE_BAND_BUFFER: usize = 2;
 /// Partial rankings are presentation-only and comparatively expensive: building one clones every
 /// processed result and sorts the entire prefix. Cancellation/progress counters still tick after
@@ -106,7 +108,7 @@ pub fn scout_coarse_sims_from_cap(cap_s: usize, n_candidates: usize, top_k: usiz
         q = q.min(s.saturating_sub(1)).max(1);
     }
 
-    // Wide top-K relative to N: nudge coarse up so the Wilson cut band is a bit sharper.
+    // Wide top-K relative to N: nudge coarse up so the cut band is a bit sharper.
     let k = top_k.max(1);
     if n >= 100 && k.saturating_mul(4) >= n {
         q = ((q as f64) * 1.05).round() as usize;
@@ -126,8 +128,15 @@ pub fn scout_coarse_sims_from_cap(cap_s: usize, n_candidates: usize, top_k: usiz
     q
 }
 
-/// Scalar uncertainty width aligned with how [`rank_results`] scores crews (win + hull blend, or chain lexicographic).
-pub(crate) fn confirm_ranking_uncertainty_width(r: &RankedCrewResult) -> f64 {
+/// Scalar uncertainty width aligned with how [`OptimizationObjective::rank`] scores crews (win + hull blend, or chain lexicographic).
+pub(crate) fn confirm_ranking_uncertainty_width(
+    objective: OptimizationObjective,
+    r: &RankedCrewResult,
+) -> f64 {
+    if objective != OptimizationObjective::Balanced {
+        let m = objective.ranked_estimate(r);
+        return (m.high - m.low).max(1e-12);
+    }
     if let Some(ref c) = r.chain {
         return chain_ranking_uncertainty_width(c);
     }
@@ -181,7 +190,7 @@ pub(crate) fn confirm_sims_from_uncertainty_widths(
     let mean_w = mean_w.max(1e-9);
 
     // Floor near half the baseline budget so clearly "settled" scouts can spend less in confirm;
-    // ceiling allows extra work when Wilson bounds are still wide.
+    // ceiling allows extra work when confidence bounds are still wide.
     let lo = (base / 2).max(256);
     let hi = base.saturating_mul(3).min(50_000).max(lo);
 
@@ -238,6 +247,7 @@ pub(crate) fn apply_confirm_sims_budget_cap(
 
 /// Crew hashes that should receive a full-cap scout refine (`S` trials), excluding preconfirmed.
 pub(crate) fn scout_refine_candidate_hashes(
+    objective: OptimizationObjective,
     ranked: &[RankedCrewResult],
     k: usize,
     band_buffer: usize,
@@ -250,25 +260,34 @@ pub(crate) fn scout_refine_candidate_hashes(
     let ki = k.min(n);
     let i0 = ki.saturating_sub(1);
     let i1 = (i0 + band_buffer).min(n.saturating_sub(1));
-    let mut band_lo = ranked[i0].win_rate_ci_low;
-    let mut band_hi = ranked[i0].win_rate_ci_high;
+    let bounds = |r: &RankedCrewResult| {
+        if objective == OptimizationObjective::Balanced {
+            (r.win_rate_ci_low, r.win_rate_ci_high)
+        } else {
+            let m = objective.ranked_estimate(r);
+            (m.low, m.high)
+        }
+    };
+    let (mut band_lo, mut band_hi) = bounds(&ranked[i0]);
     if let Some(tail) = ranked.get((i0 + 1)..=i1) {
         for r in tail {
-            band_lo = band_lo.min(r.win_rate_ci_low);
-            band_hi = band_hi.max(r.win_rate_ci_high);
+            let (low, high) = bounds(r);
+            band_lo = band_lo.min(low);
+            band_hi = band_hi.max(high);
         }
     }
 
     let mut scored: Vec<(u64, f64)> = Vec::new();
     for r in ranked {
-        let overlaps = r.win_rate_ci_low <= band_hi && r.win_rate_ci_high >= band_lo;
+        let (low, high) = bounds(r);
+        let overlaps = low <= band_hi && high >= band_lo;
         if overlaps {
             let h = crew_candidate_ordered_hash(&CrewCandidate {
                 captain: r.captain.clone(),
                 bridge: r.bridge.clone(),
                 below_decks: r.below_decks.clone(),
             });
-            let w = (r.win_rate_ci_high - r.win_rate_ci_low).max(1e-12);
+            let w = (high - low).max(1e-12);
             scored.push((h, w));
         }
     }
@@ -348,6 +367,7 @@ fn take_confirmation_slots(
 
 #[allow(clippy::too_many_arguments)]
 fn run_tiered_scout_batches<F>(
+    objective: OptimizationObjective,
     candidates: &[CrewCandidate],
     ranges: &[(usize, usize)],
     scout_by_hash: &mut HashMap<u64, SimulationResult>,
@@ -418,6 +438,7 @@ where
             }
             let chunk = &batch_scout[next..next + chunk_len];
             let fresh = run_monte_carlo_scout_phase_with_shared_top_k(
+                objective,
                 shared.clone(),
                 chunk,
                 scout_iterations,
@@ -466,7 +487,8 @@ where
                         .clone()
                 })
                 .collect();
-            rank_results(ordered)
+            objective
+                .rank(ordered)
                 .into_iter()
                 .take(5)
                 .collect::<Vec<_>>()
@@ -491,6 +513,7 @@ where
 /// `budget_hints`: optional per-profile coarse-scout multiplier from `optimizer_budget_hints.json`.
 #[allow(clippy::too_many_arguments)]
 pub fn run_tiered_with_registry_with_progress<F>(
+    objective: OptimizationObjective,
     registry: &DataRegistry,
     ship: &str,
     hostile: &str,
@@ -587,6 +610,7 @@ where
         );
 
         let pq_outcome = run_priority_queue_scout_with_shared(
+            objective,
             shared.clone(),
             &candidates,
             scout_cap,
@@ -633,6 +657,7 @@ where
         let mut partial_top_last_emit = None;
 
         if !run_tiered_scout_batches(
+            objective,
             &candidates,
             &ranges,
             &mut scout_by_hash,
@@ -667,10 +692,15 @@ where
         budget.coarse_pass_trials = simulation_trials_sum(&scout_ordered_coarse);
 
         if !skip_refine {
-            let ranked_coarse = rank_results(scout_ordered_coarse.clone());
+            let ranked_coarse = objective.rank(scout_ordered_coarse.clone());
             let max_c = max_scout_refine_contenders(k, total_candidates);
-            let mut refine_hashes =
-                scout_refine_candidate_hashes(&ranked_coarse, k, SCOUT_REFINE_BAND_BUFFER, max_c);
+            let mut refine_hashes = scout_refine_candidate_hashes(
+                objective,
+                &ranked_coarse,
+                k,
+                SCOUT_REFINE_BAND_BUFFER,
+                max_c,
+            );
             if let Some(pre) = preconfirmed {
                 refine_hashes.retain(|h| !pre.contains_key(h));
             }
@@ -706,6 +736,7 @@ where
                 let refine_budget_remaining =
                     RefCell::new(uniform_requested_cap.saturating_sub(coarse_executed));
                 if !run_tiered_scout_batches(
+                    objective,
                     &candidates,
                     &ranges,
                     &mut scout_by_hash,
@@ -766,11 +797,11 @@ where
     );
 
     // Rank scouting results and take top K (ranking-aligned uncertainty widths for confirm budget).
-    let ranked_scout = rank_results(scout_ordered);
+    let ranked_scout = objective.rank(scout_ordered);
     let top_ranked: Vec<RankedCrewResult> = ranked_scout.into_iter().take(k).collect();
     let uncertainty_widths: Vec<f64> = top_ranked
         .iter()
-        .map(confirm_ranking_uncertainty_width)
+        .map(|r| confirm_ranking_uncertainty_width(objective, r))
         .collect();
     let mut confirm_sims =
         confirm_sims_from_uncertainty_widths(&uncertainty_widths, full_sims.max(1));
@@ -789,7 +820,7 @@ where
         })
         .collect();
 
-    // Phase 2: full MC on top K (per-crew iterations scale with scout confidence / Wilson width).
+    // Phase 2: full MC on top K (per-crew iterations scale with scout interval width).
     let mut confirmation_slots: Vec<Option<SimulationResult>> = vec![None; top_crews.len()];
     let mut pending_crews: Vec<CrewCandidate> = Vec::new();
     let mut pending_sims: Vec<usize> = Vec::new();
@@ -866,7 +897,8 @@ where
         "optimize_tiered_confirm_completed"
     );
 
-    let partial_top = rank_results(confirmation_results.clone())
+    let partial_top = objective
+        .rank(confirmation_results.clone())
         .into_iter()
         .take(5)
         .collect::<Vec<_>>();
@@ -884,14 +916,17 @@ where
     budget.confirm_sims_alloc_min = trial_per_crew.iter().min().copied().unwrap_or(0);
     budget.confirm_sims_alloc_max = trial_per_crew.iter().max().copied().unwrap_or(0);
 
-    (rank_results(confirmation_results), budget)
+    (objective.rank(confirmation_results), budget)
 }
 
 // ── Priority-queue Monte Carlo scheduler ────────────────────────────────────
 
-/// Confidence bounds on the metric that actually decides the final ordering. Single-fight ranking
-/// is 0.8·win + 0.2·surviving hull; chain ranking uses primary success rate.
-fn pq_ranking_bounds(result: &SimulationResult) -> (f64, f64) {
+/// Bounds on the selected single-fight score or the primary chain success rate.
+fn pq_ranking_bounds(objective: OptimizationObjective, result: &SimulationResult) -> (f64, f64) {
+    if objective != OptimizationObjective::Balanced {
+        let m = objective.estimate(result);
+        return (m.low, m.high);
+    }
     if result.chain.is_some() {
         (result.win_rate_ci_low, result.win_rate_ci_high)
     } else {
@@ -909,9 +944,9 @@ pub(crate) struct PriorityQueueScoutOutcome {
 }
 
 /// Priority-queue Monte Carlo scout: replaces the uniform scout phase with
-/// round-based trial allocation. Promising crews (high Wilson upper bound) get
+/// round-based trial allocation. Promising crews (high upper bound) get
 /// more trials sooner; hopeless crews are abandoned when they can no longer
-/// reach the K‑th best Wilson lower bound.
+/// reach the K‑th best lower bound.
 ///
 /// Algorithm:
 /// 1. Minimal scout (e.g. 100 trials) on every candidate.
@@ -921,6 +956,7 @@ pub(crate) struct PriorityQueueScoutOutcome {
 /// 5. Run full scout only on the survivors, then confirm top‑K as usual.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn run_priority_queue_scout_with_shared(
+    objective: OptimizationObjective,
     shared: SharedScenarioData,
     candidates: &[CrewCandidate],
     scout_cap: usize, // full scout trial budget per surviving crew
@@ -944,6 +980,7 @@ pub(crate) fn run_priority_queue_scout_with_shared(
 
     // ── Phase 1: minimal scout on all candidates ──────────────────────
     let minimal_results = run_monte_carlo_scout_phase_with_shared_top_k(
+        objective,
         shared.clone(),
         candidates,
         min_scout,
@@ -959,16 +996,16 @@ pub(crate) fn run_priority_queue_scout_with_shared(
     let mut scored: Vec<(usize, f64)> = minimal_results
         .iter()
         .enumerate()
-        .map(|(i, r)| (i, pq_ranking_bounds(r).1))
+        .map(|(i, r)| (i, pq_ranking_bounds(objective, r).1))
         .collect();
 
-    // Sort descending by Wilson upper bound
+    // Sort descending by upper confidence bound
     scored.sort_by(|a, b| b.1.total_cmp(&a.1));
 
-    // Compute K‑th best Wilson lower bound (0‑based index k‑1)
+    // Compute K‑th best lower bound (0‑based index k‑1)
     let kth_lower = if k > 0 && k <= scored.len() {
         let kth_idx = scored[k.saturating_sub(1)].0;
-        pq_ranking_bounds(&minimal_results[kth_idx]).0
+        pq_ranking_bounds(objective, &minimal_results[kth_idx]).0
     } else {
         0.0
     };
@@ -999,6 +1036,7 @@ pub(crate) fn run_priority_queue_scout_with_shared(
         survivors.iter().map(|(_, _, c)| c.clone()).collect();
 
     let full_results = run_monte_carlo_scout_phase_with_shared_top_k(
+        objective,
         shared,
         &survivor_candidates,
         scout_cap.max(1),
@@ -1135,8 +1173,8 @@ mod workload_tests {
         let mut wide_hull = ranked_row("b", 0.45, 0.55);
         wide_hull.avg_hull_remaining_ci_low = 0.05;
         wide_hull.avg_hull_remaining_ci_high = 0.95;
-        let w_tight = confirm_ranking_uncertainty_width(&tight_hull);
-        let w_wide = confirm_ranking_uncertainty_width(&wide_hull);
+        let w_tight = confirm_ranking_uncertainty_width(Default::default(), &tight_hull);
+        let w_wide = confirm_ranking_uncertainty_width(Default::default(), &wide_hull);
         assert!(
             w_wide > w_tight,
             "wide hull CI should raise ranking uncertainty width"
@@ -1174,7 +1212,7 @@ mod workload_tests {
         });
         let k = 3usize;
         let max_c = max_scout_refine_contenders(k, rows.len());
-        let hs = scout_refine_candidate_hashes(&rows, k, 2, max_c);
+        let hs = scout_refine_candidate_hashes(Default::default(), &rows, k, 2, max_c);
         let h0 = crew_candidate_ordered_hash(&CrewCandidate {
             captain: "c0".into(),
             bridge: vec!["b1".into(), "b2".into()],
@@ -1225,13 +1263,13 @@ mod workload_tests {
         let win_only = [0.1_f64, 0.1];
         let sims_win = confirm_sims_from_uncertainty_widths(&win_only, base);
         let combined = [
-            confirm_ranking_uncertainty_width(&{
+            confirm_ranking_uncertainty_width(Default::default(), &{
                 let mut r = ranked_row("x", 0.45, 0.55);
                 r.avg_hull_remaining_ci_low = 0.0;
                 r.avg_hull_remaining_ci_high = 0.95;
                 r
             }),
-            confirm_ranking_uncertainty_width(&{
+            confirm_ranking_uncertainty_width(Default::default(), &{
                 let mut r = ranked_row("y", 0.45, 0.55);
                 r.avg_hull_remaining_ci_low = 0.0;
                 r.avg_hull_remaining_ci_high = 0.95;

@@ -182,6 +182,9 @@ pub struct DefenderOfficerCrewDto {
 
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
 pub struct OptimizeRequest {
+    /// Single-fight search target. Defaults to balanced. Enabled chains and linear evaluation use their own scoring.
+    #[serde(default)]
+    pub objective: crate::optimizer::OptimizationObjective,
     pub ship: String,
     pub hostile: String,
     /// Ship tier (1-based). When set, uses data/ships_extended for accurate stats.
@@ -342,6 +345,26 @@ pub fn relax_below_decks_combat_strictness(request: &OptimizeRequest) -> bool {
     )
 }
 
+impl OptimizeRequest {
+    /// Keep the legacy namespace for Balanced. A fixed-length key also works
+    /// when the client already used the full cache-key byte limit.
+    pub(crate) fn history_key(&self) -> Option<String> {
+        use sha2::{Digest, Sha256};
+        let key = self.optimize_cache_key.as_deref()?.trim();
+        if key.is_empty() {
+            return None;
+        }
+        if self.objective == crate::optimizer::OptimizationObjective::Balanced {
+            return Some(key.to_owned());
+        }
+        Some(format!(
+            "objective:{:?}:{:x}",
+            self.objective,
+            Sha256::digest(key)
+        ))
+    }
+}
+
 /// JSON body for `OptimizeRequest.constraints`.
 #[derive(Debug, Clone, Default, Deserialize, serde::Serialize, schemars::JsonSchema)]
 pub struct OptimizeConstraintsDto {
@@ -435,6 +458,22 @@ pub fn validate_request(
     sims: u32,
 ) -> Result<(), OptimizePayloadError> {
     let mut errors: Vec<ValidationIssue> = Vec::new();
+
+    if request.objective != crate::optimizer::OptimizationObjective::Balanced
+        && (request.chain.as_ref().is_some_and(|c| c.enabled)
+            || request
+                .strategy
+                .as_deref()
+                .is_some_and(|s| s.trim().eq_ignore_ascii_case("linear_eval")))
+    {
+        errors.push(ValidationIssue {
+            field: "objective",
+            messages: vec![
+                "Single-fight objectives require Monte Carlo search with chain mode off."
+                    .to_string(),
+            ],
+        });
+    }
 
     if let Some(strategy) = request.strategy.as_deref() {
         if !is_supported_strategy_name(strategy) {
@@ -1353,6 +1392,22 @@ mod parse_optimize_body_tests {
 mod search_effort_tests {
     use super::{validate_request, OptimizeRequest};
     use crate::data::data_registry::DataRegistry;
+
+    #[test]
+    fn objective_history_separates_goals_and_preserves_legacy_keys() {
+        let mut request: OptimizeRequest =
+            serde_json::from_str(r#"{"ship":"s","hostile":"h","optimize_cache_key":" legacy "}"#)
+                .unwrap();
+        assert_eq!(request.history_key().as_deref(), Some("legacy"));
+        request.objective = crate::optimizer::OptimizationObjective::RoundOne;
+        let round_one = request.history_key();
+        request.objective = crate::optimizer::OptimizationObjective::WinRate;
+        assert_ne!(request.history_key(), round_one);
+        request.optimize_cache_key = Some("x".repeat(super::MAX_OPTIMIZE_CACHE_KEY_BYTES));
+        assert!(super::validate_optimize_cache_key(
+            &request.history_key().unwrap()
+        ));
+    }
 
     fn issues_for(effort: &str) -> Vec<&'static str> {
         let registry = DataRegistry::load().expect("registry loads");

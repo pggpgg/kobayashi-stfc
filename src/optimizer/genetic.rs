@@ -14,7 +14,7 @@
 use crate::combat::rng::Rng;
 use crate::data::data_registry::DataRegistry;
 use crate::data::support_buffs;
-use crate::optimizer::chain::{chain_ranking_scalar, ChainGrindParams};
+use crate::optimizer::chain::ChainGrindParams;
 use crate::optimizer::constraints::CrewSearchConstraints;
 use crate::optimizer::crew_generator::{
     build_officer_pools, build_officer_pools_with_constraints_from_registry, CrewCandidate,
@@ -30,7 +30,8 @@ use crate::optimizer::monte_carlo::{
     run_monte_carlo_parallel_deduped_chunked_with_shared, run_monte_carlo_with_shared,
     zeroed_loss_result, SimulationResult,
 };
-use crate::optimizer::ranking::{rank_results, RankedCrewResult};
+use crate::optimizer::ranking::RankedCrewResult;
+use crate::optimizer::OptimizationObjective;
 use std::collections::{HashMap, HashSet};
 
 /// Summary statistics produced by one GA run. Useful for measuring exploration throughput
@@ -101,35 +102,27 @@ fn build_shared_for_genetic(
     }
 }
 
-/// Single-fight: hull-weighted win rate. Chain: lexicographic proxy (primary then conditional secondary).
-fn fitness_from_result(result: &SimulationResult) -> f32 {
-    if let Some(ref c) = result.chain {
-        chain_ranking_scalar(
-            result.win_rate,
-            result.avg_hull_remaining,
-            c.secondary_objective,
-            c.secondary_mean_given_primary,
-        ) as f32
-    } else {
-        crate::optimizer::ranking::single_fight_ranking_score(result)
-    }
-}
-
 /// Retain promising scouts and candidates whose optimistic fitness could approach the elite.
 /// The stored win interval is Wilson's interval; a normal approximation incorrectly gives
 /// zero uncertainty for zero wins. For single fights, per-trial hull remaining is at most
 /// the win indicator, so the win upper bound also bounds the weighted fitness. For chains,
 /// conditional hull is at most one in the fitness proxy, including when no chain succeeded.
-fn should_promote_offspring(result: &SimulationResult, elite_best: f32) -> bool {
+fn should_promote_offspring(
+    objective: OptimizationObjective,
+    result: &SimulationResult,
+    elite_best: f32,
+) -> bool {
     if result.trials_run == 0 {
         return true;
     }
-    let optimistic_fitness = if result.chain.is_some() {
+    let optimistic_fitness = if objective != OptimizationObjective::Balanced {
+        objective.estimate(result).high
+    } else if result.chain.is_some() {
         result.win_rate_ci_high * 1e4 + 1.0
     } else {
         result.win_rate_ci_high
     };
-    fitness_from_result(result) as f64 >= elite_best as f64 * 0.8
+    objective.fitness(result) as f64 >= elite_best as f64 * 0.8
         || optimistic_fitness >= elite_best as f64 * 0.9
 }
 
@@ -150,6 +143,7 @@ fn genetic_early_stop_enabled() -> bool {
 /// Configuration for the genetic algorithm.
 #[derive(Debug, Clone)]
 pub struct GeneticConfig {
+    pub objective: OptimizationObjective,
     pub population_size: usize,
     pub generations: usize,
     pub mutation_rate: f64,
@@ -222,6 +216,7 @@ pub struct GeneticConfig {
 impl Default for GeneticConfig {
     fn default() -> Self {
         Self {
+            objective: OptimizationObjective::Balanced,
             population_size: 64,
             generations: 40,
             mutation_rate: 0.15,
@@ -757,15 +752,16 @@ fn run_genetic_optimizer_with_shared_result(
     // population (plus all elites, with headroom for tournament contenders) at full sims while the
     // clear losers stop early. Applied only to the full-sims passes — the cheap scout pass and the
     // already-promising promoted offspring run unchanged. `None` disables it entirely.
-    let abandon_top_k: Option<usize> = if genetic_early_stop_enabled() {
-        Some(
-            (config.population_size / 2)
-                .max(config.elitism_count + 8)
-                .max(16),
-        )
-    } else {
-        None
-    };
+    let abandon_top_k: Option<usize> =
+        if config.objective == OptimizationObjective::Balanced && genetic_early_stop_enabled() {
+            Some(
+                (config.population_size / 2)
+                    .max(config.elitism_count + 8)
+                    .max(16),
+            )
+        } else {
+            None
+        };
 
     // Incremental fitness: cache simulation results for elite individuals by crew hash
     // so they are not re-evaluated when carried over to the next generation.
@@ -832,7 +828,7 @@ fn run_genetic_optimizer_with_shared_result(
                     // Find current best fitness from cached rows
                     let elite_best: f32 = elite_cache
                         .values()
-                        .map(fitness_from_result)
+                        .map(|r| config.objective.fitness(r))
                         .fold(-1.0_f32, f32::max);
 
                     // Phase 2: compare both observed and optimistic fitness on the same
@@ -841,7 +837,7 @@ fn run_genetic_optimizer_with_shared_result(
                     let mut full_crews: Vec<CrewCandidate> = Vec::new();
 
                     for (idx, row) in scout_results.iter().enumerate() {
-                        if should_promote_offspring(row, elite_best) {
+                        if should_promote_offspring(config.objective, row, elite_best) {
                             full_indices.push(uncached_indices[idx]);
                             full_crews.push(uncached_crews[idx].clone());
                         } else {
@@ -926,7 +922,10 @@ fn run_genetic_optimizer_with_shared_result(
                 }
             }
         };
-        let fitness: Vec<f32> = sim_results.iter().map(fitness_from_result).collect();
+        let fitness: Vec<f32> = sim_results
+            .iter()
+            .map(|r| config.objective.fitness(r))
+            .collect();
 
         let mut indexed: Vec<(usize, f32)> = fitness.iter().copied().enumerate().collect();
         indexed.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
@@ -1134,7 +1133,7 @@ pub fn run_genetic_optimizer_ranked_with_stats(
         true,
         config.chain_grind.clone(),
     );
-    (rank_results(final_results), stats)
+    (config.objective.rank(final_results), stats)
 }
 
 #[cfg(test)]
@@ -1214,10 +1213,10 @@ mod tests {
         // Wilson's two-sided 95% upper bound for zero successes in 125 trials.
         scout.win_rate_ci_high = 0.029_816;
 
-        assert!(should_promote_offspring(&scout, 0.03));
-        assert!(!should_promote_offspring(&scout, 0.1));
+        assert!(should_promote_offspring(Default::default(), &scout, 0.03));
+        assert!(!should_promote_offspring(Default::default(), &scout, 0.1));
         scout.trials_run = 0;
-        assert!(should_promote_offspring(&scout, 0.1));
+        assert!(should_promote_offspring(Default::default(), &scout, 0.1));
     }
 
     #[test]
@@ -1240,9 +1239,13 @@ mod tests {
         });
 
         // The point estimate is too low, but its upper bound can approach a 20% elite.
-        assert!(should_promote_offspring(&scout, 2000.0));
+        assert!(should_promote_offspring(Default::default(), &scout, 2000.0));
         // Clearly weaker upper bounds are still pruned.
-        assert!(!should_promote_offspring(&scout, 5000.0));
+        assert!(!should_promote_offspring(
+            Default::default(),
+            &scout,
+            5000.0
+        ));
     }
 
     #[test]
