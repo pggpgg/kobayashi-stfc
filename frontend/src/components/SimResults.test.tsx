@@ -943,4 +943,210 @@ describe("SimResults", () => {
       screen.getByText(/Caveat: 1 active combat effect\(s\) ignored/i),
     ).toBeTruthy();
   });
+
+  it("renders single-fight loot per hull column and tooltip when loot_per_hull is present", () => {
+    const recs: CrewRecommendation[] = [
+      {
+        ...crewRec({
+          captain: "Jonathan Archer",
+          bridge: ["5 of 11", "T'Pol"],
+          below_decks: ["The Doctor"],
+          win_rate: 0.95,
+          stall_rate: 0.0,
+          loss_rate: 0.05,
+          avg_hull_remaining: 0.8,
+        }),
+        loot_per_hull: {
+          resource_id: 103783761,
+          resource_name: "Tech Module",
+          expected_loot_per_hull: 18_500_000,
+          expected_loot_per_hull_ci_low: 17_200_000,
+          expected_loot_per_hull_ci_high: 19_400_000,
+          normalized_score: 0.925,
+          normalized_score_ci_low: 0.86,
+          normalized_score_ci_high: 0.97,
+          expected_kills_per_hull: 4.75,
+          base_drop_per_kill: 1_100_000,
+          loot_multiplier: 4.0,
+          cargo_capacity: 20_000_000,
+          cargo_capped: true,
+          loot_sources: ["Jonathan Archer (+300% loot)"],
+        },
+      },
+    ];
+
+    render(
+      <SimResults
+        {...baseProps}
+        recommendations={recs}
+        optimizeObjective="loot_per_hull"
+      />,
+    );
+
+    expect(screen.getByText(/Optimized for loot per hull/i)).toBeTruthy();
+    expect(screen.getByText("Tech Module / hull")).toBeTruthy();
+    expect(screen.getByText(/18\.50M/)).toBeTruthy();
+    expect(screen.getByText("(full)")).toBeTruthy();
+    expect(screen.getByTitle(/Est\. kills \/ hull: 4\.75/)).toBeTruthy();
+    expect(screen.getByTitle(/Cargo capacity: 20,000,000/)).toBeTruthy();
+  });
+
+  it("supports accessible multi-column sorting, toggling, selection preservation, and reset", () => {
+    const recs: CrewRecommendation[] = [
+      {
+        ...crewRec({
+          captain: "Zora",
+          bridge: ["Spock", "McCoy"],
+          below_decks: ["Scotty"],
+          win_rate: 0.85,
+          stall_rate: 0.0,
+          loss_rate: 0.15,
+          avg_hull_remaining: 0.9,
+          r1_kill_rate: 0.2,
+        }),
+        loot_per_hull: {
+          resource_id: 103783761,
+          resource_name: "Tech Module",
+          expected_loot_per_hull: 12_000_000,
+          expected_loot_per_hull_ci_low: 11_000_000,
+          expected_loot_per_hull_ci_high: 13_000_000,
+          normalized_score: 0.6,
+          normalized_score_ci_low: 0.55,
+          normalized_score_ci_high: 0.65,
+          expected_kills_per_hull: 8.5,
+          base_drop_per_kill: 1_000_000,
+          loot_multiplier: 1.5,
+          cargo_capacity: 20_000_000,
+          cargo_capped: false,
+          loot_sources: [],
+        },
+      },
+      {
+        ...crewRec({
+          captain: "Archer",
+          bridge: ["T'Pol", "Trip"],
+          below_decks: ["Phlox"],
+          win_rate: 0.98,
+          stall_rate: 0.0,
+          loss_rate: 0.02,
+          avg_hull_remaining: 0.4,
+          r1_kill_rate: 0.7,
+        }),
+        loot_per_hull: {
+          resource_id: 103783761,
+          resource_name: "Tech Module",
+          expected_loot_per_hull: 19_000_000,
+          expected_loot_per_hull_ci_low: 18_000_000,
+          expected_loot_per_hull_ci_high: 19_500_000,
+          normalized_score: 0.95,
+          normalized_score_ci_low: 0.9,
+          normalized_score_ci_high: 0.975,
+          expected_kills_per_hull: 1.63,
+          base_drop_per_kill: 1_000_000,
+          loot_multiplier: 4.0,
+          cargo_capacity: 20_000_000,
+          cargo_capped: false,
+          loot_sources: [],
+        },
+      },
+      {
+        ...crewRec({
+          captain: "Kirk",
+          bridge: ["Uhura", "Sulu"],
+          below_decks: ["Chekov"],
+          win_rate: 0.7,
+          stall_rate: 0.05,
+          loss_rate: 0.25,
+          avg_hull_remaining: 0.65,
+          r1_kill_rate: 0.45,
+        }),
+        loot_per_hull: {
+          resource_id: 103783761,
+          resource_name: "Tech Module",
+          expected_loot_per_hull: 8_000_000,
+          expected_loot_per_hull_ci_low: 7_000_000,
+          expected_loot_per_hull_ci_high: 9_000_000,
+          normalized_score: 0.4,
+          normalized_score_ci_low: 0.35,
+          normalized_score_ci_high: 0.45,
+          expected_kills_per_hull: 2.0,
+          base_drop_per_kill: 1_000_000,
+          loot_multiplier: 2.0,
+          cargo_capacity: 20_000_000,
+          cargo_capped: false,
+          loot_sources: [],
+        },
+      },
+    ];
+
+    const { container, rerender } = render(
+      <SimResults {...baseProps} recommendations={recs} />,
+    );
+
+    const captainOrder = () =>
+      Array.from(container.querySelectorAll("tbody tr")).map(
+        (tr) => tr.querySelectorAll("td")[2]?.textContent,
+      );
+    const sortedHeaders = () =>
+      Array.from(container.querySelectorAll("thead th[aria-sort]")).map(
+        (th) => ({
+          text: th.textContent?.trim(),
+          dir: th.getAttribute("aria-sort"),
+        }),
+      );
+
+    // Default order is rank ascending (server order), aria-sort only on "#".
+    expect(captainOrder()).toEqual(["Zora", "Archer", "Kirk"]);
+    expect(sortedHeaders()).toEqual([{ text: "#", dir: "ascending" }]);
+    expect(screen.queryByRole("button", { name: "Reset sort" })).toBeNull();
+
+    // Select row #1 (Zora) before sorting to confirm selection stays with Zora.
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select row 1" }));
+
+    // Sort by Win % -> descending on first click.
+    const winBtn = screen.getByRole("button", { name: "Win %" });
+    fireEvent.click(winBtn);
+    expect(captainOrder()).toEqual(["Archer", "Zora", "Kirk"]);
+    expect(sortedHeaders()).toEqual([{ text: "Win %", dir: "descending" }]);
+    expect(
+      (
+        screen.getByRole("checkbox", {
+          name: "Select row 1",
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+    expect(screen.getByRole("status").textContent).toContain(
+      "Sorted by Win %, descending, 3 rows",
+    );
+
+    // Second click on Win % toggles to ascending.
+    fireEvent.click(winBtn);
+    expect(captainOrder()).toEqual(["Kirk", "Zora", "Archer"]);
+    expect(sortedHeaders()).toEqual([{ text: "Win %", dir: "ascending" }]);
+
+    // Sort by Captain -> alphabetical ascending.
+    fireEvent.click(screen.getByRole("button", { name: "Captain" }));
+    expect(captainOrder()).toEqual(["Archer", "Kirk", "Zora"]);
+    expect(sortedHeaders()).toEqual([{ text: "Captain", dir: "ascending" }]);
+
+    // Sort by Tech Module / hull -> descending.
+    fireEvent.click(screen.getByRole("button", { name: "Tech Module / hull" }));
+    expect(captainOrder()).toEqual(["Archer", "Zora", "Kirk"]);
+
+    // Sort by Your hull % -> descending.
+    fireEvent.click(screen.getByRole("button", { name: "Your hull %" }));
+    expect(captainOrder()).toEqual(["Zora", "Kirk", "Archer"]);
+
+    // Reset sort restores original optimizer order.
+    fireEvent.click(screen.getByRole("button", { name: "Reset sort" }));
+    expect(captainOrder()).toEqual(["Zora", "Archer", "Kirk"]);
+    expect(sortedHeaders()).toEqual([{ text: "#", dir: "ascending" }]);
+
+    // Sort again, then pass a fresh result array: sort resets automatically.
+    fireEvent.click(screen.getByRole("button", { name: "Win %" }));
+    expect(captainOrder()).toEqual(["Archer", "Zora", "Kirk"]);
+    rerender(<SimResults {...baseProps} recommendations={[...recs]} />);
+    expect(captainOrder()).toEqual(["Zora", "Archer", "Kirk"]);
+    expect(sortedHeaders()).toEqual([{ text: "#", dir: "ascending" }]);
+  });
 });

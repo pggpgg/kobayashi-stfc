@@ -452,6 +452,7 @@ mod tests {
                 value: (win * 0.8 + hull * 0.2) as f32,
             },
             chain: None,
+            loot_per_hull: None,
             expected_hull_damage: None,
         }
     }

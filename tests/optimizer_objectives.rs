@@ -77,3 +77,46 @@ fn incompatible_objectives_are_rejected_instead_of_silently_changing_the_goal() 
             Err(OptimizePayloadError::Validation(e)) if e.errors.iter().any(|i|i.field=="objective")));
     }
 }
+
+#[test]
+fn loot_per_hull_objective_populates_summary_and_ranks_descending() {
+    let registry = DataRegistry::load().unwrap();
+    let body = run(
+        &registry,
+        json!({"objective": "loot_per_hull", "strategy": "portfolio"}),
+    );
+    assert_eq!(body["scenario"]["objective"], "loot_per_hull");
+    let rows = body["recommendations"].as_array().unwrap();
+    assert!(rows.len() > 1);
+    for row in rows {
+        let lph = row
+            .get("loot_per_hull")
+            .expect("loot_per_hull summary present on every recommendation");
+        let score = lph["normalized_score"].as_f64().unwrap();
+        let expected = lph["expected_loot_per_hull"].as_f64().unwrap();
+        assert!(score.is_finite() && score >= 0.0);
+        assert!(expected.is_finite() && expected >= 0.0);
+    }
+    assert!(rows.windows(2).all(|w| {
+        w[0]["loot_per_hull"]["normalized_score"].as_f64().unwrap()
+            >= w[1]["loot_per_hull"]["normalized_score"].as_f64().unwrap()
+    }));
+
+    // Rejected when combined with chain mode or linear_eval.
+    for (key, value) in [
+        ("strategy", json!("linear_eval")),
+        ("chain", json!({"enabled": true, "kills_target": 3})),
+    ] {
+        let mut bad = json!({
+            "ship": "uss_saladin",
+            "hostile": "1140710508",
+            "objective": "loot_per_hull"
+        });
+        bad[key] = value;
+        let parsed = parse_optimize_request_body(&bad.to_string()).unwrap();
+        assert!(matches!(
+            validate_request(&registry, &parsed, 64),
+            Err(OptimizePayloadError::Validation(e)) if e.errors.iter().any(|i| i.field == "objective")
+        ));
+    }
+}

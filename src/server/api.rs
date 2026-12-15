@@ -1448,6 +1448,7 @@ pub fn simulate_payload(
         avg_defender_hull_remaining_ci_low: 0.0,
         avg_defender_hull_remaining_ci_high: 0.0,
         chain: None,
+        loot_per_hull: None,
         expected_hull_damage: None,
     });
 

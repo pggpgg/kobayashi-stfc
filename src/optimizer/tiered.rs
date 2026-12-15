@@ -569,7 +569,7 @@ where
     }
 
     // Build scenario once per phase; avoids reloading officers/profile for every batch.
-    let shared = build_shared_scenario_data_from_registry_with_context(
+    let mut shared = build_shared_scenario_data_from_registry_with_context(
         registry,
         ship,
         hostile,
@@ -582,6 +582,7 @@ where
         pvp,
         engagement_override,
     );
+    shared.compute_loot_per_hull = objective == OptimizationObjective::LootPerHull;
 
     let scout_cap = scout_sims.max(1);
 
@@ -1123,6 +1124,7 @@ mod workload_tests {
                 value: (win_rate * 0.8 + 0.5 * 0.2) as f32,
             },
             chain: None,
+            loot_per_hull: None,
             expected_hull_damage: None,
         }
     }

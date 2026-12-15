@@ -126,6 +126,8 @@ pub struct OptimizeHistoryCrewRecord {
     pub avg_defender_hull_remaining_ci_high: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chain: Option<crate::optimizer::chain::ChainSimulationSummary>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loot_per_hull: Option<crate::optimizer::loot::LootPerHullSummary>,
     #[serde(default)]
     pub trials_run: usize,
 }
@@ -177,6 +179,7 @@ impl OptimizeHistoryCrewRecord {
             avg_defender_hull_remaining_ci_low: r.avg_defender_hull_remaining_ci_low,
             avg_defender_hull_remaining_ci_high: r.avg_defender_hull_remaining_ci_high,
             chain: r.chain.clone(),
+            loot_per_hull: r.loot_per_hull.clone(),
             trials_run: r.trials_run,
         }
     }
@@ -209,6 +212,7 @@ impl OptimizeHistoryCrewRecord {
             avg_defender_hull_remaining_ci_low: self.avg_defender_hull_remaining_ci_low,
             avg_defender_hull_remaining_ci_high: self.avg_defender_hull_remaining_ci_high,
             chain: self.chain.clone(),
+            loot_per_hull: self.loot_per_hull.clone(),
             expected_hull_damage: None,
         }
     }
@@ -445,6 +449,7 @@ fn crew_record_to_ranked_anchor(r: &OptimizeHistoryCrewRecord) -> RankedCrewResu
         avg_defender_hull_remaining_ci_high: r.avg_defender_hull_remaining_ci_high,
         score: RankingScore { value: score_val },
         chain: r.chain.clone(),
+        loot_per_hull: r.loot_per_hull.clone(),
         expected_hull_damage: None,
     }
 }
@@ -750,6 +755,7 @@ fn ranked_to_simulation(r: &RankedCrewResult) -> SimulationResult {
         avg_defender_hull_remaining_ci_low: r.avg_defender_hull_remaining_ci_low,
         avg_defender_hull_remaining_ci_high: r.avg_defender_hull_remaining_ci_high,
         chain: r.chain.clone(),
+        loot_per_hull: r.loot_per_hull.clone(),
         trials_run: r.trials_run,
         expected_hull_damage: r.expected_hull_damage,
     }
@@ -1090,6 +1096,7 @@ mod tests {
             avg_defender_hull_remaining_ci_low: 0.0,
             avg_defender_hull_remaining_ci_high: 0.0,
             chain: None,
+            loot_per_hull: None,
             expected_hull_damage: None,
         }
     }

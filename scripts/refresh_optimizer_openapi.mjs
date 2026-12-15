@@ -23,7 +23,7 @@ const previous = {
 const outputOnly = new Set([
   "OptimizeResponse", "OptimizeStatusResponse", "ScenarioSummary", "CrewRecommendation",
   "CrewFidelitySummary", "RefinementDetail", "RefinementSlotChange", "OptimizerFunnelTelemetry",
-  "OptimizerRolePoolTelemetry", "ResolvedContextSummary",
+  "OptimizerRolePoolTelemetry", "ResolvedContextSummary", "LootPerHullSummary",
 ]);
 
 // These response DTOs omit None rather than serializing null. Schemars models

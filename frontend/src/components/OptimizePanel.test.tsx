@@ -425,9 +425,16 @@ it("lets players select a single-fight objective independently of the search met
     name: "Optimization objective",
   });
   expect((select as HTMLSelectElement).value).toBe("balanced");
-  expect(within(select).getAllByRole("option")).toHaveLength(5);
+  expect(within(select).getAllByRole("option")).toHaveLength(6);
   fireEvent.change(select, { target: { value: "round_one" } });
   expect(onChange).toHaveBeenCalledWith({ objective: "round_one" });
+  fireEvent.change(select, { target: { value: "loot_per_hull" } });
+  expect(onChange).toHaveBeenCalledWith({ objective: "loot_per_hull" });
+});
+
+it("explains the loot_per_hull objective when selected", () => {
+  renderPanel({ objective: "loot_per_hull" });
+  expect(screen.getByText(/effective loot per trip/i)).toBeTruthy();
 });
 
 it.each([

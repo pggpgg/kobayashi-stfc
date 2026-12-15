@@ -946,6 +946,7 @@ mod tests {
                 value: win_rate as f32,
             },
             chain: None,
+            loot_per_hull: None,
             expected_hull_damage: None,
         }
     }

@@ -124,6 +124,7 @@ fn simulation_result_chain(
             ending_hull_mean_given_primary: Some(avg_hull_remaining),
             loot: None,
         }),
+        loot_per_hull: None,
         expected_hull_damage: None,
     }
 }

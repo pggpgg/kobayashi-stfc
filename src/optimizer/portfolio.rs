@@ -406,7 +406,7 @@ where
     F: FnMut(OptimizeProgressTick) -> bool,
     G: FnMut() -> bool,
 {
-    let shared: SharedScenarioData = build_shared_scenario_data_from_registry_with_context(
+    let mut shared: SharedScenarioData = build_shared_scenario_data_from_registry_with_context(
         registry,
         scenario.ship,
         scenario.hostile,
@@ -419,6 +419,7 @@ where
         scenario.pvp.clone(),
         scenario.effective_engagement_override(),
     );
+    shared.compute_loot_per_hull = scenario.objective == OptimizationObjective::LootPerHull;
 
     let target_total = scenario
         .max_candidates
@@ -455,10 +456,11 @@ where
     if !elig_tags.contains(&scenario.enemy_type) {
         elig_tags.push(scenario.enemy_type);
     }
-    let loot_objective_active = scenario
-        .chain_grind
-        .as_ref()
-        .is_some_and(|c| c.secondary == ChainSecondaryObjective::MaxExpectedLoot);
+    let loot_objective_active = scenario.objective == OptimizationObjective::LootPerHull
+        || scenario
+            .chain_grind
+            .as_ref()
+            .is_some_and(|c| c.secondary == ChainSecondaryObjective::MaxExpectedLoot);
     let scenario_pools = build_officer_pools_from_registry_for_tags(
         registry,
         scenario.below_decks_pool_mode,

@@ -1,9 +1,10 @@
-//! Farming loot & cargo capacity evaluation for chain-grind objectives (issue #415).
+//! Farming loot & cargo capacity evaluation for chain-grind (`max_expected_loot`) and
+//! single-fight (`loot_per_hull`) objectives.
 //!
 //! Combines upstream hostile resource drops (`HostileRecord::resources`), applicable canonical
 //! officer loot & cargo bonuses (`officers.canonical.json`), and ship cargo capacity
-//! (`Cargo.max_resources`) so Loops and chain-grind optimization can distinguish plain repeat-kill
-//! survival (`min_hull_damage`) from actual expected farming payout (`max_expected_loot`).
+//! (`Cargo.max_resources`) so Loops, chain-grind, and single-fight optimization can balance
+//! combat survival, loot multipliers, and cargo hold limits.
 
 use std::collections::HashMap;
 
@@ -48,15 +49,65 @@ pub struct ChainLootSummary {
     pub loot_sources: Vec<String>,
 }
 
-/// Precomputed per-crew farming loot parameters for a chain scenario.
+/// Regularization floor when ship cargo capacity is unavailable (caps repair-efficiency
+/// extrapolation at 100 kills/hull so 0-hull-damage noise cannot divide by zero).
+pub const LOOT_PER_HULL_REPAIR_EPS: f64 = 0.01;
+const MAX_REPORTED_KILLS_PER_HULL: f64 = 1.0 / LOOT_PER_HULL_REPAIR_EPS;
+
+/// Single-fight effective loot per trip/hull summary attached when `objective == loot_per_hull`.
+///
+/// Uses the Renewal-Reward ratio `U = (win_rate * loot_per_kill) / (1 - avg_hull_remaining)`
+/// smoothly capped by effective primary cargo capacity `C_eff`:
+/// `V_trip = U * (1 - exp(-C_eff / U))` (limit `C_eff` as hull loss -> 0, limit `U` when
+/// `U << C_eff`). When ship cargo capacity is unavailable, falls back to regularized
+/// repair efficiency `V_repair = (win_rate * loot_per_kill) / (1 - avg_hull_remaining + eps)`.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct LootPerHullSummary {
+    /// Upstream resource id for the named primary farming drop, when the hostile carries drops.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource_id: Option<u64>,
+    /// Human-readable name of the primary farming resource (e.g. `"Tech Module"`), when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource_name: Option<String>,
+    /// Expected effective primary loot per trip/hull (`V_trip` when cargo-capped, `V_repair` otherwise).
+    pub expected_loot_per_hull: f64,
+    /// Lower 95% confidence bound on `expected_loot_per_hull`.
+    pub expected_loot_per_hull_ci_low: f64,
+    /// Upper 95% confidence bound on `expected_loot_per_hull`.
+    pub expected_loot_per_hull_ci_high: f64,
+    /// Crew-independent monotone normalized score (base cargo holds per trip when ship cargo
+    /// capacity is known, or bounded `[0, 1)` score otherwise) used for ranking, racing, and MMR.
+    pub normalized_score: f64,
+    pub normalized_score_ci_low: f64,
+    pub normalized_score_ci_high: f64,
+    /// Expected clean hostile kills per full hull bar (`win_rate / (1 - avg_hull_remaining)`),
+    /// capped at `1 / eps` when hull loss is near zero.
+    pub expected_kills_per_hull: f64,
+    /// Mean unbuffed drop per single hostile kill (`1.0` unitless when the hostile has no catalog drops).
+    pub base_drop_per_kill: f64,
+    /// Effective multiplicative loot factor (`1.0 + sum_applicable_officer_loot_bonuses`).
+    pub loot_multiplier: f64,
+    /// Effective ship cargo hold capacity after officer `CargoCapacity` bonuses (`None` when unavailable).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cargo_capacity: Option<f64>,
+    /// True when uncapped expected loot per hull meets or exceeds effective primary cargo capacity.
+    pub cargo_capped: bool,
+    /// Human-readable summary of officer loot/cargo bonuses applied to this crew.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub loot_sources: Vec<String>,
+}
+
+/// Precomputed per-crew farming loot parameters for a scenario.
 #[derive(Debug, Clone)]
 pub struct CrewLootProfile {
     pub resource_id: u64,
     pub resource_name: String,
+    pub has_catalog_drop: bool,
     pub primary_base_per_kill: f64,
     pub other_base_per_kill: f64,
     pub primary_loot_multiplier: f64,
     pub other_loot_multiplier: f64,
+    pub base_cargo_capacity: Option<f64>,
     pub effective_cargo_capacity: Option<f64>,
     pub loot_sources: Vec<String>,
 }
@@ -470,21 +521,374 @@ pub(crate) fn resolve_crew_loot_profile(
         eval_officer(bd, tier, &["below_decks"], false);
     }
 
-    let effective_cargo_capacity = shared
+    let base_cargo_capacity = shared
         .ship_cargo_capacity
-        .filter(|&c| c.is_finite() && c > 0.0)
-        .map(|base| base * (1.0 + cargo_bonus.max(0.0)));
+        .filter(|&c| c.is_finite() && c > 0.0);
+    let effective_cargo_capacity =
+        base_cargo_capacity.map(|base| base * (1.0 + cargo_bonus.max(0.0)));
 
     Some(CrewLootProfile {
         resource_id,
         resource_name,
+        has_catalog_drop: true,
         primary_base_per_kill,
         other_base_per_kill,
         primary_loot_multiplier: 1.0 + primary_loot_bonus.max(0.0),
         other_loot_multiplier: 1.0 + other_loot_bonus.max(0.0),
+        base_cargo_capacity,
         effective_cargo_capacity,
         loot_sources,
     })
+}
+
+/// Resolve a [`CrewLootProfile`] for the single-fight `loot_per_hull` objective.
+///
+/// Uses [`resolve_crew_loot_profile`] when the hostile has positive catalog drops; otherwise falls
+/// back to a unit-drop (`1.0` per kill) profile that still evaluates applicable NPC hostile loot
+/// modifiers (`CombatPveRewards`, `HostileLoot`, faction-specific loot) when available.
+pub(crate) fn resolve_crew_loot_profile_for_objective(
+    shared: &SharedScenarioData,
+    candidate: &CrewCandidate,
+) -> CrewLootProfile {
+    if let Some(profile) = resolve_crew_loot_profile(shared, candidate) {
+        return profile;
+    }
+
+    let mut primary_loot_bonus = 0.0_f64;
+    let mut loot_sources: Vec<String> = Vec::new();
+
+    if shared.defender_opponent.defender_is_npc_hostile() {
+        let defender_is_armada = shared.defender_ship_type_for_combat() == ShipType::Armada;
+        let defender_faction = shared.defender_faction_for_combat();
+        let ship_id = shared
+            .ship_rec
+            .as_ref()
+            .map(|s| s.id.as_str())
+            .unwrap_or(shared.ship.as_str());
+
+        let captain_entry = lookup_officer_with_tier(&shared.officer_index, &candidate.captain);
+        let bridge_entries: Vec<(&Officer, Option<u8>)> = candidate
+            .bridge
+            .iter()
+            .filter_map(|s| lookup_officer_with_tier(&shared.officer_index, s))
+            .collect();
+        let bridge_offs: Vec<&Officer> = bridge_entries.iter().map(|(o, _)| *o).collect();
+        let below_entries: Vec<(&Officer, Option<u8>)> = candidate
+            .below_decks
+            .iter()
+            .filter_map(|s| lookup_officer_with_tier(&shared.officer_index, s))
+            .collect();
+
+        let mut eval_officer = |off: &Officer,
+                                explicit_tier: Option<u8>,
+                                active_slots: &[&str],
+                                is_captain_seat: bool| {
+            for ab in &off.abilities {
+                let slot = ab.slot.as_str();
+                if !active_slots.contains(&slot) {
+                    continue;
+                }
+                let Some(modifier) = ab.modifier.as_deref() else {
+                    continue;
+                };
+                if !loot_ability_conditions_match(&ab.conditions, ship_id, true, defender_is_armada)
+                {
+                    continue;
+                }
+                let applies = match shared.hostile_rec.as_ref() {
+                    Some(hostile) => loot_modifier_applies(
+                        modifier,
+                        hostile,
+                        defender_faction,
+                        defender_is_armada,
+                        "",
+                    ),
+                    None => {
+                        matches!(modifier, "CombatPveRewards")
+                            || (modifier == "HostileLoot" && !defender_is_armada)
+                            || (modifier == "ArmadaLoot" && defender_is_armada)
+                    }
+                };
+                if !applies {
+                    continue;
+                }
+                let val = if slot == "captain" && is_captain_seat {
+                    captain_synergy_value(off, &bridge_offs, ab)
+                } else {
+                    rank_scaled_value(off, explicit_tier, ab, &shared.resolve_options)
+                };
+                let Some(val) = val.filter(|&v| v.is_finite() && v > 0.0) else {
+                    continue;
+                };
+                primary_loot_bonus += val;
+                loot_sources.push(format!(
+                    "{} (+{}% loot)",
+                    off.name,
+                    (val * 100.0).round() as i64
+                ));
+            }
+        };
+
+        if let Some((cap, tier)) = captain_entry {
+            eval_officer(cap, tier, &["captain", "officer"], true);
+        }
+        for &(br, tier) in &bridge_entries {
+            eval_officer(br, tier, &["officer"], false);
+        }
+        for &(bd, tier) in &below_entries {
+            eval_officer(bd, tier, &["below_decks"], false);
+        }
+    }
+
+    CrewLootProfile {
+        resource_id: 0,
+        resource_name: String::new(),
+        has_catalog_drop: false,
+        primary_base_per_kill: 1.0,
+        other_base_per_kill: 0.0,
+        primary_loot_multiplier: 1.0 + primary_loot_bonus.max(0.0),
+        other_loot_multiplier: 1.0,
+        base_cargo_capacity: None,
+        effective_cargo_capacity: None,
+        loot_sources,
+    }
+}
+
+/// Evaluate single-fight effective loot per trip/hull and 95% confidence bounds from Monte Carlo
+/// sufficient statistics (`win_rate`, `avg_hull_remaining`, and their intervals).
+#[allow(clippy::too_many_arguments)]
+pub fn evaluate_loot_per_hull(
+    lp: &CrewLootProfile,
+    trials_run: usize,
+    win_rate: f64,
+    win_rate_ci_low: f64,
+    win_rate_ci_high: f64,
+    avg_hull_remaining: f64,
+    avg_hull_remaining_ci_low: f64,
+    avg_hull_remaining_ci_high: f64,
+) -> LootPerHullSummary {
+    let primary_per_kill = (lp.primary_base_per_kill * lp.primary_loot_multiplier).max(0.0);
+    let other_per_kill = (lp.other_base_per_kill * lp.other_loot_multiplier).max(0.0);
+    let total_per_kill = primary_per_kill + other_per_kill;
+    let c_eff = lp
+        .effective_cargo_capacity
+        .filter(|&c| c.is_finite() && c > 0.0)
+        .and_then(|cap| {
+            if total_per_kill > 0.0 && primary_per_kill > 0.0 {
+                Some(cap * (primary_per_kill / total_per_kill))
+            } else {
+                None
+            }
+        });
+    let c_base = lp.base_cargo_capacity.filter(|&c| c.is_finite() && c > 0.0);
+
+    let resource_id = lp.has_catalog_drop.then_some(lp.resource_id);
+    let resource_name =
+        (lp.has_catalog_drop && !lp.resource_name.is_empty()).then(|| lp.resource_name.clone());
+
+    if trials_run == 0 {
+        return LootPerHullSummary {
+            resource_id,
+            resource_name,
+            expected_loot_per_hull: 0.0,
+            expected_loot_per_hull_ci_low: 0.0,
+            expected_loot_per_hull_ci_high: 0.0,
+            normalized_score: 0.0,
+            normalized_score_ci_low: 0.0,
+            normalized_score_ci_high: 1.0,
+            expected_kills_per_hull: 0.0,
+            base_drop_per_kill: lp.primary_base_per_kill,
+            loot_multiplier: lp.primary_loot_multiplier,
+            cargo_capacity: lp.effective_cargo_capacity,
+            cargo_capped: false,
+            loot_sources: lp.loot_sources.clone(),
+        };
+    }
+
+    let point_loot = |p: f64, h: f64| -> f64 {
+        let p = p.clamp(0.0, 1.0);
+        let h = h.clamp(0.0, 1.0);
+        if p <= 0.0 || primary_per_kill <= 0.0 {
+            return 0.0;
+        }
+        let hull_lost = (1.0 - h).max(0.0);
+        match c_eff {
+            Some(cap) => {
+                if hull_lost <= 1e-12 {
+                    cap
+                } else {
+                    let uncapped = (p * primary_per_kill) / hull_lost;
+                    let z = cap / uncapped;
+                    if !z.is_finite() || z >= 700.0 {
+                        uncapped
+                    } else {
+                        uncapped * (-(-z).exp_m1())
+                    }
+                }
+            }
+            None => (p * primary_per_kill) / (hull_lost + LOOT_PER_HULL_REPAIR_EPS),
+        }
+    };
+
+    let normalize = |v: f64| -> f64 {
+        if !v.is_finite() || v <= 0.0 {
+            return 0.0;
+        }
+        match c_base {
+            Some(base_cap) => v / base_cap,
+            None => {
+                let scale = (lp.primary_base_per_kill * 10.0).max(1.0);
+                v / (v + scale)
+            }
+        }
+    };
+
+    let p = win_rate.clamp(0.0, 1.0);
+    let h = avg_hull_remaining.clamp(0.0, p);
+    let p_lo = win_rate_ci_low.clamp(0.0, p);
+    let p_hi = win_rate_ci_high.clamp(p, 1.0);
+    let h_lo = avg_hull_remaining_ci_low.clamp(0.0, h).min(p_lo);
+    let h_hi = avg_hull_remaining_ci_high.clamp(h, 1.0).min(p_hi);
+
+    let v = point_loot(p, h);
+    let v_lo = point_loot(p_lo, h_lo).min(v);
+    let v_hi = point_loot(p_hi, h_hi).max(v);
+
+    let hull_lost = (1.0 - h).max(0.0);
+    let expected_kills_per_hull = if p <= 0.0 {
+        0.0
+    } else if hull_lost <= LOOT_PER_HULL_REPAIR_EPS {
+        (p / (hull_lost + LOOT_PER_HULL_REPAIR_EPS)).min(MAX_REPORTED_KILLS_PER_HULL)
+    } else {
+        p / hull_lost
+    };
+    let cargo_capped = c_eff.is_some_and(|cap| {
+        p > 0.0 && (hull_lost <= 1e-12 || (p * primary_per_kill) / hull_lost >= cap - 1e-6)
+    });
+
+    let norm = normalize(v);
+    let norm_lo = normalize(v_lo).min(norm);
+    let norm_hi = normalize(v_hi).max(norm);
+
+    LootPerHullSummary {
+        resource_id,
+        resource_name,
+        expected_loot_per_hull: v,
+        expected_loot_per_hull_ci_low: v_lo,
+        expected_loot_per_hull_ci_high: v_hi,
+        normalized_score: norm,
+        normalized_score_ci_low: norm_lo,
+        normalized_score_ci_high: norm_hi,
+        expected_kills_per_hull,
+        base_drop_per_kill: lp.primary_base_per_kill,
+        loot_multiplier: lp.primary_loot_multiplier,
+        cargo_capacity: lp.effective_cargo_capacity,
+        cargo_capped,
+        loot_sources: lp.loot_sources.clone(),
+    }
+}
+
+/// Fallback normalized `(value, low, high)` estimate for `OptimizationObjective::LootPerHull`
+/// when a synthetic/mock row carries no resolved [`LootPerHullSummary`].
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn fallback_unit_loot_per_hull_estimate(
+    trials_run: usize,
+    win_rate: f64,
+    win_rate_ci_low: f64,
+    win_rate_ci_high: f64,
+    avg_hull_remaining: f64,
+    avg_hull_remaining_ci_low: f64,
+    avg_hull_remaining_ci_high: f64,
+) -> (f64, f64, f64) {
+    let unit = CrewLootProfile {
+        resource_id: 0,
+        resource_name: String::new(),
+        has_catalog_drop: false,
+        primary_base_per_kill: 1.0,
+        other_base_per_kill: 0.0,
+        primary_loot_multiplier: 1.0,
+        other_loot_multiplier: 1.0,
+        base_cargo_capacity: None,
+        effective_cargo_capacity: None,
+        loot_sources: Vec::new(),
+    };
+    let s = evaluate_loot_per_hull(
+        &unit,
+        trials_run,
+        win_rate,
+        win_rate_ci_low,
+        win_rate_ci_high,
+        avg_hull_remaining,
+        avg_hull_remaining_ci_low,
+        avg_hull_remaining_ci_high,
+    );
+    (
+        s.normalized_score,
+        s.normalized_score_ci_low,
+        s.normalized_score_ci_high,
+    )
+}
+
+/// Static heuristic score contribution for loot/cargo officers in diversity beam search when
+/// a loot objective (`loot_per_hull` or chain `max_expected_loot`) is active.
+pub(crate) fn officer_seat_loot_beam_bonus(
+    officer: &Officer,
+    active_slots: &[&str],
+    shared: &SharedScenarioData,
+) -> f64 {
+    if !shared.defender_opponent.defender_is_npc_hostile() {
+        return 0.0;
+    }
+    let Some(hostile) = shared.hostile_rec.as_ref() else {
+        return 0.0;
+    };
+    let defender_is_armada = shared.defender_ship_type_for_combat() == ShipType::Armada;
+    let defender_faction = hostile.opponent_faction_tag();
+    let ship_id = shared
+        .ship_rec
+        .as_ref()
+        .map(|s| s.id.as_str())
+        .unwrap_or(shared.ship.as_str());
+    let resource_name = select_hostile_farming_drops(hostile, shared.resource_names.as_ref())
+        .map(|(_, name, _, _)| name)
+        .unwrap_or_default();
+
+    let mut bonus = 0.0_f64;
+    for ab in &officer.abilities {
+        let slot = ab.slot.as_str();
+        if !active_slots.contains(&slot) {
+            continue;
+        }
+        let Some(modifier) = ab.modifier.as_deref() else {
+            continue;
+        };
+        if !loot_ability_conditions_match(&ab.conditions, ship_id, true, defender_is_armada) {
+            continue;
+        }
+        let val = if slot == "captain" {
+            ab.value_by_rank
+                .first()
+                .copied()
+                .filter(|v| v.is_finite() && *v > 0.0)
+        } else {
+            rank_scaled_value(officer, None, ab, &shared.resolve_options)
+        };
+        let Some(val) = val else {
+            continue;
+        };
+        if modifier == "CargoCapacity" {
+            bonus += val.min(2.0) * 1.4;
+        } else if loot_modifier_applies(
+            modifier,
+            hostile,
+            defender_faction,
+            defender_is_armada,
+            &resource_name,
+        ) {
+            bonus += val.min(3.5) * 2.5;
+        }
+    }
+    bonus
 }
 
 #[cfg(test)]
@@ -573,10 +977,12 @@ mod tests {
         let kang = CrewLootProfile {
             resource_id: rid,
             resource_name: rname.clone(),
+            has_catalog_drop: true,
             primary_base_per_kill: primary,
             other_base_per_kill: other,
             primary_loot_multiplier: 1.0,
             other_loot_multiplier: 1.0,
+            base_cargo_capacity: Some(25_000_000.0),
             effective_cargo_capacity: Some(25_000_000.0),
             loot_sources: vec![],
         };
@@ -639,5 +1045,105 @@ mod tests {
             false,
             "Common Hijacked Splicer",
         ));
+    }
+
+    #[test]
+    fn loot_per_hull_weights_by_win_rate_and_handles_zero_hull_loss_cleanly() {
+        let profile = CrewLootProfile {
+            resource_id: 103_783_761,
+            resource_name: "Tech Module".into(),
+            has_catalog_drop: true,
+            primary_base_per_kill: 1_000_000.0,
+            other_base_per_kill: 0.0,
+            primary_loot_multiplier: 4.0,
+            other_loot_multiplier: 1.0,
+            base_cargo_capacity: Some(20_000_000.0),
+            effective_cargo_capacity: Some(20_000_000.0),
+            loot_sources: vec!["Archer (+300% loot)".into()],
+        };
+
+        // 0% win rate suicide loot crew must score 0 (never outrank winning crews).
+        let suicide = evaluate_loot_per_hull(&profile, 100, 0.0, 0.0, 0.036, 0.0, 0.0, 0.0);
+        assert_eq!(suicide.expected_loot_per_hull, 0.0);
+        assert_eq!(suicide.normalized_score, 0.0);
+        assert!(suicide.normalized_score_ci_high > 0.0);
+
+        // 100% win rate with 0% hull damage converges smoothly to C_eff (no div-by-zero / Inf).
+        let invincible = evaluate_loot_per_hull(&profile, 100, 1.0, 0.96, 1.0, 1.0, 1.0, 1.0);
+        assert!((invincible.expected_loot_per_hull - 20_000_000.0).abs() < 1e-6);
+        assert!((invincible.normalized_score - 1.0).abs() < 1e-6);
+        assert!(invincible.cargo_capped);
+        assert!(invincible.expected_loot_per_hull_ci_low <= invincible.expected_loot_per_hull);
+        assert!(invincible.expected_loot_per_hull <= invincible.expected_loot_per_hull_ci_high);
+    }
+
+    #[test]
+    fn loot_per_hull_rewards_cargo_only_when_approaching_cap_and_preserves_survival_gradient() {
+        let base_profile = CrewLootProfile {
+            resource_id: 103_783_761,
+            resource_name: "Tech Module".into(),
+            has_catalog_drop: true,
+            primary_base_per_kill: 1_000_000.0,
+            other_base_per_kill: 0.0,
+            primary_loot_multiplier: 2.0,
+            other_loot_multiplier: 1.0,
+            base_cargo_capacity: Some(10_000_000.0),
+            effective_cargo_capacity: Some(10_000_000.0),
+            loot_sources: vec![],
+        };
+        let cargo_profile = CrewLootProfile {
+            effective_cargo_capacity: Some(15_000_000.0), // +50% CargoCapacity officer
+            ..base_profile.clone()
+        };
+
+        // Hard fight (hull-limited: p=0.60, h=0.10 => U = 1.33M << 10M cargo):
+        // +50% cargo officer should give almost no gain (<0.1%).
+        let hard_base =
+            evaluate_loot_per_hull(&base_profile, 200, 0.60, 0.53, 0.67, 0.10, 0.08, 0.12);
+        let hard_cargo =
+            evaluate_loot_per_hull(&cargo_profile, 200, 0.60, 0.53, 0.67, 0.10, 0.08, 0.12);
+        assert!(hard_cargo.normalized_score >= hard_base.normalized_score);
+        assert!(
+            (hard_cargo.normalized_score - hard_base.normalized_score) / hard_base.normalized_score
+                < 0.002,
+            "cargo officer should not distort a hull-limited hard fight"
+        );
+
+        // Cargo-capped fight (p=1.0, h=0.95 => U = 40M >> 10M cargo):
+        // +50% cargo officer should strictly and substantially beat base hold (never penalize!).
+        let easy_base =
+            evaluate_loot_per_hull(&base_profile, 200, 1.0, 0.98, 1.0, 0.95, 0.94, 0.96);
+        let easy_cargo =
+            evaluate_loot_per_hull(&cargo_profile, 200, 1.0, 0.98, 1.0, 0.95, 0.94, 0.96);
+        assert!(easy_cargo.expected_loot_per_hull > easy_base.expected_loot_per_hull * 1.35);
+        assert!(easy_cargo.normalized_score > 1.0);
+
+        // Even among two cargo-capped crews with the same cargo hold, higher surviving hull wins.
+        let tankier = evaluate_loot_per_hull(&base_profile, 200, 1.0, 0.98, 1.0, 0.95, 0.94, 0.96);
+        let riskier = evaluate_loot_per_hull(&base_profile, 200, 1.0, 0.98, 1.0, 0.80, 0.78, 0.82);
+        assert!(tankier.expected_loot_per_hull > riskier.expected_loot_per_hull);
+        assert!(tankier.normalized_score > riskier.normalized_score);
+    }
+
+    #[test]
+    fn loot_per_hull_without_cargo_capacity_uses_regularized_repair_efficiency() {
+        let no_cargo = CrewLootProfile {
+            resource_id: 0,
+            resource_name: String::new(),
+            has_catalog_drop: false,
+            primary_base_per_kill: 1.0,
+            other_base_per_kill: 0.0,
+            primary_loot_multiplier: 2.0,
+            other_loot_multiplier: 1.0,
+            base_cargo_capacity: None,
+            effective_cargo_capacity: None,
+            loot_sources: vec![],
+        };
+        let s = evaluate_loot_per_hull(&no_cargo, 100, 0.8, 0.71, 0.87, 0.5, 0.45, 0.55);
+        let expected = (0.8 * 2.0) / (0.5 + LOOT_PER_HULL_REPAIR_EPS);
+        assert!((s.expected_loot_per_hull - expected).abs() < 1e-9);
+        assert!(s.normalized_score > 0.0 && s.normalized_score < 1.0);
+        assert!(s.normalized_score_ci_low <= s.normalized_score);
+        assert!(s.normalized_score <= s.normalized_score_ci_high);
     }
 }

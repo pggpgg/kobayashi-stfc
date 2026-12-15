@@ -44,6 +44,7 @@ export type OptimizeEstimate = Schemas["OptimizeEstimateResponse"];
 export type ChainSecondaryObjective = Schemas["ChainSecondaryObjective"];
 export type ChainLootSummary = Schemas["ChainLootSummary"];
 export type ChainSimulationSummary = Schemas["ChainSimulationSummary"];
+export type LootPerHullSummary = Schemas["LootPerHullSummary"];
 export type RefinementSlotChange = Schemas["RefinementSlotChange"];
 export type RefinementDetail = Schemas["RefinementDetail"];
 export type CrewRecommendation = Schemas["CrewRecommendation"];

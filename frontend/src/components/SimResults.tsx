@@ -3,6 +3,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -17,6 +18,7 @@ import {
   crewRecommendationToSimulateCrew,
   formatApiError,
   formatOptimizePhaseLabel,
+  type LootPerHullSummary,
   type OptimizationObjective,
   type ParetoTag,
   type RefinementDetail,
@@ -65,6 +67,7 @@ const thBase: CSSProperties = {
 /** Repeated style objects, hoisted so each is defined once (and not re-allocated per render). */
 const styles = {
   thText: { ...thBase, textAlign: "left", padding: TABLE_CELL_PAD },
+  thTextSortable: { ...thBase, textAlign: "left", padding: 0 },
   thCheckbox: {
     ...thBase,
     textAlign: "left",
@@ -74,7 +77,7 @@ const styles = {
   thIndex: {
     ...thBase,
     textAlign: "left",
-    padding: TABLE_NUM_PAD,
+    padding: 0,
     width: 56,
     color: "var(--text-muted)",
     fontWeight: 600,
@@ -83,6 +86,13 @@ const styles = {
     ...thBase,
     textAlign: "right",
     padding: TABLE_NUM_PAD,
+    whiteSpace: "nowrap",
+    fontVariantNumeric: "tabular-nums",
+  },
+  thNumericSortable: {
+    ...thBase,
+    textAlign: "right",
+    padding: 0,
     whiteSpace: "nowrap",
     fontVariantNumeric: "tabular-nums",
   },
@@ -183,6 +193,181 @@ function formatChainLootTooltip(loot: ChainLootSummary): string {
     lines.push(`Officer bonuses: ${loot.loot_sources.join(", ")}`);
   }
   return lines.join("\n");
+}
+
+function formatLootPerHullValue(loot: LootPerHullSummary): string {
+  if (!Number.isFinite(loot.expected_loot_per_hull)) return "—";
+  if (loot.resource_name) {
+    return formatCompactLoot(loot.expected_loot_per_hull);
+  }
+  return loot.expected_loot_per_hull.toFixed(2);
+}
+
+function formatLootPerHullTooltip(loot: LootPerHullSummary): string {
+  const label = loot.resource_name ?? "Effective loot";
+  const fmt = (n: number) =>
+    loot.resource_name ? Math.round(n).toLocaleString() : n.toFixed(2);
+  const lines = [
+    `${label} / hull: ${fmt(loot.expected_loot_per_hull)} (95% CI: ${fmt(loot.expected_loot_per_hull_ci_low)}–${fmt(loot.expected_loot_per_hull_ci_high)})`,
+    `Est. kills / hull: ${loot.expected_kills_per_hull.toFixed(2)} · Multiplier: ${loot.loot_multiplier.toFixed(2)}×`,
+  ];
+  if (loot.resource_name) {
+    lines.push(
+      `Base drop/kill: ${Math.round(loot.base_drop_per_kill).toLocaleString()}`,
+    );
+  }
+  if (loot.cargo_capacity != null) {
+    lines.push(
+      `Cargo capacity: ${Math.round(loot.cargo_capacity).toLocaleString()}${loot.cargo_capped ? " (cargo-capped)" : ""}`,
+    );
+  }
+  if (loot.loot_sources && loot.loot_sources.length > 0) {
+    lines.push(`Officer bonuses: ${loot.loot_sources.join(", ")}`);
+  }
+  return lines.join("\n");
+}
+
+type SortDirection = "ascending" | "descending";
+type SortKey =
+  | "rank"
+  | "captain"
+  | "bridge"
+  | "below_decks"
+  | "method"
+  | "fidelity"
+  | "trials_run"
+  | "expected_hull_damage"
+  | "win_rate"
+  | "stall_rate"
+  | "loss_rate"
+  | "r1_kill_rate"
+  | "chain_loot"
+  | "loot_per_hull"
+  | "avg_hull_remaining"
+  | "defender_hull"
+  | "enemy_damage";
+
+interface SortState {
+  key: SortKey;
+  direction: SortDirection;
+}
+
+const DEFAULT_SORT: SortState = { key: "rank", direction: "ascending" };
+const TEXT_COLLATOR = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: "base",
+});
+const SORTABLE_BUTTON_ATTRS = {
+  "aria-description": "Sortable",
+} as Record<string, string>;
+
+function defaultDirectionForSortKey(key: SortKey): SortDirection {
+  switch (key) {
+    case "rank":
+    case "captain":
+    case "bridge":
+    case "below_decks":
+    case "method":
+    case "stall_rate":
+    case "loss_rate":
+    case "defender_hull":
+      return "ascending";
+    default:
+      return "descending";
+  }
+}
+
+function numericSortValue(
+  rec: CrewRecommendation,
+  originalIndex: number,
+  key: SortKey,
+): number | null {
+  switch (key) {
+    case "rank":
+      return originalIndex;
+    case "fidelity":
+      return rec.fidelity?.coverage_pct ?? null;
+    case "trials_run":
+      return rec.trials_run ?? null;
+    case "expected_hull_damage":
+      return rec.expected_hull_damage ?? null;
+    case "win_rate":
+      return rec.win_rate;
+    case "stall_rate":
+      return rec.stall_rate;
+    case "loss_rate":
+      return rec.loss_rate;
+    case "r1_kill_rate":
+      return rec.r1_kill_rate;
+    case "chain_loot":
+      return rec.chain?.loot?.expected_loot_mean ?? null;
+    case "loot_per_hull":
+      return rec.loot_per_hull?.expected_loot_per_hull ?? null;
+    case "avg_hull_remaining":
+      return rec.avg_hull_remaining;
+    case "defender_hull":
+      return rec.avg_defender_hull_remaining;
+    case "enemy_damage":
+      return rec.trials_run === 0 ? null : 1 - rec.avg_defender_hull_remaining;
+    default:
+      return null;
+  }
+}
+
+function textSortValue(rec: CrewRecommendation, key: SortKey): string {
+  switch (key) {
+    case "captain":
+      return formatCrewCell(rec.captain);
+    case "bridge":
+      return formatCrewCell(rec.bridge);
+    case "below_decks":
+      return formatCrewCell(rec.below_decks);
+    case "method":
+      return formatMethodProvenance(rec.method_provenance);
+    default:
+      return "";
+  }
+}
+
+function isTextSortKey(key: SortKey): boolean {
+  return (
+    key === "captain" ||
+    key === "bridge" ||
+    key === "below_decks" ||
+    key === "method"
+  );
+}
+
+function compareRecommendationRows(
+  a: { rec: CrewRecommendation; originalIndex: number },
+  b: { rec: CrewRecommendation; originalIndex: number },
+  sort: SortState,
+): number {
+  const factor = sort.direction === "ascending" ? 1 : -1;
+  let cmp = 0;
+  if (isTextSortKey(sort.key)) {
+    cmp =
+      factor *
+      TEXT_COLLATOR.compare(
+        textSortValue(a.rec, sort.key),
+        textSortValue(b.rec, sort.key),
+      );
+  } else {
+    const va = numericSortValue(a.rec, a.originalIndex, sort.key);
+    const vb = numericSortValue(b.rec, b.originalIndex, sort.key);
+    const aValid = va != null && Number.isFinite(va);
+    const bValid = vb != null && Number.isFinite(vb);
+    if (!aValid && !bValid) {
+      cmp = 0;
+    } else if (!aValid) {
+      return 1;
+    } else if (!bValid) {
+      return -1;
+    } else {
+      cmp = factor * (va - vb);
+    }
+  }
+  return cmp !== 0 ? cmp : a.originalIndex - b.originalIndex;
 }
 
 function formatMethodProvenance(value: string | undefined): string {
@@ -444,6 +629,25 @@ export default memo(function SimResults({
     },
     [recommendations],
   );
+  const tableCaptionId = useId();
+  const [sortState, setSortState] = useState<{
+    recommendations: CrewRecommendation[];
+    sort: SortState;
+    announcement: string;
+  }>(() => ({
+    recommendations,
+    sort: DEFAULT_SORT,
+    announcement: "",
+  }));
+  const activeSort =
+    sortState.recommendations === recommendations
+      ? sortState.sort
+      : DEFAULT_SORT;
+  const sortAnnouncement =
+    sortState.recommendations === recommendations ? sortState.announcement : "";
+  const isCustomSort =
+    activeSort.key !== DEFAULT_SORT.key ||
+    activeSort.direction !== DEFAULT_SORT.direction;
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(DEFAULT_PER_PAGE);
   const [comparison, setComparison] = useState<ComparisonState | null>(null);
@@ -501,8 +705,13 @@ export default memo(function SimResults({
     () => recommendations.find((r) => r.chain?.loot)?.chain?.loot ?? null,
     [recommendations],
   );
+  const lootPerHullMeta = useMemo(
+    () => recommendations.find((r) => r.loot_per_hull)?.loot_per_hull ?? null,
+    [recommendations],
+  );
   const chainMode = chainMeta != null;
   const showChainLoot = chainMode && chainLootMeta != null;
+  const showLootPerHull = !chainMode && lootPerHullMeta != null;
   const linearEvalMode =
     optimizeEffectiveStrategy === "linear_eval" ||
     recommendations.some((r) => r.expected_hull_damage != null);
@@ -512,6 +721,9 @@ export default memo(function SimResults({
   const chainLootHeader = chainLootMeta?.resource_name
     ? `Expected ${chainLootMeta.resource_name}`
     : "Expected loot";
+  const lootPerHullHeader = lootPerHullMeta?.resource_name
+    ? `${lootPerHullMeta.resource_name} / hull`
+    : "Loot / hull";
   const chainHullHeader =
     chainMode && chainMeta.secondary_objective === "max_loot_per_hull_proxy"
       ? "Loot proxy*|hit"
@@ -540,27 +752,34 @@ export default memo(function SimResults({
     return depths.size > 1;
   }, [recommendations]);
   const showDamage = !chainMode && optimizeObjective === "damage_dealt";
-  const numericTableHeaders = useMemo(
+  const numericTableColumns = useMemo<Array<{ key: SortKey; label: string }>>(
     () =>
       linearEvalMode
-        ? ["Expected hull damage"]
+        ? [{ key: "expected_hull_damage", label: "Expected hull damage" }]
         : chainMode
           ? [
-              chainWinHeader,
-              "Stall %",
-              "Loss %",
-              chainR1Header,
-              ...(showChainLoot ? [chainLootHeader] : []),
-              chainHullHeader,
-              "Enemy hull %",
+              { key: "win_rate", label: chainWinHeader },
+              { key: "stall_rate", label: "Stall %" },
+              { key: "loss_rate", label: "Loss %" },
+              { key: "r1_kill_rate", label: chainR1Header },
+              ...(showChainLoot
+                ? [{ key: "chain_loot" as const, label: chainLootHeader }]
+                : []),
+              { key: "avg_hull_remaining", label: chainHullHeader },
+              { key: "defender_hull", label: "Enemy hull %" },
             ]
           : [
-              "Win %",
-              "Stall %",
-              "Loss %",
-              "R1 %",
-              "Your hull %",
-              showDamage ? "Enemy hull removed %" : "Enemy hull %",
+              { key: "win_rate", label: "Win %" },
+              { key: "stall_rate", label: "Stall %" },
+              { key: "loss_rate", label: "Loss %" },
+              { key: "r1_kill_rate", label: "R1 %" },
+              ...(showLootPerHull
+                ? [{ key: "loot_per_hull" as const, label: lootPerHullHeader }]
+                : []),
+              { key: "avg_hull_remaining", label: "Your hull %" },
+              showDamage
+                ? { key: "enemy_damage", label: "Enemy hull removed %" }
+                : { key: "defender_hull", label: "Enemy hull %" },
             ],
     [
       linearEvalMode,
@@ -570,6 +789,8 @@ export default memo(function SimResults({
       chainR1Header,
       showChainLoot,
       chainLootHeader,
+      showLootPerHull,
+      lootPerHullHeader,
       chainHullHeader,
     ],
   );
@@ -582,14 +803,53 @@ export default memo(function SimResults({
     () => filterRecommendations(recommendations, filters),
     [recommendations, filters],
   );
-  const total = filteredRows.length;
+  const sortedRows = useMemo(() => {
+    if (activeSort.key === "rank" && activeSort.direction === "ascending") {
+      return filteredRows;
+    }
+    return [...filteredRows].sort((a, b) =>
+      compareRecommendationRows(a, b, activeSort),
+    );
+  }, [filteredRows, activeSort]);
+  const total = sortedRows.length;
   const totalPages = Math.max(1, Math.ceil(total / perPage));
   const safePage = Math.min(page, totalPages);
   const start = (safePage - 1) * perPage;
   const pageRecs = useMemo(
-    () => filteredRows.slice(start, start + perPage),
-    [filteredRows, start, perPage],
+    () => sortedRows.slice(start, start + perPage),
+    [sortedRows, start, perPage],
   );
+
+  const handleSort = useCallback(
+    (key: SortKey, label: string) => {
+      setSortState((prev) => {
+        const current =
+          prev.recommendations === recommendations ? prev.sort : DEFAULT_SORT;
+        const nextDirection: SortDirection =
+          current.key === key
+            ? current.direction === "ascending"
+              ? "descending"
+              : "ascending"
+            : defaultDirectionForSortKey(key);
+        return {
+          recommendations,
+          sort: { key, direction: nextDirection },
+          announcement: `Sorted by ${label}, ${nextDirection}, ${filteredRows.length} rows`,
+        };
+      });
+      setPage(1);
+    },
+    [recommendations, filteredRows.length],
+  );
+
+  const resetSort = useCallback(() => {
+    setSortState({
+      recommendations,
+      sort: DEFAULT_SORT,
+      announcement: `Sorted by rank, ascending, ${filteredRows.length} rows`,
+    });
+    setPage(1);
+  }, [recommendations, filteredRows.length]);
 
   // Reset to page 1 when recommendations change (e.g. new optimize run) or when current page is out of range
   useEffect(() => {
@@ -606,6 +866,11 @@ export default memo(function SimResults({
       current.recommendations === recommendations
         ? current
         : { recommendations, filters: EMPTY_RECOMMENDATION_FILTERS },
+    );
+    setSortState((current) =>
+      current.recommendations === recommendations
+        ? current
+        : { recommendations, sort: DEFAULT_SORT, announcement: "" },
     );
     setComparison((current) =>
       current?.recommendations === recommendations ? current : null,
@@ -712,7 +977,7 @@ export default memo(function SimResults({
   const inspectTargetIndex =
     selectedList.length > 0
       ? selectedList[0]
-      : (filteredRows[0]?.originalIndex ?? 0);
+      : (sortedRows[0]?.originalIndex ?? 0);
 
   const runCounterfactual = useCallback(
     async (rowIndex: number, unavailable: string[]) => {
@@ -1220,6 +1485,19 @@ export default memo(function SimResults({
             <span style={{ color: "var(--text-muted)" }}>
               Selected {totalSelected}/5
             </span>
+            {isCustomSort && (
+              <button
+                type="button"
+                onClick={resetSort}
+                style={{
+                  ...styles.control,
+                  cursor: "pointer",
+                  color: "var(--text-muted)",
+                }}
+              >
+                Reset sort
+              </button>
+            )}
             {compareWorkspace &&
               !linearEvalMode &&
               recommendations.length > 0 && (
@@ -1282,7 +1560,11 @@ export default memo(function SimResults({
               </span>
             )}
           </div>
-          <div
+          <div role="status" className="sr-only">
+            {sortAnnouncement}
+          </div>
+          <section
+            aria-labelledby={tableCaptionId}
             style={{
               border: "1px solid var(--border)",
               borderRadius: 6,
@@ -1292,6 +1574,7 @@ export default memo(function SimResults({
             }}
           >
             <table
+              className="results-table"
               style={{
                 width: "100%",
                 borderCollapse: "separate",
@@ -1299,15 +1582,62 @@ export default memo(function SimResults({
                 fontSize: "0.9rem",
               }}
             >
+              <caption id={tableCaptionId} className="sr-only">
+                Optimization results
+              </caption>
               <thead>
                 <tr>
-                  <th style={styles.thCheckbox} />
-                  <th style={styles.thIndex}>#</th>
-                  <th style={styles.thText}>Captain</th>
-                  <th style={styles.thText}>Bridge</th>
-                  <th style={styles.thText}>Below Deck</th>
+                  <th scope="col" style={styles.thCheckbox} />
+                  <th
+                    scope="col"
+                    style={styles.thIndex}
+                    aria-sort={
+                      activeSort.key === "rank"
+                        ? activeSort.direction
+                        : undefined
+                    }
+                  >
+                    <button
+                      type="button"
+                      className="sort-header-btn sort-header-btn--index"
+                      {...SORTABLE_BUTTON_ATTRS}
+                      onClick={() => handleSort("rank", "Rank")}
+                    >
+                      <span>#</span>
+                      <span className="sort-indicator" aria-hidden="true" />
+                    </button>
+                  </th>
+                  {(
+                    [
+                      { key: "captain", label: "Captain" },
+                      { key: "bridge", label: "Bridge" },
+                      { key: "below_decks", label: "Below Deck" },
+                    ] as const
+                  ).map((col) => (
+                    <th
+                      key={col.key}
+                      scope="col"
+                      style={styles.thTextSortable}
+                      aria-sort={
+                        activeSort.key === col.key
+                          ? activeSort.direction
+                          : undefined
+                      }
+                    >
+                      <button
+                        type="button"
+                        className="sort-header-btn sort-header-btn--text"
+                        {...SORTABLE_BUTTON_ATTRS}
+                        onClick={() => handleSort(col.key, col.label)}
+                      >
+                        <span>{col.label}</span>
+                        <span className="sort-indicator" aria-hidden="true" />
+                      </button>
+                    </th>
+                  ))}
                   {showWhy && (
                     <th
+                      scope="col"
                       style={styles.thText}
                       title="What this crew leads on, beyond its rank. Hover a badge for the full reason."
                     >
@@ -1315,27 +1645,90 @@ export default memo(function SimResults({
                     </th>
                   )}
                   {showMethodProvenance && (
-                    <th style={styles.thText}>Method</th>
+                    <th
+                      scope="col"
+                      style={styles.thTextSortable}
+                      aria-sort={
+                        activeSort.key === "method"
+                          ? activeSort.direction
+                          : undefined
+                      }
+                    >
+                      <button
+                        type="button"
+                        className="sort-header-btn sort-header-btn--text"
+                        {...SORTABLE_BUTTON_ATTRS}
+                        onClick={() => handleSort("method", "Method")}
+                      >
+                        <span>Method</span>
+                        <span className="sort-indicator" aria-hidden="true" />
+                      </button>
+                    </th>
                   )}
                   {showFidelity && (
                     <th
-                      style={styles.thText}
+                      scope="col"
+                      style={styles.thTextSortable}
                       title="Active-seat combat modeling coverage grade (A–D) for this crew. Hover a badge for caveats."
+                      aria-sort={
+                        activeSort.key === "fidelity"
+                          ? activeSort.direction
+                          : undefined
+                      }
                     >
-                      Fidelity
+                      <button
+                        type="button"
+                        className="sort-header-btn sort-header-btn--text"
+                        {...SORTABLE_BUTTON_ATTRS}
+                        onClick={() => handleSort("fidelity", "Fidelity")}
+                      >
+                        <span>Fidelity</span>
+                        <span className="sort-indicator" aria-hidden="true" />
+                      </button>
                     </th>
                   )}
                   {showTrialsRun && (
                     <th
-                      style={styles.thNumeric}
+                      scope="col"
+                      style={styles.thNumericSortable}
                       title="Monte Carlo trials actually run for this row — its depth of evidence"
+                      aria-sort={
+                        activeSort.key === "trials_run"
+                          ? activeSort.direction
+                          : undefined
+                      }
                     >
-                      Trials
+                      <button
+                        type="button"
+                        className="sort-header-btn sort-header-btn--numeric"
+                        {...SORTABLE_BUTTON_ATTRS}
+                        onClick={() => handleSort("trials_run", "Trials")}
+                      >
+                        <span>Trials</span>
+                        <span className="sort-indicator" aria-hidden="true" />
+                      </button>
                     </th>
                   )}
-                  {numericTableHeaders.map((h) => (
-                    <th key={h} style={styles.thNumeric}>
-                      {h}
+                  {numericTableColumns.map((col) => (
+                    <th
+                      key={col.key}
+                      scope="col"
+                      style={styles.thNumericSortable}
+                      aria-sort={
+                        activeSort.key === col.key
+                          ? activeSort.direction
+                          : undefined
+                      }
+                    >
+                      <button
+                        type="button"
+                        className="sort-header-btn sort-header-btn--numeric"
+                        {...SORTABLE_BUTTON_ATTRS}
+                        onClick={() => handleSort(col.key, col.label)}
+                      >
+                        <span>{col.label}</span>
+                        <span className="sort-indicator" aria-hidden="true" />
+                      </button>
                     </th>
                   ))}
                 </tr>
@@ -1523,6 +1916,35 @@ export default memo(function SimResults({
                               )}
                             </td>
                           )}
+                          {showLootPerHull && (
+                            <td
+                              style={styles.tdNumeric}
+                              title={
+                                r.loot_per_hull
+                                  ? formatLootPerHullTooltip(r.loot_per_hull)
+                                  : undefined
+                              }
+                            >
+                              {r.loot_per_hull ? (
+                                <>
+                                  {formatLootPerHullValue(r.loot_per_hull)}
+                                  {r.loot_per_hull.cargo_capped && (
+                                    <span
+                                      style={{
+                                        marginLeft: 4,
+                                        fontSize: "0.72rem",
+                                        color: "var(--warning)",
+                                      }}
+                                    >
+                                      (full)
+                                    </span>
+                                  )}
+                                </>
+                              ) : (
+                                "—"
+                              )}
+                            </td>
+                          )}
                           <td style={styles.tdNumeric}>
                             {chainMode &&
                             chainMeta.secondary_objective ===
@@ -1556,7 +1978,7 @@ export default memo(function SimResults({
                 })}
               </tbody>
             </table>
-          </div>
+          </section>
 
           {activeCounterfactual &&
             !chainMode &&

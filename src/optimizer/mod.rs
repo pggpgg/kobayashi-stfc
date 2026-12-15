@@ -29,7 +29,7 @@ pub mod sensitivity_sobol;
 pub mod tiered;
 
 pub use chain::{ChainGrindParams, ChainSecondaryObjective, ChainSimulationSummary};
-pub use loot::ChainLootSummary;
+pub use loot::{ChainLootSummary, LootPerHullSummary};
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -1304,7 +1304,7 @@ fn optimize_scenario_exhaustive_with_registry(
     );
     let candidates = prepend_warm_start_dedupe(&scenario.warm_start, candidates);
     let candidates = apply_crew_constraints(candidates, scenario, Some(registry));
-    let shared_ex = build_shared_scenario_data_from_registry_with_context(
+    let mut shared_ex = build_shared_scenario_data_from_registry_with_context(
         registry,
         scenario.ship,
         scenario.hostile,
@@ -1317,6 +1317,7 @@ fn optimize_scenario_exhaustive_with_registry(
         scenario.pvp.clone(),
         scenario.effective_engagement_override(),
     );
+    shared_ex.compute_loot_per_hull = scenario.objective == OptimizationObjective::LootPerHull;
     let keep = resolved_analytical_prefilter_keep(scenario, candidates.len());
     let (candidates, _) = analytical_prefilter_unless_chain(
         &shared_ex,
@@ -1410,7 +1411,7 @@ fn optimize_scenario_exhaustive(scenario: &OptimizationScenario<'_>) -> Vec<Rank
     let candidates = generator.generate_candidates(scenario.ship, scenario.hostile, scenario.seed);
     let candidates = prepend_warm_start_dedupe(&scenario.warm_start, candidates);
     let candidates = apply_crew_constraints(candidates, scenario, None);
-    let shared = build_shared_scenario_data_standalone_with_context(
+    let mut shared = build_shared_scenario_data_standalone_with_context(
         scenario.ship,
         scenario.hostile,
         scenario_support_buff_request(scenario),
@@ -1418,6 +1419,7 @@ fn optimize_scenario_exhaustive(scenario: &OptimizationScenario<'_>) -> Vec<Rank
         scenario.player_defender_officer_crew.clone(),
         scenario.effective_engagement_override(),
     );
+    shared.compute_loot_per_hull = scenario.objective == OptimizationObjective::LootPerHull;
     let keep = resolved_analytical_prefilter_keep(scenario, candidates.len());
     let (candidates, _) = analytical_prefilter_unless_chain(
         &shared,
@@ -1547,7 +1549,7 @@ where
                 generator.generate_candidates(scenario.ship, scenario.hostile, scenario.seed);
             let candidates = prepend_warm_start_dedupe(&scenario.warm_start, candidates);
             let candidates = apply_crew_constraints(candidates, scenario, None);
-            let shared = build_shared_scenario_data_standalone_with_context(
+            let mut shared = build_shared_scenario_data_standalone_with_context(
                 scenario.ship,
                 scenario.hostile,
                 scenario_support_buff_request(scenario),
@@ -1555,6 +1557,7 @@ where
                 scenario.player_defender_officer_crew.clone(),
                 scenario.effective_engagement_override(),
             );
+            shared.compute_loot_per_hull = scenario.objective == OptimizationObjective::LootPerHull;
             let keep = resolved_analytical_prefilter_keep(scenario, candidates.len());
             let (candidates, _) = analytical_prefilter_unless_chain(
                 &shared,
@@ -1682,7 +1685,7 @@ fn run_local_refinement_pass(
     if ranked.is_empty() {
         return LocalRefinementPassReport::default();
     }
-    let shared = build_shared_scenario_data_from_registry_with_context(
+    let mut shared = build_shared_scenario_data_from_registry_with_context(
         registry,
         scenario.ship,
         scenario.hostile,
@@ -1695,6 +1698,7 @@ fn run_local_refinement_pass(
         scenario.pvp.clone(),
         scenario.effective_engagement_override(),
     );
+    shared.compute_loot_per_hull = scenario.objective == OptimizationObjective::LootPerHull;
     let elig_tags = scenario.eligibility_enemy_types();
     let Some(raw_pools) = build_officer_pools_from_registry_for_tags(
         registry,
@@ -1706,9 +1710,10 @@ fn run_local_refinement_pass(
     ) else {
         return LocalRefinementPassReport::default();
     };
-    let loot_objective_active = scenario.chain_grind.as_ref().is_some_and(|c| {
-        c.secondary == crate::optimizer::chain::ChainSecondaryObjective::MaxExpectedLoot
-    });
+    let loot_objective_active = scenario.objective == OptimizationObjective::LootPerHull
+        || scenario.chain_grind.as_ref().is_some_and(|c| {
+            c.secondary == crate::optimizer::chain::ChainSecondaryObjective::MaxExpectedLoot
+        });
     let pools = crate::optimizer::crew_generator::filter_officer_pools_for_scenario(
         registry,
         &shared,
@@ -2036,7 +2041,7 @@ where
             let after_warm_start_dedupe = candidates.len();
             let candidates = apply_crew_constraints(candidates, scenario, Some(registry));
             let after_constraints = candidates.len();
-            let shared_ex = build_shared_scenario_data_from_registry_with_context(
+            let mut shared_ex = build_shared_scenario_data_from_registry_with_context(
                 registry,
                 scenario.ship,
                 scenario.hostile,
@@ -2049,6 +2054,8 @@ where
                 scenario.pvp.clone(),
                 scenario.effective_engagement_override(),
             );
+            shared_ex.compute_loot_per_hull =
+                scenario.objective == OptimizationObjective::LootPerHull;
             let keep = resolved_analytical_prefilter_keep(scenario, candidates.len());
             let (candidates, analytical_prefilter) = analytical_prefilter_unless_chain(
                 &shared_ex,

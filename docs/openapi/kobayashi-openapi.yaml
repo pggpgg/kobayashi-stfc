@@ -4085,6 +4085,9 @@ components:
             this crew on a fresh set of fights; false when the search did not certify it (it ran out of
             rounds, or the crew was not polished). Absent when deep search did not run.
           type: boolean
+        loot_per_hull:
+          description: Single-fight effective loot per trip/hull summary when `objective == loot_per_hull`.
+          $ref: "#/components/schemas/LootPerHullSummary"
         loss_rate:
           format: double
           type: number
@@ -4914,4 +4917,93 @@ components:
         - round_one
         - hull_remaining
         - damage_dealt
+        - loot_per_hull
       type: string
+
+    LootPerHullSummary:
+      description: >-
+        Single-fight effective loot per trip/hull summary attached when `objective == loot_per_hull`.
+
+
+        Uses the Renewal-Reward ratio `U = (win_rate * loot_per_kill) / (1 - avg_hull_remaining)`
+        smoothly capped by effective primary cargo capacity `C_eff`: `V_trip = U * (1 - exp(-C_eff /
+        U))` (limit `C_eff` as hull loss -> 0, limit `U` when `U << C_eff`). When ship cargo capacity is
+        unavailable, falls back to regularized repair efficiency `V_repair = (win_rate * loot_per_kill)
+        / (1 - avg_hull_remaining + eps)`.
+      properties:
+        base_drop_per_kill:
+          description: >-
+            Mean unbuffed drop per single hostile kill (`1.0` unitless when the hostile has no catalog
+            drops).
+          format: double
+          type: number
+        cargo_capacity:
+          description: >-
+            Effective ship cargo hold capacity after officer `CargoCapacity` bonuses (`None` when
+            unavailable).
+          format: double
+          type: number
+        cargo_capped:
+          description: True when uncapped expected loot per hull meets or exceeds effective primary cargo capacity.
+          type: boolean
+        expected_kills_per_hull:
+          description: >-
+            Expected clean hostile kills per full hull bar (`win_rate / (1 - avg_hull_remaining)`),
+            capped at `1 / eps` when hull loss is near zero.
+          format: double
+          type: number
+        expected_loot_per_hull:
+          description: >-
+            Expected effective primary loot per trip/hull (`V_trip` when cargo-capped, `V_repair`
+            otherwise).
+          format: double
+          type: number
+        expected_loot_per_hull_ci_high:
+          description: Upper 95% confidence bound on `expected_loot_per_hull`.
+          format: double
+          type: number
+        expected_loot_per_hull_ci_low:
+          description: Lower 95% confidence bound on `expected_loot_per_hull`.
+          format: double
+          type: number
+        loot_multiplier:
+          description: Effective multiplicative loot factor (`1.0 + sum_applicable_officer_loot_bonuses`).
+          format: double
+          type: number
+        loot_sources:
+          description: Human-readable summary of officer loot/cargo bonuses applied to this crew.
+          items:
+            type: string
+          type: array
+        normalized_score:
+          description: >-
+            Crew-independent monotone normalized score (base cargo holds per trip when ship cargo
+            capacity is known, or bounded `[0, 1)` score otherwise) used for ranking, racing, and MMR.
+          format: double
+          type: number
+        normalized_score_ci_high:
+          format: double
+          type: number
+        normalized_score_ci_low:
+          format: double
+          type: number
+        resource_id:
+          description: Upstream resource id for the named primary farming drop, when the hostile carries drops.
+          format: uint64
+          minimum: 0
+          type: integer
+        resource_name:
+          description: Human-readable name of the primary farming resource (e.g. `"Tech Module"`), when known.
+          type: string
+      required:
+        - base_drop_per_kill
+        - cargo_capped
+        - expected_kills_per_hull
+        - expected_loot_per_hull
+        - expected_loot_per_hull_ci_high
+        - expected_loot_per_hull_ci_low
+        - loot_multiplier
+        - normalized_score
+        - normalized_score_ci_high
+        - normalized_score_ci_low
+      type: object
