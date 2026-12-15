@@ -859,6 +859,30 @@ fn build_role_profile(
         *s += power_tie;
     }
 
+    if shared.compute_loot_per_hull {
+        let active_slots: &[&str] = match seat_role {
+            CrewSeat::Captain => &["captain", "officer"],
+            CrewSeat::Bridge => &["officer"],
+            CrewSeat::BelowDeck => &["below_decks"],
+            CrewSeat::Ship => &[],
+        };
+        if let Some(canonical) = shared
+            .officer_index
+            .get(&crate::data::officer::normalize_officer_lookup_key(name))
+        {
+            let loot_bonus = crate::optimizer::loot::officer_seat_loot_beam_bonus(
+                canonical,
+                active_slots,
+                shared,
+            );
+            if loot_bonus > 0.0 {
+                scores[BEAM_SUSTAIN_CHAIN] += loot_bonus;
+                scores[BEAM_SURVIVABILITY] += loot_bonus * 0.65;
+                scores[BEAM_CAPTAIN_DIVERSITY] += loot_bonus * 0.85;
+            }
+        }
+    }
+
     let curated_bd_bonus = curated_bd_rank
         .get(&norm)
         .map(|&rank| 2.5 - (rank as f64 * 0.06).min(1.8))

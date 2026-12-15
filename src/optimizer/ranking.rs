@@ -1,5 +1,6 @@
 use crate::optimizer::chain::{chain_ranking_scalar, ChainSimulationSummary};
 use crate::optimizer::crew_generator::CrewCandidate;
+use crate::optimizer::loot::{fallback_unit_loot_per_hull_estimate, LootPerHullSummary};
 use crate::optimizer::monte_carlo::SimulationResult;
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +26,7 @@ pub enum OptimizationObjective {
     RoundOne,
     HullRemaining,
     DamageDealt,
+    LootPerHull,
 }
 
 /// Point estimate and interval on the same scale. Higher is always better.
@@ -59,6 +61,22 @@ macro_rules! estimate {
                 1.0 - r.avg_defender_hull_remaining_ci_high,
                 1.0 - r.avg_defender_hull_remaining_ci_low,
             ),
+            LootPerHull => match r.loot_per_hull.as_ref() {
+                Some(l) => (
+                    l.normalized_score,
+                    l.normalized_score_ci_low,
+                    l.normalized_score_ci_high,
+                ),
+                None => fallback_unit_loot_per_hull_estimate(
+                    r.trials_run,
+                    r.win_rate,
+                    r.win_rate_ci_low,
+                    r.win_rate_ci_high,
+                    r.avg_hull_remaining,
+                    r.avg_hull_remaining_ci_low,
+                    r.avg_hull_remaining_ci_high,
+                ),
+            },
             Balanced => (
                 r.win_rate * 0.8 + r.avg_hull_remaining * 0.2,
                 r.win_rate_ci_low * 0.8 + r.avg_hull_remaining_ci_low * 0.2,
@@ -141,6 +159,9 @@ pub struct RankedCrewResult {
     /// Chain grind summary when optimize used sequential fights; primary = `win_rate`, secondary = `avg_hull_remaining`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chain: Option<ChainSimulationSummary>,
+    /// Single-fight effective loot per trip/hull summary when `objective == loot_per_hull`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub loot_per_hull: Option<LootPerHullSummary>,
     /// Closed-form expected hull damage when ranked by linear eval (no Monte Carlo).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expected_hull_damage: Option<f64>,
@@ -184,6 +205,7 @@ pub fn rank_results_by_expected_damage(scored: Vec<(CrewCandidate, f64)>) -> Vec
                 value: damage as f32,
             },
             chain: None,
+            loot_per_hull: None,
             expected_hull_damage: Some(damage),
         })
         .collect()
@@ -246,6 +268,7 @@ fn rank_for(
                 avg_defender_hull_remaining_ci_high: result.avg_defender_hull_remaining_ci_high,
                 score: RankingScore { value: score },
                 chain: result.chain.clone(),
+                loot_per_hull: result.loot_per_hull.clone(),
                 expected_hull_damage: result.expected_hull_damage,
             }
         })
@@ -465,6 +488,7 @@ mod novelty_tests {
                 value: win_rate as f32,
             },
             chain: None,
+            loot_per_hull: None,
             expected_hull_damage: None,
         }
     }
@@ -646,6 +670,7 @@ mod novelty_tests {
             avg_defender_hull_remaining_ci_low: avg_defender_hull_remaining,
             avg_defender_hull_remaining_ci_high: avg_defender_hull_remaining,
             chain: None,
+            loot_per_hull: None,
             expected_hull_damage: None,
         }
     }

@@ -12,7 +12,10 @@ use crate::optimizer::chain::{
     ChainSimulationSummary,
 };
 use crate::optimizer::crew_generator::CrewCandidate;
-use crate::optimizer::loot::{resolve_crew_loot_profile, ChainLootSummary, CrewLootProfile};
+use crate::optimizer::loot::{
+    evaluate_loot_per_hull, resolve_crew_loot_profile, resolve_crew_loot_profile_for_objective,
+    ChainLootSummary, CrewLootProfile, LootPerHullSummary,
+};
 use crate::optimizer::OptimizationObjective;
 use crate::perf_log;
 use rayon::prelude::*;
@@ -61,6 +64,8 @@ pub struct SimulationResult {
     pub avg_defender_hull_remaining_ci_high: f64,
     /// When set, `win_rate` is chain primary success rate and `avg_hull_remaining` is the conditional secondary mean.
     pub chain: Option<ChainSimulationSummary>,
+    /// Single-fight effective loot per trip/hull summary when `objective == loot_per_hull`.
+    pub loot_per_hull: Option<LootPerHullSummary>,
     /// Closed-form expected hull damage when ranked by linear eval (no Monte Carlo).
     pub expected_hull_damage: Option<f64>,
 }
@@ -98,6 +103,7 @@ pub(crate) fn zeroed_loss_result(candidate: CrewCandidate) -> SimulationResult {
         avg_defender_hull_remaining_ci_low: 0.0,
         avg_defender_hull_remaining_ci_high: 0.0,
         chain: None,
+        loot_per_hull: None,
         expected_hull_damage: None,
     }
 }
@@ -791,6 +797,7 @@ fn run_candidate_chain_monte_carlo(
         avg_defender_hull_remaining_ci_low,
         avg_defender_hull_remaining_ci_high,
         chain: Some(summary),
+        loot_per_hull: None,
         expected_hull_damage: None,
     }
 }
@@ -999,6 +1006,22 @@ fn run_candidate_monte_carlo(
         )
     };
 
+    let loot_per_hull = if shared.compute_loot_per_hull {
+        let lp = resolve_crew_loot_profile_for_objective(shared, candidate);
+        Some(evaluate_loot_per_hull(
+            &lp,
+            n_done,
+            win_rate,
+            win_rate_ci_low,
+            win_rate_ci_high,
+            avg_hull_remaining,
+            avg_hull_remaining_ci_low,
+            avg_hull_remaining_ci_high,
+        ))
+    } else {
+        None
+    };
+
     SimulationResult {
         candidate: candidate.clone(),
         unsupported_crew_health_effects: Some(unsupported_crew_health_effects(&input)),
@@ -1022,6 +1045,7 @@ fn run_candidate_monte_carlo(
         avg_defender_hull_remaining_ci_low,
         avg_defender_hull_remaining_ci_high,
         chain: None,
+        loot_per_hull,
         expected_hull_damage: None,
     }
 }
@@ -1188,6 +1212,14 @@ impl CandidateTrialAccumulator {
             }
             self.trials_done = target_trials;
             return executed;
+        }
+
+        if shared.compute_loot_per_hull && !self.loot_profile_resolved {
+            self.loot_profile = Some(resolve_crew_loot_profile_for_objective(
+                shared,
+                &self.candidate,
+            ));
+            self.loot_profile_resolved = true;
         }
 
         let combat_config = SimulationConfig {
@@ -1371,6 +1403,7 @@ impl CandidateTrialAccumulator {
                 avg_defender_hull_remaining_ci_low,
                 avg_defender_hull_remaining_ci_high,
                 chain: Some(summary),
+                loot_per_hull: None,
                 expected_hull_damage: None,
             };
         }
@@ -1393,6 +1426,19 @@ impl CandidateTrialAccumulator {
                 (avg_hull_remaining + Z * se).clamp(0.0, 1.0),
             )
         };
+
+        let loot_per_hull = self.loot_profile.as_ref().map(|lp| {
+            evaluate_loot_per_hull(
+                lp,
+                n_done,
+                win_rate,
+                win_rate_ci_low,
+                win_rate_ci_high,
+                avg_hull_remaining,
+                avg_hull_remaining_ci_low,
+                avg_hull_remaining_ci_high,
+            )
+        });
 
         SimulationResult {
             candidate: self.candidate.clone(),
@@ -1417,6 +1463,7 @@ impl CandidateTrialAccumulator {
             avg_defender_hull_remaining_ci_low,
             avg_defender_hull_remaining_ci_high,
             chain: None,
+            loot_per_hull,
             expected_hull_damage: None,
         }
     }
@@ -1567,6 +1614,7 @@ pub fn run_monte_carlo_parallel_deduped(
                 avg_defender_hull_remaining_ci_low: r.avg_defender_hull_remaining_ci_low,
                 avg_defender_hull_remaining_ci_high: r.avg_defender_hull_remaining_ci_high,
                 chain: r.chain.clone(),
+                loot_per_hull: r.loot_per_hull.clone(),
                 expected_hull_damage: r.expected_hull_damage,
             },
         );
@@ -1659,6 +1707,7 @@ pub fn run_monte_carlo_parallel_deduped_chunked(
                     avg_defender_hull_remaining_ci_low: r.avg_defender_hull_remaining_ci_low,
                     avg_defender_hull_remaining_ci_high: r.avg_defender_hull_remaining_ci_high,
                     chain: r.chain.clone(),
+                    loot_per_hull: r.loot_per_hull.clone(),
                     expected_hull_damage: r.expected_hull_damage,
                 },
             );
@@ -1763,6 +1812,7 @@ pub(crate) fn run_monte_carlo_parallel_deduped_chunked_with_shared(
                     avg_defender_hull_remaining_ci_low: r.avg_defender_hull_remaining_ci_low,
                     avg_defender_hull_remaining_ci_high: r.avg_defender_hull_remaining_ci_high,
                     chain: r.chain.clone(),
+                    loot_per_hull: r.loot_per_hull.clone(),
                     expected_hull_damage: r.expected_hull_damage,
                 },
             );

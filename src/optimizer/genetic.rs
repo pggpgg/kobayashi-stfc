@@ -86,20 +86,23 @@ fn build_shared_for_genetic(
         )
     };
 
-    if let Some(reg) = registry {
-        return from_registry(reg);
-    }
-    match DataRegistry::load() {
-        Ok(loaded) => from_registry(&loaded),
-        Err(_) => build_shared_scenario_data_standalone_with_context(
-            ship,
-            hostile,
-            support_request,
-            config.defender_opponent,
-            None,
-            config.engagement_override,
-        ),
-    }
+    let mut shared = if let Some(reg) = registry {
+        from_registry(reg)
+    } else {
+        match DataRegistry::load() {
+            Ok(loaded) => from_registry(&loaded),
+            Err(_) => build_shared_scenario_data_standalone_with_context(
+                ship,
+                hostile,
+                support_request,
+                config.defender_opponent,
+                None,
+                config.engagement_override,
+            ),
+        }
+    };
+    shared.compute_loot_per_hull = config.objective == OptimizationObjective::LootPerHull;
+    shared
 }
 
 /// Retain promising scouts and candidates whose optimistic fitness could approach the elite.
@@ -683,9 +686,10 @@ fn run_genetic_optimizer_with_shared_result(
     // every Monte Carlo chunk would re-load officers/profile/forbidden-tech/research from disk.
     let shared = build_shared_for_genetic(ship, hostile, config, registry);
 
-    let loot_objective_active = config.chain_grind.as_ref().is_some_and(|c| {
-        c.secondary == crate::optimizer::chain::ChainSecondaryObjective::MaxExpectedLoot
-    });
+    let loot_objective_active = config.objective == OptimizationObjective::LootPerHull
+        || config.chain_grind.as_ref().is_some_and(|c| {
+            c.secondary == crate::optimizer::chain::ChainSecondaryObjective::MaxExpectedLoot
+        });
     let pools = match registry {
         Some(reg) => build_officer_pools_with_constraints_from_registry(
             reg,

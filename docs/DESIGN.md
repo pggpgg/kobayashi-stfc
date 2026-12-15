@@ -709,6 +709,7 @@ Set `objective` on either optimize endpoint. The completed response reports the 
 | `round_one` | Fraction of fights won in the first round. |
 | `hull_remaining` | Mean fraction of starting hull left across all trials. Losses and round-limit outcomes contribute zero. |
 | `damage_dealt` | One minus the mean fraction of enemy hull left across all trials. Overkill adds no credit. |
+| `loot_per_hull` | Single-fight effective loot per trip/hull: Renewal-Reward ratio `(win_rate * loot_per_kill) / (1 - avg_hull_remaining)` smoothly capped by effective primary cargo capacity `U * (1 - exp(-C_eff / U))`, or regularized repair efficiency when cargo capacity is unavailable. Keeps applicable loot and cargo officers eligible in pool filtering and beam search. |
 
 The selected metric guides Monte Carlo promotion, racing, genetic selection, refinement, confirmation and ranking. For specialized objectives, final ties favor higher win rate, then surviving hull, then first-round kills. Optional result diversification can still reorder rows. Candidate generation and the analytical prefilter keep their existing heuristics. Specialized runs skip early exits and profile-wide learning based on the default score or win rate. They can use more scout trials. Warm starts and history are separated by objective.
 

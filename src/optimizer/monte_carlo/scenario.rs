@@ -1086,6 +1086,9 @@ pub(crate) struct SharedScenarioData {
     pub ship_cargo_capacity: Option<f64>,
     /// Upstream resource id → English display name for farming loot summaries.
     pub resource_names: std::sync::Arc<HashMap<u64, String>>,
+    /// When true (`OptimizationObjective::LootPerHull`), single-fight Monte Carlo populates
+    /// `SimulationResult::loot_per_hull` using resolved hostile drops, loot bonuses, and cargo hold.
+    pub compute_loot_per_hull: bool,
 }
 
 fn attacker_owner_faction_from_ship(ship_rec: Option<&ShipRecord>) -> OpponentFactionTag {
@@ -3593,6 +3596,7 @@ fn build_shared_scenario_data_standalone_for_profile(
         defender_incoming_shield_mitigation_bonus_rounds: 0,
         ship_cargo_capacity,
         resource_names,
+        compute_loot_per_hull: false,
     }
 }
 
@@ -4564,6 +4568,7 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
         defender_incoming_shield_mitigation_bonus_rounds,
         ship_cargo_capacity,
         resource_names,
+        compute_loot_per_hull: false,
     }
 }
 
@@ -6049,6 +6054,7 @@ mod tests {
             defender_incoming_shield_mitigation_bonus_rounds: 0,
             ship_cargo_capacity: None,
             resource_names: std::sync::Arc::new(HashMap::new()),
+            compute_loot_per_hull: false,
         };
 
         let candidate = CrewCandidate {

@@ -46,6 +46,7 @@ export type {
   HeadroomResponse,
   HeadroomRung,
   HostileListItem,
+  LootPerHullSummary,
   MechanicsCoverageResponse,
   MechanicsTierCounts,
   OfficerListItem,

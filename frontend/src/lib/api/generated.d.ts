@@ -3628,6 +3628,8 @@ export interface components {
             fidelity?: components["schemas"]["CrewFidelitySummary"];
             /** @description Deep search only (`search_effort: "deep"`): true when no tested single or paired swap beat this crew on a fresh set of fights; false when the search did not certify it (it ran out of rounds, or the crew was not polished). Absent when deep search did not run. */
             local_optimum_certified?: boolean;
+            /** @description Single-fight effective loot per trip/hull summary when `objective == loot_per_hull`. */
+            loot_per_hull?: components["schemas"]["LootPerHullSummary"];
             /** Format: double */
             loss_rate: number;
             /** Format: double */
@@ -4077,7 +4079,69 @@ export interface components {
          * @description Search target for a single fight. Chain simulations have their own objectives.
          * @enum {string}
          */
-        OptimizationObjective: "balanced" | "win_rate" | "round_one" | "hull_remaining" | "damage_dealt";
+        OptimizationObjective: "balanced" | "win_rate" | "round_one" | "hull_remaining" | "damage_dealt" | "loot_per_hull";
+        /**
+         * @description Single-fight effective loot per trip/hull summary attached when `objective == loot_per_hull`.
+         *
+         *     Uses the Renewal-Reward ratio `U = (win_rate * loot_per_kill) / (1 - avg_hull_remaining)` smoothly capped by effective primary cargo capacity `C_eff`: `V_trip = U * (1 - exp(-C_eff / U))` (limit `C_eff` as hull loss -> 0, limit `U` when `U << C_eff`). When ship cargo capacity is unavailable, falls back to regularized repair efficiency `V_repair = (win_rate * loot_per_kill) / (1 - avg_hull_remaining + eps)`.
+         */
+        LootPerHullSummary: {
+            /**
+             * Format: double
+             * @description Mean unbuffed drop per single hostile kill (`1.0` unitless when the hostile has no catalog drops).
+             */
+            base_drop_per_kill: number;
+            /**
+             * Format: double
+             * @description Effective ship cargo hold capacity after officer `CargoCapacity` bonuses (`None` when unavailable).
+             */
+            cargo_capacity?: number;
+            /** @description True when uncapped expected loot per hull meets or exceeds effective primary cargo capacity. */
+            cargo_capped: boolean;
+            /**
+             * Format: double
+             * @description Expected clean hostile kills per full hull bar (`win_rate / (1 - avg_hull_remaining)`), capped at `1 / eps` when hull loss is near zero.
+             */
+            expected_kills_per_hull: number;
+            /**
+             * Format: double
+             * @description Expected effective primary loot per trip/hull (`V_trip` when cargo-capped, `V_repair` otherwise).
+             */
+            expected_loot_per_hull: number;
+            /**
+             * Format: double
+             * @description Upper 95% confidence bound on `expected_loot_per_hull`.
+             */
+            expected_loot_per_hull_ci_high: number;
+            /**
+             * Format: double
+             * @description Lower 95% confidence bound on `expected_loot_per_hull`.
+             */
+            expected_loot_per_hull_ci_low: number;
+            /**
+             * Format: double
+             * @description Effective multiplicative loot factor (`1.0 + sum_applicable_officer_loot_bonuses`).
+             */
+            loot_multiplier: number;
+            /** @description Human-readable summary of officer loot/cargo bonuses applied to this crew. */
+            loot_sources?: string[];
+            /**
+             * Format: double
+             * @description Crew-independent monotone normalized score (base cargo holds per trip when ship cargo capacity is known, or bounded `[0, 1)` score otherwise) used for ranking, racing, and MMR.
+             */
+            normalized_score: number;
+            /** Format: double */
+            normalized_score_ci_high: number;
+            /** Format: double */
+            normalized_score_ci_low: number;
+            /**
+             * Format: uint64
+             * @description Upstream resource id for the named primary farming drop, when the hostile carries drops.
+             */
+            resource_id?: number;
+            /** @description Human-readable name of the primary farming resource (e.g. `"Tech Module"`), when known. */
+            resource_name?: string;
+        };
     };
     responses: never;
     parameters: {
