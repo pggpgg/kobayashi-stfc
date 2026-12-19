@@ -398,19 +398,31 @@ export interface paths {
         get: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "If-None-Match"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
+                /** @description Hostile catalog for this server. */
                 200: {
                     headers: {
+                        ETag?: string;
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": components["schemas"]["HostilesListResponse"];
                     };
+                };
+                /** @description The cached hostile catalog is still current. */
+                304: {
+                    headers: {
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -2730,7 +2742,9 @@ export interface components {
             loss_rate: number;
             avg_hull_remaining: number;
             avg_defender_hull_remaining: number;
+            /** @description Number of completed simulation trials. */
             n: number;
+            /** @description Two-sided Wilson 95% interval for the win rate, as fractions. Omitted for zero trials. */
             win_rate_95_ci?: number[];
         };
         SimulateResponse: {
