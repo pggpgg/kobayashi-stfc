@@ -46,6 +46,9 @@ import CounterfactualPanel, {
 } from "./results/CounterfactualPanel";
 import CrewComparisonPanel from "./results/CrewComparisonPanel";
 import PortfolioAnalyticsBar from "./results/PortfolioAnalyticsBar";
+import SimulationSummary, {
+  type SimulationRequest,
+} from "./results/SimulationSummary";
 
 const PER_PAGE_OPTIONS = [50, 100, 200, 500] as const;
 const DEFAULT_PER_PAGE = 50;
@@ -557,6 +560,7 @@ interface ComparisonState {
 
 interface SimResultsProps {
   simResult: SimulateStats | null;
+  simRequest?: SimulationRequest | null;
   /** Resolved combat context returned by the server for the latest simulate/optimize run. */
   resolvedContext?: ResolvedContextSummary | null;
   recommendations: CrewRecommendation[];
@@ -583,6 +587,7 @@ interface SimResultsProps {
 
 export default memo(function SimResults({
   simResult,
+  simRequest,
   resolvedContext = null,
   recommendations,
   warnings = [],
@@ -1094,7 +1099,11 @@ export default memo(function SimResults({
         overflow: "auto",
       }}
     >
-      <h2 style={{ margin: "0 0 0.75rem", fontSize: "1rem" }}>SimResults</h2>
+      <h2 style={{ margin: "0 0 0.75rem", fontSize: "1rem" }}>
+        {hasRecs || (!hasSim && optimizeObjective)
+          ? "Crew rankings"
+          : "Simulation results"}
+      </h2>
 
       {resolvedContext && (hasSim || hasRecs) && (
         <div
@@ -1166,6 +1175,10 @@ export default memo(function SimResults({
             <span style={{ fontStyle: "italic" }}>(manual mode override)</span>
           )}
         </div>
+      )}
+
+      {hasSim && !loadingSim && (
+        <SimulationSummary stats={simResult} request={simRequest} />
       )}
 
       {hasResultWarnings && (
@@ -1320,48 +1333,6 @@ export default memo(function SimResults({
               )}
             </div>
           )}
-        </div>
-      )}
-
-      {hasSim && !loadingSim && (
-        <div
-          style={{
-            marginBottom: "1rem",
-            padding: "0.75rem",
-            background: "var(--bg)",
-            borderRadius: 6,
-          }}
-        >
-          <strong>Last sim (current crew)</strong>
-          <div
-            style={{
-              marginTop: 4,
-              display: "flex",
-              flexWrap: "wrap",
-              gap: "0.5rem 1.5rem",
-            }}
-          >
-            <span>Win rate: {(simResult.win_rate * 100).toFixed(2)}%</span>
-            <span>Stall rate: {(simResult.stall_rate * 100).toFixed(2)}%</span>
-            <span>Loss rate: {(simResult.loss_rate * 100).toFixed(2)}%</span>
-            <span>
-              Your hull remaining (wins):{" "}
-              {(simResult.avg_hull_remaining * 100).toFixed(2)}%
-            </span>
-            <span>
-              Enemy hull remaining (avg):{" "}
-              {(simResult.avg_defender_hull_remaining * 100).toFixed(2)}%
-            </span>
-            <span style={{ color: "var(--text-muted)" }}>
-              (n={simResult.n})
-            </span>
-            {simResult.win_rate_95_ci && (
-              <span style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
-                95% CI: [{simResult.win_rate_95_ci[0].toFixed(3)},{" "}
-                {simResult.win_rate_95_ci[1].toFixed(3)}]
-              </span>
-            )}
-          </div>
         </div>
       )}
 
@@ -2032,7 +2003,19 @@ export default memo(function SimResults({
         <p
           style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.9rem" }}
         >
-          Run Sim for current crew or Run Optimize for ranked recommendations.
+          {optimizeObjective ? (
+            <span role="status">
+              No crews matched this search. Check that pinned officers are
+              eligible for this target and role. Try fewer constraints or a
+              larger search.
+            </span>
+          ) : (
+            <>
+              Choose a captain and select <strong>Run Sim</strong> to test your
+              crew. Select <strong>Run Optimize</strong> to rank crews for this
+              target.
+            </>
+          )}
         </p>
       )}
     </section>

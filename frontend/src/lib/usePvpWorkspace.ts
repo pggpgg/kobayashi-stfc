@@ -28,9 +28,7 @@ import {
   belowDeckSlotCount,
   type CrewState,
   createEmptyCrew,
-  createEmptyPins,
   DEFAULT_BELOW_DECK_UNLOCK_LEVELS,
-  type PinsState,
 } from "./types";
 
 export function usePvpWorkspace() {
@@ -56,12 +54,6 @@ export function usePvpWorkspace() {
   const [defenderCrew, setDefenderCrew] = useState<CrewState>(() =>
     createEmptyCrew(50, DEFAULT_BELOW_DECK_UNLOCK_LEVELS),
   );
-  const [attackerPins, setAttackerPins] = useState<PinsState>(() =>
-    createEmptyPins(50, DEFAULT_BELOW_DECK_UNLOCK_LEVELS),
-  );
-  const [defenderPins, setDefenderPins] = useState<PinsState>(() =>
-    createEmptyPins(50, DEFAULT_BELOW_DECK_UNLOCK_LEVELS),
-  );
 
   useEffect(() => {
     const count = belowDeckSlotCount(attackerShipLevel, belowDeckUnlockLevels);
@@ -70,13 +62,6 @@ export function usePvpWorkspace() {
       belowDeck: Array.from(
         { length: count },
         (_, i) => current.belowDeck[i] ?? null,
-      ),
-    }));
-    setAttackerPins((current) => ({
-      ...current,
-      belowDeck: Array.from(
-        { length: count },
-        (_, i) => current.belowDeck[i] ?? false,
       ),
     }));
   }, [attackerShipLevel, belowDeckUnlockLevels]);
@@ -91,13 +76,6 @@ export function usePvpWorkspace() {
       belowDeck: Array.from(
         { length: count },
         (_, i) => current.belowDeck[i] ?? null,
-      ),
-    }));
-    setDefenderPins((current) => ({
-      ...current,
-      belowDeck: Array.from(
-        { length: count },
-        (_, i) => current.belowDeck[i] ?? false,
       ),
     }));
   }, [defenderShipLevel, defenderBelowDeckUnlockLevels]);
@@ -401,10 +379,6 @@ export function usePvpWorkspace() {
     setAttackerCrew,
     defenderCrew,
     setDefenderCrew,
-    attackerPins,
-    setAttackerPins,
-    defenderPins,
-    setDefenderPins,
     belowDeckUnlockLevels,
     setBelowDeckUnlockLevels,
     defenderBelowDeckUnlockLevels,

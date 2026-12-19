@@ -1,0 +1,163 @@
+.crew-builder {
+  container-type: inline-size;
+  position: relative;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-block: 1rem;
+}
+
+.crew-heading,
+.crew-constraints,
+.crew-constraints > div {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  flex-wrap: wrap;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.crew-heading {
+  justify-content: space-between;
+  margin-bottom: 0.65rem;
+}
+
+.crew-heading :is(h2, h3) {
+  text-transform: uppercase;
+  color: var(--text);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  margin: 0;
+}
+
+.crew-bridge,
+.crew-below {
+  display: grid;
+  align-items: start;
+  gap: 0.65rem;
+}
+
+.crew-bridge {
+  grid-template-columns: 1fr 1.15fr 1fr;
+  margin-bottom: 1rem;
+}
+
+.crew-below {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+}
+
+.crew-seat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  min-width: 0;
+}
+
+.crew-picker {
+  width: 100%;
+  position: relative;
+}
+
+.crew-picker input,
+.crew-pin {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 0.65rem;
+  width: 100%;
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+}
+
+.crew-picker input::placeholder {
+  color: var(--text-muted);
+}
+
+.crew-captain {
+  color: var(--accent);
+}
+
+.crew-captain input {
+  border-color: var(--accent-dim);
+}
+
+.crew-pin {
+  font-size: 0.78rem;
+  width: auto;
+  padding: 0.25rem 0.65rem;
+  color: var(--text-muted);
+}
+
+.crew-pin:hover,
+.crew-pin[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent-dim);
+}
+
+.crew-constraints {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.crew-builder:focus-within {
+  z-index: 5;
+}
+.crew-picker [role="listbox"] {
+  position: absolute;
+  inset: calc(100% + 4px) auto auto 0;
+  width: max(100%, 11rem);
+  max-height: 14rem;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  z-index: 100;
+  box-shadow: 0 6px 18px #0008;
+}
+
+.crew-seat:last-child [role="listbox"] {
+  left: auto;
+  right: 0;
+}
+
+.crew-picker [role="option"],
+.crew-picker [role="listbox"] > span {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  padding: 0.6rem;
+  font-size: 0.85rem;
+}
+
+.crew-picker [role="option"]:is(:hover, [data-active="true"]) {
+  background: var(--border);
+  color: var(--accent);
+}
+
+@container (max-width: 28rem) {
+  .crew-bridge {
+    display: flex;
+    flex-direction: column;
+  }
+  .crew-bridge .crew-seat {
+    width: 100%;
+    align-items: start;
+  }
+  .crew-below {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .crew-below .crew-seat:nth-child(even) [role="listbox"] {
+    left: auto;
+    right: 0;
+  }
+}
