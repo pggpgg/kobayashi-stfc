@@ -6,8 +6,8 @@
 # Node dependencies (run npm install in frontend/ after clone)
 node_modules/
 
-# Vite build output (hashed chunks); index.html may remain tracked for deploy snapshots
-frontend/dist/assets/
+# Vite generates the HTML entry point and its matching hashed assets together.
+frontend/dist/
 
 # Generated mapping backlog (node scripts/import_stfcspace_research.mjs --dump-unmapped)
 data/research/unmapped_buff_backlog.json
