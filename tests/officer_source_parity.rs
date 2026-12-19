@@ -25,7 +25,7 @@ fn reference_candidate() -> CrewCandidate {
 /// Replay one fixed scenario for `candidate`; returns (lcars_loaded, total_damage).
 fn replay_damage_for(candidate: &CrewCandidate) -> (bool, f64) {
     let registry = Arc::new(DataRegistry::load().expect("DataRegistry::load"));
-    let lcars_loaded = registry.lcars_officers.is_some();
+    let lcars_loaded = registry.lcars_officers().is_some();
     let replay = replay_optimize_iteration_with_registry(
         registry.as_ref(),
         "uss_enterprise_d",
@@ -51,8 +51,7 @@ fn replay_damage_for(candidate: &CrewCandidate) -> (bool, f64) {
 fn default_loads_lcars_officers() {
     let registry = Arc::new(DataRegistry::load().expect("DataRegistry::load"));
     let officers = registry
-        .lcars_officers
-        .as_ref()
+        .lcars_officers()
         .expect("LCARS officers must load (the sole ability source)");
     assert!(
         officers.len() > 100,

@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use crate::combat::{
     attacker_crew_tal_assigned_captain_or_bridge, hostile_apex_barrier_bonus_from_defender_crew,
@@ -20,6 +21,7 @@ use crate::data::building::{
 use crate::data::building_bid_resolver::{
     load_bid_to_building_id, DEFAULT_STARBASE_MODULES_TRANSLATIONS_PATH,
 };
+use crate::data::data_registry::LcarsOfficerData;
 use crate::data::forbidden_chaos;
 use crate::data::hostile::{ship_class_to_type, HostileRecord};
 use crate::data::hostile_ability_resolve::{
@@ -61,7 +63,7 @@ use crate::data::research_effect_spec_adapter::incoming_shield_mitigation_for_co
 use crate::data::ship::ShipRecord;
 use crate::data::ship_ability_resolve::ship_abilities_to_crew_seat_contexts;
 use crate::data::support_buffs::{self, AppliedSupportBuffTrace, SupportBuffCatalog};
-use crate::lcars::{index_lcars_officers_by_id, resolve_crew_to_buff_set, ResolveOptions};
+use crate::lcars::{resolve_crew_to_buff_set, ResolveOptions};
 use crate::optimizer::crew_generator::{
     CrewCandidate, BRIDGE_SLOTS, MAX_BELOW_DECKS_SLOTS, MIN_BELOW_DECKS_SLOTS,
 };
@@ -908,33 +910,6 @@ fn defender_combatant_from_hostile_record(
     }
 }
 
-#[derive(Debug, Clone)]
-pub(crate) struct LcarsOfficerData {
-    pub by_id: HashMap<String, crate::lcars::LcarsOfficer>,
-    /// Normalized lookup → canonical LCARS id. Keys include both officer [`LcarsOfficer::name`] and
-    /// [`LcarsOfficer::id`] so API/optimizer candidates can use either display names or slugs.
-    pub name_to_id: HashMap<String, String>,
-}
-
-/// Build the normalized `name_to_id` map (keys: both officer name and id) shared by
-/// [`LcarsOfficerData`] and the unresolved-officer diagnostic, so all name→id lookups agree.
-fn lcars_name_to_id<'a>(
-    officers: impl IntoIterator<Item = &'a crate::lcars::LcarsOfficer>,
-) -> HashMap<String, String> {
-    let mut name_to_id: HashMap<String, String> = HashMap::new();
-    for o in officers {
-        name_to_id.insert(normalize_lookup_key(&o.name), o.id.clone());
-        name_to_id.insert(normalize_lookup_key(&o.id), o.id.clone());
-    }
-    name_to_id
-}
-
-fn lcars_officer_data_from_officers(officers: Vec<crate::lcars::LcarsOfficer>) -> LcarsOfficerData {
-    let by_id = index_lcars_officers_by_id(officers);
-    let name_to_id = lcars_name_to_id(by_id.values());
-    LcarsOfficerData { by_id, name_to_id }
-}
-
 /// Resolve an officer name or id (with optional `(TN)` tier suffix) to its LCARS id via a
 /// `name_to_id` map. The single source of truth for the name→id step, shared by
 /// [`build_crew_and_buffs`] and [`unresolved_officer_names`] so the diagnostic can't drift from
@@ -978,17 +953,15 @@ pub(crate) fn unresolved_officer_names(
 }
 
 /// [`unresolved_officer_names`] for a candidate, resolved against the registry's LCARS officers.
-/// Returns empty when officer data failed to load (nothing to classify against). Setup-time only —
-/// builds a transient name→id map per call, so it is not for hot loops.
+/// Returns empty when officer data failed to load (nothing to classify against).
 pub fn unresolved_officers_for_candidate(
     registry: &crate::data::data_registry::DataRegistry,
     candidate: &CrewCandidate,
 ) -> Vec<String> {
-    let Some(officers) = registry.lcars_officers() else {
+    let Some(index) = registry.lcars_index() else {
         return Vec::new();
     };
-    let name_to_id = lcars_name_to_id(officers.iter());
-    unresolved_officer_names(candidate, &name_to_id)
+    unresolved_officer_names(candidate, &index.name_to_id)
 }
 
 /// Pre-resolved data for (ship, hostile) shared across all candidates in one Monte Carlo run.
@@ -996,9 +969,9 @@ pub fn unresolved_officers_for_candidate(
 pub(crate) struct SharedScenarioData {
     pub ship: String,
     pub hostile: String,
-    pub officer_index: HashMap<String, Officer>,
+    pub officer_index: Arc<HashMap<String, Officer>>,
     pub profile: PlayerProfile,
-    pub lcars_data: Option<LcarsOfficerData>,
+    pub lcars_data: Option<Arc<LcarsOfficerData>>,
     pub resolve_options: ResolveOptions,
     pub ship_rec: Option<ShipRecord>,
     pub hostile_rec: Option<HostileRecord>,
@@ -1341,7 +1314,7 @@ pub(crate) fn scenario_to_combat_input_from_shared(
     let resolve_opts = resolve_options_with_candidate_tiers(
         &shared.resolve_options,
         candidate,
-        shared.lcars_data.as_ref(),
+        shared.lcars_data.as_deref(),
     );
     let (
         crew_seats,
@@ -1353,7 +1326,7 @@ pub(crate) fn scenario_to_combat_input_from_shared(
         officer_stat_rows,
         pending_officer_stat_contributions,
         dynamic_officer_stat_contributions,
-    ) = build_crew_and_buffs(candidate, shared.lcars_data.as_ref(), &resolve_opts);
+    ) = build_crew_and_buffs(candidate, shared.lcars_data.as_deref(), &resolve_opts);
     let mut merged_static =
         support_buffs::merge_static_buff_maps(&static_buffs, &shared.support_static_buffs);
     if !shared.support_attacker_debuff_static_buffs.is_empty() {
@@ -1583,7 +1556,7 @@ pub(crate) fn scenario_to_combat_input_from_shared(
         };
         let crew_stats = if candidate_officer_stats_complete(
             candidate,
-            shared.lcars_data.as_ref(),
+            shared.lcars_data.as_deref(),
             &resolve_opts,
         ) {
             crate::data::profile::effective_crew_stats_at_combat_start(
@@ -3149,6 +3122,7 @@ fn build_shared_scenario_data_standalone_for_profile(
     let officer_index = load_canonical_officers(DEFAULT_CANONICAL_OFFICERS_PATH)
         .ok()
         .map(index_officers_by_name)
+        .map(Arc::new)
         .unwrap_or_default();
     let profile_path_str = profile_path(pid, PROFILE_JSON)
         .to_string_lossy()
@@ -3366,7 +3340,8 @@ fn build_shared_scenario_data_standalone_for_profile(
     // LCARS is the sole officer source, built in-process from canonical; `None` only on load failure.
     let lcars_data = crate::lcars::build_officer_model_default()
         .ok()
-        .map(lcars_officer_data_from_officers);
+        .map(LcarsOfficerData::new)
+        .map(Arc::new);
 
     let roster_path = profile_path(pid, ROSTER_IMPORTED)
         .to_string_lossy()
@@ -3521,7 +3496,7 @@ fn build_shared_scenario_data_standalone_for_profile(
     ) = resolve_player_defender_officer_bundle(
         player_defender_officer_crew.as_ref(),
         &officer_index,
-        lcars_data.as_ref(),
+        lcars_data.as_deref(),
         &resolve_options,
     );
 
@@ -3981,7 +3956,7 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
     pvp: Option<PvpScenarioParams>,
     engagement_override: ScenarioEngagementOverride,
 ) -> SharedScenarioData {
-    let officer_index = registry.officer_index().clone();
+    let officer_index = Arc::clone(&registry.officers.by_name);
 
     let pid = profile_index::resolve_profile_id_for_api(profile_id);
     let profile_path_str = profile_path(&pid, PROFILE_JSON)
@@ -4249,9 +4224,7 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
         .map(|cat| support_buffs::describe_resolved_support_buffs(cat, &resolved_support_buffs))
         .unwrap_or_default();
 
-    let lcars_data = registry
-        .lcars_officers()
-        .map(|officers| lcars_officer_data_from_officers(officers.to_vec()));
+    let lcars_data = registry.lcars_index().cloned();
 
     let resolve_options = import::load_imported_roster(&roster_path)
         .map(|entries| resolve_options_from_roster(&entries))
@@ -4490,7 +4463,7 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
     ) = resolve_player_defender_officer_bundle(
         player_defender_officer_crew.as_ref(),
         &officer_index,
-        lcars_data.as_ref(),
+        lcars_data.as_deref(),
         &defender_resolve_options,
     );
 
@@ -5995,7 +5968,7 @@ mod tests {
         let shared = SharedScenarioData {
             ship: "test_ship".into(),
             hostile: "unknown_hostile_xyz".into(),
-            officer_index: HashMap::new(),
+            officer_index: Arc::default(),
             profile: PlayerProfile::default(),
             lcars_data: None,
             resolve_options: ResolveOptions {

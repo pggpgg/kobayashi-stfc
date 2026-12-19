@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::num::NonZeroUsize;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use lru::LruCache;
 
@@ -49,7 +49,7 @@ pub struct OfficerCache {
     /// All officers in canonical order.
     pub officers: Vec<Officer>,
     /// Normalized name -> officer (used by monte_carlo and crew resolution).
-    pub by_name: HashMap<String, Officer>,
+    pub by_name: Arc<HashMap<String, Officer>>,
 }
 
 impl OfficerCache {
@@ -58,7 +58,33 @@ impl OfficerCache {
             .iter()
             .map(|o| (normalize_officer_lookup_key(&o.name), o.clone()))
             .collect();
-        OfficerCache { officers, by_name }
+        OfficerCache {
+            officers,
+            by_name: Arc::new(by_name),
+        }
+    }
+}
+
+/// Lookup tables shared by simulation, optimization and unresolved-officer diagnostics.
+#[derive(Debug)]
+pub(crate) struct LcarsOfficerData {
+    pub by_id: HashMap<String, LcarsOfficer>,
+    pub name_to_id: HashMap<String, String>,
+}
+
+impl LcarsOfficerData {
+    pub(crate) fn new(officers: Vec<LcarsOfficer>) -> Self {
+        // Use catalog order for both name and ID aliases, never hash-map iteration order.
+        let mut name_to_id = HashMap::with_capacity(officers.len() * 2);
+        for officer in &officers {
+            for key in [&officer.name, &officer.id] {
+                name_to_id.insert(normalize_officer_lookup_key(key), officer.id.clone());
+            }
+        }
+        Self {
+            by_id: crate::lcars::index_lcars_officers_by_id(officers),
+            name_to_id,
+        }
     }
 }
 
@@ -79,7 +105,8 @@ pub struct DataRegistry {
     pub hostile_catalog_meta: HashMap<String, HostileCatalogMeta>,
     /// LCARS officers — the sole ability source; `None` only if the data failed to load.
     /// Used by monte_carlo to resolve abilities.
-    pub lcars_officers: Option<Vec<LcarsOfficer>>,
+    lcars_officers: Option<Vec<LcarsOfficer>>,
+    lcars_index: OnceLock<Arc<LcarsOfficerData>>,
     /// Forbidden/chaos tech catalog for merging into profile with imported player tech.
     pub forbidden_chaos_catalog: Option<ForbiddenChaosList>,
     /// Research catalog for merging into profile with synced research levels.
@@ -141,6 +168,7 @@ impl DataRegistry {
             resource_names,
             hostile_catalog_meta,
             lcars_officers,
+            lcars_index: OnceLock::new(),
             forbidden_chaos_catalog,
             research_catalog,
             support_buffs_catalog,
@@ -153,10 +181,18 @@ impl DataRegistry {
         }))
     }
 
-    /// LCARS officers (the sole ability source; `None` only on load failure). Monte Carlo builds
-    /// by_id/name_to_id from this.
+    /// LCARS officers in catalog order. Missing only on load failure.
     pub fn lcars_officers(&self) -> Option<&[LcarsOfficer]> {
         self.lcars_officers.as_deref()
+    }
+
+    /// Build at most once per registry. Profiles, roster tiers and levels remain request-local.
+    pub(crate) fn lcars_index(&self) -> Option<&Arc<LcarsOfficerData>> {
+        let officers = self.lcars_officers()?;
+        Some(
+            self.lcars_index
+                .get_or_init(|| Arc::new(LcarsOfficerData::new(officers.to_vec()))),
+        )
     }
 
     /// Forbidden/chaos tech catalog for merging with imported player tech into profile.
@@ -458,6 +494,24 @@ impl DataRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lcars_index_reuses_the_catalog_and_resolves_all_aliases() {
+        let registry = DataRegistry::load().unwrap();
+        let index = registry.lcars_index().unwrap();
+        assert!(Arc::ptr_eq(index, registry.lcars_index().unwrap()));
+        let officers = registry.lcars_officers().unwrap();
+        assert_eq!(index.by_id.len(), officers.len());
+        for officer in officers {
+            for key in [&officer.id, &officer.name] {
+                assert_eq!(
+                    index.name_to_id.get(&normalize_officer_lookup_key(key)),
+                    Some(&officer.id),
+                    "{key}"
+                );
+            }
+        }
+    }
 
     fn assert_close(actual: f64, expected: f64) {
         assert!(
