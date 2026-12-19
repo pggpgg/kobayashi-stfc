@@ -1,0 +1,2 @@
+# Replay manifests hash the exact observation bytes. Keep checkouts identical on Windows.
+tests/fixtures/recorded_fights/*_observed.json text eol=lf
