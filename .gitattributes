@@ -1,2 +1,9 @@
 # Replay manifests hash the exact observation bytes. Keep checkouts identical on Windows.
 tests/fixtures/recorded_fights/*_observed.json text eol=lf
+
+# Match frontend/biome.json on checkouts with core.autocrlf enabled.
+frontend/**/*.ts text eol=lf
+frontend/**/*.tsx text eol=lf
+frontend/**/*.css text eol=lf
+frontend/**/*.json text eol=lf
+frontend/**/*.html text eol=lf
