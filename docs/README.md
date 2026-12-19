@@ -5,6 +5,7 @@ main [README](../README.md) is the front page. The documents here give more deta
 
 ## Getting started
 
+- [AUTOMATION.md](AUTOMATION.md) — Find IDs and replay a Workspace simulation from a script.
 - [SYNC.md](SYNC.md) — How to get your roster from the game in near-real time with the STFC
   Community Mod.
 - [DEPLOYMENT_SECURITY.md](DEPLOYMENT_SECURITY.md) — How to make the server available

@@ -1,3 +1,5 @@
+mod offline;
+
 use std::env;
 use std::process;
 
@@ -1299,9 +1301,10 @@ fn observations_command(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-fn print_usage() {
-    eprintln!(
-        "usage: kobayashi <serve|simulate|optimize|import|validate|validate-log|generate-lcars|mitigation-sensitivity|sensitivity|morris-sensitivity|sobol-sensitivity|battlelogs|search-space-report|observations> [args]\n\
+fn usage() -> &'static str {
+    "usage: kobayashi <serve|catalog|evaluate|simulate|optimize|import|validate|validate-log|generate-lcars|mitigation-sensitivity|sensitivity|morris-sensitivity|sobol-sensitivity|battlelogs|search-space-report|observations> [args]\n\
+catalog: kobayashi catalog <ships|hostiles|officers> [query] [--level <n>] [--limit <n>] [--offset <n>]\n\
+evaluate: kobayashi evaluate [--input <file>] [--profile <id>] [--jsonl] (Workspace simulation JSON, default profile demo)\n\
 simulate: kobayashi simulate <rounds> <seed> [--profile <id>] [--defender-faction <slug>] [--hostile <id>]\n\
   or kobayashi simulate --attacker-id <id> --attacker-attack <f64> ... [--defender-faction <slug>] [--hostile <id>] [--profile <id>]\n\
 optimize: kobayashi optimize <ship> <hostile> <sims> [--profile <id>]\n\
@@ -1315,10 +1318,34 @@ sobol-sensitivity: kobayashi sobol-sensitivity --ship <id> --hostile <id> --capt
 battlelogs: kobayashi battlelogs [--profile <id>] [--sample]\n\
 search-space-report: kobayashi search-space-report [--enemy-type <scenario>] [--below-decks-slots <n>] [--mode strict|scored|relaxed] [--sims <n>] [--json]\n\
 observations: kobayashi observations [--profile <id>] [--path <p>] [--limit <n>] [--ship <id>] [--hostile <id>] [--strategy <s>] [--stale-only] [--summary] [--json]"
-    );
+}
+
+fn print_usage() {
+    eprintln!("{}", usage());
 }
 
 fn main() {
+    if matches!(env::args().nth(1).as_deref(), Some("catalog" | "evaluate")) {
+        match offline::run() {
+            Ok(true) => return,
+            Ok(false) => process::exit(2),
+            Err(error) => {
+                eprintln!("kobayashi: {error}");
+                process::exit(1);
+            }
+        }
+    }
+    if env::args()
+        .skip(1)
+        .any(|arg| matches!(arg.as_str(), "--help" | "-h"))
+    {
+        println!("{}", usage());
+        return;
+    }
+    if matches!(env::args().nth(1).as_deref(), Some("--version" | "-V")) {
+        println!("kobayashi {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
     if let Err(error) = kobayashi::runtime_paths::activate_asset_root() {
         eprintln!("warning: could not activate Kobayashi asset root: {error}");
     }
