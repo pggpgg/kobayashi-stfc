@@ -61,6 +61,46 @@ fn catalog_matches_names_ids_and_duplicate_levels_with_stable_pagination() {
 }
 
 #[test]
+fn hostile_spawn_and_loot_filters_preserve_the_selected_id() {
+    let page = json(&[
+        "catalog",
+        "hostiles",
+        "Battleship",
+        "--level",
+        "55",
+        "--system",
+        "hAd'MET",
+        "--resource",
+        "ANTIMATTER",
+    ]);
+    let found = page["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == "267224388")
+        .expect("demo target in Had'met");
+    assert_eq!(found["warp"], 80);
+    assert_eq!(found["primary_resource_name"], "Antimatter Units");
+    assert_eq!(found["has_loot"], true);
+    assert!(found["system_names"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|s| s == "Had'met"));
+    let unknown = json(&[
+        "catalog",
+        "hostiles",
+        "267224388",
+        "--system",
+        "missing-system",
+    ]);
+    assert_eq!(unknown["total"], 0);
+    assert!(!run(&["catalog", "ships", "--resource", "ore"], "")
+        .status
+        .success());
+}
+
+#[test]
 fn example_matches_the_server_including_warnings_context_and_seed() {
     let registry = DataRegistry::load().unwrap();
     let expected = simulate_payload(&registry, EXAMPLE, Some("demo")).unwrap();

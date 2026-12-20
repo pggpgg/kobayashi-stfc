@@ -1303,7 +1303,7 @@ fn observations_command(args: &[String]) -> Result<(), String> {
 
 fn usage() -> &'static str {
     "usage: kobayashi <serve|catalog|evaluate|simulate|optimize|import|validate|validate-log|generate-lcars|mitigation-sensitivity|sensitivity|morris-sensitivity|sobol-sensitivity|battlelogs|search-space-report|observations> [args]\n\
-catalog: kobayashi catalog <ships|hostiles|officers> [query] [--level <n>] [--limit <n>] [--offset <n>]\n\
+catalog: kobayashi catalog <ships|hostiles|officers> [query] [--level <n>] [--system <name>] [--resource <name>] [--limit <n>] [--offset <n>]\n\
 evaluate: kobayashi evaluate [--input <file>] [--profile <id>] [--jsonl] (Workspace simulation JSON, default profile demo)\n\
 simulate: kobayashi simulate <rounds> <seed> [--profile <id>] [--defender-faction <slug>] [--hostile <id>]\n\
   or kobayashi simulate --attacker-id <id> --attacker-attack <f64> ... [--defender-faction <slug>] [--hostile <id>] [--profile <id>]\n\

@@ -12,6 +12,7 @@ Run them at the repository root. On Windows, the executable has the suffix `.exe
 ```sh
 ./target/release/kobayashi catalog ships "Enterprise-D"
 ./target/release/kobayashi catalog hostiles "Jem'Hadar" --level 55 --limit 5
+./target/release/kobayashi catalog hostiles --system "Had'met" --resource "Antimatter" --level 55
 ./target/release/kobayashi catalog officers "Ent-E Picard"
 ```
 
@@ -22,7 +23,9 @@ your profile owns.
 
 Omit the query to list all matches. Each page has `total`, `offset` and `items`.
 The default limit is 20. Use `--limit` from 1 to 100 and advance `--offset` by the
-number of items you receive. Only hostiles support `--level`.
+number of items you receive. Only hostiles support `--level`, `--system` and `--resource`.
+The last two filters match part of any spawn system name and the primary resource name.
+When metadata exists, use `system_names`, `warp` and `has_loot` to tell variants apart.
 
 ## Replay one request
 
