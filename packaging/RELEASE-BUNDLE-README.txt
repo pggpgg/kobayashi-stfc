@@ -1,40 +1,51 @@
-Kobayashi self-contained release
-=================================
+Kobayashi
+=========
 
-This archive contains everything required to run Kobayashi:
+This release includes the executable, the web interface, the game data,
+the demo profile and an example simulation. You can use it offline.
 
-  kobayashi / kobayashi.exe   compiled server
-  frontend/dist/              built web interface
-  data/                       normalized runtime game data and ability catalogs
-  profiles/demo/              bundled starter profile
+Start the app
+-------------
 
-No repository checkout, Rust toolchain, Node.js installation, or network service is required.
+1. Check the SHA-256 digest of the archive against SHA256SUMS on the
+   GitHub release page.
+2. Extract the complete archive.
+3. Open a terminal in the folder that contains the executable.
+4. Run the command for your system.
 
-Run
----
+   Windows PowerShell     .\kobayashi.exe serve
+   Linux or macOS         ./kobayashi serve
 
-macOS / Linux:
+5. Open http://localhost:3000 in your browser.
+6. Press Ctrl+C in the terminal when you want to stop the server.
 
-  1. Extract the archive.
-  2. Open a terminal in the extracted kobayashi-vX.Y.Z folder.
-  3. Run: ./kobayashi serve
-  4. Open http://localhost:3000
+The macOS archive runs on Apple silicon. For an Intel Mac, build from source.
 
-Windows:
+Try the demo from the command line
+----------------------------------
 
-  1. Extract the ZIP archive.
-  2. Open PowerShell in the extracted kobayashi-vX.Y.Z folder.
-  3. Run: .\kobayashi.exe serve
-  4. Open http://localhost:3000
+Run these commands in the release folder. On Windows, use .\kobayashi.exe
+in place of ./kobayashi. You do not need to start the server.
 
-The binary finds assets beside itself, so it may also be launched by absolute path or shortcut.
-Set KOBAYASHI_HOME to the extracted folder to override asset discovery explicitly.
+  ./kobayashi catalog hostiles "Jem'Hadar" --level 55
+  ./kobayashi catalog officers "Ent-E Picard"
+  ./kobayashi evaluate --input examples/crew.json
 
-Player profiles are written under profiles/ in the extracted folder. Keep that directory when
-upgrading, or use the profile backup/export controls before replacing an installation.
+The example runs 100 fights with seed 42. Check the warnings in the JSON
+response before you compare the results.
 
-Verify the SHA-256 digest for your platform archive against SHA256SUMS on the GitHub Release page
-before unpacking.
+To replay a Workspace simulation, select Download request JSON in the
+results. Supply the path to that file with --input. Use the same build,
+catalogs and profile. The default profile for evaluate is demo.
+Use --profile <id> for another local profile. Run ./kobayashi evaluate
+--help for batch input.
 
-macOS note: the GitHub-hosted macOS build targets Apple Silicon (arm64). On Intel Macs, build from
-source with cargo build --release.
+Keep your data
+--------------
+
+The app saves player profiles in profiles/ under the runtime folder.
+Back up your profiles before you replace an installation. Keep real
+profiles, backups and sync tokens private.
+
+The executable can find its data beside itself. To select a specific
+runtime folder, set KOBAYASHI_HOME to the complete extracted folder.

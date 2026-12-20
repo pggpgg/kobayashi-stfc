@@ -109,6 +109,7 @@ async function verifyBundle(stageDir, binaryName) {
     "data/upstream/data-stfc-space/translations-systems.json",
     "data/upstream/data-stfc-space/translations-officer_buffs.json",
     "profiles/demo/profile.json",
+    "examples/crew.json",
   ];
   await Promise.all(
     requiredFiles.map((relative) => assertFile(path.join(stageDir, relative))),
@@ -173,12 +174,17 @@ export async function stageReleaseBundle({ stageDir, binary }) {
     path.join(stageDir, "README.txt"),
   );
   await cp(path.join(REPO_ROOT, "LICENSE"), path.join(stageDir, "LICENSE"));
+  await mkdir(path.join(stageDir, "examples"), { recursive: true });
+  await cp(
+    path.join(REPO_ROOT, "docs", "examples", "crew.json"),
+    path.join(stageDir, "examples", "crew.json"),
+  );
 
   await verifyBundle(stageDir, binaryName);
   const manifest = {
     schema_version: 1,
     binary: binaryName,
-    includes: ["frontend/dist", "data", "profiles/demo"],
+    includes: ["frontend/dist", "data", "profiles/demo", "examples/crew.json"],
     excludes: ["data/import", "data/import_logs", "data/raw", "upstream detail caches"],
   };
   await writeFile(

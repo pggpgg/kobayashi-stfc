@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { promisify } from "node:util";
 import net from "node:net";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import os from "node:os";
@@ -93,6 +94,19 @@ async function main() {
       target.has_loot && target.primary_resource_name
     )) {
       throw new Error("bundled hostile catalog lacks spawn systems or loot names");
+    }
+
+    const examplePath = path.join(bundleDir, "examples", "crew.json");
+    const request = JSON.parse(await readFile(examplePath, "utf8"));
+    const { stdout } = await promisify(execFile)(binary, ["evaluate", "--input", examplePath], {
+      env,
+      cwd: outsideCwd,
+      windowsHide: true,
+      timeout: 60_000,
+    });
+    const result = JSON.parse(stdout);
+    if (result.status !== "ok" || result.seed !== request.seed || result.stats?.n !== request.num_sims) {
+      throw new Error("bundled example did not reproduce the requested seed and trial count");
     }
 
     const coverage = await waitForJson(`${baseUrl}/api/mechanics/coverage`, child);

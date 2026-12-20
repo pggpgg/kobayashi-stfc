@@ -93,7 +93,10 @@ Keep your profiles, sync tokens, backups and raw captures private. See the
 ## Use the CLI
 
 Scripts and AI agents can find IDs and test a crew without a server.
-These commands use the [source build](#build-from-source) and the [example request](docs/examples/crew.json).
+In the release folder, run `./kobayashi evaluate --input examples/crew.json`.
+On Windows, run `.\kobayashi.exe evaluate --input examples/crew.json`.
+
+For a [source build](#build-from-source), use these commands with the [example request](docs/examples/crew.json).
 
 ```sh
 ./target/release/kobayashi catalog officers "Ent-E Picard"
