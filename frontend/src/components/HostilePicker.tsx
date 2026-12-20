@@ -2,46 +2,17 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   memo,
-  useCallback,
   useEffect,
   useId,
   useMemo,
   useRef,
   useState,
 } from "react";
-import { type HostileListItem, hostileSortLabel } from "../lib/api";
+import type { HostileListItem } from "../lib/api";
+import { hostileIndex, searchHostiles } from "../lib/hostileSearch";
+import "./HostilePicker.css";
 
-const LIST_LIMIT = 200;
-
-function hostileNameLevelKey(h: HostileListItem): string {
-  return `${hostileSortLabel(h).toLocaleLowerCase()}|${h.level}`;
-}
-
-function formatHostileDiscriminator(h: HostileListItem): string {
-  const systems = h.system_names?.filter(Boolean) ?? [];
-  if (systems.length > 0) {
-    const shown =
-      systems.length <= 2
-        ? systems.join(", ")
-        : `${systems.slice(0, 2).join(", ")} +${systems.length - 2}`;
-    return h.warp != null && h.warp > 0 ? `${shown}, W${h.warp}` : shown;
-  }
-  if (h.warp != null && h.warp > 0) {
-    return `W${h.warp} · #${h.id}`;
-  }
-  if (h.has_loot === false) {
-    return `no system, no loot · #${h.id}`;
-  }
-  return `no system · #${h.id}`;
-}
-
-function hostileRowLabel(h: HostileListItem, disambiguate = false): string {
-  const base = hostileSortLabel(h);
-  if (!disambiguate) {
-    return `Lvl ${h.level} · ${base}`;
-  }
-  return `Lvl ${h.level} · ${base} (${formatHostileDiscriminator(h)})`;
-}
+const PAGE_SIZE = 40;
 
 interface HostilePickerProps {
   hostiles: HostileListItem[];
@@ -62,243 +33,156 @@ export default memo(function HostilePicker({
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [highlightedIndex, setHighlightedIndex] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  const duplicateNameLevels = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const h of hostiles) {
-      const k = hostileNameLevelKey(h);
-      counts.set(k, (counts.get(k) ?? 0) + 1);
-    }
-    const dups = new Set<string>();
-    for (const [k, count] of counts) {
-      if (count > 1) dups.add(k);
-    }
-    return dups;
-  }, [hostiles]);
-
-  const rowLabel = useCallback(
-    (h: HostileListItem) =>
-      hostileRowLabel(h, duplicateNameLevels.has(hostileNameLevelKey(h))),
-    [duplicateNameLevels],
-  );
-
-  const selected = hostiles.find((h) => h.id === value);
-  const selectedLabel = selected ? rowLabel(selected) : value ? value : "";
-  const displayValue = open ? query : selectedLabel;
-
-  const q = query.trim().toLowerCase();
-  const filtered = useMemo(() => {
-    if (!q) return hostiles;
-    return hostiles.filter((h) => {
-      const row = rowLabel(h).toLowerCase();
-      if (row.includes(q) || h.id.toLowerCase().includes(q)) return true;
-      if (h.system_names?.some((sys) => sys.toLowerCase().includes(q))) {
-        return true;
-      }
-      if (h.primary_resource_name?.toLowerCase().includes(q)) {
-        return true;
-      }
-      return false;
-    });
-  }, [hostiles, q, rowLabel]);
-  const limited = useMemo(() => filtered.slice(0, LIST_LIMIT), [filtered]);
-
-  useEffect(() => {
-    if (!open) setQuery("");
-  }, [open]);
-
-  useEffect(() => {
-    if (open && inputRef.current) inputRef.current.focus();
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    if (q) {
-      setHighlightedIndex(0);
-      return;
-    }
-    const idx = limited.findIndex((h) => h.id === value);
-    setHighlightedIndex(idx >= 0 ? idx : limited.length > 0 ? 0 : 0);
-  }, [open, q, limited, value]);
-
-  useEffect(() => {
-    if (!open || limited.length === 0) return;
-    setHighlightedIndex((i) => Math.min(Math.max(0, i), limited.length - 1));
-  }, [limited.length, open]);
-
-  useEffect(() => {
-    if (!open || highlightedIndex < 0 || highlightedIndex >= limited.length)
-      return;
-    const h = limited[highlightedIndex];
-    if (!h) return;
-    document
-      .getElementById(`${listId}-opt-${h.id}`)
-      ?.scrollIntoView({ block: "nearest" });
-  }, [highlightedIndex, open, limited, listId]);
-
-  const handleBlur = useCallback(() => {
-    setTimeout(() => setOpen(false), 150);
-  }, []);
-
-  const handleSelect = useCallback(
-    (id: string) => {
-      onChange(id);
-      setOpen(false);
-      setQuery("");
-    },
-    [onChange],
-  );
-
-  const highlightedHostile =
-    highlightedIndex >= 0 && highlightedIndex < limited.length
-      ? limited[highlightedIndex]
-      : undefined;
-  const activeOptionId =
-    open && highlightedHostile
-      ? `${listId}-opt-${highlightedHostile.id}`
-      : undefined;
-
+  const [highlight, setHighlight] = useState(0);
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const list = useRef<HTMLDivElement>(null);
+  const index = useMemo(() => hostileIndex(hostiles), [hostiles]);
+  const selected = index.byId.get(value);
+  const selectedLabel = selected?.label ?? value;
   const loading = !disabled && hostiles.length === 0;
+  const expanded = open && !loading && !disabled;
+  const matches = useMemo(() => {
+    if (!expanded) return [];
+    if (query.trim() || !selected) return searchHostiles(index.options, query);
+    // Enter on an untouched input must keep a selection deep in the list.
+    return [selected, ...index.options.filter((row) => row !== selected)];
+  }, [expanded, index, query, selected]);
+  const visible = useMemo(() => matches.slice(0, limit), [matches, limit]);
+  const active = Math.min(highlight, visible.length - 1);
+  const activeId = visible[active]
+    ? `${listId}-opt-${visible[active].id}`
+    : undefined;
 
-  const onInputKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (disabled || loading) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
+  useEffect(() => {
+    if (activeId)
+      document.getElementById(activeId)?.scrollIntoView({ block: "nearest" });
+  }, [activeId]);
+
+  const search = (text: string) => {
+    setQuery(text);
+    setHighlight(0);
+    setLimit(PAGE_SIZE);
+    if (list.current) list.current.scrollTop = 0;
+    setOpen(true);
+  };
+  const select = (id: string) => {
+    onChange(id);
+    setOpen(false);
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (disabled || loading || event.nativeEvent.isComposing) return;
+    if (!expanded) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        search("");
+      } else if (
+        event.key.length === 1 &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        event.currentTarget.select();
+      }
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
       setOpen(false);
-      setQuery("");
-      return;
-    }
-    if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-      e.preventDefault();
-      setOpen(true);
-      return;
-    }
-    if (!open) return;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      if (limited.length === 0) return;
-      setHighlightedIndex((i) => (i + 1) % limited.length);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      if (limited.length === 0) return;
-      setHighlightedIndex((i) => (i - 1 + limited.length) % limited.length);
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      const h = limited[highlightedIndex];
-      if (h) handleSelect(h.id);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (visible[active]) select(visible[active].id);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!matches.length) return;
+      const next =
+        (active + (event.key === "ArrowDown" ? 1 : -1) + matches.length) %
+        matches.length;
+      if (next >= limit) setLimit(Math.min(matches.length, next + PAGE_SIZE));
+      setHighlight(next);
     }
   };
 
   return (
-    <div
-      style={{
-        position: "relative",
-        minWidth: 240,
-        maxWidth: 380,
-        ...style,
-      }}
-    >
+    <div className="hostile-picker" style={style}>
       <input
-        ref={inputRef}
         type="text"
         role="combobox"
-        value={loading ? "" : displayValue}
+        value={loading ? "" : expanded ? query : selectedLabel}
         title={selectedLabel || undefined}
-        readOnly={loading || disabled}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          setOpen(true);
-        }}
+        readOnly={loading}
+        onChange={(event) => search(event.target.value)}
         onFocus={() => {
-          if (!loading && !disabled) setOpen(true);
+          if (!loading && !disabled) search("");
         }}
-        onBlur={handleBlur}
-        onKeyDown={onInputKeyDown}
-        placeholder={loading ? "Loading…" : "Search scenario…"}
+        onClick={() => {
+          if (!expanded && !loading) search("");
+        }}
+        onBlur={() => setOpen(false)}
+        onKeyDown={onKeyDown}
+        placeholder={loading ? "Loading…" : "Name, level, system, loot or ID"}
         aria-label="Scenario"
+        autoComplete="off"
         aria-autocomplete="list"
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-activedescendant={activeOptionId}
+        aria-expanded={expanded}
+        aria-controls={expanded ? listId : undefined}
+        aria-activedescendant={activeId}
         disabled={disabled}
-        style={{
-          width: "100%",
-          boxSizing: "border-box",
-          padding: "0.4rem 0.6rem",
-          background: "var(--bg)",
-          border: "1px solid var(--border)",
-          borderRadius: 6,
-          color: "var(--text)",
-          fontSize: "0.9rem",
-          textOverflow: "ellipsis",
-        }}
       />
-      {open && !loading && !disabled && (
-        <div
-          id={listId}
-          role="listbox"
-          style={{
-            position: "absolute",
-            left: 0,
-            minWidth: "100%",
-            width: "max-content",
-            maxWidth: "min(520px, 90vw)",
-            top: "100%",
-            marginTop: 2,
-            maxHeight: 220,
-            overflowY: "auto",
-            background: "var(--surface)",
-            border: "1px solid var(--border)",
-            borderRadius: 6,
-            zIndex: 100,
-            boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
-          }}
-        >
-          {limited.length === 0 && (
-            <div
-              style={{
-                padding: "0.4rem 0.6rem",
-                fontSize: "0.85rem",
-                color: "var(--text-muted)",
-              }}
-            >
-              No match
-            </div>
-          )}
-          {limited.map((h, i) => (
-            <button
-              key={h.id}
-              id={`${listId}-opt-${h.id}`}
-              type="button"
-              role="option"
-              aria-selected={h.id === value}
-              tabIndex={-1}
-              style={{
-                display: "block",
-                width: "100%",
-                padding: "0.4rem 0.6rem",
-                textAlign: "left",
-                background:
-                  i === highlightedIndex
-                    ? "var(--accent-dim)"
-                    : h.id === value
-                      ? "var(--border)"
-                      : "transparent",
-                border: "none",
-                color: "var(--text)",
-                fontSize: "0.85rem",
-              }}
-              onMouseEnter={() => setHighlightedIndex(i)}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                handleSelect(h.id);
-              }}
-            >
-              {rowLabel(h)}
-            </button>
-          ))}
+      {expanded && (
+        <div className="hostile-popup" onMouseDown={(e) => e.preventDefault()}>
+          <div className="hostile-count" role="status">
+            {matches.length ? (
+              <>
+                <strong>
+                  {matches.length.toLocaleString()}{" "}
+                  {matches.length === 1 ? "match" : "matches"}
+                </strong>
+                <span>Name · Level · System · Loot · ID</span>
+              </>
+            ) : (
+              "No match. Try a name, level or system."
+            )}
+          </div>
+          <div
+            ref={list}
+            id={listId}
+            role="listbox"
+            aria-label="Hostile targets"
+            onScroll={(event) => {
+              const el = event.currentTarget;
+              if (
+                visible.length < matches.length &&
+                el.scrollTop + el.clientHeight >= el.scrollHeight - 80
+              ) {
+                setLimit((n) => n + PAGE_SIZE);
+              }
+            }}
+          >
+            {visible.map((row, i) => (
+              <button
+                key={row.id}
+                type="button"
+                role="option"
+                id={`${listId}-opt-${row.id}`}
+                aria-label={row.label}
+                aria-describedby={
+                  row.detail ? `${listId}-detail-${row.id}` : undefined
+                }
+                aria-selected={row.id === value}
+                aria-posinset={i + 1}
+                aria-setsize={matches.length}
+                data-active={i === active}
+                tabIndex={-1}
+                onMouseMove={() => setHighlight(i)}
+                onClick={() => select(row.id)}
+              >
+                <span>{row.label}</span>
+                {row.detail && (
+                  <small id={`${listId}-detail-${row.id}`}>{row.detail}</small>
+                )}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>

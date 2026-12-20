@@ -49,6 +49,9 @@ the tier and level of each ship in the profile.
 6. Assign **Harry Kim** below decks.
 7. Select **Run Sim**.
 
+You can also enter `55 Jem Hadar` or `antimatter units 55` in the target field.
+Check the system, warp and ID to tell similar targets apart.
+
 Check the fight count and the 95% confidence interval. A crew can win every simulated
 fight and still lose in the game. Read the warnings about conditional abilities and
 missing bonuses before you compare crews.

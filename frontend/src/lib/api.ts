@@ -413,12 +413,10 @@ export function hostileSortLabel(h: HostileListItem): string {
   return h.display_name ?? h.hostile_name;
 }
 
+// Construct the locale-sensitive comparator once for the entire catalog.
+const hostileNames = new Intl.Collator(undefined, { sensitivity: "base" });
 function compareHostiles(a: HostileListItem, b: HostileListItem): number {
-  const byName = hostileSortLabel(a).localeCompare(
-    hostileSortLabel(b),
-    undefined,
-    { sensitivity: "base" },
-  );
+  const byName = hostileNames.compare(hostileSortLabel(a), hostileSortLabel(b));
   if (byName !== 0) return byName;
   if (a.level !== b.level) return a.level - b.level;
   return a.id.localeCompare(b.id);

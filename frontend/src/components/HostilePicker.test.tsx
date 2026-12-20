@@ -23,6 +23,117 @@ describe("HostilePicker", () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
 
+  it("combines words and level, prioritizes names and searches through every spawn system", () => {
+    const onChange = vi.fn();
+    const list = [
+      {
+        id: "55001",
+        level: 55,
+        hostile_name: "Federation Combat Ship",
+        ship_class: "interceptor",
+        system_names: ["Jem'Hadar"],
+      },
+      {
+        id: "12355",
+        level: 37,
+        hostile_name: "Jem'Hadar Battleship",
+        ship_class: "battleship",
+      },
+      {
+        id: "267224388",
+        level: 55,
+        hostile_name: "Jem’Hadar Battleship",
+        ship_class: "battleship",
+        system_names: ["A", "B", "Had'met"],
+        primary_resource_name: "Antimatter Units",
+        warp: 80,
+      },
+    ];
+    render(<HostilePicker hostiles={list} value="" onChange={onChange} />);
+    const input = screen.getByRole("combobox");
+    fireEvent.focus(input);
+    for (const value of [
+      "55 Jem Hadar",
+      "Jem'Hadar 55",
+      "55 hadmet",
+      "antimatter 55",
+      "W80",
+      "267224388",
+    ]) {
+      fireEvent.change(input, { target: { value } });
+      expect(screen.getAllByRole("option")[0].textContent).toContain(
+        "267224388",
+      );
+    }
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("267224388");
+    expect(input.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("preserves a selection beyond the first page and lets the user reach the last entry", () => {
+    const catalog = Array.from({ length: 223 }, (_, i) => ({
+      ...hostiles[0],
+      id: String(i),
+      hostile_name: `Target ${i}`,
+    }));
+    const onChange = vi.fn();
+    render(
+      <HostilePicker hostiles={catalog} value="220" onChange={onChange} />,
+    );
+    const input = screen.getByRole("combobox");
+    fireEvent.focus(input);
+    expect(screen.getAllByRole("option").length).toBeLessThan(200);
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("220");
+    fireEvent.click(input);
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    const active = input.getAttribute("aria-activedescendant");
+    expect(document.getElementById(active ?? "")?.textContent).toContain(
+      "Target 222",
+    );
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onChange).toHaveBeenLastCalledWith("222");
+  });
+
+  it("keeps type numbers and star grades separate from level filters", () => {
+    const list = [
+      "Borg Type 03.1",
+      "Borg Type 03.2",
+      "Quantum Adjudicator 2★",
+      "Quantum Adjudicator 3★",
+    ].map((hostile_name, i) => ({
+      ...hostiles[0],
+      hostile_name,
+      id: String(200 + i),
+    }));
+    render(<HostilePicker hostiles={list} value="" onChange={vi.fn()} />);
+    const input = screen.getByRole("combobox");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "borg 03.1" } });
+    expect(screen.getByRole("option").textContent).toContain("Borg Type 03.1");
+    fireEvent.change(input, { target: { value: "30 quantum 3★" } });
+    expect(screen.getByRole("option").textContent).toContain("Adjudicator 3★");
+  });
+
+  it("leaves the previous target intact on no match and Escape", () => {
+    const onChange = vi.fn();
+    render(
+      <HostilePicker
+        hostiles={hostiles}
+        value="hostile_a"
+        onChange={onChange}
+      />,
+    );
+    const input = screen.getByRole("combobox") as HTMLInputElement;
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "unknown" } });
+    expect(screen.getByRole("status").textContent).toContain("No match");
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input.value).toBe("Lvl 30 · Borg Probe");
+  });
+
   it("shows level-first selected hostile label with full title when closed", () => {
     render(
       <HostilePicker
@@ -95,8 +206,9 @@ describe("HostilePicker", () => {
     fireEvent.change(input, { target: { value: "yoton" } });
     const options = screen.getAllByRole("option");
     expect(options).toHaveLength(1);
-    expect(options[0].textContent).toBe(
+    expect(options[0].getAttribute("aria-label")).toBe(
       "Lvl 62 · Xindi-Aquatic Cruiser (Yoton, W1000)",
     );
+    expect(options[0].textContent).toContain("Tech Module · #3919830203");
   });
 });

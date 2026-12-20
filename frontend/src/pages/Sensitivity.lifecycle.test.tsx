@@ -86,7 +86,7 @@ async function beginRun() {
     target: { value: "s1" },
   });
   fireEvent.focus(screen.getByRole("combobox", { name: "Scenario" }));
-  fireEvent.mouseDown(await screen.findByRole("option", { name: /Bandit/ }));
+  fireEvent.click(await screen.findByRole("option", { name: /Bandit/ }));
   fireEvent.click(
     screen.getByRole("button", { name: "Run sensitivity analysis" }),
   );
