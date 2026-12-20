@@ -49,6 +49,65 @@ fn write_building_gap_fixture(dir: &Path) {
 }
 
 #[test]
+fn hostile_validation_preserves_source_order_and_counts_across_batches() {
+    use kobayashi::data::validate::validate_hostiles_dataset;
+    use serde_json::json;
+    use std::fs;
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("validation-{}", uuid::Uuid::new_v4()));
+    fs::create_dir_all(&root).unwrap();
+    let mut record: serde_json::Value =
+        serde_json::from_str(include_str!("../data/hostiles/267224388.json")).unwrap();
+    record["ship_class"] = json!("unknown-vessel");
+    record["hull_health"] = json!(0);
+    let row = |id: &str| {
+        json!({
+            "id":id, "hostile_name":"test", "level":55, "ship_class":"battleship"
+        })
+    };
+    let mut entries = vec![row(""), row("broken")];
+    fs::write(root.join("broken.json"), "{").unwrap();
+    for i in 0..253 {
+        entries.push(row(&format!("missing-{i}")));
+    }
+    for id in ["z", "a", "b", "z", "d", "e"] {
+        record["id"] = json!(id);
+        fs::write(root.join(format!("{id}.json")), record.to_string()).unwrap();
+        entries.push(row(id));
+    }
+    fs::write(
+        root.join("index.json"),
+        json!({"hostiles":entries}).to_string(),
+    )
+    .unwrap();
+    let check = |workers| {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(workers)
+            .build()
+            .unwrap()
+            .install(|| {
+                validate_hostiles_dataset(root.to_str().unwrap())
+                    .unwrap()
+                    .diagnostics
+            })
+    };
+    let serial = check(1);
+    let parallel = check(4);
+    fs::remove_dir_all(root).unwrap();
+    assert_eq!(serial, parallel);
+    let messages: Vec<_> = parallel.iter().map(|item| item.message.as_str()).collect();
+    assert_eq!(messages.len(), 6, "{messages:?}");
+    assert!(messages[0].contains("missing non-empty 'id'"));
+    assert_eq!(messages[1], "duplicate id 'z'");
+    assert!(messages[2].starts_with("253 hostile record file(s)"));
+    assert!(messages[3].starts_with("1 hostile record file(s) failed to parse"));
+    assert!(messages[4].starts_with("6 hostile record(s) have hull_health"));
+    assert!(messages[5].contains("z, a, b, d"));
+}
+
+#[test]
 fn hostile_ship_class_recognition() {
     assert!(hostile_ship_class_is_recognized("battleship"));
     assert!(hostile_ship_class_is_recognized("Explorer"));

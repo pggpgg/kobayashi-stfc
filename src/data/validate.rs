@@ -1169,7 +1169,27 @@ pub fn validate_hostiles_dataset(path: &str) -> Result<ValidationReport, String>
     let mut empty_ship_class_samples: Vec<String> = Vec::new();
     let mut unknown_ship_class: BTreeMap<String, (usize, Vec<String>)> = BTreeMap::new();
 
-    for (idx, entry) in index.hostiles.iter().enumerate() {
+    // Parse a bounded batch of full records on the existing pool. Indexed parallel
+    // iteration preserves source order for duplicate IDs, samples and diagnostics.
+    use rayon::prelude::*;
+    const RECORDS_PER_BATCH: usize = 256;
+    let records = index.hostiles.chunks(RECORDS_PER_BATCH).flat_map(|batch| {
+        batch
+            .par_iter()
+            .map(|entry| {
+                if entry.id.trim().is_empty() {
+                    return None;
+                }
+                let path = base.join(format!("{}.json", entry.id));
+                path.is_file().then(|| {
+                    fs::read_to_string(path)
+                        .map_err(|_| ())
+                        .and_then(|raw| serde_json::from_str::<HostileRecord>(&raw).map_err(|_| ()))
+                })
+            })
+            .collect::<Vec<_>>()
+    });
+    for (idx, (entry, record)) in index.hostiles.iter().zip(records).enumerate() {
         let ctx = format!("hostiles[{idx}] id='{}'", entry.id);
 
         if entry.id.trim().is_empty() {
@@ -1184,16 +1204,11 @@ pub fn validate_hostiles_dataset(path: &str) -> Result<ValidationReport, String>
             );
         }
 
-        let record_path = base.join(format!("{}.json", entry.id));
-        if !record_path.is_file() {
+        let Some(record) = record else {
             missing_files += 1;
             continue;
-        }
-
-        match fs::read_to_string(&record_path)
-            .map_err(|e| e.to_string())
-            .and_then(|raw| serde_json::from_str::<HostileRecord>(&raw).map_err(|e| e.to_string()))
-        {
+        };
+        match record {
             Ok(record) => {
                 if record.ship_class.trim().is_empty() {
                     empty_ship_class += 1;
