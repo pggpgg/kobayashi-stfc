@@ -1,0 +1,517 @@
+.workspace-controls {
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.matchup {
+  border-radius: inherit;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.match-side {
+  position: relative;
+  padding: var(--card-pad);
+  background:
+    radial-gradient(ellipse at 88% 70%, var(--glow), transparent 41%),
+    linear-gradient(108deg, var(--surface), var(--side));
+}
+
+.match-side::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(1px 1px at 80% 70%, #d0e5ffbb, transparent) 0 0 / 73px 71px,
+    radial-gradient(1.25px 1.25px at 84% 40%, #fff9, transparent) 0 0 / 121px
+    51px,
+    radial-gradient(1px 1px at 25% 20%, #fff8, transparent) 0 0 / 31px 29px;
+  mask-image: linear-gradient(to right, transparent 25%, #000);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.match-friendly {
+  --side: #142e49;
+  --glow: #234f7c9e;
+  --ink: var(--cool);
+  border-start-start-radius: inherit;
+}
+.match-target {
+  --side: #3c2534;
+  --glow: #78333b91;
+  --ink: #ff9a91;
+  border-start-end-radius: inherit;
+  border-inline-start: 1px solid var(--line);
+}
+.hull-diagram {
+  position: absolute;
+  top: 50%;
+  right: 1%;
+  width: 31%;
+  max-height: 96%;
+  color: var(--ink);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.match-target .hull-diagram {
+  transform: translateY(-50%) scaleX(-1);
+}
+
+.match-fields {
+  position: relative;
+  width: 70%;
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.match-label,
+.match-label span,
+.match-meta,
+.workspace-ship,
+.catalog-error {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.match-label {
+  color: var(--ink);
+  text-transform: uppercase;
+  letter-spacing: 0.115em;
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+.match-label span {
+  letter-spacing: 0;
+  color: var(--text-muted);
+  font-weight: 500;
+  text-transform: none;
+  gap: 0.25rem;
+  margin-inline-start: auto;
+}
+
+.workspace-ship select,
+.match-target :where(.hostile-picker) input,
+.catalog-error button,
+.combat-mode select,
+.fight-count input {
+  color: var(--text);
+  min-width: 0;
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 0.875rem;
+  padding: 0.45rem 0.5rem;
+  min-height: 2.375rem;
+  text-overflow: ellipsis;
+}
+
+.workspace-ship select:first-child,
+.match-target .hostile-picker input {
+  font-size: 1rem;
+  font-weight: 600;
+  flex: 1;
+  min-height: 2.625rem;
+  background: #090f1cd6;
+}
+.workspace-ship select:not(:first-child) {
+  flex: none;
+  padding-inline: 0.25rem;
+}
+.workspace-ship select:disabled {
+  appearance: none;
+  opacity: 1;
+  text-align: center;
+  padding-inline: 0.55rem;
+  background: #bddaff0d;
+  color: #d7eaff;
+}
+.match-target .hostile-picker {
+  max-width: none;
+}
+.catalog-error {
+  color: var(--error);
+  font-size: 0.83rem;
+}
+.match-meta {
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.match-meta > span:first-child {
+  font-weight: 550;
+}
+
+.engagement-options,
+.combat-mode,
+.wave-switch,
+.engagement-options summary,
+.run-row,
+.fight-count,
+.fight-count label,
+.fight-count fieldset,
+.workspace-actions,
+.workspace-actions button {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.engagement-options,
+.run-row {
+  padding: 0.8rem var(--card-pad);
+  flex-wrap: wrap;
+  gap: 0.7rem 1.25rem;
+  font-size: 0.835rem;
+  font-weight: 500;
+  border-top: 1px solid var(--border);
+}
+.engagement-options {
+  background: #ffffff02;
+}
+.combat-mode {
+  color: var(--text-muted);
+  max-width: 100%;
+}
+.combat-mode span {
+  flex: none;
+}
+.combat-mode select,
+.engagement-options summary,
+.wave-switch {
+  min-height: 2.15rem;
+  font-size: inherit;
+  padding: 0.33rem 0.55rem;
+}
+.engagement-options summary {
+  user-select: none;
+  background: var(--raised);
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+.engagement-options details[open] summary {
+  color: var(--accent);
+}
+.engagement-options details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.wave-switch {
+  border: 0;
+  color: var(--text-muted);
+  background: none;
+  padding-inline: 0;
+}
+.wave-switch span {
+  position: relative;
+  display: block;
+  width: 2rem;
+  height: 1.125rem;
+  background: var(--line);
+  border-radius: 99px;
+}
+.wave-switch span::before {
+  content: "";
+  display: block;
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  height: calc(100% - 6px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--text);
+}
+.wave-switch[aria-pressed="true"] span {
+  background: var(--accent);
+}
+.wave-switch[aria-pressed="true"] span::before {
+  left: auto;
+  right: 3px;
+  background: var(--input);
+}
+.wave-switch[aria-pressed="true"],
+.wave-switch:hover {
+  color: var(--accent);
+}
+.fight-count {
+  flex-wrap: wrap;
+}
+.fight-count input {
+  width: 5.4rem;
+  font-weight: 600;
+}
+.fight-count fieldset {
+  min-width: 0;
+  margin: 0;
+  gap: 0;
+  background: var(--input);
+  padding: 0.18rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.fight-count button {
+  font-size: 0.78rem;
+  min-width: 2.5rem;
+  min-height: 1.875rem;
+  padding: 0.25rem 0.45rem;
+  color: var(--text-muted);
+  background: none;
+  border-radius: 5px;
+  border: 0;
+}
+.fight-count button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 1px #ffba594d;
+}
+.run-time {
+  display: grid;
+  font-weight: 400;
+}
+.run-time:empty {
+  display: none;
+}
+.workspace-actions {
+  margin-inline-start: auto;
+}
+.workspace-actions button {
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--text);
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--line);
+  font-size: 0.875rem;
+  font-weight: 620;
+  min-height: 2.6rem;
+  justify-content: center;
+}
+.workspace-actions .run-optimize {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #211608;
+}
+.workspace-actions .save-preset {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+  padding-inline: 0.5rem;
+  font-weight: 500;
+}
+.workspace-controls button:disabled {
+  cursor: progress;
+  opacity: 0.68;
+}
+.workspace-controls :is(button, select, summary, input):hover:not(:disabled) {
+  border-color: var(--cool);
+}
+.workspace-controls :is(.run-optimize, .run-sim):hover:not(:disabled) {
+  filter: brightness(1.14);
+  border-color: transparent;
+}
+.workspace-controls :is(.save-preset, .fight-count button):hover {
+  color: var(--text);
+  background: var(--raised);
+}
+.workspace-controls .view-results {
+  border: 0;
+  background: none;
+  color: var(--cool);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0;
+  font-size: 0.82rem;
+  font-weight: 620;
+}
+.workspace-controls .view-results:hover {
+  color: var(--text);
+}
+.optimize-live {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  font-size: 0.8rem;
+  padding: 0 var(--card-pad) 0.8rem;
+  color: var(--text-muted);
+}
+.optimize-live progress {
+  accent-color: var(--accent);
+  flex: 1 1 10rem;
+  max-width: 100%;
+  min-width: 0;
+  height: 0.65rem;
+}
+.optimize-live button {
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+  padding: 0.35rem 0.75rem;
+  border-radius: 7px;
+}
+.optimize-live .stream-retry {
+  color: var(--warning);
+}
+@container workspace (width < 1100px) {
+  .match-fields {
+    width: 78%;
+  }
+  .hull-diagram {
+    width: 25%;
+    right: 0;
+  }
+  .workspace-actions .save-preset span {
+    display: none;
+  }
+  .workspace-actions .save-preset {
+    border-color: var(--border);
+    width: 2.6rem;
+  }
+  .run-time {
+    order: 1;
+    width: 100%;
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .run-time:empty {
+    display: none;
+  }
+}
+@container workspace (width < 940px) {
+  .match-fields {
+    width: 100%;
+  }
+  .hull-diagram {
+    width: 40%;
+    opacity: 0.22;
+  }
+  .match-label span {
+    margin-inline-start: 1rem;
+  }
+  .engagement-options,
+  .run-row {
+    gap: 0.75rem;
+  }
+  .workspace-actions button {
+    padding-inline: 0.75rem;
+  }
+}
+@container workspace (width < 755px) {
+  .matchup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .match-friendly {
+    border-start-end-radius: inherit;
+  }
+  .match-target {
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+  }
+  .match-fields {
+    width: 73%;
+  }
+  .hull-diagram {
+    width: 30%;
+    opacity: 1;
+  }
+  .combat-mode {
+    order: 1;
+  }
+  .workspace-actions,
+  .fight-count {
+    width: 100%;
+  }
+  .workspace-actions button:not(.save-preset) {
+    flex: auto;
+  }
+  .fight-count label {
+    flex: auto;
+    justify-content: space-between;
+  }
+  .fight-count button {
+    min-height: 2.15rem;
+  }
+  .wave-switch {
+    margin-inline-start: auto;
+  }
+  .combat-mode,
+  .combat-mode select {
+    flex: auto;
+  }
+}
+@container workspace (width < 510px) {
+  .match-fields {
+    width: 100%;
+  }
+  .match-side {
+    padding-block: 0.75rem;
+  }
+  .match-label span {
+    margin-inline-start: 0.5rem;
+  }
+  .hull-diagram {
+    width: 35%;
+    top: 25%;
+    opacity: 0.47;
+    max-height: 50%;
+  }
+  .match-fields {
+    gap: 0.45rem;
+  }
+  .workspace-ship {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .workspace-ship select:first-child {
+    flex-basis: 100%;
+  }
+  .workspace-ship select:not(:first-child) {
+    flex: 1;
+  }
+  .engagement-options,
+  .run-row {
+    gap: 0.6rem;
+    padding-block: 0.65rem;
+  }
+  .fight-count fieldset {
+    flex: 1 0 100%;
+  }
+  .fight-count button {
+    flex: 1;
+  }
+  .workspace-actions {
+    gap: 0.4rem;
+  }
+  .workspace-actions button {
+    font-size: 0.81rem;
+    gap: 0.35rem;
+    padding-inline: 0.4rem;
+  }
+  .wave-switch svg {
+    display: none;
+  }
+  .wave-switch {
+    gap: 0.35rem;
+  }
+}
+@container workspace (width < 420px) {
+  .workspace-actions button:not(.save-preset) svg {
+    display: none;
+  }
+  .workspace-actions button {
+    font-size: 0.8rem;
+  }
+}
+@container workspace (width < 340px) {
+  .wave-switch {
+    margin-inline-start: 0;
+  }
+  .workspace-actions button {
+    font-size: 0.75rem;
+  }
+  .combat-mode {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+}

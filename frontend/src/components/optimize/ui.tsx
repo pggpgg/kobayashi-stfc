@@ -8,9 +8,10 @@ export const selectStyle: CSSProperties = {
   marginTop: "var(--space-1)",
   width: "100%",
   padding: "var(--space-5)",
-  background: "var(--bg)",
-  border: "1px solid var(--border)",
-  borderRadius: "var(--radius-1)",
+  minHeight: "2.35rem",
+  background: "var(--input)",
+  border: "1px solid var(--line)",
+  borderRadius: 7,
   color: "var(--text)",
 };
 
@@ -18,14 +19,6 @@ export const selectStyle: CSSProperties = {
 export const inputStyleCompact: CSSProperties = {
   ...selectStyle,
   padding: "var(--space-3)",
-};
-
-/** Bare chevron button used to collapse/expand the panel. */
-export const iconButtonStyle: CSSProperties = {
-  padding: "var(--space-1)",
-  background: "transparent",
-  border: "none",
-  color: "var(--text-muted)",
 };
 
 /** Drop the default checkbox margin so it aligns inside flex label rows. */
@@ -56,9 +49,9 @@ export function HelpHint({ text }: { text: string }) {
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        width: 14,
-        height: 14,
-        fontSize: 10,
+        width: 16,
+        height: 16,
+        fontSize: 11,
         fontWeight: 700,
         lineHeight: 1,
         borderRadius: "50%",

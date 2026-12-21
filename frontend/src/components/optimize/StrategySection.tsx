@@ -4,6 +4,7 @@ import {
   type UpdateOptimizerSettings,
 } from "../../lib/useOptimizerSettings";
 import {
+  CollapsibleSection,
   checkboxLabelStyle,
   FieldLabelWithHint,
   HelpHint,
@@ -12,6 +13,7 @@ import {
 } from "./ui";
 
 interface Props {
+  rankingHelp: string;
   settings: Pick<
     OptimizerSettings,
     | "objective"
@@ -26,7 +28,11 @@ interface Props {
   >;
   onChange: UpdateOptimizerSettings;
 }
-export default function StrategySection({ settings, onChange }: Props) {
+export default function StrategySection({
+  settings,
+  onChange,
+  rankingHelp,
+}: Props) {
   const {
     optimizerStrategy,
     enableLearnedPairPrior,
@@ -64,6 +70,7 @@ export default function StrategySection({ settings, onChange }: Props) {
           </select>
         </div>
       )}
+      <p className="rank-help">{rankingHelp}</p>
       {/* ── Optimizer strategy ───────────────────────────────────── */}
       <div style={{ fontSize: "0.85rem" }}>
         <FieldLabelWithHint
@@ -74,6 +81,7 @@ export default function StrategySection({ settings, onChange }: Props) {
           <span>Search method</span>
         </FieldLabelWithHint>
         <select
+          aria-label="Search method"
           value={optimizerStrategy}
           onChange={(e) =>
             update("optimizerStrategy")(
@@ -93,7 +101,7 @@ export default function StrategySection({ settings, onChange }: Props) {
           <p
             style={{
               margin: "4px 0 0",
-              fontSize: "0.72rem",
+              fontSize: "0.785rem",
               color: "var(--text-muted)",
             }}
           >
@@ -105,7 +113,7 @@ export default function StrategySection({ settings, onChange }: Props) {
           <p
             style={{
               margin: "4px 0 0",
-              fontSize: "0.72rem",
+              fontSize: "0.785rem",
               color: "var(--text-muted)",
             }}
           >
@@ -116,7 +124,7 @@ export default function StrategySection({ settings, onChange }: Props) {
           <p
             style={{
               margin: "4px 0 0",
-              fontSize: "0.72rem",
+              fontSize: "0.785rem",
               color: "var(--text-muted)",
             }}
           >
@@ -187,7 +195,15 @@ export default function StrategySection({ settings, onChange }: Props) {
 
       {(optimizerStrategy === "tiered" ||
         optimizerStrategy === "portfolio") && (
-        <>
+        <CollapsibleSection
+          title="Trials and finalists"
+          initiallyOpen={
+            tieredScoutSims != null ||
+            tieredTopK != null ||
+            (optimizerStrategy === "tiered" &&
+              tieredRandomExplorationPct != null)
+          }
+        >
           <div style={{ fontSize: "0.85rem" }}>
             <FieldLabelWithHint
               hint={
@@ -292,7 +308,7 @@ export default function StrategySection({ settings, onChange }: Props) {
           <p
             style={{
               margin: "4px 0 0",
-              fontSize: "0.72rem",
+              fontSize: "0.785rem",
               color: "var(--text-muted)",
             }}
           >
@@ -300,7 +316,7 @@ export default function StrategySection({ settings, onChange }: Props) {
               ? `Leave blank for server defaults (144 max racing trials, top 20). Max ${MAX_TIERED_SCOUT_SIMS_UI.toLocaleString()} / ${MAX_TIERED_TOP_K_UI}.`
               : `Leave blank for server defaults (500 scout sims, top 20, no random exploration). Max ${MAX_TIERED_SCOUT_SIMS_UI.toLocaleString()} / ${MAX_TIERED_TOP_K_UI}.`}
           </p>
-        </>
+        </CollapsibleSection>
       )}
     </>
   );

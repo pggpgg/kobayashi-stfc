@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProfileProvider } from "../contexts/ProfileContext";
 import { WorkspaceModeProvider } from "../contexts/WorkspaceModeContext";
@@ -50,11 +50,13 @@ describe("WorkspaceHeader", () => {
     });
   });
 
-  it("renders fight controls after ships load", async () => {
+  function renderControls(review = false) {
+    const changeSims = vi.fn();
     render(
       <ProfileProvider>
         <WorkspaceModeProvider>
           <WorkspaceHeader
+            review={review}
             shipId="ship1"
             scenarioId="h1"
             onShipIdChange={vi.fn()}
@@ -68,7 +70,7 @@ describe("WorkspaceHeader", () => {
             onBelowDeckUnlockLevelsChange={vi.fn()}
             crew={emptyCrew}
             simsPerCrew={1000}
-            onSimsPerCrewChange={vi.fn()}
+            onSimsPerCrewChange={changeSims}
             estimate={null}
             lastOptimizeDurationMs={null}
             onRunSim={vi.fn()}
@@ -86,6 +88,57 @@ describe("WorkspaceHeader", () => {
         </WorkspaceModeProvider>
       </ProfileProvider>,
     );
+
+    return changeSims;
+  }
+
+  it("lets you replace the count and restores it on blur if you leave it empty", () => {
+    const changeSims = renderControls();
+    const count = screen.getByRole("spinbutton", { name: "Fights per crew" });
+    fireEvent.change(count, { target: { value: "" } });
+    expect(changeSims).not.toHaveBeenCalled();
+    expect(count).toHaveProperty("value", "");
+    fireEvent.blur(count);
+    expect(count).toHaveProperty("value", "1000");
+    fireEvent.change(count, { target: { value: "102001" } });
+    expect(changeSims).toHaveBeenLastCalledWith(100000);
+    fireEvent.click(
+      screen.getByRole("button", { name: /set fight iterations to 5,?000/i }),
+    );
+    expect(changeSims).toHaveBeenLastCalledWith(5000);
+  });
+
+  it("shows the selected matchup without editable fields in the review", async () => {
+    renderControls(true);
+    expect(await screen.findByText("Enterprise")).toBeTruthy();
+    expect(await screen.findByText(/Lvl 30.*Borg/)).toBeTruthy();
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  it("retries a failed target catalog without changing ships", async () => {
+    vi.mocked(api.fetchHostiles).mockRejectedValueOnce(
+      new Error("Targets unavailable"),
+    );
+    renderControls();
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Targets unavailable",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Scenario" })).toHaveProperty(
+        "value",
+        "Lvl 30 · Borg",
+      ),
+    );
+    expect(screen.getByRole("combobox", { name: "Ship" })).toHaveProperty(
+      "value",
+      "ship1",
+    );
+    expect(api.fetchHostiles).toHaveBeenCalledTimes(2);
+  });
+
+  it("renders fight controls after ships load", async () => {
+    renderControls();
     await waitFor(() => expect(api.fetchShips).toHaveBeenCalled());
     expect(screen.getByText(/Fights per crew/i)).toBeTruthy();
   });

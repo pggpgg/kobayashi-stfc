@@ -65,7 +65,8 @@ vi.mock("../contexts/WorkspaceModeContext", () => ({
   }),
 }));
 vi.mock("../components/WorkspaceHeader", () => ({
-  default: () => <div>Scenario controls</div>,
+  default: ({ review }: { review: boolean }) =>
+    review ? <div>Selected matchup</div> : <div>Scenario controls</div>,
 }));
 vi.mock("../components/CrewBuilder", () => ({
   default: () => <div>Crew controls</div>,
@@ -92,6 +93,7 @@ describe("Workspace guided progression", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue to crew" }));
     expect(screen.queryByText("Scenario controls")).toBeNull();
     expect(screen.getByText("Crew controls")).toBeTruthy();
+    expect(screen.getByText("Selected matchup")).toBeTruthy();
     expect(screen.queryByText("Results controls")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Find a crew for me" }));

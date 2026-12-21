@@ -1,3 +1,8 @@
+import {
+  PanelRightClose,
+  PanelRightOpen,
+  SlidersHorizontal,
+} from "lucide-react";
 import { memo } from "react";
 import type { OfficerListItem } from "../lib/api";
 import type {
@@ -13,7 +18,7 @@ import ProgressSection, {
 import SearchScopeSection from "./optimize/SearchScopeSection";
 import StarterCrewsSection from "./optimize/StarterCrewsSection";
 import StrategySection from "./optimize/StrategySection";
-import { iconButtonStyle } from "./optimize/ui";
+import "./OptimizePanel.css";
 
 const rankingHelp: Record<OptimizerSettings["objective"], string> = {
   balanced: "Crews rank by 80% win rate plus 20% average hull remaining.",
@@ -26,6 +31,14 @@ const rankingHelp: Record<OptimizerSettings["objective"], string> = {
   loot_per_hull:
     "Crews rank by effective loot per trip (win rate × loot per kill over hull lost, smoothly capped by cargo hold).",
 };
+
+function rankText(settings: OptimizerSettings) {
+  return settings.optimizerStrategy === "linear_eval"
+    ? "Ranking: estimated hull damage dealt, highest first."
+    : settings.chainGrindEnabled
+      ? "Ranking: chain success rate first, then secondary among successful trials."
+      : rankingHelp[settings.objective];
+}
 
 interface OptimizePanelProps {
   collapsed: boolean;
@@ -46,89 +59,54 @@ export default memo(function OptimizePanel({
   onChange,
   progress,
 }: OptimizePanelProps) {
-  if (collapsed) {
-    return (
-      <aside
-        style={{
-          width: 48,
-          background: "var(--surface)",
-          borderLeft: "1px solid var(--border)",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          padding: "0.5rem",
-        }}
-      >
-        <button
-          type="button"
-          onClick={onToggleCollapsed}
-          aria-label="Expand panel"
-          style={iconButtonStyle}
-        >
-          →
-        </button>
-        <span
-          style={{ fontSize: 10, color: "var(--text-muted)", marginTop: 8 }}
-        >
-          Strategy
-        </span>
-        <span style={{ fontSize: 10, color: "var(--text-muted)" }}>—</span>
-      </aside>
-    );
-  }
-
   return (
     <aside
       className="optimize-panel"
-      style={{
-        background: "var(--surface)",
-        padding: "1rem",
-        display: "flex",
-        flexDirection: "column",
-        gap: "0.75rem",
-      }}
+      id="strategy"
+      data-collapsed={collapsed}
+      tabIndex={-1}
+      aria-label="Optimizer strategy"
     >
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-      >
-        <h2 style={{ margin: 0, fontSize: "1rem" }}>Strategy</h2>
+      <div className="strategy-heading">
+        <h2>
+          <SlidersHorizontal size={17} />
+          Strategy
+        </h2>
         <button
           type="button"
           onClick={onToggleCollapsed}
-          aria-label="Collapse panel"
-          style={iconButtonStyle}
+          aria-label={collapsed ? "Expand panel" : "Collapse panel"}
+          aria-expanded={!collapsed}
+          title={collapsed ? "Expand strategy" : "Collapse strategy"}
         >
-          ←
+          {collapsed ? (
+            <PanelRightOpen size={18} />
+          ) : (
+            <PanelRightClose size={18} />
+          )}
         </button>
       </div>
-
-      <StarterCrewsSection
-        settings={settings}
-        onChange={onChange}
-        availableSeeds={availableSeeds}
-      />
-      <StrategySection settings={settings} onChange={onChange} />
-      <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--text-muted)" }}>
-        {settings.optimizerStrategy === "linear_eval"
-          ? "Ranking: estimated hull damage dealt, highest first."
-          : settings.chainGrindEnabled
-            ? "Ranking: chain success rate first, then secondary among successful trials."
-            : rankingHelp[settings.objective]}
-      </p>
-
-      <ChainSection settings={settings} onChange={onChange} />
-      <DiversitySection settings={settings} onChange={onChange} />
-      <ConstraintsSection
-        settings={settings}
-        onChange={onChange}
-        officerOptions={officerOptions}
-      />
-      <SearchScopeSection settings={settings} onChange={onChange} />
-      <ProgressSection {...progress} />
+      <div className="strategy-fields" hidden={collapsed}>
+        <StrategySection
+          settings={settings}
+          onChange={onChange}
+          rankingHelp={rankText(settings)}
+        />
+        <StarterCrewsSection
+          settings={settings}
+          onChange={onChange}
+          availableSeeds={availableSeeds}
+        />
+        <ChainSection settings={settings} onChange={onChange} />
+        <DiversitySection settings={settings} onChange={onChange} />
+        <ConstraintsSection
+          settings={settings}
+          onChange={onChange}
+          officerOptions={officerOptions}
+        />
+        <SearchScopeSection settings={settings} onChange={onChange} />
+        <ProgressSection {...progress} />
+      </div>
     </aside>
   );
 });

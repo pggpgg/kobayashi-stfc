@@ -14,11 +14,11 @@ async function pickCaptainAnnorax(page: Page) {
   const selectAnnorax = async () => {
     await captainCombo.click();
     await captainCombo.fill("Annorax");
-    await page
-      .getByRole("option", { name: /^Annorax$/i })
-      .first()
-      .waitFor({ state: "visible", timeout: 15_000 });
-    await page.getByRole("option", { name: /^Annorax$/i }).first().click();
+    // Options can also show an ability verdict next to the officer name.
+    const annorax = page.getByRole("listbox", { name: "Captain" })
+      .getByText("Annorax", { exact: true });
+    await expect(annorax).toBeVisible({ timeout: 15_000 });
+    await annorax.click();
   };
 
   try {
@@ -78,7 +78,10 @@ test.describe("workspace smoke flow", () => {
 
     const pin = page.getByRole("button", { name: /Pin Annorax · Captain/i });
     await pin.click();
-    await expect(pin).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Pinned Annorax · Captain" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "View results" }).click();
+    await expect(page.locator("#guided-results")).toBeInViewport();
     await expect(page.getByRole("link", { name: "Download request JSON" })).toBeVisible();
 
     // "Max crews" now lives in the collapsed "Search scope" advanced section.

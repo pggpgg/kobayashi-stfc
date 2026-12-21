@@ -1,3 +1,6 @@
+import { Bookmark } from "lucide-react";
+import { createPortal } from "react-dom";
+import "./SavePresetModal.css";
 import { useEffect, useId, useRef } from "react";
 import { useModalFocusTrap } from "../lib/useModalFocusTrap";
 
@@ -6,6 +9,7 @@ export interface SavePresetModalProps {
   savePresetName: string;
   onSavePresetNameChange: (v: string) => void;
   savingPreset: boolean;
+  error?: string | null;
   onSave: () => void;
   onClose: () => void;
 }
@@ -15,6 +19,7 @@ export default function SavePresetModal({
   savePresetName,
   onSavePresetNameChange,
   savingPreset,
+  error,
   onSave,
   onClose,
 }: SavePresetModalProps) {
@@ -36,18 +41,10 @@ export default function SavePresetModal({
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
       role="presentation"
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(0,0,0,0.6)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        zIndex: 1000,
-      }}
+      className="preset-shade"
       onClick={() => !savingPreset && onClose()}
     >
       <div
@@ -56,76 +53,46 @@ export default function SavePresetModal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        style={{
-          background: "var(--surface)",
-          padding: "1.5rem",
-          borderRadius: 8,
-          border: "1px solid var(--border)",
-          maxWidth: "min(360px, calc(100vw - 2rem))",
-        }}
+        className="preset-dialog"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2
-          id={titleId}
-          style={{ margin: "0 0 1rem", fontSize: "1.1rem", fontWeight: 600 }}
-        >
+        <h2 id={titleId}>
+          <Bookmark size={19} />
           Save preset
         </h2>
-        <label style={{ display: "block", marginBottom: 8 }}>
-          Preset name
-          <input
-            type="text"
-            value={savePresetName}
-            onChange={(e) => onSavePresetNameChange(e.target.value)}
-            placeholder="Unnamed"
-            autoComplete="off"
-            style={{
-              display: "block",
-              marginTop: 4,
-              padding: "0.5rem",
-              width: "100%",
-              maxWidth: 280,
-              boxSizing: "border-box",
-              background: "var(--bg)",
-              border: "1px solid var(--border)",
-              borderRadius: 4,
-              color: "var(--text)",
-            }}
-          />
-        </label>
-        <div
-          style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}
+        <p>
+          Save the current ship, target and crew to this profile’s Results
+          Library.
+        </p>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!savingPreset) onSave();
+          }}
         >
-          <button
-            type="button"
-            onClick={onSave}
-            disabled={savingPreset}
-            style={{
-              padding: "0.5rem 1rem",
-              background: "var(--accent)",
-              border: "none",
-              borderRadius: 6,
-              color: "var(--bg)",
-            }}
-          >
-            {savingPreset ? "Saving…" : "Save"}
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={savingPreset}
-            style={{
-              padding: "0.5rem 1rem",
-              background: "var(--border)",
-              border: "none",
-              borderRadius: 6,
-              color: "var(--text)",
-            }}
-          >
-            Cancel
-          </button>
-        </div>
+          <label>
+            Preset name
+            <input
+              type="text"
+              value={savePresetName}
+              onChange={(e) => onSavePresetNameChange(e.target.value)}
+              readOnly={savingPreset}
+              placeholder="Unnamed"
+              autoComplete="off"
+            />
+          </label>
+          {error && <p role="alert">{error}</p>}
+          <div>
+            <button type="button" onClick={onClose} disabled={savingPreset}>
+              Cancel
+            </button>
+            <button type="submit" disabled={savingPreset}>
+              {savingPreset ? "Saving…" : "Save"}
+            </button>
+          </div>
+        </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

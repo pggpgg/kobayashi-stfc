@@ -1,3 +1,10 @@
+import {
+  ChartNoAxesCombined,
+  ChevronUp,
+  SlidersHorizontal,
+  Users,
+} from "lucide-react";
+import "./Workspace.css";
 import { useEffect, useMemo, useState } from "react";
 import CrewBuilder from "../components/CrewBuilder";
 import GuidedModePanel, {
@@ -11,6 +18,12 @@ import { useWorkspaceMode } from "../contexts/WorkspaceModeContext";
 import { retainSupportBuffsForShip } from "../lib/supportBuffs";
 import { belowDeckSlotCount } from "../lib/types";
 import { useWorkspace } from "../lib/useWorkspace";
+
+function jumpToSection(id: string) {
+  const section = document.getElementById(id);
+  section?.focus({ preventScroll: true });
+  section?.scrollIntoView?.({ block: "start" });
+}
 
 export default function Workspace() {
   const ws = useWorkspace();
@@ -91,17 +104,12 @@ export default function Workspace() {
     ws.setWorkspaceInfo(
       `Loaded ${loaded.captain} into Crew Builder for simulation or tweaking.`,
     );
+    if (mode === "guided") setGuidedStep(1);
+    requestAnimationFrame(() => jumpToSection("crew-section"));
   };
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-        minHeight: "100vh",
-      }}
-    >
+    <div className="workspace">
       {mode === "guided" && (
         <GuidedModePanel
           step={guidedStep}
@@ -121,8 +129,16 @@ export default function Workspace() {
           onExit={() => setMode("roster")}
         />
       )}
-      {(mode !== "guided" || guidedStep === 0) && (
+      {(mode !== "guided" || guidedStep < 3) && (
         <WorkspaceHeader
+          review={mode === "guided" && guidedStep > 0}
+          onViewResults={
+            ws.simResult ||
+            ws.lastOptimizeObjective ||
+            ws.recommendations.length
+              ? () => jumpToSection("guided-results")
+              : undefined
+          }
           shipId={ws.shipId}
           scenarioId={ws.scenarioId}
           onShipIdChange={ws.setShipId}
@@ -145,7 +161,10 @@ export default function Workspace() {
           onRunSim={ws.handleRunSim}
           onRunOptimize={ws.handleRunOptimize}
           onCancelOptimize={ws.handleCancelOptimize}
-          onSavePreset={() => ws.setShowSavePreset(true)}
+          onSavePreset={() => {
+            ws.setError(null);
+            ws.setShowSavePreset(true);
+          }}
           loadingSim={ws.loadingSim}
           loadingOptimize={ws.loadingOptimize}
           optimizeProgress={ws.optimizeProgress}
@@ -158,20 +177,58 @@ export default function Workspace() {
           onSelectedSupportBuffsChange={ws.setSelectedSupportBuffs}
         />
       )}
+      {mode === "guided" &&
+        guidedStep === 2 &&
+        ws.crew.captain &&
+        ws.crew.bridge.every(Boolean) && (
+          <section className="guided-review">
+            <h2>Simulation crew</h2>
+            <dl>
+              {[ws.crew.captain, ...ws.crew.bridge, ...ws.crew.belowDeck].map(
+                (id, i) =>
+                  id && (
+                    <div key={id}>
+                      <dt>
+                        {i === 0
+                          ? "Captain"
+                          : i <= 2
+                            ? `Bridge ${i}`
+                            : `Below ${i - 2}`}
+                      </dt>
+                      <dd>
+                        {officerOptions.find((o) => o.id === id)?.name ?? id}
+                      </dd>
+                    </div>
+                  ),
+              )}
+            </dl>
+            <p>
+              Run simulation tests these officers. Find best crew searches your
+              roster.
+            </p>
+          </section>
+        )}
       <SavePresetModal
         open={ws.showSavePreset}
         savePresetName={ws.savePresetName}
         onSavePresetNameChange={ws.setSavePresetName}
         savingPreset={ws.savingPreset}
+        error={ws.error}
         onSave={ws.handleSavePreset}
-        onClose={() => ws.setShowSavePreset(false)}
+        onClose={() => {
+          ws.setError(null);
+          ws.setShowSavePreset(false);
+        }}
       />
       {ws.workspaceInfo && (
         <div
+          role="status"
           style={{
             padding: "0.5rem 1rem",
-            background: "rgba(201, 162, 39, 0.2)",
-            borderBottom: "1px solid var(--warning)",
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 8,
+            overflowWrap: "anywhere",
             color: "var(--text)",
             display: "flex",
             alignItems: "center",
@@ -197,15 +254,17 @@ export default function Workspace() {
           </button>
         </div>
       )}
-      {ws.error && (
+      {ws.error && !ws.showSavePreset && (
         <div
           style={{
             padding: "0.5rem 1rem",
             background:
               ws.errorSeverity === "warning"
                 ? "rgba(201, 162, 39, 0.22)"
-                : "var(--error)",
-            color: ws.errorSeverity === "warning" ? "var(--text)" : "white",
+                : "#fa807c16",
+            color:
+              ws.errorSeverity === "warning" ? "var(--text)" : "var(--error)",
+            borderRadius: 8,
             borderBottom:
               ws.errorSeverity === "warning"
                 ? "1px solid var(--warning)"
@@ -221,25 +280,38 @@ export default function Workspace() {
           {ws.error}
         </div>
       )}
+      {mode !== "guided" && (
+        <nav className="workspace-jumps" aria-label="Workspace sections">
+          <button
+            type="button"
+            aria-label="Back to setup"
+            onClick={() => jumpToSection("guided-scenario")}
+          >
+            <ChevronUp size={17} />
+          </button>
+          <button type="button" onClick={() => jumpToSection("crew-section")}>
+            <Users size={16} />
+            Crew
+          </button>
+          <button type="button" onClick={() => jumpToSection("strategy")}>
+            <SlidersHorizontal size={16} />
+            Strategy
+          </button>
+          <button
+            type="button"
+            onClick={() => jumpToSection("guided-results")}
+            data-ready={Boolean(ws.simResult || ws.recommendations.length)}
+          >
+            <ChartNoAxesCombined size={16} />
+            Results
+          </button>
+        </nav>
+      )}
       <div
         className="workspace-body"
         hidden={mode === "guided" && guidedStep !== 1 && guidedStep !== 3}
-        style={{
-          display: "flex",
-          flex: 1,
-          minHeight: 0,
-          width: "100%",
-        }}
       >
-        <section
-          style={{
-            flex: 1,
-            minWidth: 0,
-            display: "flex",
-            flexDirection: "column",
-            padding: "0 1rem",
-          }}
-        >
+        <section id="crew-section" tabIndex={-1} className="workspace-primary">
           {(mode !== "guided" || guidedStep === 1) && (
             <CrewBuilder
               guided={mode === "guided"}
@@ -259,7 +331,7 @@ export default function Workspace() {
             />
           )}
           {(mode !== "guided" || guidedStep === 3) && (
-            <div id="guided-results" style={{ flex: 1, minHeight: 200 }}>
+            <div id="guided-results" tabIndex={-1}>
               <SimResults
                 simResult={ws.simResult}
                 simRequest={ws.simRequest}

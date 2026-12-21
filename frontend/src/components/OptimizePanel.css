@@ -1,0 +1,119 @@
+.optimize-panel {
+  flex: none;
+  width: clamp(18.75rem, 26%, 23rem);
+  max-width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  overflow-wrap: anywhere;
+}
+.strategy-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.8rem var(--card-pad);
+}
+.strategy-heading h2 {
+  font-size: 1.12rem;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.strategy-heading h2 svg {
+  color: var(--accent);
+}
+.strategy-heading button {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: none;
+  color: var(--text-muted);
+  height: 2rem;
+  width: 2rem;
+  display: grid;
+  place-items: center;
+}
+.strategy-heading button:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+.strategy-fields:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+  padding: var(--card-pad);
+  border-top: 1px solid var(--border);
+}
+.strategy-fields input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.strategy-fields select:hover {
+  border-color: var(--cool);
+}
+.rank-help {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.795rem;
+  line-height: 1.55;
+  padding: 0.55rem 0.7rem;
+  border-left: 2px solid var(--cool);
+  border-radius: 0 6px 6px 0;
+  background: #82c6ff09;
+}
+
+.opt-section {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.opt-section > summary {
+  list-style: none;
+  padding: 0.65rem 0.7rem;
+  border-radius: inherit;
+}
+.opt-section > summary:hover {
+  background: var(--raised);
+}
+.opt-section > summary::-webkit-details-marker {
+  display: none;
+}
+.opt-section > summary .opt-caret {
+  display: inline-block;
+  margin-inline-end: 0.15rem;
+  color: var(--text-muted);
+}
+.opt-section[open] > summary {
+  color: var(--accent);
+}
+.opt-section[open] > summary .opt-caret {
+  transform: rotate(90deg);
+}
+.opt-section > div {
+  padding: 0 0.65rem 0.75rem;
+}
+@container workspace (width >= 980px) {
+  .optimize-panel[data-collapsed="true"] {
+    width: auto;
+  }
+  .optimize-panel[data-collapsed="true"] .strategy-heading {
+    flex-direction: column-reverse;
+    padding: 0.6rem;
+  }
+  .optimize-panel[data-collapsed="true"] h2 {
+    writing-mode: vertical-rl;
+    font-size: 1rem;
+  }
+}
+@container workspace (width < 980px) {
+  .optimize-panel {
+    width: 100%;
+  }
+  .strategy-heading button svg {
+    transform: rotate(-90deg);
+  }
+}

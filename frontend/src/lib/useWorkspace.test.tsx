@@ -406,6 +406,18 @@ describe("useWorkspace", () => {
     expect(firstArg.below_decks_slots).toBe(4);
   });
 
+  it("never saves a fallback ship or target during catalog loading", async () => {
+    const { result } = renderHook(() => useWorkspace(), { wrapper });
+    await waitFor(() => expect(result.current.activeProfileId).toBe("p1"));
+    act(() => {
+      result.current.setShipId("enterprise");
+      result.current.setScenarioId("");
+    });
+    await act(async () => result.current.handleSavePreset());
+    expect(apiMocks.mockSavePreset).not.toHaveBeenCalled();
+    expect(result.current.error).toMatch(/choose a ship and a target/i);
+  });
+
   it("calls savePreset when saving a preset", async () => {
     const { result } = renderHook(() => useWorkspace(), { wrapper });
 
