@@ -19,8 +19,8 @@ pub fn locate_dist_dir() -> Option<PathBuf> {
         .find(|p| p.is_dir())
 }
 
-/// Warn when tracked `index.html` references hashed bundles that are not on disk
-/// (`frontend/dist/assets/` is gitignored; run `cd frontend && npm run build`).
+/// Warn when a built `index.html` references hashed bundles that are not on disk
+/// (`frontend/dist/` is gitignored; run `cd frontend && npm run build`).
 pub fn warn_if_spa_assets_missing() {
     let Some(dir) = locate_dist_dir() else {
         return;

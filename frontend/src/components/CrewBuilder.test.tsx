@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProfileProvider } from "../contexts/ProfileContext";
 import { WorkspaceModeProvider } from "../contexts/WorkspaceModeContext";
 import type { CrewState } from "../lib/types";
+import { defaultOptimizerSettings } from "../lib/useOptimizerSettings";
 import CrewBuilder from "./CrewBuilder";
 
 vi.mock("../lib/api", async (importOriginal) => {
@@ -40,9 +41,7 @@ describe("CrewBuilder", () => {
             guided={guided}
             belowDecksSlots={2}
             crew={emptyCrew}
-            pins={{ captain: false, bridge: [false, false], belowDeck: [] }}
             onCrewChange={vi.fn()}
-            onPinsChange={vi.fn()}
             officerOptions={[
               { id: "kirk", name: "Kirk" },
               { id: "spock", name: "Spock" },
@@ -52,6 +51,69 @@ describe("CrewBuilder", () => {
       </ProfileProvider>,
     );
   }
+
+  it("navigates a named seat with the keyboard and cancels without changing it", () => {
+    const change = vi.fn();
+    render(
+      <CrewBuilder
+        crew={emptyCrew}
+        belowDecksSlots={0}
+        onCrewChange={change}
+        officerOptions={[
+          { id: "kirk", name: "Kirk" },
+          { id: "spock", name: "Spock" },
+        ]}
+      />,
+    );
+    const captain = screen.getByRole("combobox", { name: "Captain" });
+    fireEvent.focus(captain);
+    fireEvent.keyDown(captain, { key: "ArrowDown" });
+    fireEvent.keyDown(captain, { key: "ArrowDown" });
+    expect(captain.getAttribute("aria-activedescendant")).toBe(
+      screen.getByRole("option", { name: "Spock" }).id,
+    );
+    fireEvent.keyDown(captain, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.change(captain, { target: { value: "spoc" } });
+    fireEvent.keyDown(captain, { key: "Enter" });
+    expect(change).toHaveBeenCalledWith({ ...emptyCrew, captain: "spock" });
+  });
+
+  it("pins officer names in the existing role constraints and keeps captain alternatives", () => {
+    const update = vi.fn();
+    const settings = {
+      ...defaultOptimizerSettings(),
+      optimizeCaptainMust: "Janeway",
+      optimizeBridgeMust: "Pike",
+    };
+    render(
+      <CrewBuilder
+        crew={{ captain: "k", bridge: ["s", null], belowDeck: ["h"] }}
+        belowDecksSlots={1}
+        onCrewChange={vi.fn()}
+        constraints={settings}
+        onConstraintsChange={update}
+        officerOptions={[
+          { id: "k", name: "Kirk" },
+          { id: "s", name: "Spock" },
+          { id: "h", name: "Harry Kim" },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Allow Kirk/ }));
+    expect(update).toHaveBeenLastCalledWith({
+      optimizeCaptainMust: "Janeway, Kirk",
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Pin Spock/ }));
+    expect(update).toHaveBeenLastCalledWith({
+      optimizeBridgeMust: "Pike, Spock",
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Pin Harry Kim/ }));
+    expect(update).toHaveBeenLastCalledWith({ optimizeBelowMust: "Harry Kim" });
+    fireEvent.click(screen.getByRole("button", { name: /Remove Pike/ }));
+    expect(update).toHaveBeenLastCalledWith({ optimizeBridgeMust: "" });
+  });
 
   it("renders captain slot label", () => {
     renderBuilder();
@@ -119,13 +181,7 @@ describe("CrewBuilder", () => {
               bridge: ["dezoc", null],
               belowDeck: [null],
             }}
-            pins={{
-              captain: false,
-              bridge: [false, false],
-              belowDeck: [false],
-            }}
             onCrewChange={vi.fn()}
-            onPinsChange={vi.fn()}
             officerOptions={[
               { id: "trelane", name: "Trelane" },
               { id: "dezoc", name: "Dezoc" },
@@ -151,13 +207,7 @@ describe("CrewBuilder", () => {
               bridge: ["dezoc", null],
               belowDeck: [null],
             }}
-            pins={{
-              captain: false,
-              bridge: [false, false],
-              belowDeck: [false],
-            }}
             onCrewChange={vi.fn()}
-            onPinsChange={vi.fn()}
             officerOptions={[
               { id: "trelane", name: "Trelane" },
               { id: "dezoc", name: "Dezoc" },

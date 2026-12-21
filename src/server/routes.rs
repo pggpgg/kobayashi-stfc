@@ -175,6 +175,7 @@ pub fn build_router(registry: Arc<DataRegistry>) -> Router {
         cpu_admission::cpu_job_queue_wait_config_from_env();
     let hull_id_registry = Arc::new(load_hull_id_registry());
     let dist_dir = locate_dist_dir();
+    let hostiles = HostileCatalog::prepare(&registry);
     let state = AppState {
         registry,
         cpu_jobs: Arc::new(Semaphore::new(
@@ -203,7 +204,7 @@ pub fn build_router(registry: Arc<DataRegistry>) -> Router {
             "/api/ships/:id/component-overrides",
             get(handle_ship_component_overrides),
         )
-        .route("/api/hostiles", get(handle_hostiles))
+        .route("/api/hostiles", get(handle_hostiles).with_state(hostiles))
         .route("/api/data/version", get(handle_data_version))
         .route("/api/forbidden-tech", get(handle_forbidden_tech))
         .route("/api/profile", get(handle_profile_get))
@@ -647,11 +648,56 @@ async fn handle_ship_component_overrides(
     }
 }
 
-async fn handle_hostiles(State(state): State<AppState>) -> impl IntoResponse {
-    match api::hostiles_payload(state.registry.as_ref()) {
-        Ok(body) => ok_json(body).into_response(),
-        Err(e) => error_json(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()).into_response(),
+/// The hostile list depends only on the startup registry. Keep it local to this
+/// router, independent of profile-scoped endpoints and other running servers.
+#[derive(Clone)]
+struct HostileCatalog {
+    body: Bytes,
+    etag: HeaderValue,
+}
+
+impl HostileCatalog {
+    fn prepare(registry: &DataRegistry) -> Result<Self, String> {
+        use sha2::{Digest, Sha256};
+        let body = Bytes::from(api::hostiles_payload(registry).map_err(|e| e.to_string())?);
+        // Compression middleware may encode these bytes differently for each client.
+        let tag = format!("W/\"{:x}\"", Sha256::digest(&body));
+        Ok(Self {
+            body,
+            etag: HeaderValue::from_str(&tag).expect("hex digest is a valid header"),
+        })
     }
+
+    fn matches(&self, headers: &HeaderMap) -> bool {
+        let opaque = &self.etag.as_bytes()[2..];
+        headers.get_all(header::IF_NONE_MATCH).iter().any(|value| {
+            value.as_bytes().split(|b| *b == b',').any(|raw| {
+                let tag = raw.trim_ascii();
+                tag == b"*" || tag.strip_prefix(b"W/").unwrap_or(tag) == opaque
+            })
+        })
+    }
+}
+
+async fn handle_hostiles(
+    State(catalog): State<Result<HostileCatalog, String>>,
+    headers: HeaderMap,
+) -> Response {
+    let catalog = match catalog {
+        Ok(catalog) => catalog,
+        Err(e) => return error_json(StatusCode::INTERNAL_SERVER_ERROR, &e).into_response(),
+    };
+    let mut response = if catalog.matches(&headers) {
+        StatusCode::NOT_MODIFIED.into_response()
+    } else {
+        ([(header::CONTENT_TYPE, "application/json")], catalog.body).into_response()
+    };
+    response.headers_mut().insert(header::ETAG, catalog.etag);
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-cache"),
+    );
+    response
 }
 
 async fn handle_heuristics() -> impl IntoResponse {
@@ -1636,6 +1682,62 @@ fn legacy_console_html() -> String {
 </html>
 "#
     .to_string()
+}
+
+#[cfg(test)]
+mod hostile_catalog_tests {
+    use super::*;
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn catalog_response_matches_payload_and_revalidates_cached_tags() {
+        let registry = DataRegistry::load().unwrap();
+        let expected = api::hostiles_payload(&registry).unwrap();
+        let app = build_router(registry);
+        let fetch = |tag: &str| {
+            let request = Request::builder()
+                .uri("/api/hostiles")
+                .extension(axum::extract::ConnectInfo(std::net::SocketAddr::from((
+                    [127, 0, 0, 1],
+                    5050,
+                ))))
+                .header(header::HOST, "127.0.0.1:3000")
+                .header(header::IF_NONE_MATCH, tag)
+                .body(axum::body::Body::empty())
+                .unwrap();
+            app.clone().oneshot(request)
+        };
+        let response = fetch(r#""old-catalog""#).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
+        let tag = response.headers()[header::ETAG]
+            .to_str()
+            .unwrap()
+            .to_owned();
+        assert_eq!(
+            axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap(),
+            expected
+        );
+        for validator in [
+            tag.clone(),
+            format!(r#""other", {}"#, &tag[2..]),
+            "*".into(),
+        ] {
+            let response = fetch(&validator).await.unwrap();
+            assert_eq!(response.status(), StatusCode::NOT_MODIFIED);
+            assert_eq!(response.headers()[header::ETAG], tag);
+            assert_eq!(
+                response.headers()[header::CACHE_CONTROL],
+                "private, no-cache"
+            );
+            assert!(axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap()
+                .is_empty());
+        }
+    }
 }
 
 #[cfg(test)]

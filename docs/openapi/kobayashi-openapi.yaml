@@ -183,8 +183,22 @@ paths:
     get:
       tags: [catalog]
       summary: List hostiles
+      parameters:
+        - in: header
+          name: If-None-Match
+          required: false
+          schema: { type: string }
       responses:
+        "304":
+          description: The cached hostile catalog is still current.
+          headers:
+            ETag:
+              schema: { type: string }
         "200":
+          description: Hostile catalog for this server.
+          headers:
+            ETag:
+              schema: { type: string }
           content:
             application/json:
               schema:
@@ -2012,8 +2026,10 @@ components:
         avg_defender_hull_remaining:
           type: number
         n:
+          description: Number of completed simulation trials.
           type: integer
         win_rate_95_ci:
+          description: Two-sided Wilson 95% interval for the win rate, as fractions. Omitted for zero trials.
           type: array
           minItems: 2
           maxItems: 2

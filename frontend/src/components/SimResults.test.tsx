@@ -301,9 +301,17 @@ describe("SimResults result ownership regressions", () => {
 });
 
 describe("SimResults", () => {
+  it("distinguishes an empty completed search from a fresh workspace", () => {
+    const { rerender } = render(<SimResults {...baseProps} />);
+    expect(screen.getByText(/Choose a captain and select/)).toBeTruthy();
+    rerender(<SimResults {...baseProps} optimizeObjective="balanced" />);
+    expect(screen.getByText(/No crews matched this search/)).toBeTruthy();
+    expect(screen.queryByText(/Choose a captain and select/)).toBeNull();
+  });
+
   it("renders empty state message when no results", () => {
     render(<SimResults {...baseProps} />);
-    expect(screen.getByText(/Run Sim for current crew/)).toBeTruthy();
+    expect(screen.getByText(/Choose a captain and select/)).toBeTruthy();
   });
 
   it("shows API warnings and unresolved officers above results", () => {
@@ -359,12 +367,22 @@ describe("SimResults", () => {
       n: 5000,
     };
     render(<SimResults {...baseProps} simResult={simResult} />);
-    expect(screen.getByText("Win rate: 85.00%")).toBeTruthy();
-    expect(screen.getByText("Stall rate: 10.00%")).toBeTruthy();
-    expect(screen.getByText("Loss rate: 5.00%")).toBeTruthy();
-    expect(screen.getByText("Your hull remaining (wins): 42.00%")).toBeTruthy();
-    expect(screen.getByText("Enemy hull remaining (avg): 18.00%")).toBeTruthy();
-    expect(screen.getByText("(n=5000)")).toBeTruthy();
+    for (const [label, value] of [
+      ["Win rate", "85.00%"],
+      ["Stall rate", "10.00%"],
+      ["Loss rate", "5.00%"],
+      ["Your average hull left", "42.00%"],
+      ["Enemy average hull left", "18.00%"],
+    ]) {
+      expect(screen.getByText(label).nextElementSibling?.textContent).toBe(
+        value,
+      );
+    }
+    expect(screen.getByText(/count as zero/)).toBeTruthy();
+    expect(screen.getByText(`${(5000).toLocaleString()} fights`)).toBeTruthy();
+    expect(
+      screen.queryByRole("link", { name: "Download request JSON" }),
+    ).toBeNull();
   });
 
   it("displays 95% CI when present", () => {
@@ -378,8 +396,7 @@ describe("SimResults", () => {
       win_rate_95_ci: [0.83, 0.87],
     };
     render(<SimResults {...baseProps} simResult={simResult} />);
-    expect(screen.getByText(/0\.830/)).toBeTruthy();
-    expect(screen.getByText(/0\.870/)).toBeTruthy();
+    expect(screen.getByText("83.00% – 87.00%")).toBeTruthy();
   });
 
   it("renders recommendation rows with array bridge/below_decks (API shape) as comma-separated", () => {

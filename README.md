@@ -1,235 +1,155 @@
-# ⚔ KOBAYASHI
+# KOBAYASHI
 
-**Komprehensive Officer Battle Analysis: Your Assets Simulated against Hostiles Iteratively**
-
-KOBAYASHI is a Monte Carlo combat simulator and crew optimizer for
-[Star Trek Fleet Command](https://www.startrekfleetcommand.com/). It runs on your computer.
-It uses all CPU cores. It ranks each crew by the metrics that you select.
+**Which crew gives your ship the best chance against a specific target?**
+KOBAYASHI runs Monte Carlo simulations of [Star Trek Fleet Command](https://www.startrekfleetcommand.com/)
+combat on your computer. Test one crew or let the optimizer search your roster.
+Compare win rates, hull damage and loot per unit of hull lost.
 
 [![CI](https://github.com/pggpgg/kobayashi-stfc/actions/workflows/ci.yml/badge.svg)](https://github.com/pggpgg/kobayashi-stfc/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Rust 2021](https://img.shields.io/badge/rust-2021-orange.svg)](https://www.rust-lang.org/)
 
-![KOBAYASHI Workspace](docs/web-ui-screenshot.png)
+[Download a release](https://github.com/pggpgg/kobayashi-stfc/releases) ·
+[Try the demo](#try-the-demo) · [Use the CLI](#use-the-cli) ·
+[Build from source](#build-from-source) · [Documentation](docs/README.md)
 
-> *The only way to win the Kobayashi Maru is to change the conditions of the test.*
+![Workspace with Ent-E Picard as the required captain for a search and a simulation against a level 55 Jem'Hadar Battleship](docs/web-ui-screenshot.png)
 
----
+## Start the app
 
-## Contents
+The [release archive](https://github.com/pggpgg/kobayashi-stfc/releases) includes the app,
+web interface, game data and demo profile. You can try it without a game account or a mod.
+This guide describes the source branch. Older releases can have different controls and commands.
 
-- [Why KOBAYASHI](#why-kobayashi)
-- [Quick start](#quick-start)
-  - [For players](#for-players)
-  - [For contributors](#for-contributors)
-- [How it works](#how-it-works)
-- [Project layout](#project-layout)
-- [Contributing](#contributing)
-- [Roadmap](#roadmap)
-- [Acknowledgments](#acknowledgments)
-- [License](#license)
+1. Download the archive for Windows x86-64, Linux x86-64 or macOS on Apple silicon.
+2. Extract the entire archive.
+3. Open a terminal in the folder that contains the executable.
+4. Run the command for your system.
 
----
+   | System | Command |
+   | --- | --- |
+   | Windows PowerShell | `.\kobayashi.exe serve` |
+   | Linux or macOS | `./kobayashi serve` |
 
-## Why KOBAYASHI
+5. Open [http://localhost:3000](http://localhost:3000).
+6. Keep the terminal open while you use the app.
 
-STFC has more than 280 officers, and the game adds more officers regularly. The result of
-an officer ability changes with the crew slot, the officer rank, the other officers in the
-crew, and the hostile. The ship tier, the ship level, and the player profile also change
-the result. The player profile contains the research, the buildings, the reputation, the
-artifacts, the exocomps, and the forbidden tech. Therefore you cannot find the best crew
-manually.
+Press **Ctrl+C** in the terminal to stop the server. By default, the server listens on
+`127.0.0.1:3000`. Read the [deployment guide](docs/DEPLOYMENT_SECURITY.md) before you change the bind address.
 
-KOBAYASHI solves this problem with a large number of simulations. It simulates thousands
-of fights for each crew and ranks the results. You select the metric: round-1 kill rate, win rate, hull
-remaining, or the number of fights before a repair. The fights run in parallel.
-Performance depends on the crew and the scenario. The same complete inputs and seed
-give the same result.
+## Try the demo
 
-**Highlights**
+Start with the **demo** profile in **Workspace**. In **Roster** mode, KOBAYASHI uses
+the tier and level of each ship in the profile.
 
-- A Monte Carlo combat engine that models critical hits, procs, shield mitigation, armor,
-  ability timing, decay effects, accumulate effects, and on-kill triggers.
-- Six optimizer strategies. The web interface uses the portfolio strategy by default. It
-  combines several search lanes with a confirmation pass on independent seeds. If a request
-  omits the strategy, the server uses a tiered search for a large search space and an
-  exhaustive sweep for a small one.
-- **LCARS** (Language for Combat Ability Resolution and Simulation). The runtime converts
-  canonical officer data into this declarative model. Supported abilities need no engine code changes.
-- Player profile bonuses for the research, the buildings, the reputation, the artifacts,
-  the exocomps, and the forbidden tech.
-- Local-first operation. A release archive contains the server, the web interface, the
-  runtime game data, and a starter profile. You do not need Docker, and you do not need a
-  cloud account.
+1. Select **U.S.S. Enterprise-D**.
+2. Enter `267224388` in the target field.
+3. Select the level 55 **Jem'Hadar Battleship**.
+4. Select **Ent-E Picard** as captain.
+5. Put **Ent-E Data** and **Five Of Eleven** on the bridge.
+6. Assign **Harry Kim** below decks.
+7. Select **Run Sim**.
 
----
+You can also enter `55 Jem Hadar` or `antimatter units 55` in the target field.
+Check the system, warp and ID to tell similar targets apart.
 
-## Quick start
+Check the fight count and the 95% confidence interval. A crew can win every simulated
+fight and still lose in the game. Read the warnings about conditional abilities and
+missing bonuses before you compare crews.
 
-### For players
+### Find a better crew
 
-Each tagged release gives prebuilt binaries for Linux x86_64, macOS arm64, and Windows
-x86_64.
+Select **Pin** under the captain to keep that officer in the search. Leave the other
+roles open to test different combinations. The **Search constraints** list shows your requirements.
+Multiple captains in the list give the optimizer a choice. If no crews match, check
+that your pinned officers can use their abilities against this target.
 
-1. Download the archive for your operating system from
-   [Releases](https://github.com/pggpgg/kobayashi-stfc/releases).
-2. Check the archive against `SHA256SUMS` and verify its artifact attestation when available. Refer to the
-   [deployment notes](docs/DEPLOYMENT_SECURITY.md).
-3. Extract the archive. The archive contains all the necessary files. You do not need a
-   repository checkout or a build toolchain.
-4. Start the server from the folder that you extracted:
+1. Select an **Optimization objective** in **Strategy**.
+2. Select **Run Optimize**.
+3. Select two to five results to compare the crews.
+4. Select **Save as Preset** to keep the setup.
+5. Open **Results Library** to load the preset again.
 
-   ```bash
-   ./kobayashi serve
-   # Windows PowerShell: .\kobayashi.exe serve
-   ```
+| Your goal | Objective |
+| --- | --- |
+| Give wins more weight than hull | **Balanced** uses 80% win rate and 20% average hull left. |
+| Win as often as possible | **Win rate** |
+| Finish the fight in one round | **Round-one kills** |
+| Keep more hull after combat | **Hull remaining** |
+| Do more damage to a difficult target | **Enemy hull removed** |
+| Get more loot for each unit of hull lost | **Loot per hull** |
 
-5. Open <http://localhost:3000>.
+For step-by-step help, select **Guided**. Choose a ship and a target.
+Select **Continue to crew**. Select **Find a crew for me** to skip manual crew selection.
 
-Select **Guided** mode in the left rail to get a walkthrough with four steps: scenario,
-crew, run, and results. Guided mode uses your roster. It hides the advanced optimizer
-controls until you select Roster mode or Sandbox mode again.
+## Use your roster
 
-To get your roster from the game in near-real time, set up the
-[STFC Community Mod sync](docs/SYNC.md). Before you make the server available on a LAN or
-on the internet, read [Deployment and security](docs/DEPLOYMENT_SECURITY.md). The API has
-no authentication on the default loopback bind.
+Open **Roster & Profile** to manage local profiles. See the [sync guide](docs/SYNC.md)
+for the STFC Community Mod. **Sandbox** mode lets you explore the catalog and change
+ship parameters. The server still checks the request.
 
-### For contributors
+Keep your profiles, sync tokens, backups and raw captures private. See the
+[profile guide](profiles/README.md) before you share a test case.
 
-```bash
-git clone https://github.com/pggpgg/kobayashi-stfc
+## Use the CLI
+
+Scripts and AI agents can find IDs and test a crew without a server.
+In the release folder, run `./kobayashi evaluate --input examples/crew.json`.
+On Windows, run `.\kobayashi.exe evaluate --input examples/crew.json`.
+
+For a [source build](#build-from-source), use these commands with the [example request](docs/examples/crew.json).
+
+```sh
+./target/release/kobayashi catalog officers "Ent-E Picard"
+./target/release/kobayashi catalog hostiles "Jem'Hadar" --level 55
+./target/release/kobayashi evaluate --input docs/examples/crew.json
+```
+
+Select **Download request JSON** after a Workspace simulation to replay your own request.
+The file includes the seed. Use the same build, catalogs and local profile.
+The `evaluate` command defaults to `demo`. Use `--profile <id>` for a different profile.
+
+See the [automation guide](docs/AUTOMATION.md) for batches, Python code and exit codes.
+See the [OpenAPI schema](docs/openapi/kobayashi-openapi.yaml) for the HTTP API.
+
+## Build from source
+
+Install Git, Rust with Cargo and Node.js with npm. CI uses Rust 1.93.1 and Node.js 24.
+Run these commands in a terminal.
+
+```sh
+git clone https://github.com/pggpgg/kobayashi-stfc.git
 cd kobayashi-stfc
-cargo build --release
-(cd frontend && npm ci && npm run build)
-./target/release/kobayashi serve          # http://localhost:3000
-
-cargo test                                # backend tests
-./scripts/local-ci.sh                     # main local Rust and frontend checks
+npm ci --prefix frontend
+npm run build --prefix frontend
+cargo build --release --locked --bin kobayashi
+./target/release/kobayashi serve
 ```
 
-- **Pre-commit hooks, CI parity, and branch protection** — [CONTRIBUTING.md](CONTRIBUTING.md)
-- **Officer LCARS definitions** — [docs/LCARS_CONTRIBUTING.md](docs/LCARS_CONTRIBUTING.md)
-- **Shared agent instructions, commands, and runtime controls** — [AGENTS.md](AGENTS.md)
-- **The documentation index** — [docs/README.md](docs/README.md)
-- **The documentation style guide** — [docs/STYLE_STE100.md](docs/STYLE_STE100.md)
+On Windows, use `.\target\release\kobayashi.exe serve` for the last command.
+Open [http://localhost:3000](http://localhost:3000). The Rust server serves the app from
+`frontend/dist`. Rebuild the frontend after you change its source.
 
----
+## How to interpret results
 
-## How it works
+The [combat model](docs/DESIGN.md) applies officer effects, weapon fire, shields and damage
+in a sequence of rounds. Random effects can change the outcome of a fight.
+More trials reduce uncertainty in the estimated win rate. They cannot correct missing
+abilities or inaccurate profile data. The optimizer ranks the crews it tests.
+A limited search can miss a stronger crew.
 
-**The combat engine.** The fight loop is deterministic and is written in Rust. Some
-effect-filter and batch paths can allocate memory. Use release benchmarks to measure
-performance. The engine models decay buffs, accumulate buffs, on-kill triggers,
-extra-attack procs, and per-hit shield and hull damage. It also models the apex mechanics, the
-isolytic mechanics, and the player profile bonuses. The same complete inputs and seed
-give the same result. A small Python reference in [tools/combat_engine](tools/combat_engine/) does the
-same core calculations, and CI runs it.
+| Task | Reference |
+| --- | --- |
+| Inspect the events in one fight | [Combat trace](docs/COMBAT_TRACE.md) |
+| Check the model against recorded fights | [Calibration scoreboard](docs/CALIBRATION_SCOREBOARD.md) |
+| Add evidence for a mismatch | [Add a fight](docs/CALIBRATION_ADD_FIGHT.md) |
+| Update an officer ability | [LCARS guide](docs/LCARS_CONTRIBUTING.md) |
+| Run tests or submit a change | [Contributor guide](CONTRIBUTING.md) and [agent instructions](AGENTS.md) |
+| Review project priorities | [Roadmap](docs/ROADMAP.md) and [scope](docs/NOT_ROADMAP.md) |
 
-**The optimizer.** You give the optimizer a ship and a hostile, and it searches the crew
-space. If you do not set `strategy` on `/api/optimize`, the server selects the tiered
-strategy or the exhaustive strategy. It selects from the effective candidate count after
-it applies the warm start and the constraints. `strategy: "genetic"` runs a genetic
-algorithm for a very large space. `strategy: "tiered"` runs a cheap scout pass over all
-the candidates, then a confirmation pass over the best K candidates. The optimizer
-simulates the crews with synergy tags first. Thus you keep the best results that it found
-if you stop the run early.
+## Credits and license
 
-**The LCARS officers.** A maintainer edits
-[`data/officers/officers.canonical.json`](data/officers/officers.canonical.json).
-The runtime builds the LCARS model in-process and resolves the selected crew into a
-`BuffSet`. Generated YAML is an optional export for inspection. The fight loop evaluates
-dynamic effects, including decay, accumulation, and procs. Unsupported effects remain
-modeling gaps. For the full grammar, refer to
-[docs/DESIGN.md § LCARS](docs/DESIGN.md#3-lcars-language-specification).
-To contribute an officer, refer to [docs/LCARS_CONTRIBUTING.md](docs/LCARS_CONTRIBUTING.md).
+[tu_optimize](https://github.com/zachanassian/tu_optimize), a deck optimizer for Tyrant Unleashed,
+inspired this project. The STFC community helped determine the combat formulas.
+The name comes from the [Kobayashi Maru](https://memory-alpha.fandom.com/wiki/Kobayashi_Maru_scenario).
 
-**The player profile.** The bonuses that do not come from officers merge into one profile.
-These bonuses come from the research, the buildings, the reputation, the artifacts, the
-exocomps, and the forbidden tech. The engine applies the profile as a modifier layer
-before combat. To get your roster, use the [STFC Community Mod](docs/SYNC.md) sync, or
-import a Spocks.club export from the Roster page. Support buffs (Cerritos, Defiant
-reinforcement, Titan-A Fortification, and others) apply to one simulation only. The server
-does not write them to the profile.
-
-For more data about the combat formulas, the optimizer theory, and the data pipeline,
-refer to [docs/](docs/README.md).
-
----
-
-## Project layout
-
-```
-kobayashi/
-├── src/
-│   ├── data/         data models (officers, ships, hostiles, profiles)
-│   ├── lcars/        LCARS parser, validator, resolver
-│   ├── combat/       fight loop, PRNG, buff stacking
-│   ├── optimizer/    exhaustive / tiered / genetic, ranking
-│   ├── parallel/     Rayon thread pool, batch distribution
-│   └── server/       Axum HTTP server (REST + SSE; no WebSocket)
-├── data/             officers, ships_extended, hostiles, buildings, registry, heuristics
-├── profiles/         per-player sync + imports; only profiles/demo/ is shareable
-├── frontend/         React + Vite SPA (built to frontend/dist)
-├── tools/            Python combat reference + CI checks
-├── tests/            integration tests + recorded fight fixtures
-└── docs/             design, deployment, performance, LCARS, data pipeline
-```
-
-**The architecture.** The server uses Tokio and Axum 0.7 on a multi-thread runtime. The
-API is REST-first, and it uses Server-Sent Events for the progress of an optimize job. A
-handler that uses much CPU time runs under `spawn_blocking`. A semaphore for the full
-process controls how many of these handlers run together
-(`KOBAYASHI_MAX_CONCURRENT_CPU_JOBS`). The React SPA has its own build, and the server
-sends it from `frontend/dist`. At start the binary finds the runtime assets in
-`KOBAYASHI_HOME`, in the working directory, or in the directory of the executable.
-Therefore an extracted release archive runs without a checkout. For more data, refer to
-[AGENTS.md](AGENTS.md#project-map) and [docs/DESIGN.md](docs/DESIGN.md).
-
----
-
-## Contributing
-
-You can send a pull request. There are three good ways to help:
-
-- **Code.** For the build steps, the tests, and the current CI jobs, refer to
-  [CONTRIBUTING.md](CONTRIBUTING.md).
-- **Officer definitions.** Edit the canonical JSON catalog. For the LCARS model and
-  the optional YAML export, refer to
-  [docs/LCARS_CONTRIBUTING.md](docs/LCARS_CONTRIBUTING.md).
-- **Data from real fights.** The combat engine calibrates against the recorded fights in
-  `tests/fixtures/recorded_fights/`. You can record the damage per round, the number of
-  rounds to a kill, or a full fight log. Then open an issue or a pull request with the
-  fixture.
-
-Bug reports are also of much value. For example, this report is very useful: *"the
-optimizer ranks crew X first, but crew Y wins in the game"*. Include your crew, your ship,
-the hostile, and your player profile.
-
----
-
-## Roadmap
-
-For the future work and the planning priorities, refer to
-[docs/ROADMAP.md](docs/ROADMAP.md). For the work that the project will not do, refer to
-[docs/NOT_ROADMAP.md](docs/NOT_ROADMAP.md).
-
----
-
-## Acknowledgments
-
-- The idea for this project comes from
-  [tu_optimize](https://github.com/zachanassian/tu_optimize), the Monte Carlo deck optimizer
-  for Tyrant Unleashed.
-- The STFC community found the combat formulas by reverse engineering.
-- The name comes from the
-  [Kobayashi Maru](https://memory-alpha.fandom.com/wiki/Kobayashi_Maru_scenario), because
-  the only way to win is to change the conditions of the test.
-
----
-
-## License
-
-[MIT](LICENSE).
-
-*⚔ Live long and optimize.*
+[MIT license](LICENSE).

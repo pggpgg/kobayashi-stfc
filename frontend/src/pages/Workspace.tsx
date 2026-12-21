@@ -7,34 +7,21 @@ import OptimizePanel from "../components/OptimizePanel";
 import SavePresetModal from "../components/SavePresetModal";
 import SimResults from "../components/SimResults";
 import WorkspaceHeader from "../components/WorkspaceHeader";
-import { useProfile } from "../contexts/ProfileContext";
 import { useWorkspaceMode } from "../contexts/WorkspaceModeContext";
-import type { OfficerListItem } from "../lib/api";
-import { fetchOfficers } from "../lib/api";
 import { retainSupportBuffsForShip } from "../lib/supportBuffs";
 import { belowDeckSlotCount } from "../lib/types";
 import { useWorkspace } from "../lib/useWorkspace";
 
 export default function Workspace() {
   const ws = useWorkspace();
-  const { activeProfileId } = useProfile();
-  const { mode, ownedOnly, setMode } = useWorkspaceMode();
-  const [officerOptions, setOfficerOptions] = useState<OfficerListItem[]>([]);
+  const { mode, setMode } = useWorkspaceMode();
+  const { officerOptions } = ws;
   const [guidedStep, setGuidedStep] = useState<GuidedStep>(0);
 
   useEffect(() => {
     if (mode !== "guided") setGuidedStep(0);
   }, [mode]);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchOfficers(ownedOnly, activeProfileId).then((list) => {
-      if (!cancelled) setOfficerOptions(list);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [ownedOnly, activeProfileId]);
   const applicableSupportBuffs = useMemo(
     () => retainSupportBuffsForShip(ws.selectedSupportBuffs, ws.shipId),
     [ws.selectedSupportBuffs, ws.shipId],
@@ -261,9 +248,9 @@ export default function Workspace() {
                 ws.belowDeckUnlockLevels,
               )}
               crew={ws.crew}
-              pins={ws.pins}
+              constraints={ws.optimizerSettings}
               onCrewChange={ws.setCrew}
-              onPinsChange={ws.setPins}
+              onConstraintsChange={ws.updateOptimizerSettings}
               officerOptions={officerOptions}
               enemyType={ws.enemyType}
               inferredEnemyType={ws.inferredEnemyType}
@@ -275,6 +262,7 @@ export default function Workspace() {
             <div id="guided-results" style={{ flex: 1, minHeight: 200 }}>
               <SimResults
                 simResult={ws.simResult}
+                simRequest={ws.simRequest}
                 resolvedContext={ws.resolvedContext}
                 recommendations={ws.recommendations}
                 warnings={ws.resultWarnings}

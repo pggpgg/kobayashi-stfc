@@ -5,8 +5,8 @@ import SimResults from "../components/SimResults";
 import SupportBuffSelect from "../components/SupportBuffSelect";
 import { useProfile } from "../contexts/ProfileContext";
 import { useWorkspaceMode } from "../contexts/WorkspaceModeContext";
-import type { ShipListItem } from "../lib/api";
-import { fetchShips, getShipTiersLevels } from "../lib/api";
+import type { OfficerListItem, ShipListItem } from "../lib/api";
+import { fetchOfficers, fetchShips, getShipTiersLevels } from "../lib/api";
 import {
   belowDeckSlotCount,
   DEFAULT_BELOW_DECK_UNLOCK_LEVELS,
@@ -140,6 +140,7 @@ function ShipRowDisplay({
     >
       <span style={{ fontWeight: 600, minWidth: 80 }}>{label}</span>
       <select
+        aria-label={label}
         value={shipId}
         onChange={(e) => onShipIdChange(e.target.value)}
         style={{ ...selectStyle, minWidth: 200 }}
@@ -147,7 +148,7 @@ function ShipRowDisplay({
         <option value="">Ship…</option>
         {ships.map((s) => (
           <option key={s.id} value={s.id}>
-            {typeof s.name === "string" ? s.name : s.id}
+            {s.ship_name || (typeof s.name === "string" ? s.name : s.id)}
           </option>
         ))}
       </select>
@@ -183,14 +184,50 @@ function ShipRowDisplay({
   );
 }
 
+function useSideCatalog(ownedOnly: boolean, profile: string | null) {
+  const [ships, setShips] = useState<ShipListItem[]>([]);
+  const [officers, setOfficers] = useState<OfficerListItem[]>([]);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    setShips([]);
+    setOfficers([]);
+    setFailed(false);
+    if (!profile && ownedOnly) return;
+    const fail = () => {
+      if (!cancelled) setFailed(true);
+    };
+    fetchShips(ownedOnly, profile)
+      .then((items) => {
+        if (!cancelled) setShips(items);
+      })
+      .catch(fail);
+    fetchOfficers(ownedOnly, profile)
+      .then((items) => {
+        if (!cancelled) setOfficers(items);
+      })
+      .catch(fail);
+    return () => {
+      cancelled = true;
+    };
+  }, [ownedOnly, profile]);
+  return { ships, officers, failed };
+}
+
 export default function PvpWorkspace() {
   const pvp = usePvpWorkspace();
   const { activeProfileId } = useProfile();
   const { ownedOnly } = useWorkspaceMode();
-  const [ships, setShips] = useState<ShipListItem[]>([]);
-  useEffect(() => {
-    fetchShips(ownedOnly, activeProfileId).then(setShips);
-  }, [ownedOnly, activeProfileId]);
+  const attacker = useSideCatalog(
+    ownedOnly,
+    ownedOnly ? activeProfileId : null,
+  );
+  const separate = ownedOnly && pvp.opponentProfileId !== activeProfileId;
+  const opponent = useSideCatalog(
+    true,
+    separate ? pvp.opponentProfileId : null,
+  );
+  const defender = separate ? opponent : attacker;
 
   return (
     <div
@@ -266,6 +303,9 @@ export default function PvpWorkspace() {
       </header>
 
       {pvp.error && <ErrorBanner message={pvp.error} />}
+      {(attacker.failed || defender.failed) && (
+        <ErrorBanner message="Could not load all ships and officers. Refresh to retry." />
+      )}
 
       <div
         className="workspace-body"
@@ -284,7 +324,7 @@ export default function PvpWorkspace() {
               onShipTierChange={pvp.setAttackerShipTier}
               shipLevel={pvp.attackerShipLevel}
               onShipLevelChange={pvp.setAttackerShipLevel}
-              ships={ships}
+              ships={attacker.ships}
               onBelowDeckUnlockLevelsChange={pvp.setBelowDeckUnlockLevels}
             />
             <CrewBuilder
@@ -294,8 +334,7 @@ export default function PvpWorkspace() {
               )}
               crew={pvp.attackerCrew}
               onCrewChange={pvp.setAttackerCrew}
-              pins={pvp.attackerPins}
-              onPinsChange={pvp.setAttackerPins}
+              officerOptions={attacker.officers}
             />
             <div style={{ marginTop: "0.75rem" }}>
               <SupportBuffSelect
@@ -321,7 +360,7 @@ export default function PvpWorkspace() {
               onShipTierChange={pvp.setDefenderShipTier}
               shipLevel={pvp.defenderShipLevel}
               onShipLevelChange={pvp.setDefenderShipLevel}
-              ships={ships}
+              ships={defender.ships}
               onBelowDeckUnlockLevelsChange={
                 pvp.setDefenderBelowDeckUnlockLevels
               }
@@ -333,8 +372,7 @@ export default function PvpWorkspace() {
               )}
               crew={pvp.defenderCrew}
               onCrewChange={pvp.setDefenderCrew}
-              pins={pvp.defenderPins}
-              onPinsChange={pvp.setDefenderPins}
+              officerOptions={defender.officers}
             />
             <div
               style={{

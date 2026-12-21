@@ -180,7 +180,7 @@ export default function GuidedModePanel({
               <div style={{ color: "var(--text-muted)", fontSize: "0.86rem" }}>
                 {crewReady
                   ? "Test your selected crew, or search your roster for stronger options."
-                  : "Kobayashi will use the default tiered search to find the strongest available crews."}
+                  : "Kobayashi will search your roster and rank crews for this target."}
               </div>
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

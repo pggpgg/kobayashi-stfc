@@ -15,6 +15,7 @@ import {
   getOptimizeStatus,
   getOptimizeStreamUrl,
   type OfficerEligibilityResponse,
+  type OfficerListItem,
   type OptimizationObjective,
   type OptimizeEstimate,
   type OptimizeStatusResponse,
@@ -44,6 +45,7 @@ import {
   loadWarmStartCrews,
   saveWarmStartFromRecommendations,
 } from "./optimizeWarmStart";
+import { simulationBody } from "./simulationRequest";
 import {
   normalizeSupportBuffSelection,
   retainSupportBuffsForShip,
@@ -53,9 +55,7 @@ import {
   belowDeckSlotCount,
   type CrewState,
   createEmptyCrew,
-  createEmptyPins,
   DEFAULT_BELOW_DECK_UNLOCK_LEVELS,
-  type PinsState,
 } from "./types";
 import { useOptimizerSettings } from "./useOptimizerSettings";
 import {
@@ -163,12 +163,12 @@ export function useWorkspace() {
   const [crew, setCrew] = useState<CrewState>(() =>
     createEmptyCrew(50, DEFAULT_BELOW_DECK_UNLOCK_LEVELS),
   );
-  const [pins, setPins] = useState<PinsState>(() =>
-    createEmptyPins(50, DEFAULT_BELOW_DECK_UNLOCK_LEVELS),
-  );
 
   // Simulation state
-  const [simResult, setSimResult] = useState<SimulateStats | null>(null);
+  const [lastSim, setLastSim] = useState<{
+    stats: SimulateStats;
+    request: ReturnType<typeof simulationBody>;
+  } | null>(null);
   const [resolvedContext, setResolvedContext] =
     useState<ResolvedContextSummary | null>(null);
   const [loadingSim, setLoadingSim] = useState(false);
@@ -355,6 +355,7 @@ export function useWorkspace() {
   >(null);
   /** Non-error feedback (e.g. after cancel). */
   const [workspaceInfo, setWorkspaceInfo] = useState<string | null>(null);
+  const [officerOptions, setOfficerOptions] = useState<OfficerListItem[]>([]);
   const [officerSeatById, setOfficerSeatById] = useState<Map<string, string>>(
     new Map(),
   );
@@ -486,11 +487,16 @@ export function useWorkspace() {
       setOptimizeStreamMode(null);
       setOptimizeProgress(null);
       setOptimizePreview(null);
-      setSimResult(null);
-      setResolvedContext(null);
       setRecommendations([]);
-      setResultWarnings([]);
-      setUnresolvedOfficers([]);
+      setLastOptimizeObjective(null);
+      setLastOptimizeEffectiveStrategy(null);
+      setLastOptimizeDurationMs(null);
+      // Changing a search constraint does not invalidate the last fight.
+      if (!lastSim) {
+        setResolvedContext(null);
+        setResultWarnings([]);
+        setUnresolvedOfficers([]);
+      }
     }
     return () => {
       optimizeGenerationRef.current += 1;
@@ -534,8 +540,12 @@ export function useWorkspace() {
     if (previousSimInputRef.current !== simInputKey) {
       previousSimInputRef.current = simInputKey;
       setLoadingSim(false);
-      setSimResult(null);
-      setResolvedContext(null);
+      if (lastSim) {
+        setLastSim(null);
+        setResolvedContext(null);
+        setResultWarnings([]);
+        setUnresolvedOfficers([]);
+      }
     }
     return () => {
       simGenerationRef.current += 1;
@@ -626,11 +636,13 @@ export function useWorkspace() {
   useEffect(() => {
     let cancelled = false;
     setRosterLoadState("loading");
+    setOfficerOptions([]);
     fetchOfficers(ownedOnly, activeProfileId)
       .then((list) => {
         if (cancelled) {
           return;
         }
+        setOfficerOptions(list);
         const nextSeats = new Map<string, string>();
         const nextIdByKey = new Map<string, string>();
         for (const officer of list) {
@@ -681,7 +693,7 @@ export function useWorkspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [heuristicsOnly]);
 
-  // Sync crew/pins with ship level and per-ship below-decks unlock schedule
+  // Sync crew with ship level and per-ship below-decks unlock schedule
   useEffect(() => {
     const n = belowDeckSlotCount(shipLevel, belowDeckUnlockLevels);
     setCrew((c) => {
@@ -689,12 +701,6 @@ export function useWorkspace() {
       while (next.length < n) next.push(null);
       if (next.length > n) next.length = n;
       return { ...c, belowDeck: next };
-    });
-    setPins((p) => {
-      const next = [...p.belowDeck];
-      while (next.length < n) next.push(false);
-      if (next.length > n) next.length = n;
-      return { ...p, belowDeck: next };
     });
   }, [shipLevel, belowDeckUnlockLevels]);
 
@@ -817,13 +823,18 @@ export function useWorkspace() {
     setResultWarnings([]);
     setUnresolvedOfficers([]);
     setResolvedContext(null);
+    setLastSim(null);
+    setLastOptimizeObjective(null);
+    setRecommendations([]);
     setLoadingSim(true);
     try {
       const res = await simulate(simParams, activeProfileId);
       if (generation !== simGenerationRef.current) return;
-      setSimResult(res.stats);
+      setLastSim({
+        stats: res.stats,
+        request: { ...simulationBody(simParams), seed: res.seed },
+      });
       setResolvedContext(res.resolved_context ?? null);
-      setRecommendations([]);
       setResultWarnings(res.warnings ?? []);
       setUnresolvedOfficers(res.unresolved_officers ?? []);
     } catch (e) {
@@ -835,7 +846,9 @@ export function useWorkspace() {
   };
 
   const resetResults = () => {
-    setSimResult(null);
+    simGenerationRef.current += 1;
+    setLoadingSim(false);
+    setLastSim(null);
     setResolvedContext(null);
     setRecommendations([]);
     setResultWarnings([]);
@@ -936,7 +949,7 @@ export function useWorkspace() {
               "run")
           : null,
       );
-      setSimResult(null);
+      setLastSim(null);
       if (status.result.duration_ms != null)
         setLastOptimizeDurationMs(status.result.duration_ms);
     } else if (status.status === "error") {
@@ -1174,6 +1187,10 @@ export function useWorkspace() {
     }
     simGenerationRef.current += 1;
     setLoadingSim(false);
+    setLastSim(null);
+    setResolvedContext(null);
+    setLastOptimizeObjective(null);
+    setRecommendations([]);
     const previousJobId = currentOptimizeJobIdRef.current;
     if (previousJobId) {
       currentOptimizeJobIdRef.current = null;
@@ -1388,10 +1405,10 @@ export function useWorkspace() {
     // Crew
     crew,
     setCrew,
-    pins,
-    setPins,
+    officerOptions,
     // Simulation
-    simResult,
+    simResult: lastSim?.stats ?? null,
+    simRequest: lastSim?.request ?? null,
     resolvedContext,
     resetResults,
     resultWarnings,

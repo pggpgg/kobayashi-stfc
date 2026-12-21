@@ -45,6 +45,7 @@ export default function Shell({ children }: { children: ReactNode }) {
               <button
                 key={m}
                 type="button"
+                aria-pressed={m === mode}
                 onClick={() => setMode(m)}
                 style={{
                   flex: "1 1 48px",
@@ -73,6 +74,7 @@ export default function Shell({ children }: { children: ReactNode }) {
               <Link
                 key={path}
                 to={path}
+                aria-current={active ? "page" : undefined}
                 className={active ? "active" : ""}
                 style={{
                   padding: "0.5rem 1rem",

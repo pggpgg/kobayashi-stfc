@@ -195,7 +195,7 @@ fn officer_lcars_power_for_default_level(
 /// Names missing from `officers` sort last within their curated tier (`tier=u8::MAX`, power 0).
 fn sort_below_decks_by_rank_and_power(
     below_decks: &mut [String],
-    officers: &[Officer],
+    officers: &[&Officer],
     lcars_by_id: &HashMap<&str, &LcarsOfficer>,
     mode: BelowDecksPoolMode,
 ) {
@@ -204,6 +204,7 @@ fn sort_below_decks_by_rank_and_power(
     }
     let officer_by_norm: HashMap<String, &Officer> = officers
         .iter()
+        .copied()
         .map(|o| (pool_display_name_norm(&o.name), o))
         .collect();
     // Curated priority: float community-proven below-decks officers to the front (in list order)
@@ -239,7 +240,8 @@ fn sort_below_decks_by_rank_and_power(
         let power_int = (power * 1000.0).round() as i64;
         (curated, primary_rank, std::cmp::Reverse(power_int))
     };
-    below_decks.sort_by(|a, b| key(a).cmp(&key(b)).then_with(|| a.cmp(b)));
+    // Compute combat relevance and LCARS power once per officer.
+    below_decks.sort_by_cached_key(|name| (key(name), name.clone()));
 }
 
 fn lcars_by_id_from_registry(registry: Option<&DataRegistry>) -> HashMap<&str, &LcarsOfficer> {
@@ -290,18 +292,8 @@ pub fn build_officer_pools_from_registry_for_tags(
     below_decks_slots: usize,
     constraints: Option<&CrewSearchConstraints>,
 ) -> Option<OfficerPools> {
-    let officers: Vec<Officer> = registry
-        .officers()
-        .iter()
-        .filter(|o| !o.name.trim().is_empty())
-        .cloned()
-        .collect();
-
-    let mut officers = officers;
     let roster_path = roster_import_json_path_for_profile(profile_id);
-    if let Some(roster_ids) = load_imported_roster_ids_unlocked_only(&roster_path) {
-        officers.retain(|officer| roster_ids.contains(&officer.id));
-    }
+    let officers = roster_officers(registry.officers(), &roster_path);
 
     if officers.is_empty() {
         tracing::warn!(
@@ -646,10 +638,12 @@ fn pool_display_name_norm(name: &str) -> String {
     normalize_officer_name(name)
 }
 
-fn officer_index_from_officers(officers: &[Officer]) -> HashMap<String, Officer> {
-    officers
+fn roster_officers<'a>(catalog: &'a [Officer], path: &str) -> Vec<&'a Officer> {
+    let ids = load_imported_roster_ids_unlocked_only(path);
+    catalog
         .iter()
-        .map(|o| (officer_lookup_key(&o.name), o.clone()))
+        .filter(|o| !o.name.trim().is_empty())
+        .filter(|o| ids.as_ref().is_none_or(|ids| ids.contains(&o.id)))
         .collect()
 }
 
@@ -1000,33 +994,20 @@ fn build_officer_pools_inner(
     roster_profile_id: Option<&str>,
     constraints: Option<&CrewSearchConstraints>,
 ) -> Option<OfficerPools> {
-    let mut officers = match registry {
-        Some(reg) => reg
-            .officers()
-            .iter()
-            .filter(|officer| !officer.name.trim().is_empty())
-            .cloned()
-            .collect::<Vec<_>>(),
-        None => load_canonical_officers(DEFAULT_CANONICAL_OFFICERS_PATH)
-            .map(|loaded| {
-                loaded
-                    .into_iter()
-                    .filter(|officer| !officer.name.trim().is_empty())
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default(),
+    let loaded;
+    let catalog = match registry {
+        Some(registry) => registry.officers(),
+        None => {
+            loaded = load_canonical_officers(DEFAULT_CANONICAL_OFFICERS_PATH).ok()?;
+            &loaded
+        }
     };
-
     let roster_path = roster_import_json_path_for_profile(roster_profile_id);
-    if let Some(roster_ids) = load_imported_roster_ids_unlocked_only(&roster_path) {
-        officers.retain(|officer| roster_ids.contains(&officer.id));
-    }
+    let officers = roster_officers(catalog, &roster_path);
 
     if officers.is_empty() {
         return None;
     }
-
-    let officer_index = officer_index_from_officers(&officers);
 
     let captains: Vec<String> = officers
         .iter()
@@ -1077,6 +1058,10 @@ fn build_officer_pools_inner(
     };
     match constraints {
         Some(c) if !c.is_empty() => {
+            let officer_index = officers
+                .into_iter()
+                .map(|o| (officer_lookup_key(&o.name), o.clone()))
+                .collect();
             narrow_officer_pools_for_constraints(&officer_index, pools, c, below_decks_slots)
         }
         _ => Some(pools),

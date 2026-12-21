@@ -17,6 +17,7 @@ vi.mock("../lib/api", async (original) => ({
   ...(await original<typeof import("../lib/api")>()),
   fetchProfiles: vi.fn(),
   fetchShips: vi.fn(),
+  fetchOfficers: vi.fn(),
   getShipTiersLevels: vi.fn(),
 }));
 beforeEach(() => {
@@ -27,6 +28,7 @@ beforeEach(() => {
     profiles: [{ id: "p1", name: "Main", sync_token: "t" }],
     default_id: "p1",
   });
+  vi.mocked(api.fetchOfficers).mockResolvedValue([]);
   vi.mocked(api.fetchShips).mockResolvedValue([
     {
       id: "small",
@@ -76,12 +78,54 @@ function side(name: string) {
 }
 
 describe("PvP ship selectors", () => {
+  it("populates each crew from its own roster and updates the opponent", async () => {
+    localStorage.setItem("kobayashi_workspace_mode", "roster");
+    vi.mocked(api.fetchProfiles).mockResolvedValue({
+      profiles: [
+        { id: "p1", name: "Main", sync_token: "a" },
+        { id: "p2", name: "Other", sync_token: "b" },
+      ],
+      default_id: "p1",
+    });
+    vi.mocked(api.fetchOfficers).mockImplementation(async (_owned, id) => [
+      { id: "captain", name: id === "p1" ? "Kirk" : "Pike" },
+    ]);
+    renderPvp();
+    const attacker = within(side("Attacker (your profile)"));
+    const defender = within(side("Defender (opponent)"));
+    await waitFor(() =>
+      expect(api.fetchOfficers).toHaveBeenCalledWith(true, "p2"),
+    );
+    fireEvent.focus(attacker.getByRole("combobox", { name: "Captain" }));
+    expect(await attacker.findByRole("option", { name: "Kirk" })).toBeTruthy();
+    fireEvent.focus(defender.getByRole("combobox", { name: "Captain" }));
+    expect(await defender.findByRole("option", { name: "Pike" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Opponent profile/), {
+      target: { value: "p1" },
+    });
+    expect(await defender.findByRole("option", { name: "Kirk" })).toBeTruthy();
+    expect(defender.queryByRole("option", { name: "Pike" })).toBeNull();
+  });
   it("#365 reconciles both sides' tier/level state with the displayed ship before serialization", async () => {
     const hook = vi.spyOn(workspace, "usePvpWorkspace");
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ status: "ok", stats: {}, seed: 1 }), {
-        headers: { "Content-Type": "application/json" },
-      }),
+      new Response(
+        JSON.stringify({
+          status: "ok",
+          stats: {
+            n: 100,
+            win_rate: 0,
+            stall_rate: 1,
+            loss_rate: 0,
+            avg_hull_remaining: 0,
+            avg_defender_hull_remaining: 1,
+          },
+          seed: 1,
+        }),
+        {
+          headers: { "Content-Type": "application/json" },
+        },
+      ),
     );
     vi.stubGlobal("fetch", fetchMock);
     renderPvp();

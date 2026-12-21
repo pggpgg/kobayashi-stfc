@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 /** Max wait for tiered optimize (scout + confirm) on cold CI. */
@@ -44,13 +45,41 @@ test.describe("workspace smoke flow", () => {
       page.getByRole("heading", { name: "BRIDGE", exact: true }).first(),
     ).toBeVisible();
 
+    // Annorax can captain against a normal hostile, but not a mission boss.
+    const target = page.getByRole("combobox", { name: "Scenario", exact: true });
+    await target.click();
+    await target.fill("267224388");
+    await target.press("Enter");
+    await expect(target).toHaveValue(/Jem'Hadar Battleship/i);
     await pickCaptainAnnorax(page);
 
     await page
       .getByRole("button", { name: /Set fight iterations to 1,?000/i })
       .click();
+    const simulated = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        new URL(response.url()).pathname === "/api/simulate",
+    );
     await page.getByRole("button", { name: "Run simulation" }).click();
-    await expect(page.getByText(/Win rate:/)).toBeVisible({ timeout: 120_000 });
+    await expect(
+      page.locator("#guided-results").getByText("Win rate", { exact: true }),
+    ).toBeVisible({ timeout: 120_000 });
+    const response = await simulated;
+    const download = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download request JSON" }).click();
+    const file = await download;
+    const saved = JSON.parse(await readFile(await file.path(), "utf-8"));
+    expect(saved).toEqual({
+      ...response.request().postDataJSON(),
+      seed: (await response.json()).seed,
+    });
+    expect(saved.crew.captain).toBeTruthy();
+
+    const pin = page.getByRole("button", { name: /Pin Annorax · Captain/i });
+    await pin.click();
+    await expect(pin).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("link", { name: "Download request JSON" })).toBeVisible();
 
     // "Max crews" now lives in the collapsed "Search scope" advanced section.
     await page.locator("summary").filter({ hasText: "Search scope" }).click();
@@ -65,6 +94,9 @@ test.describe("workspace smoke flow", () => {
     );
     await page.getByRole("button", { name: "Run optimization" }).click();
     const startResponse = await started;
+    expect(startResponse.request().postDataJSON().constraints).toMatchObject({
+      captain_must_be: "Annorax",
+    });
     const startBody = await startResponse.text();
     expect(startResponse.status(), startBody).toBe(200);
     expect(JSON.parse(startBody)).toHaveProperty("job_id");

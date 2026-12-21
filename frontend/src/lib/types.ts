@@ -4,12 +4,6 @@ export interface CrewState {
   belowDeck: (string | null)[];
 }
 
-export interface PinsState {
-  captain: boolean;
-  bridge: [boolean, boolean];
-  belowDeck: boolean[];
-}
-
 /**
  * Typical STFC below-decks unlock levels when ship JSON has no `crew_slots` (player ships).
  * Per-ship schedules come from GET /api/ships/:id/tiers-levels → `crew_slots`.
@@ -39,17 +33,5 @@ export function createEmptyCrew(
     captain: null,
     bridge: [null, null],
     belowDeck: Array(n).fill(null),
-  };
-}
-
-export function createEmptyPins(
-  shipLevel: number,
-  unlockLevels?: readonly number[] | null,
-): PinsState {
-  const n = belowDeckSlotCount(shipLevel, unlockLevels);
-  return {
-    captain: false,
-    bridge: [false, false],
-    belowDeck: Array(n).fill(false),
   };
 }

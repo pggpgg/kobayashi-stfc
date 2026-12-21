@@ -177,7 +177,9 @@ Read [docs/STYLE_STE100.md](docs/STYLE_STE100.md) before changing its listed use
 
 Start a built server with `./target/release/kobayashi serve` (use `.exe` on Windows).
 The default bind is `127.0.0.1:3000`; `KOBAYASHI_BIND` overrides it.
-Use the CLI help and `src/cli.rs` for current command syntax.
+Use the CLI help, `src/main.rs` and `src/cli.rs` for current command syntax.
+For profile-free ID lookup and offline Workspace requests, see
+[automation](docs/AUTOMATION.md) and `src/offline.rs`.
 
 | Environment variable | Role |
 | --- | --- |

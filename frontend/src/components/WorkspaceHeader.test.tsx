@@ -87,7 +87,7 @@ describe("WorkspaceHeader", () => {
       </ProfileProvider>,
     );
     await waitFor(() => expect(api.fetchShips).toHaveBeenCalled());
-    expect(screen.getByText(/Fight iterations/i)).toBeTruthy();
+    expect(screen.getByText(/Fights per crew/i)).toBeTruthy();
   });
 
   it("shows only scenario controls in guided mode", async () => {

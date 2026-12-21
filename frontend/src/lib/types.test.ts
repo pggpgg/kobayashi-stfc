@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   belowDeckSlotCount,
   createEmptyCrew,
-  createEmptyPins,
   DEFAULT_BELOW_DECK_UNLOCK_LEVELS,
 } from "./types";
 
@@ -56,18 +55,5 @@ describe("createEmptyCrew", () => {
 
     const crew3 = createEmptyCrew(50);
     expect(crew3.belowDeck).toHaveLength(6);
-  });
-});
-
-describe("createEmptyPins", () => {
-  it("returns pins with all false, belowDeck length by ship level", () => {
-    const pins1 = createEmptyPins(10);
-    expect(pins1.captain).toBe(false);
-    expect(pins1.bridge).toEqual([false, false]);
-    expect(pins1.belowDeck).toHaveLength(2);
-    expect(pins1.belowDeck).toEqual([false, false]);
-
-    const pins2 = createEmptyPins(50);
-    expect(pins2.belowDeck).toHaveLength(6);
   });
 });

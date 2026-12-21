@@ -1,0 +1,13 @@
+{
+  "ship": "uss_enterprise_d",
+  "ship_tier": 5,
+  "ship_level": 7,
+  "hostile": "267224388",
+  "crew": {
+    "captain": "ent-e-picard-556227",
+    "bridge": ["ent-e-data-871245", "five-of-eleven-d9aa11"],
+    "below_deck": ["harry-kim-a79fdf"]
+  },
+  "num_sims": 100,
+  "seed": 42
+}

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { promisify } from "node:util";
 import net from "node:net";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import os from "node:os";
@@ -52,6 +53,7 @@ async function assertNonEmptyCollection(url, key, child) {
   if (!Array.isArray(value[key]) || value[key].length === 0) {
     throw new Error(`${url} did not return a non-empty ${key} array`);
   }
+  return value[key];
 }
 
 async function main() {
@@ -65,9 +67,13 @@ async function main() {
   const port = await reservePort();
   const baseUrl = `http://127.0.0.1:${port}`;
   let stderr = "";
+  // Exercise discovery beside the binary even when the developer has a local checkout configured.
+  const env = { ...process.env, KOBAYASHI_BIND: `127.0.0.1:${port}` };
+  delete env.KOBAYASHI_HOME;
   const child = spawn(binary, ["serve"], {
     cwd: outsideCwd,
-    env: { ...process.env, KOBAYASHI_BIND: `127.0.0.1:${port}` },
+    env,
+    windowsHide: true,
     // The server can emit enough startup diagnostics to fill macOS's smaller
     // child-process pipe buffer. We do not inspect stdout, so never pipe it.
     stdio: ["ignore", "ignore", "pipe"],
@@ -82,7 +88,26 @@ async function main() {
     if (health.status !== "ok") throw new Error(`unexpected health payload: ${JSON.stringify(health)}`);
     await assertNonEmptyCollection(`${baseUrl}/api/officers`, "officers", child);
     await assertNonEmptyCollection(`${baseUrl}/api/ships`, "ships", child);
-    await assertNonEmptyCollection(`${baseUrl}/api/hostiles`, "hostiles", child);
+    const hostiles = await assertNonEmptyCollection(`${baseUrl}/api/hostiles`, "hostiles", child);
+    if (!hostiles.some((target) =>
+      target.system_names?.some((name) => !/^System \d+$/.test(name)) &&
+      target.has_loot && target.primary_resource_name
+    )) {
+      throw new Error("bundled hostile catalog lacks spawn systems or loot names");
+    }
+
+    const examplePath = path.join(bundleDir, "examples", "crew.json");
+    const request = JSON.parse(await readFile(examplePath, "utf8"));
+    const { stdout } = await promisify(execFile)(binary, ["evaluate", "--input", examplePath], {
+      env,
+      cwd: outsideCwd,
+      windowsHide: true,
+      timeout: 60_000,
+    });
+    const result = JSON.parse(stdout);
+    if (result.status !== "ok" || result.seed !== request.seed || result.stats?.n !== request.num_sims) {
+      throw new Error("bundled example did not reproduce the requested seed and trial count");
+    }
 
     const coverage = await waitForJson(`${baseUrl}/api/mechanics/coverage`, child);
     if (coverage.status !== "ok" || coverage.lcars_officers_files <= 0) {

@@ -68,7 +68,7 @@ export default function StrategySection({ settings, onChange }: Props) {
       <div style={{ fontSize: "0.85rem" }}>
         <FieldLabelWithHint
           hint={
-            "Portfolio: multi-lane discovery combining 6-beam LCARS diversity beam search, stratified random exploration, multi-fidelity Hyperband CRN racing, a quality-diversity archive, 1-slot elite neighborhood expansion, and independent-seed confirmation. Exhaustive: generate candidate crews from officer pools (respecting Max crews when set), then run your full Sims per crew on each. Genetic: evolve populations of crews for very large spaces; ignores the Max crews cap. Tiered: a fast scouting pass with fewer sims per crew ranks candidates, then your full sim count runs only on the best Top K crews. Random stratified: baseline control — random legal crews stratified across captain faction/rarity and below-decks families, then scout → confirm."
+            "Portfolio combines several search methods. Tiered tests a shortlist in more fights. Exhaustive tests every candidate up to Max crews. Genetic evolves crews and ignores that cap. Sample varied crews draws from different officer groups."
           }
         >
           <span>Search method</span>
@@ -82,9 +82,7 @@ export default function StrategySection({ settings, onChange }: Props) {
           }
           style={selectStyle}
         >
-          <option value="portfolio">
-            Multi-lane discovery portfolio (recommended)
-          </option>
+          <option value="portfolio">Portfolio (recommended)</option>
           <option value="tiered">Scout, then verify finalists</option>
           <option value="exhaustive">Try every candidate</option>
           <option value="genetic">Evolve promising crews</option>
@@ -99,10 +97,8 @@ export default function StrategySection({ settings, onChange }: Props) {
               color: "var(--text-muted)",
             }}
           >
-            Default strategy: combines 6-beam LCARS search, stratified random
-            exploration, multi-fidelity CRN racing, 1-slot elite neighborhood
-            expansion, and a quality-diversity archive before independent
-            confirmation.
+            Samples a range of crews, tries officer swaps on promising picks and
+            checks the finalists in fresh fights.
           </p>
         )}
         {optimizerStrategy === "random_stratified" && (

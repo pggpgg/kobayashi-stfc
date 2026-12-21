@@ -246,6 +246,13 @@ describe("useWorkspace", () => {
     expect(result.current.errorSeverity).toBeNull();
     expect(result.current.simResult).not.toBeNull();
     expect(result.current.simResult?.n).toBe(100);
+    expect(result.current.simRequest).toEqual({
+      ...apiMocks.mockSimulate.mock.calls[0][0],
+      seed: 42,
+    });
+    act(() => result.current.setShipLevel(2));
+    expect(result.current.simRequest).toBeNull();
+    expect(result.current.simResult).toBeNull();
   });
 
   it("preserves simulation warnings and unresolved officers", async () => {
@@ -281,10 +288,21 @@ describe("useWorkspace", () => {
       await result.current.handleRunSim();
     });
 
+    const request = result.current.simRequest;
+    expect(request).not.toBeNull();
+    act(() => {
+      result.current.updateOptimizerSettings({
+        optimizeCaptainMust: "Officer 1",
+      });
+    });
+    expect(result.current.simRequest).toEqual(request);
     expect(result.current.resultWarnings).toEqual([
       "Placeholder combatants were used.",
     ]);
     expect(result.current.unresolvedOfficers).toEqual(["mystery-officer"]);
+    act(() => result.current.setShipLevel(2));
+    expect(result.current.resultWarnings).toEqual([]);
+    expect(result.current.unresolvedOfficers).toEqual([]);
   });
 
   it("rejects roster-illegal seat assignments before simulate", async () => {

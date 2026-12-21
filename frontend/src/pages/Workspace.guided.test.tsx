@@ -17,7 +17,7 @@ const { workspaceState } = vi.hoisted(() => ({
       bridge: [null, null],
       belowDeck: [null, null],
     },
-    pins: { captain: false, bridge: [false, false], belowDeck: [false, false] },
+    officerOptions: [],
     simResult: null,
     recommendations: [] as unknown[],
     resultWarnings: [] as string[],
@@ -45,7 +45,6 @@ const { workspaceState } = vi.hoisted(() => ({
     setSimsPerCrew: vi.fn(),
     setSelectedSupportBuffs: vi.fn(),
     setCrew: vi.fn(),
-    setPins: vi.fn(),
   },
 }));
 

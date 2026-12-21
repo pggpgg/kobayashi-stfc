@@ -454,64 +454,67 @@ export default memo(function WorkspaceHeader({
   return (
     <header
       id="guided-scenario"
+      className="workspace-controls"
       style={{
         display: "flex",
         alignItems: "center",
-        gap: "1rem",
+        gap: "0.65rem",
         padding: "0.75rem 1rem",
         background: "var(--surface)",
         borderBottom: "1px solid var(--border)",
         flexWrap: "wrap",
       }}
     >
-      <select
-        aria-label="Ship"
-        value={ships.length > 0 ? shipId : ""}
-        onChange={(e) => handleShipChange(e.target.value)}
-        style={selectStyle}
-        disabled={shipsLoadState === "loading"}
-      >
-        {shipsLoadState === "loading" && <option>Loading…</option>}
-        {shipsLoadState === "done" && ships.length === 0 && (
-          <option value="">
-            {ownedOnly ? "No ships in roster" : "No ships available"}
-          </option>
-        )}
-        {shipsLoadState === "error" && shipsError && (
-          <option value="">{shipsError}</option>
-        )}
-        {ships.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.ship_name}
-          </option>
-        ))}
-      </select>
-      <select
-        aria-label="Ship tier"
-        value={shipTier}
-        onChange={(e) => onShipTierChange(Number(e.target.value))}
-        style={selectStyle}
-        disabled={rosterLocksShipProgress}
-      >
-        {tiers.map((t) => (
-          <option key={t} value={t}>
-            T{t}
-          </option>
-        ))}
-      </select>
-      <select
-        aria-label="Ship level"
-        value={shipLevel}
-        onChange={(e) => onShipLevelChange(Number(e.target.value))}
-        style={selectStyle}
-        disabled={rosterLocksShipProgress}
-      >
-        {levels.map((l) => (
-          <option key={l} value={l}>
-            Lvl {l}
-          </option>
-        ))}
-      </select>
+      <div className="workspace-ship">
+        <select
+          aria-label="Ship"
+          value={ships.length > 0 ? shipId : ""}
+          onChange={(e) => handleShipChange(e.target.value)}
+          style={selectStyle}
+          disabled={shipsLoadState === "loading"}
+        >
+          {shipsLoadState === "loading" && <option>Loading…</option>}
+          {shipsLoadState === "done" && ships.length === 0 && (
+            <option value="">
+              {ownedOnly ? "No ships in roster" : "No ships available"}
+            </option>
+          )}
+          {shipsLoadState === "error" && shipsError && (
+            <option value="">{shipsError}</option>
+          )}
+          {ships.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.ship_name}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Ship tier"
+          value={shipTier}
+          onChange={(e) => onShipTierChange(Number(e.target.value))}
+          style={selectStyle}
+          disabled={rosterLocksShipProgress}
+        >
+          {tiers.map((t) => (
+            <option key={t} value={t}>
+              T{t}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Ship level"
+          value={shipLevel}
+          onChange={(e) => onShipLevelChange(Number(e.target.value))}
+          style={selectStyle}
+          disabled={rosterLocksShipProgress}
+        >
+          {levels.map((l) => (
+            <option key={l} value={l}>
+              Lvl {l}
+            </option>
+          ))}
+        </select>
+      </div>
       {componentOverrides && (
         <ComponentOverridesChip overrides={componentOverrides} />
       )}
@@ -633,23 +636,10 @@ export default memo(function WorkspaceHeader({
           to owned ship data.
         </span>
       ) : null}
-      <select
-        hidden={guided}
-        aria-label="Preset"
-        style={{
-          padding: "0.4rem 0.6rem",
-          background: "var(--bg)",
-          border: "1px solid var(--border)",
-          borderRadius: 6,
-          color: "var(--text)",
-        }}
-      >
-        <option>Preset</option>
-      </select>
       <div
         hidden={guided}
         style={{
-          display: "flex",
+          display: guided ? "none" : "flex",
           alignItems: "center",
           gap: "0.5rem",
           flexWrap: "wrap",
@@ -664,7 +654,7 @@ export default memo(function WorkspaceHeader({
             gap: 6,
           }}
         >
-          Fight iterations/crew
+          Fights per crew
           <input
             type="number"
             min={1}
@@ -689,6 +679,7 @@ export default memo(function WorkspaceHeader({
           <button
             key={n}
             type="button"
+            aria-pressed={simsPerCrew === n}
             aria-label={`Set fight iterations to ${n.toLocaleString()}`}
             onClick={() => onSimsPerCrewChange(n)}
             style={{
@@ -733,7 +724,11 @@ export default memo(function WorkspaceHeader({
       {loadingOptimize && (
         <div
           hidden={guided}
-          style={{ display: "flex", alignItems: "center", gap: 8 }}
+          style={{
+            display: guided ? "none" : "flex",
+            alignItems: "center",
+            gap: 8,
+          }}
           role="status"
           aria-live="polite"
         >
@@ -855,65 +850,63 @@ export default memo(function WorkspaceHeader({
           </button>
         </div>
       )}
-      <div hidden={guided} style={{ flex: 1, minWidth: 8 }} />
-      <button
-        hidden={guided}
-        type="button"
-        onClick={onSavePreset}
-        style={{
-          padding: "0.5rem 1rem",
-          background: "var(--surface)",
-          border: "1px solid var(--border)",
-          borderRadius: 6,
-          color: "var(--text)",
-        }}
-      >
-        Save as Preset
-      </button>
-      <button
-        hidden={guided}
-        type="button"
-        onClick={onRunSim}
-        disabled={loadingSim || loadingOptimize}
-        aria-busy={loadingSim}
-        aria-label={loadingSim ? "Running simulation" : "Run simulation"}
-        style={{
-          padding: "0.5rem 1rem",
-          background: "var(--accent-dim)",
-          border: "none",
-          borderRadius: 6,
-          color: "var(--text)",
-        }}
-      >
-        {loadingSim ? "Running…" : "Run Sim"}
-      </button>
-      <button
-        hidden={guided}
-        type="button"
-        onClick={onRunOptimize}
-        disabled={loadingSim || loadingOptimize}
-        aria-busy={loadingOptimize}
-        aria-label={
-          loadingOptimize
+      <div hidden={guided} className="workspace-actions">
+        <button
+          hidden={guided}
+          type="button"
+          onClick={onSavePreset}
+          style={{
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 6,
+            color: "var(--text)",
+          }}
+        >
+          Save as Preset
+        </button>
+        <button
+          hidden={guided}
+          type="button"
+          onClick={onRunSim}
+          disabled={loadingSim || loadingOptimize}
+          aria-busy={loadingSim}
+          aria-label={loadingSim ? "Running simulation" : "Run simulation"}
+          style={{
+            background: "var(--bg)",
+            border: "1px solid var(--accent-dim)",
+            borderRadius: 6,
+            color: "var(--accent)",
+          }}
+        >
+          {loadingSim ? "Running…" : "Run Sim"}
+        </button>
+        <button
+          hidden={guided}
+          type="button"
+          onClick={onRunOptimize}
+          disabled={loadingSim || loadingOptimize}
+          aria-busy={loadingOptimize}
+          aria-label={
+            loadingOptimize
+              ? optimizeProgress != null
+                ? `Optimizing, ${Math.round(optimizeProgress)} percent complete`
+                : "Running optimization"
+              : "Run optimization"
+          }
+          style={{
+            background: "var(--accent)",
+            border: "none",
+            borderRadius: 6,
+            color: "var(--bg)",
+          }}
+        >
+          {loadingOptimize
             ? optimizeProgress != null
-              ? `Optimizing, ${Math.round(optimizeProgress)} percent complete`
-              : "Running optimization"
-            : "Run optimization"
-        }
-        style={{
-          padding: "0.5rem 1rem",
-          background: "var(--accent)",
-          border: "none",
-          borderRadius: 6,
-          color: "var(--bg)",
-        }}
-      >
-        {loadingOptimize
-          ? optimizeProgress != null
-            ? `Optimizing… ${optimizeProgress}%`
-            : "Running…"
-          : "Run Optimize"}
-      </button>
+              ? `Optimizing… ${optimizeProgress}%`
+              : "Running…"
+            : "Run Optimize"}
+        </button>
+      </div>
     </header>
   );
 });

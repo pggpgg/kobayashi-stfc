@@ -1208,18 +1208,6 @@ fn resolve_player_defender_officer_crew_from_officer_fields(
     }))
 }
 
-fn binomial_95_ci(wins: u32, n: u32) -> [f64; 2] {
-    if n == 0 {
-        return [0.0, 0.0];
-    }
-    let p = wins as f64 / n as f64;
-    let z = 1.96;
-    let se = (p * (1.0 - p) / n as f64).sqrt();
-    let lo = (p - z * se).max(0.0);
-    let hi = (p + z * se).min(1.0);
-    [lo, hi]
-}
-
 pub fn simulate_payload(
     registry: &DataRegistry,
     body: &str,
@@ -1452,9 +1440,6 @@ pub fn simulate_payload(
         expected_hull_damage: None,
     });
 
-    let wins = (result.win_rate * num_sims as f64).round() as u32;
-    let ci = binomial_95_ci(wins, num_sims);
-
     let mut warnings = Vec::new();
     let is_npc_hostile = resolved_ctx.opponent_kind.is_npc_hostile();
     warnings.extend(hostile_modeling_warnings(
@@ -1614,8 +1599,11 @@ pub fn simulate_payload(
             loss_rate: result.loss_rate,
             avg_hull_remaining: result.avg_hull_remaining,
             avg_defender_hull_remaining: result.avg_defender_hull_remaining,
-            n: num_sims,
-            win_rate_95_ci: Some(ci),
+            n: result.trials_run as u32,
+            // Use the same Wilson interval as the optimizer. Reconstructing counts and
+            // applying a normal approximation collapsed all-win/loss runs to a point.
+            win_rate_95_ci: (result.trials_run > 0)
+                .then_some([result.win_rate_ci_low, result.win_rate_ci_high]),
         },
         seed,
         warnings,
