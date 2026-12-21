@@ -1,7 +1,13 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ProfileProvider } from "../contexts/ProfileContext";
+import { ProfileProvider, useProfile } from "../contexts/ProfileContext";
 import type { Preset } from "../lib/api";
 import ResultsLibrary from "./ResultsLibrary";
 
@@ -27,12 +33,23 @@ vi.mock("../lib/api", async (importOriginal) => {
       default_id: "prof1",
     }),
     fetchPresets: vi.fn(),
+    fetchHostiles: vi.fn().mockResolvedValue([]),
+    fetchShips: vi.fn().mockResolvedValue([]),
     fetchPreset: vi.fn(),
     formatApiError: actual.formatApiError,
   };
 });
 
 import * as api from "../lib/api";
+
+function SwitchProfile() {
+  const { setActiveProfileId } = useProfile();
+  return (
+    <button type="button" onClick={() => setActiveProfileId("prof2")}>
+      Switch profile
+    </button>
+  );
+}
 
 function renderLibrary() {
   const router = createMemoryRouter(
@@ -41,6 +58,7 @@ function renderLibrary() {
         path: "/results",
         element: (
           <ProfileProvider>
+            <SwitchProfile />
             <ResultsLibrary />
           </ProfileProvider>
         ),
@@ -55,6 +73,7 @@ function renderLibrary() {
 
 describe("ResultsLibrary", () => {
   beforeEach(() => {
+    localStorage.clear();
     vi.mocked(api.fetchPresets).mockReset();
     vi.mocked(api.fetchPreset).mockReset();
   });
@@ -104,6 +123,53 @@ describe("ResultsLibrary", () => {
     });
 
     expect(router.state.location.state).toEqual({ preset: presetPayload });
+  });
+
+  it("can find a preset by its target name or the original ID", async () => {
+    vi.mocked(api.fetchPresets).mockResolvedValue([
+      { ...presetPayload, scenario: "812" },
+    ]);
+    vi.mocked(api.fetchHostiles).mockResolvedValue([
+      {
+        id: "812",
+        hostile_name: "Borg Cube",
+        level: 32,
+        ship_class: "interceptor",
+      },
+    ]);
+    renderLibrary();
+    await screen.findByText("Lvl 32 · Borg Cube");
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "borg" } });
+    expect(screen.getByText("Loaded")).toBeTruthy();
+    fireEvent.change(search, { target: { value: "812" } });
+    expect(screen.getByText("Loaded")).toBeTruthy();
+    fireEvent.change(search, { target: { value: "XYZ" } });
+    expect(screen.queryByText("Loaded")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.getByText("Loaded")).toBeTruthy();
+  });
+
+  it("ignores a preset that finishes opening after switching profiles", async () => {
+    localStorage.setItem("kobayashi_active_profile", "prof1");
+    vi.mocked(api.fetchPresets).mockImplementation(async (id) =>
+      id === "prof2" ? [] : [presetPayload],
+    );
+    let finish!: (preset: Preset) => void;
+    vi.mocked(api.fetchPreset).mockImplementation(
+      () =>
+        new Promise<Preset>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { router } = renderLibrary();
+    await waitFor(() => expect(api.fetchPresets).toHaveBeenCalledWith("prof1"));
+    fireEvent.click(await screen.findByRole("button", { name: "Load" }));
+    fireEvent.click(screen.getByRole("button", { name: "Switch profile" }));
+    expect(await screen.findByText(/No saved presets/)).toBeTruthy();
+    expect(screen.queryByText("Loaded")).toBeNull();
+    await act(async () => finish(presetPayload));
+    expect(router.state.location.pathname).toBe("/results");
   });
 
   it("shows API error when fetchPresets fails", async () => {

@@ -1,122 +1,187 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import {
+  ArrowRight,
+  Bookmark,
+  BookmarkPlus,
+  Crosshair,
+  Rocket,
+  Search,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useProfile } from "../contexts/ProfileContext";
 import type { PresetSummary } from "../lib/api";
-import { fetchPreset, fetchPresets, formatApiError } from "../lib/api";
+import {
+  fetchHostiles,
+  fetchPreset,
+  fetchPresets,
+  fetchShips,
+  formatApiError,
+} from "../lib/api";
+import { hostileIndex } from "../lib/hostileSearch";
+import "./ResultsLibrary.css";
 
 export default function ResultsLibrary() {
   const { activeProfileId } = useProfile();
+  // A profile change immediately removes the previous profile's saved crews.
+  return <PresetList key={activeProfileId} profileId={activeProfileId} />;
+}
+
+function PresetList({ profileId }: { profileId: string | null }) {
   const [presets, setPresets] = useState<PresetSummary[]>([]);
+  const [ships, setShips] = useState(new Map<string, string>());
+  const [targets, setTargets] = useState(new Map<string, string>());
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  const [opening, setOpening] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
+  const loadRequest = useRef(0);
 
   useEffect(() => {
-    let c = false;
-    fetchPresets(activeProfileId)
+    let active = true;
+    setLoading(true);
+    setError(null);
+    fetchPresets(profileId)
       .then((list) => {
-        if (!c) setPresets(list);
+        if (!active) return;
+        setPresets(list);
+        if (!list.length) return;
+        // The saved IDs remain usable if a catalog is unavailable or changed.
+        fetchShips(false, profileId)
+          .then((items) => {
+            if (active)
+              setShips(new Map(items.map((s) => [s.id, s.ship_name])));
+          })
+          .catch(() => {});
+        fetchHostiles()
+          .then((items) => {
+            if (!active) return;
+            const { byId } = hostileIndex(items);
+            setTargets(
+              new Map(
+                list.map(({ scenario }) => [
+                  scenario,
+                  byId.get(scenario)?.label ?? scenario,
+                ]),
+              ),
+            );
+          })
+          .catch(() => {});
       })
       .catch((e) => {
-        if (!c) setError(formatApiError(e));
+        if (active) setError(formatApiError(e));
       })
       .finally(() => {
-        if (!c) setLoading(false);
+        if (active) setLoading(false);
       });
     return () => {
-      c = true;
+      active = false;
+      loadRequest.current++;
     };
-  }, [activeProfileId]);
+  }, [profileId, attempt]);
 
   const handleLoad = async (id: string) => {
+    const request = ++loadRequest.current;
     setError(null);
+    setOpening(id);
     try {
-      const preset = await fetchPreset(id, activeProfileId);
-      navigate("/", { state: { preset } });
+      const preset = await fetchPreset(id, profileId);
+      if (request === loadRequest.current) navigate("/", { state: { preset } });
     } catch (e) {
-      setError(formatApiError(e));
+      if (request === loadRequest.current) {
+        setError(formatApiError(e));
+        setOpening(null);
+      }
     }
   };
 
+  const term = query.trim().toLowerCase();
+  const matches = presets.filter((p) =>
+    [
+      p.name,
+      p.ship,
+      p.scenario,
+      ships.get(p.ship),
+      targets.get(p.scenario),
+    ].some((value) => value?.toLowerCase().includes(term)),
+  );
   return (
-    <div>
-      <h1 style={{ marginBottom: "1rem" }}>Results Library</h1>
-      <p
-        style={{
-          marginBottom: "1rem",
-          color: "var(--text-muted)",
-          fontSize: "0.9rem",
-        }}
-      >
-        Saved presets. Load one to apply it in the Workspace.
-      </p>
-
+    <div className="preset-library">
+      <h1>Results Library</h1>
+      <p>Load a saved ship, target and crew into the Workspace.</p>
+      {loading && <p role="status">Loading…</p>}
       {error && (
-        <div
-          style={{
-            marginBottom: 8,
-            padding: 8,
-            background: "var(--error)",
-            color: "white",
-            borderRadius: 6,
-          }}
-        >
+        <div role="alert">
           {error}
+          {!presets.length && (
+            <button type="button" onClick={() => setAttempt((n) => n + 1)}>
+              Retry
+            </button>
+          )}
         </div>
       )}
-
-      {loading && <p>Loading…</p>}
-
-      {!loading && presets.length === 0 && (
-        <p style={{ color: "var(--text-muted)" }}>
-          No saved presets. Save a crew from the Workspace.
-        </p>
+      {!loading && !error && !presets.length && (
+        <div className="preset-empty">
+          <BookmarkPlus size={32} />
+          <strong>No saved presets. Save a crew from the Workspace.</strong>
+          <Link to="/">
+            Open Workspace <ArrowRight size={16} />
+          </Link>
+        </div>
       )}
-
-      {!loading && presets.length > 0 && (
-        <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-          {presets.map((p) => (
-            <li
-              key={p.id}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: "0.75rem",
-                border: "1px solid var(--border)",
-                borderRadius: 6,
-                marginBottom: 8,
-                background: "var(--surface)",
-              }}
-            >
-              <div>
-                <strong>{p.name}</strong>
-                <span
-                  style={{
-                    marginLeft: 8,
-                    color: "var(--text-muted)",
-                    fontSize: "0.9rem",
-                  }}
-                >
-                  {p.ship} / {p.scenario}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleLoad(p.id)}
-                style={{
-                  padding: "0.4rem 0.75rem",
-                  background: "var(--accent)",
-                  border: "none",
-                  borderRadius: 6,
-                  color: "var(--bg)",
-                }}
-              >
-                Load
+      {presets.length > 0 && (
+        <>
+          <div className="preset-filter">
+            <label>
+              <Search size={17} />
+              <input
+                type="search"
+                aria-label="Search saved presets"
+                placeholder="Search by preset, ship or target"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+            <span role="status">
+              {matches.length} of {presets.length}{" "}
+              {presets.length === 1 ? "preset" : "presets"}
+            </span>
+          </div>
+          {matches.length === 0 && (
+            <div className="preset-empty">
+              <strong>No presets match this search.</strong>
+              <button type="button" onClick={() => setQuery("")}>
+                Clear search
               </button>
-            </li>
-          ))}
-        </ul>
+            </div>
+          )}
+          <ul>
+            {matches.map((p) => (
+              <li key={p.id}>
+                <h2>
+                  <Bookmark size={18} /> {p.name}
+                </h2>
+                <span title={p.ship}>
+                  <Rocket size={16} /> {ships.get(p.ship) ?? p.ship}
+                </span>
+                <span title={p.scenario}>
+                  <Crosshair size={16} />{" "}
+                  {targets.get(p.scenario) ?? p.scenario}
+                </span>
+                <button
+                  type="button"
+                  disabled={opening !== null}
+                  aria-busy={opening === p.id}
+                  onClick={() => handleLoad(p.id)}
+                >
+                  {opening === p.id ? "Loading…" : "Load"}{" "}
+                  <ArrowRight size={16} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );
