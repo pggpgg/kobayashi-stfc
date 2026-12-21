@@ -124,7 +124,7 @@ jobs:
         with:
           name: criterion-comment
           path: report
-      - uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v2
+      - uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v2
         with:
           header: criterion-benchmark-gate
           path: report/bench-comment.md
