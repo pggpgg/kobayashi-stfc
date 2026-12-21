@@ -4,6 +4,7 @@ import type {
   UpdateOptimizerSettings,
 } from "../../lib/useOptimizerSettings";
 import {
+  CollapsibleSection,
   checkboxLabelStyle,
   checkboxResetStyle,
   HelpHint,
@@ -47,58 +48,48 @@ export default function StarterCrewsSection({
     [selectedSeeds, onChange],
   );
   return (
-    <>
-      {/* ── Starter crews ─────────────────────────────────────── */}
-      <div>
-        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-          <div style={{ fontSize: "0.85rem", fontWeight: 600 }}>
-            Starter crews
-          </div>
-          <HelpHint
-            text={
-              "Named starter crew lists the optimizer evaluates before the broader search, so you can steer results toward lineups you already trust. Add seed files under data/heuristics in this repository (the server exposes discovered seed names here)."
-            }
-          />
+    <CollapsibleSection
+      title="Starter crews"
+      initiallyOpen={selectedSeeds.length > 0}
+      hint="The optimizer tests these crew lists before the broader search. Add seed files under data/heuristics to supply your own lists."
+    >
+      {availableSeeds.length > 0 ? (
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "0.3rem",
+            maxHeight: 120,
+            overflowY: "auto",
+            border: "1px solid var(--border)",
+            borderRadius: 4,
+            padding: "0.4rem",
+            marginTop: 4,
+          }}
+        >
+          {availableSeeds.map((seed) => (
+            <label key={seed} style={checkboxLabelStyle}>
+              <input
+                type="checkbox"
+                checked={selectedSeeds.includes(seed)}
+                onChange={() => toggleSeed(seed)}
+                style={checkboxResetStyle}
+              />
+              <span style={{ fontSize: "0.8rem" }}>{seed}</span>
+            </label>
+          ))}
         </div>
-        {availableSeeds.length > 0 ? (
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: "0.3rem",
-              maxHeight: 120,
-              overflowY: "auto",
-              border: "1px solid var(--border)",
-              borderRadius: 4,
-              padding: "0.4rem",
-              marginTop: 4,
-            }}
-          >
-            {availableSeeds.map((seed) => (
-              <label key={seed} style={checkboxLabelStyle}>
-                <input
-                  type="checkbox"
-                  checked={selectedSeeds.includes(seed)}
-                  onChange={() => toggleSeed(seed)}
-                  style={checkboxResetStyle}
-                />
-                <span style={{ fontSize: "0.8rem" }}>{seed}</span>
-              </label>
-            ))}
-          </div>
-        ) : (
-          <p
-            style={{
-              margin: "4px 0 0",
-              fontSize: "0.75rem",
-              color: "var(--text-muted)",
-            }}
-          >
-            No starter crew lists are available.
-          </p>
-        )}
-      </div>
-
+      ) : (
+        <p
+          style={{
+            margin: "4px 0 0",
+            fontSize: "0.75rem",
+            color: "var(--text-muted)",
+          }}
+        >
+          No starter crew lists are available.
+        </p>
+      )}
       {/* ── Below-decks selection (shown when seeds selected) ─────── */}
       {selectedSeeds.length > 0 && (
         <>
@@ -159,6 +150,6 @@ export default function StarterCrewsSection({
           </label>
         </>
       )}
-    </>
+    </CollapsibleSection>
   );
 }

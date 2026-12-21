@@ -1,4 +1,11 @@
 import {
+  ChartNoAxesCombined,
+  LayoutGrid,
+  Table2,
+  UserRoundPlus,
+} from "lucide-react";
+import "./SimResults.css";
+import {
   type CSSProperties,
   memo,
   useCallback,
@@ -27,7 +34,6 @@ import {
   type SimulateStats,
 } from "../lib/api";
 import {
-  enemyTypeIcon,
   enemyTypeLabel,
   factionTagLabel,
   hostileTagLabel,
@@ -635,6 +641,18 @@ export default memo(function SimResults({
     [recommendations],
   );
   const tableCaptionId = useId();
+  const [compact, setCompact] = useState(
+    () => window.matchMedia?.("(max-width: 960px)")?.matches ?? false,
+  );
+  const [layout, setLayout] = useState<"cards" | "table" | null>(null);
+  const cards = (layout ?? (compact ? "cards" : "table")) === "cards";
+  useEffect(() => {
+    const media = window.matchMedia?.("(max-width: 960px)");
+    if (!media) return;
+    const update = () => setCompact(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const [sortState, setSortState] = useState<{
     recommendations: CrewRecommendation[];
     sort: SortState;
@@ -1090,16 +1108,9 @@ export default memo(function SimResults({
   }, []);
 
   return (
-    <section
-      style={{
-        padding: "1rem",
-        background: "var(--surface)",
-        border: "1px solid var(--border)",
-        borderRadius: 8,
-        overflow: "auto",
-      }}
-    >
-      <h2 style={{ margin: "0 0 0.75rem", fontSize: "1rem" }}>
+    <section className="results-panel">
+      <h2>
+        <ChartNoAxesCombined size={19} />
         {hasRecs || (!hasSim && optimizeObjective)
           ? "Crew rankings"
           : "Simulation results"}
@@ -1130,7 +1141,7 @@ export default memo(function SimResults({
                 color: "var(--text)",
               }}
             >
-              {enemyTypeIcon(tag)} {enemyTypeLabel(tag)}
+              {enemyTypeLabel(tag)}
             </span>
           ))}
           {resolvedContext.defender_ship_type && (
@@ -1531,11 +1542,38 @@ export default memo(function SimResults({
               </span>
             )}
           </div>
+          <div className="rank-layout">
+            <fieldset aria-label="Ranking layout">
+              <button
+                type="button"
+                onClick={() => setLayout("table")}
+                aria-pressed={!cards}
+              >
+                <Table2 size={15} />
+                Table
+              </button>
+              <button
+                type="button"
+                onClick={() => setLayout("cards")}
+                aria-pressed={cards}
+              >
+                <LayoutGrid size={15} />
+                Cards
+              </button>
+            </fieldset>
+            {onLoadCrew && (
+              <span>
+                <UserRoundPlus size={15} /> Load a crew to edit or simulate it.
+              </span>
+            )}
+          </div>
           <div role="status" className="sr-only">
             {sortAnnouncement}
           </div>
           <section
             aria-labelledby={tableCaptionId}
+            className="rank-scroll"
+            data-cards={cards}
             style={{
               border: "1px solid var(--border)",
               borderRadius: 6,
@@ -1558,7 +1596,9 @@ export default memo(function SimResults({
               </caption>
               <thead>
                 <tr>
-                  <th scope="col" style={styles.thCheckbox} />
+                  <th scope="col" style={styles.thCheckbox}>
+                    <span className="sr-only">Compare crews</span>
+                  </th>
                   <th
                     scope="col"
                     style={styles.thIndex}
@@ -1734,7 +1774,10 @@ export default memo(function SimResults({
                         toggleSelect(globalIndex);
                       }}
                     >
-                      <td style={{ padding: TABLE_NUM_PAD }}>
+                      <td
+                        className="rank-select"
+                        style={cards ? undefined : { padding: TABLE_NUM_PAD }}
+                      >
                         <input
                           type="checkbox"
                           checked={isSelected}
@@ -1743,7 +1786,12 @@ export default memo(function SimResults({
                           aria-label={`Select row ${globalIndex + 1}`}
                         />
                       </td>
-                      <td style={styles.tdIndex}>{globalIndex + 1}</td>
+                      <td
+                        className="rank-number"
+                        style={cards ? undefined : styles.tdIndex}
+                      >
+                        {globalIndex + 1}
+                      </td>
                       {(
                         [
                           { label: "Captain", value: r.captain },
@@ -1754,14 +1802,39 @@ export default memo(function SimResults({
                         const full = formatCrewCell(c.value);
                         const shown = truncateMiddle(full, CREW_CELL_MAX_CH);
                         return (
-                          <td key={c.label} style={styles.tdCrew} title={full}>
-                            {shown}
+                          <td
+                            key={c.label}
+                            data-label={c.label}
+                            className="rank-officers"
+                            style={cards ? undefined : styles.tdCrew}
+                            title={full}
+                          >
+                            {c.label === "Captain" && onLoadCrew && (
+                              <button
+                                type="button"
+                                className="rank-load"
+                                aria-label={`Load crew ${globalIndex + 1} with ${r.captain}`}
+                                title="Load into Crew Builder"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  onLoadCrew({
+                                    captain: r.captain,
+                                    bridge: r.bridge,
+                                    below_decks: r.below_decks,
+                                  });
+                                }}
+                              >
+                                <UserRoundPlus size={16} />
+                              </button>
+                            )}
+                            {cards ? full : shown}
                           </td>
                         );
                       })}
                       {showWhy && (
                         <td
-                          style={styles.tdWhy}
+                          style={cards ? undefined : styles.tdWhy}
+                          data-label="Why"
                           title={r.recommendation_reason ?? undefined}
                         >
                           {visibleParetoTags(r.pareto_tags).map((tag) => (
@@ -1773,7 +1846,8 @@ export default memo(function SimResults({
                       )}
                       {showMethodProvenance && (
                         <td
-                          style={styles.tdMethod}
+                          style={cards ? undefined : styles.tdMethod}
+                          data-label="Method"
                           title={formatMethodTooltip(r)}
                         >
                           {formatMethodProvenance(r.method_provenance)}
@@ -1802,7 +1876,8 @@ export default memo(function SimResults({
                       )}
                       {showFidelity && (
                         <td
-                          style={styles.tdWhy}
+                          style={cards ? undefined : styles.tdWhy}
+                          data-label="Fidelity"
                           title={formatFidelityTooltip(r)}
                         >
                           {r.fidelity ? (
@@ -1816,40 +1891,56 @@ export default memo(function SimResults({
                       )}
                       {showTrialsRun && (
                         <td
-                          style={styles.tdNumeric}
+                          style={cards ? undefined : styles.tdNumeric}
+                          data-label="Trials"
                           title={formatTrialsTooltip(r)}
                         >
                           {formatTrialsRun(r.trials_run) ?? "—"}
                         </td>
                       )}
                       {linearEvalMode ? (
-                        <td style={styles.tdNumeric}>
+                        <td
+                          style={cards ? undefined : styles.tdNumeric}
+                          data-label="Expected hull damage"
+                        >
                           {formatExpectedHullDamage(r.expected_hull_damage)}
                         </td>
                       ) : (
                         <>
-                          <td style={styles.tdNumeric}>
+                          <td
+                            style={cards ? undefined : styles.tdNumeric}
+                            data-label={chainWinHeader}
+                          >
                             {formatPctWithCi(
                               r.win_rate,
                               r.win_rate_ci_low,
                               r.win_rate_ci_high,
                             )}
                           </td>
-                          <td style={styles.tdNumeric}>
+                          <td
+                            style={cards ? undefined : styles.tdNumeric}
+                            data-label="Stall %"
+                          >
                             {formatPctWithCi(
                               r.stall_rate,
                               r.stall_rate_ci_low,
                               r.stall_rate_ci_high,
                             )}
                           </td>
-                          <td style={styles.tdNumeric}>
+                          <td
+                            style={cards ? undefined : styles.tdNumeric}
+                            data-label="Loss %"
+                          >
                             {formatPctWithCi(
                               r.loss_rate,
                               r.loss_rate_ci_low,
                               r.loss_rate_ci_high,
                             )}
                           </td>
-                          <td style={styles.tdNumeric}>
+                          <td
+                            style={cards ? undefined : styles.tdNumeric}
+                            data-label={chainR1Header}
+                          >
                             {formatPctWithCi(
                               r.r1_kill_rate,
                               r.r1_kill_rate_ci_low,
@@ -1858,7 +1949,8 @@ export default memo(function SimResults({
                           </td>
                           {showChainLoot && (
                             <td
-                              style={styles.tdNumeric}
+                              style={cards ? undefined : styles.tdNumeric}
+                              data-label={chainLootHeader}
                               title={
                                 r.chain?.loot
                                   ? formatChainLootTooltip(r.chain.loot)
@@ -1889,7 +1981,8 @@ export default memo(function SimResults({
                           )}
                           {showLootPerHull && (
                             <td
-                              style={styles.tdNumeric}
+                              style={cards ? undefined : styles.tdNumeric}
+                              data-label={lootPerHullHeader}
                               title={
                                 r.loot_per_hull
                                   ? formatLootPerHullTooltip(r.loot_per_hull)
@@ -1916,7 +2009,10 @@ export default memo(function SimResults({
                               )}
                             </td>
                           )}
-                          <td style={styles.tdNumeric}>
+                          <td
+                            style={cards ? undefined : styles.tdNumeric}
+                            data-label={chainHullHeader}
+                          >
                             {chainMode &&
                             chainMeta.secondary_objective ===
                               "max_loot_per_hull_proxy"
@@ -1927,7 +2023,14 @@ export default memo(function SimResults({
                                   r.avg_hull_remaining_ci_high,
                                 )}
                           </td>
-                          <td style={styles.tdNumeric}>
+                          <td
+                            style={cards ? undefined : styles.tdNumeric}
+                            data-label={
+                              showDamage
+                                ? "Enemy hull removed %"
+                                : "Enemy hull %"
+                            }
+                          >
                             {showDamage
                               ? r.trials_run === 0
                                 ? "—"
@@ -2000,9 +2103,7 @@ export default memo(function SimResults({
       )}
 
       {!hasSim && !hasRecs && !loadingSim && !loadingOptimize && (
-        <p
-          style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.9rem" }}
-        >
+        <p className="results-empty">
           {optimizeObjective ? (
             <span role="status">
               No crews matched this search. Check that pinned officers are
@@ -2011,9 +2112,9 @@ export default memo(function SimResults({
             </span>
           ) : (
             <>
-              Choose a captain and select <strong>Run Sim</strong> to test your
-              crew. Select <strong>Run Optimize</strong> to rank crews for this
-              target.
+              Choose a captain and select <strong>Run simulation</strong> to
+              test your crew. Select <strong>Run optimization</strong> to rank
+              crews for this target.
             </>
           )}
         </p>

@@ -1,14 +1,28 @@
 :root {
-  --bg: #0d0d12;
-  --surface: #16161e;
-  --border: #2a2a36;
-  --text: #e8e8ed;
-  --text-muted: #9898a8;
-  --accent: #e8952e;
-  --accent-dim: #b87320;
-  --success: #4e9d6b;
-  --warning: #c9a227;
-  --error: #c9544a;
+  color-scheme: dark;
+  --bg: #090e18;
+  --surface: #111a29;
+  --raised: #192539;
+  --input: #0b1320;
+  --border: #29374b;
+  --line: #374962;
+  --text: #eff4ff;
+  --text-muted: #a0b0c8;
+  --accent: #ffba59;
+  --accent-dim: #b57d3f;
+  --accent-tint: #ffba5912;
+  --cool: #82c6ff;
+  --success: #59d4a5;
+  --warning: #f6c262;
+  --error: #fa807c;
+  --display-font:
+    "Space Grotesk Variable", "Inter Variable", system-ui, sans-serif;
+  --card-radius: 14px;
+  --gutter: clamp(1rem, 1.6vw, 2rem);
+  --card-pad: clamp(1rem, 1.25vw, 1.5rem);
+  --shadow: 0 16px 40px #02060f66;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
 
   /* Spacing/radius scale extracted verbatim from existing component styles, ordered by
      rendered size. px and rem entries are kept distinct even where a pair renders
@@ -27,6 +41,7 @@
   --space-11: 1.5rem;
   --radius-1: 4px;
   font-family:
+    "Inter Variable",
     system-ui,
     -apple-system,
     Segoe UI,
@@ -65,6 +80,52 @@ a {
   color: var(--accent);
 }
 
+h1,
+h2,
+h3 {
+  font-family: var(--display-font);
+  text-wrap: balance;
+  letter-spacing: -0.025em;
+}
+:where(input, button, select, textarea) {
+  max-width: 100%;
+}
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--accent);
+}
+:where(select, button, summary):not(:disabled) {
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(input, button, select, textarea, a, summary) {
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      color 0.15s;
+  }
+
+  .opt-section > summary .opt-caret {
+    transition: transform 0.15s ease;
+  }
+}
+:where(select, option) {
+  color: var(--text);
+  background: var(--surface);
+}
+:where(input)::placeholder {
+  color: var(--text-muted);
+  opacity: 0.85;
+}
+:focus-visible {
+  scroll-margin-block: 5rem;
+}
+:where(svg.lucide) {
+  flex: none;
+  vertical-align: middle;
+  stroke-width: 1.8;
+}
 /* Keyboard focus visibility (skip mouse clicks) */
 button:focus-visible,
 a:focus-visible,
@@ -83,54 +144,7 @@ textarea:focus-visible,
   display: none;
 }
 
-/* LCARS-inspired rail */
-.rail {
-  width: 200px;
-  min-width: 180px;
-  padding: 1rem 0;
-  background: var(--surface);
-  border-right: 1px solid var(--border);
-  border-radius: 0 8px 8px 0;
-}
-
-.rail nav {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.rail a.active {
-  background: rgba(232, 149, 46, 0.15);
-  border-left: 3px solid var(--accent);
-}
-
-/* Collapsible advanced sections (e.g. optimize Strategy panel) */
-.opt-section {
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 0.5rem 0.6rem;
-}
-.opt-section > summary {
-  list-style: none;
-}
-.opt-section > summary::-webkit-details-marker {
-  display: none;
-}
-.opt-section > summary .opt-caret {
-  display: inline-block;
-  color: var(--text-muted);
-  transition: transform 0.15s ease;
-}
-.opt-section[open] > summary .opt-caret {
-  transform: rotate(90deg);
-}
-
 /* ── Layout columns: desktop defaults, stacked on narrow screens ───── */
-.optimize-panel {
-  width: 280px;
-  min-width: 240px;
-  border-left: 1px solid var(--border);
-}
 .pvp-results {
   width: 360px;
   border-left: 1px solid var(--border);
@@ -141,7 +155,6 @@ textarea:focus-visible,
   .workspace-body {
     flex-direction: column;
   }
-  .optimize-panel,
   .pvp-results {
     width: 100%;
     min-width: 0;
@@ -150,72 +163,101 @@ textarea:focus-visible,
   }
 }
 
-/* Narrow / vertical screens: the side rail becomes a full-width top bar. */
-@media (max-width: 768px) {
-  .app-shell {
-    flex-direction: column;
-  }
-  .rail {
-    width: 100%;
-    min-width: 0;
-    padding: 0.5rem 0.75rem;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-    border-radius: 0;
-  }
-  .rail nav {
-    flex-direction: row;
-    overflow-x: auto;
-    white-space: nowrap;
-    scrollbar-width: thin;
-  }
-  .rail a.active {
-    border-left: none;
-    border-bottom: 3px solid var(--accent);
-  }
+.roster-page,
+.sensitivity-page,
+.preset-library {
+  width: 100%;
+  max-width: 77rem;
+  padding: var(--gutter);
+  overflow-wrap: anywhere;
 }
-
-.workspace-actions:not([hidden]),
-.workspace-ship {
+.roster-page h1,
+.sensitivity-page h1,
+.preset-library h1 {
+  font-size: 1.55rem;
+  margin: 0 0 0.75rem;
+}
+.roster-tabs {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
-  max-width: 100%;
+  margin-bottom: 1rem;
 }
-.workspace-actions {
-  margin-inline-start: auto;
+.roster-tabs button {
+  font-weight: 560;
+  font-size: 0.87rem;
 }
-.workspace-actions button {
-  padding: 0.5rem 1rem;
+.roster-page fieldset {
+  min-inline-size: 0;
+  margin-inline: 0;
 }
-.workspace-controls select {
-  max-width: 100%;
+.roster-page dd,
+.roster-page select,
+.sensitivity-page label {
+  min-width: 0;
 }
-.workspace-controls button:not(:disabled):hover {
-  filter: brightness(1.18);
+.sensitivity-page > section {
+  min-width: 0;
+  padding: var(--card-pad);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--surface);
 }
-.workspace-controls button:disabled {
-  cursor: progress;
-  opacity: 0.65;
+.sensitivity-page h2 {
+  font-size: 1.15rem;
+  margin-top: 0;
 }
-@media (max-width: 620px) {
-  .workspace-actions {
-    width: 100%;
-    margin: 0;
+.sensitivity-page :is(input[type="number"], input[type="text"], select) {
+  min-width: 0;
+  min-height: 2.45rem;
+  font-size: 0.885rem;
+  padding: 0.4rem 0.6rem;
+  color: var(--text);
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  text-overflow: ellipsis;
+}
+.sensitivity-page :is(input[type="radio"], input[type="checkbox"]) {
+  width: 1rem;
+  height: 1rem;
+  vertical-align: middle;
+}
+.sensitivity-stats {
+  overflow: auto;
+}
+.sensitivity-stats table {
+  width: min(100%, 47rem);
+}
+.sensitivity-stats tr:hover {
+  color: var(--cool);
+}
+@media (max-width: 600px) {
+  .sensitivity-stats :is(table, tbody) {
+    display: block;
   }
-  .workspace-actions button {
-    flex: 1;
-    padding-inline: 0.5rem;
-    font-size: 0.875rem;
+  .sensitivity-stats thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    overflow: hidden;
   }
-  .workspace-ship {
-    width: 100%;
-    flex-wrap: nowrap;
+  .sensitivity-stats tr {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
   }
-  .workspace-ship select:first-child {
-    flex: 1;
-    min-width: 0;
+  .sensitivity-stats td:first-child {
+    grid-column: 1 / -1;
+  }
+  .roster-tabs button {
+    flex: auto;
+  }
+  .roster-page {
+    --profile-columns: minmax(0, 1fr);
+  }
+  .roster-page dt {
+    margin-top: 0.7rem;
   }
 }
 

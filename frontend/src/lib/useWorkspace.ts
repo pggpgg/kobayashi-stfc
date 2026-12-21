@@ -1357,15 +1357,19 @@ export function useWorkspace() {
 
   // Handle saving a preset
   const handleSavePreset = async () => {
+    if (!shipId || !scenarioId) {
+      setError("Choose a ship and a target before saving a preset.");
+      return;
+    }
     setError(null);
     setWorkspaceInfo(null);
     setSavingPreset(true);
     try {
       await savePreset(
         {
-          name: savePresetName || "Unnamed",
-          ship: shipId || "Saladin",
-          scenario: scenarioId || "2918121098",
+          name: savePresetName.trim() || "Unnamed",
+          ship: shipId,
+          scenario: scenarioId,
           crew: {
             captain: crew.captain,
             bridge: crew.bridge,
@@ -1375,6 +1379,9 @@ export function useWorkspace() {
         activeProfileId,
       );
       setShowSavePreset(false);
+      setWorkspaceInfo(
+        `Saved “${savePresetName.trim() || "Unnamed"}” in Results Library.`,
+      );
       setSavePresetName("");
     } catch (e) {
       setErrorFromApiException(e);

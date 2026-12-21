@@ -1,0 +1,129 @@
+.guided-mission,
+.guided-review {
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.guided-steps,
+.guided-steps strong,
+.guided-current,
+.guided-actions,
+.guided-mission button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.guided-steps {
+  padding: 0.85rem var(--card-pad);
+  border-bottom: 1px solid var(--border);
+}
+.guided-steps strong {
+  font-family: var(--display-font);
+  font-size: 1.08rem;
+  margin-inline-end: 0.8rem;
+}
+.guided-steps strong svg {
+  color: var(--accent);
+}
+.guided-mission button {
+  font-size: 0.85rem;
+  font-weight: 550;
+  gap: 0.35rem;
+  min-height: 2.35rem;
+  justify-content: center;
+  border-radius: 7px;
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  padding: 0.4rem 0.75rem;
+}
+.guided-steps button {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+}
+.guided-mission button:not(:disabled):hover {
+  border-color: var(--accent);
+}
+.guided-steps button[aria-current] {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.guided-exit {
+  margin-inline-start: auto;
+}
+.guided-current {
+  padding: var(--card-pad);
+  justify-content: space-between;
+  gap: 1rem;
+}
+.guided-description,
+.guided-review p {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  margin-top: 0.35rem;
+}
+.guided-actions button:last-of-type:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+.guided-mission button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.guided-review {
+  padding: var(--card-pad);
+}
+.guided-review h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.guided-review dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+}
+.guided-review dl > div {
+  padding: 0.75rem;
+  border-radius: 8px;
+  background: var(--input);
+}
+.guided-review dt {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.guided-review dd {
+  margin: 0.25rem 0 0;
+  font-weight: 590;
+}
+.guided-review p {
+  margin-bottom: 0;
+}
+@container workspace (width < 770px) {
+  .guided-steps {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+  .guided-steps strong {
+    margin: 0;
+    font-size: 1rem;
+  }
+  .guided-steps strong svg {
+    display: none;
+  }
+  .guided-exit {
+    grid-area: 1 / 2;
+  }
+  .guided-actions {
+    width: 100%;
+  }
+  .guided-steps button {
+    padding-inline: 0.25rem;
+  }
+  .guided-actions button {
+    flex: auto;
+  }
+}

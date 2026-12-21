@@ -1,0 +1,111 @@
+.preset-library {
+  color: var(--text-muted);
+  font-size: 0.925rem;
+}
+.preset-library :is(h1, h2, strong) {
+  color: var(--text);
+}
+.preset-library h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.35rem;
+}
+.preset-library h2 svg,
+.preset-library .preset-empty > svg {
+  color: var(--accent);
+}
+.preset-library ul {
+  display: grid;
+  list-style: none;
+  padding: 0;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  gap: 1rem;
+}
+.preset-library li,
+.preset-empty {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: var(--card-pad);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.preset-empty {
+  padding: 3rem 1rem;
+  align-items: center;
+  text-align: center;
+  gap: 1.25rem;
+}
+.preset-library [role="alert"] {
+  color: var(--error);
+  gap: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.preset-library li :is(h2, span),
+.preset-library button,
+.preset-filter,
+.preset-filter label,
+.preset-empty a {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.preset-library li span {
+  font-size: 0.875rem;
+}
+.preset-filter {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: 1.4rem 0;
+  font-size: 0.875rem;
+}
+.preset-filter label {
+  width: min(100%, 28rem);
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.6rem 0.85rem;
+}
+.preset-filter input {
+  color: var(--text);
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+}
+.preset-filter input:focus-visible {
+  outline: none;
+}
+.preset-filter label:focus-within {
+  border-color: var(--accent);
+}
+.preset-library button,
+.preset-empty a {
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  border-radius: 7px;
+  font-weight: 600;
+  text-decoration: none;
+  align-self: flex-start;
+}
+.preset-library button:disabled {
+  opacity: 0.6;
+}
+.preset-library li button {
+  margin-top: auto;
+  align-self: stretch;
+  justify-content: center;
+}
+.preset-empty :is(button, a) {
+  align-self: center;
+}
+.preset-library button:hover:not(:disabled),
+.preset-empty a:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}

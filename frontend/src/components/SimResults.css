@@ -1,0 +1,181 @@
+.results-panel {
+  padding: var(--card-pad);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  container: results / inline-size;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.results-panel > h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.12rem;
+  margin: 0 0 0.75rem;
+}
+.results-panel h2 svg {
+  color: var(--accent);
+}
+.results-empty {
+  font-size: 0.89rem;
+  color: var(--text-muted);
+  margin: 0;
+  line-height: 1.7;
+}
+.results-empty strong {
+  color: var(--text);
+  font-weight: 580;
+}
+.rank-layout,
+.rank-layout > fieldset,
+.rank-layout button,
+.rank-layout > span {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.rank-layout {
+  margin-block: 0.85rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.rank-layout > fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 8px;
+  background: var(--input);
+  border: 1px solid var(--border);
+}
+.rank-layout button,
+.rank-load {
+  border-radius: 6px;
+  border: 1px solid transparent;
+  padding: 0.4rem 0.65rem;
+  font-weight: 560;
+  color: inherit;
+  background: none;
+}
+.rank-layout button[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--raised);
+  border-color: var(--line);
+}
+.rank-load {
+  color: var(--cool);
+  background: var(--input);
+  padding: 0.25rem 0.45rem;
+  margin-inline-end: 0.45rem;
+}
+.rank-layout button:hover,
+.rank-load:hover {
+  color: var(--accent);
+  border-color: var(--line);
+}
+.results-table td {
+  border-bottom: 1px solid var(--border);
+}
+.results-table td input {
+  width: 1rem;
+  height: 1rem;
+}
+.results-table tbody tr:hover td {
+  background: #82c6ff0a;
+}
+.results-table .rank-number {
+  font-weight: 700;
+}
+.results-table td[data-label="Captain"] {
+  font-weight: 600;
+}
+.results-table td[data-label="Win %"] {
+  color: var(--success);
+}
+.rank-scroll {
+  scrollbar-color: var(--line) var(--input);
+}
+.rank-scroll[data-cards="true"] :is(table, thead, tbody) {
+  display: block;
+}
+.rank-scroll[data-cards="true"] thead {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  overflow-x: auto;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+.rank-scroll[data-cards="true"] thead tr {
+  display: flex;
+}
+.rank-scroll[data-cards="true"] thead th {
+  display: block;
+  flex: none;
+}
+.rank-scroll[data-cards="true"] thead th:not(:has(button)) {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.rank-scroll[data-cards="true"] thead button {
+  min-height: 2.7rem;
+  font-size: 0.825rem;
+  padding-inline: 0.75rem;
+}
+.rank-scroll[data-cards="true"] tbody {
+  padding: 0.6rem;
+}
+.rank-scroll[data-cards="true"] tbody tr {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  padding: 0.6rem;
+  align-items: center;
+  font-size: 0.84rem;
+}
+.rank-scroll[data-cards="true"] tbody tr + tr {
+  margin-top: 0.65rem;
+}
+.rank-scroll[data-cards="true"] tr:has(input:checked) {
+  border-color: var(--accent-dim);
+}
+.rank-scroll[data-cards="true"] tbody td {
+  display: block;
+  border: 0;
+  min-width: 0;
+  white-space: normal;
+  max-width: none;
+  padding: 0.4rem;
+  text-align: right;
+}
+.rank-scroll[data-cards="true"] td[data-label]:not([data-label="Captain"]) {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--border);
+}
+.rank-scroll[data-cards="true"]
+  td[data-label]:not([data-label="Captain"])::before {
+  content: attr(data-label);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  float: left;
+  margin-right: 0.7rem;
+}
+.rank-scroll[data-cards="true"] td[data-label="Captain"] {
+  font-size: 0.95rem;
+  color: var(--accent);
+}
+.rank-scroll[data-cards="true"] td[data-label="Why"]:empty {
+  display: none;
+}
+.rank-scroll[data-cards="true"] .rank-number::before {
+  content: "#";
+}
+.rank-scroll[data-cards="true"] .rank-load {
+  margin: 0 0 0 0.55rem;
+  float: right;
+}

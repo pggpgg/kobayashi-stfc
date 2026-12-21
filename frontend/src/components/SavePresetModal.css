@@ -1,0 +1,77 @@
+.preset-shade {
+  position: fixed;
+  inset: 0;
+  background: #030712bf;
+  display: grid;
+  place-items: center;
+  z-index: 1000;
+}
+.preset-dialog {
+  width: min(26rem, 100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1.4rem;
+  background: var(--surface);
+  border-radius: var(--card-radius);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.preset-dialog h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 1.2rem;
+  margin: 0;
+}
+.preset-dialog h2 svg {
+  color: var(--accent);
+}
+.preset-dialog p {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+.preset-dialog [role="alert"] {
+  color: var(--error);
+  overflow-wrap: anywhere;
+}
+.preset-dialog label {
+  font-size: 0.875rem;
+  font-weight: 540;
+}
+.preset-dialog input,
+.preset-dialog button {
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.6rem 0.85rem;
+  background: var(--input);
+}
+.preset-dialog input {
+  display: block;
+  width: 100%;
+  margin-top: 0.35rem;
+  font-size: 1rem;
+}
+.preset-dialog form div {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1.2rem;
+  justify-content: end;
+}
+.preset-dialog button {
+  background: var(--raised);
+  font-size: 0.9rem;
+  font-weight: 600;
+  min-width: 5rem;
+}
+.preset-dialog button[type="submit"] {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--bg);
+}
+.preset-dialog button:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+.preset-dialog button:disabled {
+  opacity: 0.6;
+}

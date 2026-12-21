@@ -296,7 +296,7 @@ export default function FleetWorkspace() {
     <div
       style={{
         width: "100%",
-        padding: "1rem 1.25rem 2rem",
+        padding: "var(--gutter)",
         display: "flex",
         flexDirection: "column",
         gap: "1rem",
@@ -322,12 +322,19 @@ export default function FleetWorkspace() {
               color: "var(--text-muted)",
             }}
           >
-            Jointly optimize 2–5 simultaneous drydocks with zero duplicate
-            officers across ships. Resolves contested staples globally via exact
-            Branch-and-Bound over diverse Portfolio candidate banks.
+            Assign crews to 2–5 drydocks. Each officer can serve on only one
+            ship. Pick a target and a priority for each dock, then optimize the
+            fleet.
           </p>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 8,
+            alignItems: "center",
+          }}
+        >
           <button
             type="button"
             onClick={addDock}
@@ -368,7 +375,7 @@ export default function FleetWorkspace() {
           style={{
             display: "grid",
             gridTemplateColumns:
-              "repeat(auto-fit, minmax(190px, 1fr)) minmax(260px, 1.5fr)",
+              "repeat(auto-fit, minmax(min(100%, 230px), 1fr))",
             gap: 12,
             alignItems: "end",
           }}
@@ -458,7 +465,8 @@ export default function FleetWorkspace() {
         aria-label="Drydock missions"
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
+          gridTemplateColumns:
+            "repeat(auto-fit, minmax(min(100%, 340px), 1fr))",
           gap: 12,
         }}
       >
@@ -470,6 +478,7 @@ export default function FleetWorkspace() {
                 justifyContent: "space-between",
                 alignItems: "center",
                 gap: 8,
+                flexWrap: "wrap",
                 marginBottom: 10,
               }}
             >
@@ -481,7 +490,8 @@ export default function FleetWorkspace() {
                 style={{
                   ...controlStyle,
                   fontWeight: 600,
-                  flex: 1,
+                  minWidth: 0,
+                  flex: "1 1 8rem",
                 }}
               />
               <label
@@ -800,7 +810,8 @@ export default function FleetWorkspace() {
             aria-label="Fleet dock assignments"
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))",
+              gridTemplateColumns:
+                "repeat(auto-fit, minmax(min(100%, 360px), 1fr))",
               gap: 12,
             }}
           >

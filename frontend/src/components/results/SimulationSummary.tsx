@@ -1,3 +1,4 @@
+import { Download } from "lucide-react";
 import type { SimulateStats } from "../../lib/api";
 import type { components } from "../../lib/api/schema";
 import "./SimulationSummary.css";
@@ -35,7 +36,7 @@ export default function SimulationSummary({
               href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(request, null, 2))}`}
               title="Replay with kobayashi evaluate and the same local profile. The download excludes profile data."
             >
-              Download request JSON
+              <Download size={15} /> Download request JSON
             </a>
           </>
         )}
@@ -71,10 +72,18 @@ export default function SimulationSummary({
         <div>
           <dt>Your average hull left</dt>
           <dd>{percent(stats.avg_hull_remaining)}</dd>
+          <div className="hull-track" aria-hidden="true">
+            <span style={{ width: percent(stats.avg_hull_remaining) }} />
+          </div>
         </div>
         <div>
           <dt>Enemy average hull left</dt>
           <dd>{percent(stats.avg_defender_hull_remaining)}</dd>
+          <div className="hull-track" aria-hidden="true">
+            <span
+              style={{ width: percent(stats.avg_defender_hull_remaining) }}
+            />
+          </div>
         </div>
       </dl>
       <p>Losses and stalls count as zero for your hull average.</p>

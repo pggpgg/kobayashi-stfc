@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { useProfile } from "../contexts/ProfileContext";
 import {
@@ -33,6 +34,7 @@ export default function ProfileSwitcher() {
   const [restoreFile, setRestoreFile] = useState<File | null>(null);
   const [restoring, setRestoring] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId);
@@ -48,8 +50,26 @@ export default function ProfileSwitcher() {
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !open || restoring || deleting) return;
+      if (deleteConfirm) {
+        setDeleteConfirm(null);
+        return;
+      }
+      if (restoreFile) {
+        setRestoreFile(null);
+        return;
+      }
+      setOpen(false);
+      setShowAdd(false);
+      trigger.current?.focus();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open, restoring, deleting, restoreFile, deleteConfirm]);
 
   const handleAddProfile = async () => {
     if (!newName.trim()) return;
@@ -143,22 +163,18 @@ export default function ProfileSwitcher() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         title={activeProfile?.name ?? "Switch profile"}
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: "50%",
-          border: "1px solid var(--border)",
-          background: "var(--surface)",
-          color: "var(--text)",
-          fontSize: "0.85rem",
-          fontWeight: 600,
-          cursor: "pointer",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
+        ref={trigger}
+        aria-expanded={open}
+        aria-label={`Switch profile, ${activeProfile?.name ?? "no profile selected"}`}
+        className="profile-trigger"
       >
-        {activeProfile ? initials(activeProfile.name) : "?"}
+        <span
+          className="profile-avatar"
+          aria-hidden="true"
+          data-initials={activeProfile ? initials(activeProfile.name) : "?"}
+        />
+        <span className="profile-name">{activeProfile?.name ?? "Profile"}</span>
+        <ChevronDown size={15} aria-hidden="true" />
       </button>
 
       {open && (
@@ -168,7 +184,10 @@ export default function ProfileSwitcher() {
             top: "100%",
             right: 0,
             marginTop: 4,
-            minWidth: 180,
+            width: "min(18rem, calc(100vw - 2rem))",
+            maxHeight: "min(30rem, 70dvh)",
+            overflowY: "auto",
+            overflowWrap: "anywhere",
             background: "var(--surface)",
             border: "1px solid var(--border)",
             borderRadius: 8,

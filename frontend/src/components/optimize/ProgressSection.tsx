@@ -40,22 +40,25 @@ export default function ProgressSection({
 }: OptimizerProgress) {
   return (
     <>
-      <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--text-muted)" }}>
-        {loadingOptimize &&
-        optimizeCrewsDone != null &&
-        optimizeTotalCrews != null &&
-        optimizeTotalCrews > 0
-          ? `Live: ${optimizePhase === "genetic" ? "gen" : "units"} ${optimizeCrewsDone} / ${optimizeTotalCrews}${
-              formatOptimizePhaseLabel(optimizePhase)
-                ? ` · ${formatOptimizePhaseLabel(optimizePhase)}`
-                : ""
-            }${
-              optimizeThroughput != null && optimizePhase !== "genetic"
-                ? ` · ~${optimizeThroughput.toFixed(1)}/s`
-                : ""
-            }${optimizeEtaSeconds != null ? ` · ETA ~${optimizeEtaSeconds}s` : ""}`
-          : "Live status: — (run optimize to see phase, ETA, preview)"}
-      </p>
+      {loadingOptimize && (
+        <p
+          style={{ margin: 0, fontSize: "0.8rem", color: "var(--text-muted)" }}
+        >
+          {optimizeCrewsDone != null &&
+          optimizeTotalCrews != null &&
+          optimizeTotalCrews > 0
+            ? `Live: ${optimizePhase === "genetic" ? "gen" : "units"} ${optimizeCrewsDone} / ${optimizeTotalCrews}${
+                formatOptimizePhaseLabel(optimizePhase)
+                  ? ` · ${formatOptimizePhaseLabel(optimizePhase)}`
+                  : ""
+              }${
+                optimizeThroughput != null && optimizePhase !== "genetic"
+                  ? ` · ~${optimizeThroughput.toFixed(1)}/s`
+                  : ""
+              }${optimizeEtaSeconds != null ? ` · ETA ~${optimizeEtaSeconds}s` : ""}`
+            : "Waiting for search progress…"}
+        </p>
+      )}
       {cachedWarmStartBadge && !loadingOptimize ? (
         <p
           style={{

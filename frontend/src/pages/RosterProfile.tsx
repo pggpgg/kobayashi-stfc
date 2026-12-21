@@ -218,8 +218,8 @@ function RosterProfileEditor({
   const activeProfile = profiles.find((p) => p.id === activeProfileId);
 
   return (
-    <div>
-      <h1 style={{ marginBottom: "0.5rem" }}>
+    <div className="roster-page">
+      <h1>
         Roster & Profile
         {activeProfile && (
           <span
@@ -240,9 +240,10 @@ function RosterProfileEditor({
         modSyncError={modSyncError}
       />
 
-      <div style={{ display: "flex", gap: 8, marginBottom: "1rem" }}>
+      <div className="roster-tabs">
         <button
           type="button"
+          aria-pressed={tab === "profile"}
           onClick={() => setTab("profile")}
           style={{
             padding: "0.5rem 1rem",
@@ -256,6 +257,7 @@ function RosterProfileEditor({
         </button>
         <button
           type="button"
+          aria-pressed={tab === "roster"}
           onClick={() => setTab("roster")}
           style={{
             padding: "0.5rem 1rem",
@@ -269,6 +271,7 @@ function RosterProfileEditor({
         </button>
         <button
           type="button"
+          aria-pressed={tab === "bonuses"}
           onClick={() => setTab("bonuses")}
           style={{
             padding: "0.5rem 1rem",

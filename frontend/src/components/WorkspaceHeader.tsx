@@ -1,4 +1,16 @@
 import {
+  ArrowDownCircle,
+  Bookmark,
+  Crosshair,
+  LockKeyhole,
+  Play,
+  Rocket,
+  ScanSearch,
+  Waves,
+} from "lucide-react";
+import HullDiagram from "./HullDiagram";
+import "./WorkspaceHeader.css";
+import {
   type CSSProperties,
   memo,
   useEffect,
@@ -22,9 +34,9 @@ import {
   formatOptimizePhaseLabel,
   getShipComponentOverrides,
   getShipTiersLevels,
+  hostileSortLabel,
 } from "../lib/api";
 import {
-  enemyTypeIcon,
   enemyTypeLabel,
   factionTagLabel,
   hostileTagLabel,
@@ -40,14 +52,6 @@ import { ScenarioSelect } from "./ScenarioSelect";
 import SupportBuffSelect from "./SupportBuffSelect";
 
 const SIMS_PRESETS = [1000, 5000, 10000, 50000] as const;
-
-const selectStyle = {
-  padding: "0.4rem 0.6rem",
-  background: "var(--bg)",
-  border: "1px solid var(--border)",
-  borderRadius: 6,
-  color: "var(--text)",
-} as const;
 
 const COMPONENT_DELTA_FIELDS: {
   key: keyof ComponentOverrideDeltas;
@@ -171,6 +175,8 @@ function ComponentOverridesChip({
 }
 
 interface WorkspaceHeaderProps {
+  review?: boolean;
+  onViewResults?: () => void;
   shipId: string;
   scenarioId: string;
   onShipIdChange: (id: string) => void;
@@ -211,6 +217,8 @@ interface WorkspaceHeaderProps {
 }
 
 export default memo(function WorkspaceHeader({
+  review = false,
+  onViewResults,
   shipId,
   scenarioId,
   onShipIdChange,
@@ -251,7 +259,11 @@ export default memo(function WorkspaceHeader({
   const [shipsLoadState, setShipsLoadState] = useState<
     "idle" | "loading" | "done" | "error"
   >("idle");
+  const [shipAttempt, setShipAttempt] = useState(0);
   const [shipsError, setShipsError] = useState<string | null>(null);
+  const [fightDraft, setFightDraft] = useState<string | null>(null);
+  const [hostilesAttempt, setHostilesAttempt] = useState(0);
+  const [hostilesError, setHostilesError] = useState<string | null>(null);
   const [hostiles, setHostiles] = useState<HostileListItem[]>([]);
   const [tiers, setTiers] = useState<number[]>([1]);
   const [levels, setLevels] = useState<number[]>([1, 10, 20, 30, 40, 50, 60]);
@@ -333,7 +345,7 @@ export default memo(function WorkspaceHeader({
     return () => {
       c = true;
     };
-  }, [ownedOnly, activeProfileId]);
+  }, [ownedOnly, activeProfileId, shipAttempt]);
 
   // Roster mode: once the owned ship list is loaded, align tier/level with the API row for the
   // current selection (fixes stale localStorage and ensures re-fetch after profile change).
@@ -421,16 +433,23 @@ export default memo(function WorkspaceHeader({
 
   useEffect(() => {
     let c = false;
-    fetchHostiles().then((list) => {
-      if (!c) setHostiles(list);
-      if (list.length && !latestScenarioId.current) {
-        onScenarioIdChange(list[0]?.id ?? "");
-      }
-    });
+    setHostilesError(null);
+    fetchHostiles()
+      .then((list) => {
+        if (c) return;
+        setHostiles(list);
+        if (!list.length) setHostilesError("No targets available.");
+        if (list.length && !latestScenarioId.current) {
+          onScenarioIdChange(list[0]?.id ?? "");
+        }
+      })
+      .catch((error) => {
+        if (!c) setHostilesError(formatApiError(error));
+      });
     return () => {
       c = true;
     };
-  }, []);
+  }, [hostilesAttempt]);
 
   // Component-upgrade deltas for the chip — only meaningful with an owned roster (roster/guided).
   useEffect(() => {
@@ -451,462 +470,400 @@ export default memo(function WorkspaceHeader({
     };
   }, [ownedOnly, shipId, shipTier, shipLevel, activeProfileId]);
 
-  return (
-    <header
-      id="guided-scenario"
-      className="workspace-controls"
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "0.65rem",
-        padding: "0.75rem 1rem",
-        background: "var(--surface)",
-        borderBottom: "1px solid var(--border)",
-        flexWrap: "wrap",
-      }}
-    >
-      <div className="workspace-ship">
-        <select
-          aria-label="Ship"
-          value={ships.length > 0 ? shipId : ""}
-          onChange={(e) => handleShipChange(e.target.value)}
-          style={selectStyle}
-          disabled={shipsLoadState === "loading"}
-        >
-          {shipsLoadState === "loading" && <option>Loading…</option>}
-          {shipsLoadState === "done" && ships.length === 0 && (
-            <option value="">
-              {ownedOnly ? "No ships in roster" : "No ships available"}
-            </option>
-          )}
-          {shipsLoadState === "error" && shipsError && (
-            <option value="">{shipsError}</option>
-          )}
-          {ships.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.ship_name}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Ship tier"
-          value={shipTier}
-          onChange={(e) => onShipTierChange(Number(e.target.value))}
-          style={selectStyle}
-          disabled={rosterLocksShipProgress}
-        >
-          {tiers.map((t) => (
-            <option key={t} value={t}>
-              T{t}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Ship level"
-          value={shipLevel}
-          onChange={(e) => onShipLevelChange(Number(e.target.value))}
-          style={selectStyle}
-          disabled={rosterLocksShipProgress}
-        >
-          {levels.map((l) => (
-            <option key={l} value={l}>
-              Lvl {l}
-            </option>
-          ))}
-        </select>
-      </div>
-      {componentOverrides && (
-        <ComponentOverridesChip overrides={componentOverrides} />
-      )}
-      <HostilePicker
-        hostiles={hostiles}
-        value={scenarioId}
-        onChange={onScenarioIdChange}
-        style={{ flex: "1 1 280px", maxWidth: 420 }}
-      />
-      <ScenarioSelect
-        value={enemyType}
-        onChange={onEnemyTypeChange}
-        inferredEnemyType={inferredEnemyType}
-      />
-      {onWaveDefenseChange && (
-        <button
-          type="button"
-          aria-pressed={waveDefense}
-          aria-label="Wave Defense mode"
-          onClick={() => onWaveDefenseChange(!waveDefense)}
-          title="Additive Wave Defense mode — combines Wave Defense officer abilities with the selected target's base type, faction, and hull class."
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 5,
-            padding: "0.35rem 0.65rem",
-            fontSize: "0.8rem",
-            fontWeight: waveDefense ? 600 : 400,
-            borderRadius: 999,
-            border: `1px solid ${waveDefense ? "var(--accent)" : "var(--border)"}`,
-            background: waveDefense ? "rgba(232, 149, 46, 0.2)" : "var(--bg)",
-            color: waveDefense ? "var(--accent)" : "var(--text-muted)",
-            cursor: "pointer",
-            whiteSpace: "nowrap",
-          }}
-        >
-          🌊 Wave Defense
-        </button>
-      )}
-      {selectedHostile && (
-        <div
-          data-testid="target-context-badges"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 6,
-            flexWrap: "wrap",
-          }}
-        >
-          <span
-            title={
-              enemyType
-                ? `Manual mode override: ${enemyTypeLabel(effectiveBaseMode)}`
-                : `Auto-inferred from selected hostile: ${enemyTypeLabel(effectiveBaseMode)}`
-            }
-            style={{
-              ...overrideChipBase,
-              border: `1px solid ${enemyType ? "var(--accent-dim)" : "var(--border)"}`,
-              background: enemyType
-                ? "rgba(232, 149, 46, 0.14)"
-                : "rgba(138, 166, 179, 0.1)",
-              color: "var(--text)",
-            }}
-          >
-            {enemyTypeIcon(effectiveBaseMode)}{" "}
-            {enemyTypeLabel(effectiveBaseMode)}
-            {effectiveWaveActive ? " + 🌊 Waves" : ""}
-            {enemyType && enemyType !== "waves" ? " (override)" : ""}
-          </span>
-          {effectiveHullClass && (
-            <span
-              title="Effective combat defender hull class (used for mitigation and class-gated abilities)"
-              style={{
-                ...overrideChipBase,
-                border: "1px solid var(--border)",
-                color: "var(--text-muted)",
-              }}
-            >
-              {effectiveHullClass}
-            </span>
-          )}
-          {effectiveFactionLabel && (
-            <span
-              title={`Auto-inferred faction/species: ${effectiveFactionLabel}`}
-              style={{
-                ...overrideChipBase,
-                border: "1px solid var(--border)",
-                background: "rgba(99, 179, 237, 0.12)",
-                color: "var(--text)",
-              }}
-            >
-              {effectiveFactionLabel}
-            </span>
-          )}
-          {hostileTraitLabels.map((trait) => (
-            <span
-              key={trait}
-              title={`Curated hostile sub-family tag: ${trait}`}
-              style={{
-                ...overrideChipBase,
-                border: "1px solid var(--border)",
-                background: "rgba(67, 181, 129, 0.12)",
-                color: "var(--text)",
-              }}
-            >
-              {trait}
-            </span>
-          ))}
-        </div>
-      )}
-      <SupportBuffSelect
-        selected={selectedSupportBuffs}
-        shipId={shipId}
-        onChange={onSelectedSupportBuffsChange}
-      />
-      {rosterLocksShipProgress ? (
-        <span style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-          {mode === "guided" ? "Guided" : "Roster"} mode locks ship tier/level
-          to owned ship data.
-        </span>
-      ) : null}
-      <div
-        hidden={guided}
-        style={{
-          display: guided ? "none" : "flex",
-          alignItems: "center",
-          gap: "0.5rem",
-          flexWrap: "wrap",
-        }}
-      >
-        <label
-          style={{
-            fontSize: "0.8rem",
-            color: "var(--text-muted)",
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-          }}
-        >
-          Fights per crew
-          <input
-            type="number"
-            min={1}
-            max={100000}
-            value={simsPerCrew}
-            onChange={(e) =>
-              onSimsPerCrewChange(
-                Math.max(1, Math.min(100000, Number(e.target.value) || 1000)),
-              )
-            }
-            style={{
-              width: 72,
-              padding: "0.35rem 0.5rem",
-              background: "var(--bg)",
-              border: "1px solid var(--border)",
-              borderRadius: 4,
-              color: "var(--text)",
-            }}
-          />
-        </label>
-        {SIMS_PRESETS.map((n) => (
-          <button
-            key={n}
-            type="button"
-            aria-pressed={simsPerCrew === n}
-            aria-label={`Set fight iterations to ${n.toLocaleString()}`}
-            onClick={() => onSimsPerCrewChange(n)}
-            style={{
-              padding: "0.35rem 0.5rem",
-              background:
-                simsPerCrew === n ? "var(--accent)" : "var(--surface)",
-              border: "1px solid var(--border)",
-              borderRadius: 4,
-              color: simsPerCrew === n ? "var(--bg)" : "var(--text)",
-              fontSize: "0.8rem",
-            }}
-          >
-            {n >= 1000 ? `${n / 1000}k` : n}
-          </button>
-        ))}
-      </div>
-      {estimate != null && (
-        <span
-          hidden={guided}
-          style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}
-          title={
-            estimate.chain_kills_target != null
-              ? `Worst case: charges every trial for the full ${estimate.chain_kills_target}-kill chain. Chains that fail early cost less.`
-              : undefined
-          }
-        >
-          Est. ~
-          {estimate.estimated_seconds < 1
-            ? "<1"
-            : estimate.estimated_seconds.toFixed(1)}{" "}
-          s{formatEstimateQualifiers(estimate)}
-        </span>
-      )}
-      {lastOptimizeDurationMs != null && (
-        <span
-          hidden={guided}
-          style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}
-        >
-          Completed in {(lastOptimizeDurationMs / 1000).toFixed(1)} s
-        </span>
-      )}
-      {loadingOptimize && (
-        <div
-          hidden={guided}
-          style={{
-            display: guided ? "none" : "flex",
-            alignItems: "center",
-            gap: 8,
-          }}
-          role="status"
-          aria-live="polite"
-        >
-          {optimizeProgress != null && (
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                minWidth: 120,
-              }}
-            >
-              <div
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(optimizeProgress)}
-                aria-label="Optimization progress"
-                style={{
-                  flex: 1,
-                  height: 6,
-                  background: "var(--border)",
-                  borderRadius: 3,
-                  overflow: "hidden",
-                }}
-              >
-                <div
-                  style={{
-                    width: `${optimizeProgress}%`,
-                    height: "100%",
-                    background: "var(--accent)",
-                    borderRadius: 3,
-                    transition: "width 0.2s ease",
-                  }}
-                />
+  if (review) {
+    return (
+      <section className="workspace-controls" aria-label="Selected matchup">
+        <div className="matchup">
+          <div className="match-side match-friendly">
+            <HullDiagram hull={selectedRosterShip?.ship_class} />
+            <div className="match-fields">
+              <div className="match-label">
+                <Rocket size={15} />
+                Your ship
               </div>
-              <span
-                style={{
-                  fontSize: "0.75rem",
-                  color: "var(--text-muted)",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {optimizePhase === "genetic" &&
-                optimizeTotalCrews != null &&
-                optimizeCrewsDone != null &&
-                optimizeTotalCrews > 0
-                  ? `gen ${optimizeCrewsDone}/${optimizeTotalCrews} (${optimizeProgress}%)`
-                  : optimizeTotalCrews != null &&
-                      optimizeCrewsDone != null &&
-                      optimizeTotalCrews > 0
-                    ? `${optimizeCrewsDone}/${optimizeTotalCrews} (${optimizeProgress}%)`
-                    : `${optimizeProgress}%`}
-              </span>
-              {(formatOptimizePhaseLabel(optimizePhase) ||
-                optimizeEtaSeconds != null) && (
-                <span
-                  style={{
-                    fontSize: "0.7rem",
-                    color: "var(--text-muted)",
-                    whiteSpace: "nowrap",
-                    maxWidth: 200,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                  }}
-                  title={
-                    formatOptimizePhaseLabel(optimizePhase) +
-                    (optimizeEtaSeconds != null
-                      ? ` · ETA ~${optimizeEtaSeconds}s`
-                      : "")
-                  }
-                >
-                  {formatOptimizePhaseLabel(optimizePhase)}
-                  {optimizeEtaSeconds != null
-                    ? ` · ~${optimizeEtaSeconds}s`
-                    : ""}
+              <strong>{selectedRosterShip?.ship_name ?? shipId}</strong>
+              <div className="match-meta">
+                Tier {shipTier} · Level {shipLevel}
+              </div>
+            </div>
+          </div>
+          <div className="match-side match-target">
+            <HullDiagram hull={effectiveHullClass ?? undefined} />
+            <div className="match-fields">
+              <div className="match-label">
+                <Crosshair size={15} />
+                Target
+              </div>
+              <strong>
+                {selectedHostile
+                  ? `Lvl ${selectedHostile.level} · ${hostileSortLabel(selectedHostile)}`
+                  : scenarioId}
+              </strong>
+              <div className="match-meta">
+                {enemyTypeLabel(effectiveBaseMode)}
+                {effectiveWaveActive ? " + Waves" : ""}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <header tabIndex={-1} id="guided-scenario" className="workspace-controls">
+      <div className="matchup">
+        <div className="match-side match-friendly">
+          <HullDiagram hull={selectedRosterShip?.ship_class} />
+          <div className="match-fields">
+            <div className="match-label">
+              <Rocket size={15} />
+              Your ship
+              {rosterLocksShipProgress && (
+                <span title="Tier and level come from the active roster">
+                  <LockKeyhole size={12} /> From roster
                 </span>
               )}
             </div>
-          )}
-          {optimizeStreamMode === "reconnecting" && (
-            <span
-              style={{
-                fontSize: "0.7rem",
-                color: "var(--warning)",
-                maxWidth: 200,
-              }}
-              title="The browser lost the live progress connection; retrying with backoff before falling back to polling."
-            >
-              Reconnecting to live progress…
-            </span>
-          )}
-          {optimizeStreamMode === "polling" && (
-            <span
-              style={{
-                fontSize: "0.7rem",
-                color: "var(--text-muted)",
-                maxWidth: 220,
-              }}
-              title="Updates load over HTTP polling instead of a live stream."
-            >
-              Polling for progress
-            </span>
-          )}
+            {shipsLoadState === "error" ? (
+              <div className="catalog-error" role="alert">
+                <span>{shipsError}</span>
+                <button
+                  type="button"
+                  onClick={() => setShipAttempt((n) => n + 1)}
+                >
+                  Retry
+                </button>
+              </div>
+            ) : (
+              <div className="workspace-ship">
+                <select
+                  aria-label="Ship"
+                  title={selectedRosterShip?.ship_name}
+                  value={ships.length > 0 ? shipId : ""}
+                  onChange={(e) => handleShipChange(e.target.value)}
+                  disabled={shipsLoadState === "loading"}
+                >
+                  {shipsLoadState === "loading" && <option>Loading…</option>}
+                  {shipsLoadState === "done" && ships.length === 0 && (
+                    <option value="">
+                      {ownedOnly ? "No ships in roster" : "No ships available"}
+                    </option>
+                  )}
+
+                  {ships.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.ship_name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Ship tier"
+                  title={
+                    rosterLocksShipProgress
+                      ? "Ship tier from your roster"
+                      : "Ship tier"
+                  }
+                  value={shipTier}
+                  onChange={(e) => onShipTierChange(Number(e.target.value))}
+                  disabled={rosterLocksShipProgress}
+                >
+                  {tiers.map((t) => (
+                    <option key={t} value={t}>
+                      T{t}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Ship level"
+                  title={
+                    rosterLocksShipProgress
+                      ? "Ship level from your roster"
+                      : "Ship level"
+                  }
+                  value={shipLevel}
+                  onChange={(e) => onShipLevelChange(Number(e.target.value))}
+                  disabled={rosterLocksShipProgress}
+                >
+                  {levels.map((l) => (
+                    <option key={l} value={l}>
+                      Lvl {l}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="match-meta">
+              {selectedRosterShip && (
+                <span>{shipClassLabel(selectedRosterShip.ship_class)}</span>
+              )}
+              {componentOverrides && (
+                <ComponentOverridesChip overrides={componentOverrides} />
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="match-side match-target">
+          <HullDiagram hull={effectiveHullClass ?? undefined} />
+          <div className="match-fields">
+            <div className="match-label">
+              <Crosshair size={15} />
+              Target
+            </div>
+            {hostilesError ? (
+              <div className="catalog-error" role="alert">
+                <span>{hostilesError}</span>
+                <button
+                  type="button"
+                  onClick={() => setHostilesAttempt((n) => n + 1)}
+                >
+                  Retry
+                </button>
+              </div>
+            ) : (
+              <HostilePicker
+                hostiles={hostiles}
+                value={scenarioId}
+                onChange={onScenarioIdChange}
+              />
+            )}
+            {selectedHostile && (
+              <div
+                className="match-meta"
+                data-testid="target-context-badges"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  flexWrap: "wrap",
+                }}
+              >
+                <span
+                  title={
+                    enemyType
+                      ? `Manual mode override: ${enemyTypeLabel(effectiveBaseMode)}`
+                      : `Auto-inferred from selected hostile: ${enemyTypeLabel(effectiveBaseMode)}`
+                  }
+                  style={{
+                    ...overrideChipBase,
+                    border: `1px solid ${enemyType ? "var(--accent-dim)" : "var(--border)"}`,
+                    background: enemyType
+                      ? "rgba(232, 149, 46, 0.14)"
+                      : "rgba(138, 166, 179, 0.1)",
+                    color: "var(--text)",
+                  }}
+                >
+                  {enemyTypeLabel(effectiveBaseMode)}
+                  {effectiveWaveActive ? " + Waves" : ""}
+                  {enemyType && enemyType !== "waves" ? " (override)" : ""}
+                </span>
+                {effectiveHullClass && (
+                  <span
+                    title="Effective combat defender hull class (used for mitigation and class-gated abilities)"
+                    style={{
+                      ...overrideChipBase,
+                      border: "1px solid var(--border)",
+                      color: "var(--text-muted)",
+                    }}
+                  >
+                    {effectiveHullClass}
+                  </span>
+                )}
+                {effectiveFactionLabel && (
+                  <span
+                    title={`Auto-inferred faction/species: ${effectiveFactionLabel}`}
+                    style={{
+                      ...overrideChipBase,
+                      border: "1px solid var(--border)",
+                      background: "rgba(99, 179, 237, 0.12)",
+                      color: "var(--text)",
+                    }}
+                  >
+                    {effectiveFactionLabel}
+                  </span>
+                )}
+                {hostileTraitLabels.map((trait) => (
+                  <span
+                    key={trait}
+                    title={`Curated hostile sub-family tag: ${trait}`}
+                    style={{
+                      ...overrideChipBase,
+                      border: "1px solid var(--border)",
+                      background: "rgba(67, 181, 129, 0.12)",
+                      color: "var(--text)",
+                    }}
+                  >
+                    {trait}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+      <div className="engagement-options">
+        <SupportBuffSelect
+          selected={selectedSupportBuffs}
+          shipId={shipId}
+          onChange={onSelectedSupportBuffsChange}
+        />
+        <ScenarioSelect
+          value={enemyType}
+          onChange={onEnemyTypeChange}
+          inferredEnemyType={inferredEnemyType}
+        />
+        {onWaveDefenseChange && (
           <button
             type="button"
-            onClick={onCancelOptimize}
-            aria-label="Cancel optimization"
-            style={{
-              padding: "0.35rem 0.75rem",
-              fontSize: "0.85rem",
-              background: "var(--surface)",
-              border: "1px solid var(--border)",
-              borderRadius: 6,
-              color: "var(--text)",
-            }}
+            className="wave-switch"
+            aria-pressed={waveDefense}
+            aria-label="Wave Defense mode"
+            onClick={() => onWaveDefenseChange(!waveDefense)}
+            title="Use Wave Defense abilities together with the target’s combat type, faction and hull."
           >
-            Cancel run
+            <Waves size={17} /> Wave Defense <span aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      {!guided && (
+        <div className="run-row">
+          <div className="fight-count">
+            <label>
+              Fights per crew
+              <input
+                type="number"
+                min={1}
+                max={100000}
+                value={fightDraft ?? simsPerCrew}
+                onChange={(e) => {
+                  const raw = e.currentTarget.value;
+                  setFightDraft(raw);
+                  if (raw)
+                    onSimsPerCrewChange(
+                      Math.min(100000, Math.max(1, Math.round(Number(raw)))),
+                    );
+                }}
+                onBlur={() => setFightDraft(null)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
+              />
+            </label>
+            <fieldset aria-label="Fight count shortcuts">
+              {SIMS_PRESETS.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={simsPerCrew === n}
+                  aria-label={`${n / 1000}k · Set fight iterations to ${n.toLocaleString()}`}
+                  onClick={() => onSimsPerCrewChange(n)}
+                >
+                  {n / 1000}k
+                </button>
+              ))}
+            </fieldset>
+          </div>
+          <div className="run-time">
+            {estimate != null && (
+              <span
+                style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}
+                title={
+                  estimate.chain_kills_target != null
+                    ? `Worst case: charges every trial for the full ${estimate.chain_kills_target}-kill chain. Chains that fail early cost less.`
+                    : undefined
+                }
+              >
+                Est. ~
+                {estimate.estimated_seconds < 1
+                  ? "<1"
+                  : estimate.estimated_seconds.toFixed(1)}{" "}
+                s{formatEstimateQualifiers(estimate)}
+              </span>
+            )}
+            {lastOptimizeDurationMs != null &&
+              !loadingOptimize &&
+              !loadingSim && (
+                <span
+                  style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}
+                >
+                  Completed in {(lastOptimizeDurationMs / 1000).toFixed(1)} s
+                </span>
+              )}
+            {onViewResults && !loadingSim && !loadingOptimize && (
+              <button
+                type="button"
+                className="view-results"
+                onClick={onViewResults}
+              >
+                <ArrowDownCircle size={15} /> View results
+              </button>
+            )}
+          </div>
+          <div className="workspace-actions">
+            <button
+              type="button"
+              className="save-preset"
+              onClick={onSavePreset}
+              aria-label="Save as Preset"
+              title="Save as Preset"
+            >
+              <Bookmark size={17} />
+              <span>Save as Preset</span>
+            </button>
+            <button
+              type="button"
+              className="run-sim"
+              onClick={onRunSim}
+              disabled={loadingSim || loadingOptimize}
+              aria-busy={loadingSim}
+            >
+              <Play size={16} />
+              {loadingSim ? "Running simulation…" : "Run simulation"}
+            </button>
+            <button
+              type="button"
+              className="run-optimize"
+              onClick={onRunOptimize}
+              disabled={loadingSim || loadingOptimize}
+              aria-busy={loadingOptimize}
+            >
+              <ScanSearch size={18} />
+              {loadingOptimize
+                ? optimizeProgress != null
+                  ? `Optimizing… ${Math.round(optimizeProgress)}%`
+                  : "Optimizing…"
+                : "Run optimization"}
+            </button>
+          </div>
+        </div>
+      )}
+      {loadingOptimize && !guided && (
+        <div className="optimize-live" role="status">
+          <progress
+            max={100}
+            value={optimizeProgress ?? undefined}
+            aria-label="Optimization progress"
+          />
+          <span>
+            {formatOptimizePhaseLabel(optimizePhase) || "Optimizing"}
+            {optimizeTotalCrews != null &&
+              optimizeTotalCrews > 0 &&
+              optimizeCrewsDone != null &&
+              ` · ${optimizePhase === "genetic" ? "gen " : ""}${optimizeCrewsDone.toLocaleString()} / ${optimizeTotalCrews.toLocaleString()}`}
+            {optimizeEtaSeconds != null && ` · ~${optimizeEtaSeconds}s left`}
+          </span>
+          {optimizeStreamMode === "reconnecting" && (
+            <span className="stream-retry">Reconnecting to live progress…</span>
+          )}
+          {optimizeStreamMode === "polling" && (
+            <span>Polling for progress</span>
+          )}
+          <button type="button" onClick={onCancelOptimize}>
+            Cancel optimization
           </button>
         </div>
       )}
-      <div hidden={guided} className="workspace-actions">
-        <button
-          hidden={guided}
-          type="button"
-          onClick={onSavePreset}
-          style={{
-            background: "var(--surface)",
-            border: "1px solid var(--border)",
-            borderRadius: 6,
-            color: "var(--text)",
-          }}
-        >
-          Save as Preset
-        </button>
-        <button
-          hidden={guided}
-          type="button"
-          onClick={onRunSim}
-          disabled={loadingSim || loadingOptimize}
-          aria-busy={loadingSim}
-          aria-label={loadingSim ? "Running simulation" : "Run simulation"}
-          style={{
-            background: "var(--bg)",
-            border: "1px solid var(--accent-dim)",
-            borderRadius: 6,
-            color: "var(--accent)",
-          }}
-        >
-          {loadingSim ? "Running…" : "Run Sim"}
-        </button>
-        <button
-          hidden={guided}
-          type="button"
-          onClick={onRunOptimize}
-          disabled={loadingSim || loadingOptimize}
-          aria-busy={loadingOptimize}
-          aria-label={
-            loadingOptimize
-              ? optimizeProgress != null
-                ? `Optimizing, ${Math.round(optimizeProgress)} percent complete`
-                : "Running optimization"
-              : "Run optimization"
-          }
-          style={{
-            background: "var(--accent)",
-            border: "none",
-            borderRadius: 6,
-            color: "var(--bg)",
-          }}
-        >
-          {loadingOptimize
-            ? optimizeProgress != null
-              ? `Optimizing… ${optimizeProgress}%`
-              : "Running…"
-            : "Run Optimize"}
-        </button>
-      </div>
     </header>
   );
 });

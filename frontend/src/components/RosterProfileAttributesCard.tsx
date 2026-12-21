@@ -16,7 +16,7 @@ export default function RosterProfileAttributesCard({
           margin: 0,
           display: "grid",
           gap: "0.75rem 1rem",
-          gridTemplateColumns: "auto 1fr",
+          gridTemplateColumns: "var(--profile-columns, auto minmax(0, 1fr))",
           maxWidth: 560,
         }}
       >
@@ -47,6 +47,7 @@ export default function RosterProfileAttributesCard({
           style={{
             margin: 0,
             display: "flex",
+            flexWrap: "wrap",
             alignItems: "center",
             gap: 8,
           }}

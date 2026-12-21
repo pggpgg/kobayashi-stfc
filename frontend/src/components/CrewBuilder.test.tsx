@@ -52,6 +52,81 @@ describe("CrewBuilder", () => {
     );
   }
 
+  it("swaps a bridge officer with the captain and leaves pins alone", () => {
+    const change = vi.fn(),
+      settings = vi.fn();
+    const crew: CrewState = {
+      ...emptyCrew,
+      captain: "picard",
+      bridge: ["data", "troi"],
+    };
+    render(
+      <CrewBuilder
+        belowDecksSlots={0}
+        crew={crew}
+        onCrewChange={change}
+        constraints={{
+          ...defaultOptimizerSettings(),
+          optimizeCaptainMust: "Picard",
+        }}
+        onConstraintsChange={settings}
+        officerOptions={[
+          { id: "picard", name: "Picard" },
+          { id: "data", name: "Data" },
+          { id: "troi", name: "Troi" },
+        ]}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Make captain · Data" }),
+    );
+    expect(change).toHaveBeenCalledWith({
+      ...crew,
+      captain: "data",
+      bridge: ["picard", "troi"],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Clear Bridge 2" }));
+    expect(change).toHaveBeenLastCalledWith({
+      ...crew,
+      bridge: ["data", null],
+    });
+    expect(settings).not.toHaveBeenCalled();
+  });
+
+  it("finds names past the old cutoff and prefers exact punctuation-insensitive matches", () => {
+    const change = vi.fn();
+    const officers = Array.from({ length: 201 }, (_, i) => ({
+      id: `o${i}`,
+      name: `Officer ${i}`,
+    }));
+    render(
+      <CrewBuilder
+        belowDecksSlots={0}
+        crew={emptyCrew}
+        onCrewChange={change}
+        officerOptions={[
+          ...officers,
+          { id: "alt", name: "Mirror T'Pol" },
+          { id: "tpol", name: "T'Pol" },
+        ]}
+      />,
+    );
+    const box = screen.getByRole("combobox", { name: "Captain" });
+    fireEvent.focus(box);
+    expect(screen.queryByRole("option", { name: "Officer 200" })).toBeNull();
+    fireEvent.keyDown(box, { key: "ArrowUp" });
+    expect(box.getAttribute("aria-activedescendant")).toBe(
+      screen.getByRole("option", { name: "T'Pol" }).id,
+    );
+    expect(screen.getByRole("option", { name: "Officer 200" })).toBeTruthy();
+    fireEvent.change(box, { target: { value: "-" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.change(box, { target: { value: "tpol" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(change).toHaveBeenCalledWith({ ...emptyCrew, captain: "tpol" });
+  });
+
   it("navigates a named seat with the keyboard and cancels without changing it", () => {
     const change = vi.fn();
     render(
@@ -101,7 +176,7 @@ describe("CrewBuilder", () => {
         ]}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: /Allow Kirk/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Allow captain Kirk/ }));
     expect(update).toHaveBeenLastCalledWith({
       optimizeCaptainMust: "Janeway, Kirk",
     });

@@ -54,7 +54,8 @@ export default function RosterProfileBuildingsSummary({
               margin: "0 0 0.75rem",
               display: "grid",
               gap: "0.35rem 1rem",
-              gridTemplateColumns: "auto 1fr",
+              gridTemplateColumns:
+                "var(--profile-columns, auto minmax(0, 1fr))",
               maxWidth: 520,
             }}
           >
@@ -130,7 +131,10 @@ export default function RosterProfileBuildingsSummary({
               </div>
             )}
           {buildingSummary.buildings.length > 0 && (
-            <div
+            <section
+              aria-label="Buildings details"
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need focus to scroll this bounded table.
+              tabIndex={0}
               style={{
                 overflowX: "auto",
                 maxHeight: 240,
@@ -184,7 +188,7 @@ export default function RosterProfileBuildingsSummary({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </section>
           )}
         </div>
       )}

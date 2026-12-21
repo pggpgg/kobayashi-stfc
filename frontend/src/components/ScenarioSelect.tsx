@@ -23,34 +23,24 @@ export function ScenarioSelect({
   inferredEnemyType = null,
 }: ScenarioSelectProps) {
   const autoLabel = inferredEnemyType
-    ? `⟳ Auto (${enemyTypeLabel(inferredEnemyType)})`
-    : "⟳ Auto (from target)";
+    ? `Auto (${enemyTypeLabel(inferredEnemyType)})`
+    : "Auto (from target)";
   // Keep `"waves"` selectable if a caller/state already holds it, otherwise prefer the dedicated toggle.
   const options =
     value === "waves" ? ENEMY_TYPE_OPTIONS : ENEMY_TYPE_OVERRIDE_OPTIONS;
   return (
-    <label style={{ display: "flex", flexDirection: "column", gap: "0.2rem" }}>
-      <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
-        Mode
-      </span>
+    <label className="combat-mode">
+      <span>Combat mode</span>
       <select
         aria-label="Combat mode override"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         title="Combat engagement mode — Auto infers from the selected target; override only when needed"
-        style={{
-          background: "var(--surface, #11202b)",
-          color: "var(--text, #cfe3ee)",
-          border: "1px solid var(--border, #2a4a5c)",
-          borderRadius: 4,
-          padding: "0.3rem 0.4rem",
-          fontSize: "0.85rem",
-        }}
       >
         <option value="">{autoLabel}</option>
         {options.map((o) => (
           <option key={o.id} value={o.id}>
-            {o.icon} {o.label}
+            {o.label}
           </option>
         ))}
       </select>

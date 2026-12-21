@@ -301,6 +301,53 @@ describe("SimResults result ownership regressions", () => {
 });
 
 describe("SimResults", () => {
+  it("keeps selection and loads the original crew after sorting in card view", () => {
+    const load = vi.fn();
+    const first = crewRec({
+      captain: "Data",
+      bridge: ["Troi", "Riker"],
+      below_decks: ["Crusher"],
+      win_rate: 0.7,
+      stall_rate: 0,
+      loss_rate: 0.3,
+      avg_hull_remaining: 0.6,
+    });
+    const second = crewRec({
+      captain: "Janeway",
+      bridge: ["Kim", "Chakotay"],
+      below_decks: ["Paris"],
+      win_rate: 0.85,
+      stall_rate: 0,
+      loss_rate: 0.15,
+      avg_hull_remaining: 0.8,
+    });
+    render(
+      <SimResults
+        {...baseProps}
+        recommendations={[first, second]}
+        onLoadCrew={load}
+      />,
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select row 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cards" }));
+    fireEvent.click(screen.getByRole("button", { name: "Win %" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Load crew 2 with Janeway" }),
+    );
+    expect(load).toHaveBeenCalledWith({
+      captain: "Janeway",
+      bridge: ["Kim", "Chakotay"],
+      below_decks: ["Paris"],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    expect(
+      screen.getByRole("checkbox", { name: "Select row 1" }),
+    ).toHaveProperty("checked", true);
+    expect(
+      screen.getByRole("checkbox", { name: "Select row 2" }),
+    ).toHaveProperty("checked", false);
+  });
+
   it("distinguishes an empty completed search from a fresh workspace", () => {
     const { rerender } = render(<SimResults {...baseProps} />);
     expect(screen.getByText(/Choose a captain and select/)).toBeTruthy();

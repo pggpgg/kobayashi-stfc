@@ -1,4 +1,6 @@
-import { useEffect } from "react";
+import { ChevronRight, Route } from "lucide-react";
+import { useEffect, useRef } from "react";
+import "./GuidedModePanel.css";
 
 const STEPS = ["Scenario", "Crew", "Run", "Results"] as const;
 export type GuidedStep = 0 | 1 | 2 | 3;
@@ -19,19 +21,6 @@ interface GuidedModePanelProps {
   onExit: () => void;
 }
 
-function scrollTo(id: string) {
-  document
-    .getElementById(id)
-    ?.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-function anchorForStep(step: GuidedStep): string {
-  if (step === 0) return "guided-scenario";
-  if (step === 1) return "guided-crew";
-  if (step === 2) return "guided-run";
-  return "guided-results";
-}
-
 export default function GuidedModePanel({
   step,
   onStepChange,
@@ -49,8 +38,10 @@ export default function GuidedModePanel({
 }: GuidedModePanelProps) {
   const scenarioReady = shipSelected && targetSelected;
 
+  const panel = useRef<HTMLElement>(null);
   useEffect(() => {
-    requestAnimationFrame(() => scrollTo(anchorForStep(step)));
+    // Keep the step and its actions visible when the previous page was long.
+    panel.current?.scrollIntoView?.({ block: "nearest" });
   }, [step]);
 
   const go = (next: GuidedStep) => {
@@ -58,31 +49,19 @@ export default function GuidedModePanel({
     onStepChange(next);
   };
   const stepDisabled = (index: GuidedStep) => {
+    if (running && index !== 3) return true;
     if (index === 0) return false;
     if (index === 1 || index === 2) return !scenarioReady;
     return index !== step && !running && !hasResults;
   };
 
   return (
-    <section
-      aria-label="Guided mode"
-      style={{
-        padding: "1rem",
-        background: "rgba(232, 149, 46, 0.08)",
-        borderBottom: "1px solid var(--accent-dim)",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          flexWrap: "wrap",
-          maxWidth: 1120,
-          margin: "0 auto",
-        }}
-      >
-        <strong style={{ marginRight: 8 }}>Guided mission</strong>
+    <section aria-label="Guided mode" ref={panel} className="guided-mission">
+      <div className="guided-steps">
+        <strong>
+          <Route size={18} />
+          Guided mission
+        </strong>
         {STEPS.map((label, index) => {
           const guidedIndex = index as GuidedStep;
           const disabled = stepDisabled(guidedIndex);
@@ -93,58 +72,36 @@ export default function GuidedModePanel({
               onClick={() => go(guidedIndex)}
               disabled={disabled}
               aria-current={step === index ? "step" : undefined}
-              style={{
-                padding: "0.3rem 0.65rem",
-                borderRadius: 999,
-                border: "1px solid var(--border)",
-                color: step === index ? "var(--bg)" : "var(--text-muted)",
-                background: step === index ? "var(--accent)" : "var(--surface)",
-                fontSize: "0.78rem",
-                opacity: disabled ? 0.45 : 1,
-                cursor: disabled ? "not-allowed" : "pointer",
-              }}
             >
               {index + 1}. {label}
             </button>
           );
         })}
-        <button type="button" onClick={onExit} style={{ marginLeft: "auto" }}>
+        <button type="button" onClick={onExit} className="guided-exit">
           Exit guided mode
         </button>
       </div>
 
       <div
+        className="guided-current"
         id={step === 2 ? "guided-run" : undefined}
-        style={{
-          maxWidth: 1120,
-          margin: "0.9rem auto 0",
-          padding: "0.9rem 1rem",
-          background: "var(--surface)",
-          border: "1px solid var(--border)",
-          borderRadius: 8,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-          flexWrap: "wrap",
-        }}
       >
         {step === 0 && (
           <>
             <div>
               <strong>Choose the fight</strong>
-              <div style={{ color: "var(--text-muted)", fontSize: "0.86rem" }}>
+              <div className="guided-description">
                 Select your ship and the hostile you want to face below.
               </div>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div className="guided-actions">
               {!scenarioReady && <small>Select both fields to continue.</small>}
               <button
                 type="button"
                 disabled={!scenarioReady}
                 onClick={() => go(1)}
               >
-                Continue to crew
+                Continue to crew <ChevronRight size={16} />
               </button>
             </div>
           </>
@@ -154,12 +111,12 @@ export default function GuidedModePanel({
           <>
             <div>
               <strong>Choose how to crew the ship</strong>
-              <div style={{ color: "var(--text-muted)", fontSize: "0.86rem" }}>
+              <div className="guided-description">
                 Build a bridge crew below, or skip crew selection and let
                 Kobayashi search your roster.
               </div>
             </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div className="guided-actions">
               <button type="button" onClick={() => go(0)}>
                 Back
               </button>
@@ -177,13 +134,13 @@ export default function GuidedModePanel({
           <>
             <div>
               <strong>{crewReady ? "Ready to run" : "Ready to search"}</strong>
-              <div style={{ color: "var(--text-muted)", fontSize: "0.86rem" }}>
+              <div className="guided-description">
                 {crewReady
                   ? "Test your selected crew, or search your roster for stronger options."
                   : "Kobayashi will search your roster and rank crews for this target."}
               </div>
             </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div className="guided-actions">
               <button type="button" onClick={() => go(1)} disabled={running}>
                 Back
               </button>
@@ -217,7 +174,7 @@ export default function GuidedModePanel({
           <>
             <div>
               <strong>{running ? "Mission running" : "Mission results"}</strong>
-              <div style={{ color: "var(--text-muted)", fontSize: "0.86rem" }}>
+              <div className="guided-description">
                 {running
                   ? "Kobayashi is evaluating the fight. Progress appears below."
                   : hasResults
@@ -225,7 +182,7 @@ export default function GuidedModePanel({
                     : "The run did not produce a result. Return to Run and try again."}
               </div>
             </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div className="guided-actions">
               {optimizing && onCancelOptimize && (
                 <button type="button" onClick={onCancelOptimize}>
                   Cancel run

@@ -1,4 +1,12 @@
-import { type CSSProperties, memo, useCallback, useMemo } from "react";
+import { ChevronDown, ShieldPlus } from "lucide-react";
+import {
+  type CSSProperties,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 import {
   normalizeSupportBuffSelection,
   SUPPORT_BUFF_OPTIONS,
@@ -27,7 +35,9 @@ const panelStyle: CSSProperties = {
   left: 0,
   marginTop: 4,
   width: 440,
-  maxWidth: "min(440px, calc(100vw - 2rem))",
+  maxWidth: "min(440px, calc(100vw - 4rem))",
+  minInlineSize: 0,
+  marginInline: 0,
   maxHeight: 380,
   overflowY: "auto",
   background: "var(--surface)",
@@ -186,6 +196,24 @@ export default memo(function SupportBuffSelect({
   panelTitle = "Support Buffs",
   helpText = defaultHelpText,
 }: SupportBuffSelectProps) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function closeOutside(event: Event) {
+      const el = menu.current;
+      if (
+        el?.open &&
+        event.target instanceof Node &&
+        !el.contains(event.target)
+      )
+        el.open = false;
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+    };
+  }, []);
   const options = useMemo(() => {
     if (side) return supportBuffOptionsForSide(side);
     if (shipId !== undefined) return supportBuffOptionsForShip(shipId);
@@ -217,8 +245,21 @@ export default memo(function SupportBuffSelect({
     activeCount === 0 ? summaryLabel : `${summaryLabel} (${activeCount})`;
 
   return (
-    <details style={{ position: "relative" }} className="support-buff-select">
-      <summary style={summaryStyle}>{label}</summary>
+    <details
+      ref={menu}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && e.currentTarget.open) {
+          e.currentTarget.open = false;
+          e.currentTarget.querySelector("summary")?.focus();
+          e.stopPropagation();
+        }
+      }}
+      style={{ position: "relative" }}
+      className="support-buff-select"
+    >
+      <summary style={side ? summaryStyle : undefined}>
+        <ShieldPlus size={16} /> {label} <ChevronDown size={14} />
+      </summary>
       <fieldset style={panelStyle}>
         <legend style={{ position: "absolute", left: -10_000, top: "auto" }}>
           {panelTitle}

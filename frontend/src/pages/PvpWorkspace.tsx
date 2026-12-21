@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import CrewBuilder from "../components/CrewBuilder";
-import ProfileSwitcher from "../components/ProfileSwitcher";
 import SimResults from "../components/SimResults";
 import SupportBuffSelect from "../components/SupportBuffSelect";
 import { useProfile } from "../contexts/ProfileContext";
@@ -258,7 +257,6 @@ export default function PvpWorkspace() {
             alignItems: "center",
           }}
         >
-          <ProfileSwitcher />
           <label>
             Opponent profile{" "}
             <select
@@ -311,7 +309,7 @@ export default function PvpWorkspace() {
         className="workspace-body"
         style={{ display: "flex", flex: 1, minHeight: 0 }}
       >
-        <main style={{ flex: 1, padding: "1rem 1.25rem", overflow: "auto" }}>
+        <div style={{ flex: 1, padding: "var(--gutter)", overflow: "auto" }}>
           <section style={{ marginBottom: "1.5rem" }}>
             <h2 style={{ fontSize: "1rem", marginBottom: "0.5rem" }}>
               Attacker (your profile)
@@ -400,10 +398,11 @@ export default function PvpWorkspace() {
               />
             </div>
           </section>
-        </main>
+        </div>
 
         <aside
           className="pvp-results"
+          aria-label="PvP results"
           style={{
             padding: "1rem",
             overflow: "auto",
