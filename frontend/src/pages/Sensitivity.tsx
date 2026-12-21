@@ -394,21 +394,21 @@ export default function Sensitivity() {
   }, []);
 
   return (
-    <div style={{ padding: "1.5rem", width: "100%" }}>
-      <h2 style={{ marginTop: 0 }}>Sensitivity analysis</h2>
+    <div className="sensitivity-page">
+      <h1>Sensitivity analysis</h1>
       <p style={{ color: "var(--text-muted)", maxWidth: 800 }}>
-        For a fixed scenario, perturb each in-game stat by one realistic step of
-        investment and measure how the outcome changes. Stats with a 95% CI that
-        crosses zero are dimmed — they don't move the needle for this scenario
-        at the chosen N.
+        See how a change to each stat affects the outcome of a fight. Dimmed
+        results have a 95% confidence interval that includes zero. More trials
+        can help distinguish a small effect from random variation.
       </p>
 
       <section style={{ marginTop: "1rem" }}>
-        <h3 style={styles.mb05}>Scenario</h3>
+        <h2 style={styles.mb05}>Scenario</h2>
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+            gridTemplateColumns:
+              "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
             gap: "0.75rem",
           }}
         >
@@ -455,7 +455,8 @@ export default function Sensitivity() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "1fr 2fr 2fr",
+            gridTemplateColumns:
+              "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
             gap: "0.75rem",
             marginTop: "0.75rem",
           }}
@@ -494,7 +495,7 @@ export default function Sensitivity() {
       </section>
 
       <section style={styles.sectionTop}>
-        <h3 style={styles.mb05}>Run parameters</h3>
+        <h2 style={styles.mb05}>Run parameters</h2>
         <div style={{ marginBottom: "0.75rem" }}>
           <label style={styles.mutedSm} htmlFor="sensitivity-method">
             Method:&nbsp;
@@ -541,7 +542,8 @@ export default function Sensitivity() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+            gridTemplateColumns:
+              "repeat(auto-fit, minmax(min(100%, 200px), 1fr))",
             gap: "0.75rem",
           }}
         >
@@ -666,7 +668,7 @@ export default function Sensitivity() {
       </section>
 
       <section style={styles.sectionTop}>
-        <h3 style={styles.mb05}>Per-stat overrides</h3>
+        <h2 style={styles.mb05}>Per-stat overrides</h2>
         <p
           style={{
             fontSize: "0.85rem",
@@ -679,75 +681,86 @@ export default function Sensitivity() {
           <code>value × (1 + δ)</code>; additive stats apply as{" "}
           <code>value + δ</code>.
         </p>
-        <table
-          style={{
-            borderCollapse: "collapse",
-            fontSize: "0.9rem",
-            fontVariantNumeric: "tabular-nums",
-          }}
-        >
-          <thead>
-            <tr style={{ borderBottom: "1px solid var(--border)" }}>
-              <th style={{ textAlign: "left", padding: "0.35rem 0.5rem" }}>
-                Stat
-              </th>
-              <th style={styles.cellRight}>δ</th>
-              <th style={styles.cellCenter}>Mode</th>
-              <th style={styles.cellCenter}>Include</th>
-            </tr>
-          </thead>
-          <tbody>
-            {defaults.map((row, i) => (
-              <tr
-                key={row.stat}
-                style={{
-                  background:
-                    i % 2 === 1 ? "rgba(255,255,255,0.03)" : undefined,
-                }}
-              >
-                <td style={{ padding: "0.35rem 0.5rem" }}>{row.stat}</td>
-                <td style={styles.cellRight}>
-                  <input
-                    type="number"
-                    step="0.001"
-                    value={row.delta}
-                    onChange={(e) => {
-                      const next = [...defaults];
-                      next[i] = { ...row, delta: Number(e.target.value) };
-                      setDefaults(next);
-                    }}
-                    style={{ width: 90, textAlign: "right" }}
-                  />
-                </td>
-                <td
+        <div className="sensitivity-stats">
+          <table
+            style={{
+              borderCollapse: "collapse",
+              fontSize: "0.9rem",
+              fontVariantNumeric: "tabular-nums",
+            }}
+          >
+            <thead>
+              <tr style={{ borderBottom: "1px solid var(--border)" }}>
+                <th style={{ textAlign: "left", padding: "0.35rem 0.5rem" }}>
+                  Stat
+                </th>
+                <th style={styles.cellRight}>δ</th>
+                <th style={styles.cellCenter}>Mode</th>
+                <th style={styles.cellCenter}>Include</th>
+              </tr>
+            </thead>
+            <tbody>
+              {defaults.map((row, i) => (
+                <tr
+                  key={row.stat}
                   style={{
-                    textAlign: "center",
-                    padding: "0.35rem 0.5rem",
-                    color: "var(--text-muted)",
-                    fontSize: "0.8rem",
+                    background:
+                      i % 2 === 1 ? "rgba(255,255,255,0.03)" : undefined,
                   }}
                 >
-                  {row.multiplicative ? "×(1+δ)" : "+δ"}
-                </td>
-                <td style={styles.cellCenter}>
-                  <input
-                    type="checkbox"
-                    checked={row.enabled}
-                    onChange={(e) => {
-                      const next = [...defaults];
-                      next[i] = { ...row, enabled: e.target.checked };
-                      setDefaults(next);
+                  <td style={{ padding: "0.35rem 0.5rem" }}>{row.stat}</td>
+                  <td style={styles.cellRight}>
+                    <input
+                      type="number"
+                      step="0.001"
+                      aria-label={`Change to ${row.stat}`}
+                      value={row.delta}
+                      onChange={(e) => {
+                        const next = [...defaults];
+                        next[i] = { ...row, delta: Number(e.target.value) };
+                        setDefaults(next);
+                      }}
+                      style={{ width: 90, textAlign: "right" }}
+                    />
+                  </td>
+                  <td
+                    style={{
+                      textAlign: "center",
+                      padding: "0.35rem 0.5rem",
+                      color: "var(--text-muted)",
+                      fontSize: "0.8rem",
                     }}
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                  >
+                    {row.multiplicative ? "×(1+δ)" : "+δ"}
+                  </td>
+                  <td style={styles.cellCenter}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Include ${row.stat}`}
+                      checked={row.enabled}
+                      onChange={(e) => {
+                        const next = [...defaults];
+                        next[i] = { ...row, enabled: e.target.checked };
+                        setDefaults(next);
+                      }}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section style={styles.sectionTop}>
-        <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "0.75rem",
+            alignItems: "center",
+          }}
+        >
           <button
             type="button"
             onClick={handleRun}
@@ -882,7 +895,7 @@ export default function Sensitivity() {
 
       {response && (
         <section style={styles.sectionTop}>
-          <h3>Results</h3>
+          <h2>Results</h2>
           <SensitivityResults
             rows={response.rows}
             baselineMean={response.baseline_mean}
@@ -894,7 +907,7 @@ export default function Sensitivity() {
 
       {morrisResponse && (
         <section style={styles.sectionTop}>
-          <h3>Results (Morris screening)</h3>
+          <h2>Results (Morris screening)</h2>
           <MorrisResults
             rows={morrisResponse.rows}
             metric={morrisResponse.metric}
@@ -908,7 +921,7 @@ export default function Sensitivity() {
 
       {sobolResponse && (
         <section style={styles.sectionTop}>
-          <h3>Results (Sobol variance decomposition)</h3>
+          <h2>Results (Sobol variance decomposition)</h2>
           <SobolResults
             rows={sobolResponse.rows}
             metric={sobolResponse.metric}

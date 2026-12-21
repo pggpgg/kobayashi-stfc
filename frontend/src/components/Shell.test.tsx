@@ -34,7 +34,7 @@ describe("Shell", () => {
         </ProfileProvider>
       </MemoryRouter>,
     );
-    expect(screen.getByText("Workspace")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Workspace" })).toBeTruthy();
     expect(
       screen
         .getByRole("link", { name: "Loops workspace" })

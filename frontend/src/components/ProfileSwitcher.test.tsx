@@ -49,7 +49,9 @@ describe("ProfileSwitcher", () => {
       expect(screen.getByTitle("Alpha")).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "AL" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Switch profile, Alpha" }),
+    );
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "BE Beta" })).toBeTruthy();
@@ -69,7 +71,9 @@ describe("ProfileSwitcher", () => {
       expect(screen.getByTitle("Alpha")).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "AL" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Switch profile, Alpha" }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "+ Add profile" }));
 
     fireEvent.change(screen.getByPlaceholderText("Profile name"), {

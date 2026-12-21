@@ -5,6 +5,8 @@ import App from "./App";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ProfileProvider } from "./contexts/ProfileContext";
 import { WorkspaceModeProvider } from "./contexts/WorkspaceModeContext";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/space-grotesk";
 import "./index.css";
 
 const rootEl = document.getElementById("root");
