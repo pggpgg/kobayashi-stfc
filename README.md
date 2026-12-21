@@ -47,7 +47,8 @@ the tier and level of each ship in the profile.
 4. Select **Ent-E Picard** as captain.
 5. Put **Ent-E Data** and **Five Of Eleven** on the bridge.
 6. Assign **Harry Kim** below decks.
-7. Select **Run Sim**.
+7. Select **Run simulation**.
+8. Select **View results**.
 
 You can also enter `55 Jem Hadar` or `antimatter units 55` in the target field.
 Check the system, warp and ID to tell similar targets apart.
@@ -64,10 +65,16 @@ Multiple captains in the list give the optimizer a choice. If no crews match, ch
 that your pinned officers can use their abilities against this target.
 
 1. Select an **Optimization objective** in **Strategy**.
-2. Select **Run Optimize**.
-3. Select two to five results to compare the crews.
-4. Select **Save as Preset** to keep the setup.
-5. Open **Results Library** to load the preset again.
+2. Select **Run optimization**.
+3. Select **View results**.
+4. Select **Cards** or **Table**.
+5. Select two to five results to compare the crews.
+6. Select the **Load crew** icon next to a captain to put that crew in the Workspace.
+7. Select the bookmark (**Save as Preset**) to save the ship, target and crew.
+8. Open **Results Library** to find the preset by name, ship or target.
+
+Select **Make captain** to exchange a bridge officer with the captain.
+This action keeps the search constraints. Check the pins before the next search.
 
 | Your goal | Objective |
 | --- | --- |
@@ -80,6 +87,12 @@ that your pinned officers can use their abilities against this target.
 
 For step-by-step help, select **Guided**. Choose a ship and a target.
 Select **Continue to crew**. Select **Find a crew for me** to skip manual crew selection.
+
+### Find a page
+
+Press **Ctrl+K** (**Command+K** on macOS) to open **Quick jump**.
+On a phone, use the menu at the top left. Enter a page name or a term like `presets`.
+Use the arrow keys to select a page. Press **Enter** to open it.
 
 ## Use your roster
 
