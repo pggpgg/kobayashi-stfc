@@ -194,6 +194,10 @@ pub struct OptimizeRequest {
     pub sims: Option<u32>,
     pub seed: Option<u64>,
     pub max_candidates: Option<u32>,
+    /// Maximum ranked rows to return after search, scoring and optional novelty ordering.
+    /// Omit to return all rows. This does not reduce the search budget.
+    #[schemars(range(min = 1))]
+    pub result_limit: Option<u32>,
     pub strategy: Option<String>,
     /// Below-decks pool tier: `"strict"` (combat modifier only — default), `"scored"` (all
     /// below-decks-ability officers ranked by combat relevance with officer power as tiebreaker),
@@ -567,6 +571,13 @@ pub fn validate_request(
         errors.push(ValidationIssue {
             field: "sims",
             messages: vec![format!("must be between 1 and {MAX_SIMS}")],
+        });
+    }
+
+    if request.result_limit == Some(0) {
+        errors.push(ValidationIssue {
+            field: "result_limit",
+            messages: vec!["must be at least 1".to_string()],
         });
     }
 

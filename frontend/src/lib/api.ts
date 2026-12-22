@@ -884,6 +884,7 @@ function optimizerRequestBody(
     body.novelty_history_anchors = true;
   }
   for (const field of [
+    "result_limit",
     "analytical_prefilter_keep",
     "local_refinement_seeds",
     "local_refinement_rounds",
@@ -894,6 +895,13 @@ function optimizerRequestBody(
   ] as const) {
     if (params[field] != null) body[field] = params[field];
   }
+  return body;
+}
+
+/** Use the submitted wire fields, without the cache key that contains the local profile ID. */
+export function optimizerRequestDownload(params: OptimizeRequest) {
+  const body = optimizerRequestBody(params);
+  delete body.optimize_cache_key;
   return body;
 }
 
@@ -922,13 +930,17 @@ export function formatOptimizePhaseLabel(
     heuristics: "Heuristics",
     monte_carlo: "Monte Carlo",
     genetic: "Genetic search",
-    tiered_scout: "Tiered (scout)",
-    tiered_confirm: "Tiered (confirm)",
-    linear_eval: "Linear eval",
-    portfolio_race_coarse: "Portfolio (coarse race)",
-    portfolio_race_refine: "Portfolio (refine race)",
-    portfolio_deep_polish: "Portfolio (deep polish)",
-    portfolio_confirm: "Portfolio (confirm)",
+    tiered_scout: "Tiered scouting",
+    tiered_scout_pq: "Priority scouting",
+    tiered_scout_refine: "Refining the shortlist",
+    tiered_confirm: "Confirming finalists",
+    exhaustive_scout: "Scouting all crews",
+    exhaustive_confirm: "Confirming finalists",
+    linear_eval: "Linear evaluation",
+    portfolio_race_coarse: "Portfolio screening",
+    portfolio_race_refine: "Portfolio refinement",
+    portfolio_deep_polish: "Testing crew variations",
+    portfolio_confirm: "Confirming portfolio finalists",
   };
   return map[phase] ?? phase.replace(/_/g, " ");
 }

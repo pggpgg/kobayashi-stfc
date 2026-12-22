@@ -18,6 +18,7 @@ import {
   type OfficerListItem,
   type OptimizationObjective,
   type OptimizeEstimate,
+  type OptimizeRequest,
   type OptimizeStatusResponse,
   optimizeStart,
   type Preset,
@@ -176,11 +177,15 @@ export function useWorkspace() {
   const [unresolvedOfficers, setUnresolvedOfficers] = useState<string[]>([]);
 
   // Optimization state
-  const [recommendations, setRecommendations] = useState<CrewRecommendation[]>(
-    [],
-  );
+  const [{ recommendations, optimizeRequest }, setRanking] = useState<{
+    recommendations: CrewRecommendation[];
+    optimizeRequest?: OptimizeRequest;
+  }>({ recommendations: [] });
   const [loadingOptimize, setLoadingOptimize] = useState(false);
   const [optimizeProgress, setOptimizeProgress] = useState<number | null>(null);
+  const [optimizeSubmittedAt, setOptimizeSubmittedAt] = useState<number | null>(
+    null,
+  );
   const [optimizeCrewsDone, setOptimizeCrewsDone] = useState<number | null>(
     null,
   );
@@ -487,7 +492,7 @@ export function useWorkspace() {
       setOptimizeStreamMode(null);
       setOptimizeProgress(null);
       setOptimizePreview(null);
-      setRecommendations([]);
+      setRanking({ recommendations: [] });
       setLastOptimizeObjective(null);
       setLastOptimizeEffectiveStrategy(null);
       setLastOptimizeDurationMs(null);
@@ -825,7 +830,7 @@ export function useWorkspace() {
     setResolvedContext(null);
     setLastSim(null);
     setLastOptimizeObjective(null);
-    setRecommendations([]);
+    setRanking({ recommendations: [] });
     setLoadingSim(true);
     try {
       const res = await simulate(simParams, activeProfileId);
@@ -850,7 +855,7 @@ export function useWorkspace() {
     setLoadingSim(false);
     setLastSim(null);
     setResolvedContext(null);
-    setRecommendations([]);
+    setRanking({ recommendations: [] });
     setResultWarnings([]);
     setUnresolvedOfficers([]);
     setLastOptimizeDurationMs(null);
@@ -861,6 +866,7 @@ export function useWorkspace() {
   const applyOptimizeDone = (
     status: OptimizeStatusResponse,
     submittedCap: number | null,
+    request?: OptimizeRequest,
   ) => {
     clearPersistedOptimizeJob();
     setOptimizeStreamMode(null);
@@ -881,7 +887,17 @@ export function useWorkspace() {
     sseAttemptRef.current = 0;
     if (status.status === "done" && status.result) {
       const completedRecommendations = status.result.recommendations ?? [];
-      setRecommendations(completedRecommendations);
+      // Keep the submitted crew pool and constraints with this ranking. After
+      // a reload we only have a job ID, so never reconstruct them from the form.
+      setRanking({
+        recommendations: completedRecommendations,
+        optimizeRequest: request
+          ? {
+              ...request,
+              seed: status.result.scenario?.seed ?? request.seed ?? 0,
+            }
+          : undefined,
+      });
       setResultWarnings(status.result.warnings ?? []);
       setUnresolvedOfficers([]);
       const completedObjective =
@@ -991,9 +1007,11 @@ export function useWorkspace() {
   const beginOptimizeTracking = (
     jobId: string,
     submittedCap: number | null,
+    submittedAt: number | null,
+    request?: OptimizeRequest,
   ) => {
     currentOptimizeJobIdRef.current = jobId;
-    persistOptimizeJob(jobId, activeProfileId, submittedCap);
+    persistOptimizeJob(jobId, activeProfileId, submittedCap, submittedAt);
     sseAttemptRef.current = 0;
     usePollingOnlyRef.current = false;
     if (sseReconnectTimerRef.current) {
@@ -1018,7 +1036,7 @@ export function useWorkspace() {
           if (currentOptimizeJobIdRef.current !== jobId) return;
           applyRunningOptimizeStatus(status);
           if (status.status === "done" || status.status === "error") {
-            applyOptimizeDone(status, submittedCap);
+            applyOptimizeDone(status, submittedCap, request);
           }
         })
         .catch((e) => {
@@ -1094,7 +1112,7 @@ export function useWorkspace() {
           if (status.status === "done" || status.status === "error") {
             es.close();
             eventSourceRef.current = null;
-            applyOptimizeDone(status, submittedCap);
+            applyOptimizeDone(status, submittedCap, request);
           }
         } catch {
           /* ignore malformed chunk */
@@ -1163,9 +1181,14 @@ export function useWorkspace() {
           applyOptimizeDone(status, persisted.maxCandidates);
           return;
         }
+        setOptimizeSubmittedAt(persisted.submittedAt);
         setLoadingOptimize(true);
         applyRunningOptimizeStatus(status);
-        beginOptimizeTracking(persisted.jobId, persisted.maxCandidates);
+        beginOptimizeTracking(
+          persisted.jobId,
+          persisted.maxCandidates,
+          persisted.submittedAt,
+        );
       } catch {
         if (!cancelled && generation === optimizeGenerationRef.current)
           clearPersistedOptimizeJob();
@@ -1190,7 +1213,7 @@ export function useWorkspace() {
     setLastSim(null);
     setResolvedContext(null);
     setLastOptimizeObjective(null);
-    setRecommendations([]);
+    setRanking({ recommendations: [] });
     const previousJobId = currentOptimizeJobIdRef.current;
     if (previousJobId) {
       currentOptimizeJobIdRef.current = null;
@@ -1207,9 +1230,11 @@ export function useWorkspace() {
     setStaleCacheRefusedReason(null);
     setResultWarnings([]);
     setUnresolvedOfficers([]);
+    const submittedAt = Date.now();
+    setOptimizeSubmittedAt(submittedAt);
     setLoadingOptimize(true);
     setLastOptimizeDurationMs(null);
-    setOptimizeProgress(0);
+    setOptimizeProgress(null);
     setOptimizeCrewsDone(0);
     setOptimizeTotalCrews(null);
     setOptimizePhase(null);
@@ -1218,85 +1243,82 @@ export function useWorkspace() {
     setOptimizePreview(null);
     setOptimizeStreamMode(null);
     try {
-      const { job_id } = await optimizeStart(
-        buildWorkspaceOptimizeStartBody({
-          shipId,
-          scenarioId,
-          simsPerCrew,
-          maxCandidates,
-          optimizerStrategy,
-          objective,
-          belowDecksPoolMode,
-          selectedSeeds,
-          heuristicsOnly,
-          belowDecksStrategy,
-          shipTier,
-          shipLevel,
-          belowDecksSlots: belowDeckSlotCount(shipLevel, belowDeckUnlockLevels),
-          supportBuffs: selectedSupportBuffs,
-          enemyType: enemyType || undefined,
-          waveDefense,
-          optimizeConstraints: {
-            mustIncludeComma: optimizeMustInclude,
-            excludeComma: optimizeExclude,
-            captainMust: optimizeCaptainMust,
-            bridgeMustComma: optimizeBridgeMust,
-            belowMustComma: optimizeBelowMust,
-            groupsJson: optimizeGroupsJson,
-          },
-          chainGrind: chainGrindEnabled
-            ? {
-                enabled: true,
-                kills_target: Math.min(50, Math.max(1, chainKillsTarget)),
-                secondary:
-                  chainSecondary !== "min_hull_damage"
-                    ? chainSecondary
-                    : undefined,
-              }
-            : undefined,
-          warmStartCrews:
-            loadWarmStartCrews(optimizeWarmStartCacheKey()) ?? undefined,
-          tieredScoutSims,
-          tieredTopK,
-          tieredRandomExplorationPct,
-          localRefinement,
-          searchEffort,
-          fastDiscovery:
-            fastDiscovery && selectedSeeds.length > 0 ? true : undefined,
-          noveltyLambdaText,
-          noveltyDiverseTopText,
-          noveltyPoolText,
-          noveltyHistoryAnchors:
-            noveltyHistoryAnchors &&
-            activeProfileId != null &&
-            activeProfileId !== ""
-              ? true
-              : undefined,
-          optimizeCacheKey:
-            activeProfileId != null && activeProfileId !== ""
-              ? optimizeWarmStartCacheKey()
-              : undefined,
-          enableLearnedPairPrior,
-        }),
-        activeProfileId,
-        {
-          signal: startAbort.signal,
-          onCpuBusyWait: ({ waitMs, attempt }) => {
-            if (generation !== optimizeGenerationRef.current) return;
-            const sec = Math.max(1, Math.round(waitMs / 1000));
-            setWorkspaceInfo(
-              `Server CPU is busy (another simulation or optimization is running). Automatically retrying in ~${sec}s (attempt ${attempt})…`,
-            );
-          },
+      const request = buildWorkspaceOptimizeStartBody({
+        shipId,
+        scenarioId,
+        simsPerCrew,
+        maxCandidates,
+        optimizerStrategy,
+        objective,
+        belowDecksPoolMode,
+        selectedSeeds,
+        heuristicsOnly,
+        belowDecksStrategy,
+        shipTier,
+        shipLevel,
+        belowDecksSlots: belowDeckSlotCount(shipLevel, belowDeckUnlockLevels),
+        supportBuffs: selectedSupportBuffs,
+        enemyType: enemyType || undefined,
+        waveDefense,
+        optimizeConstraints: {
+          mustIncludeComma: optimizeMustInclude,
+          excludeComma: optimizeExclude,
+          captainMust: optimizeCaptainMust,
+          bridgeMustComma: optimizeBridgeMust,
+          belowMustComma: optimizeBelowMust,
+          groupsJson: optimizeGroupsJson,
         },
-      );
+        chainGrind: chainGrindEnabled
+          ? {
+              enabled: true,
+              kills_target: Math.min(50, Math.max(1, chainKillsTarget)),
+              secondary:
+                chainSecondary !== "min_hull_damage"
+                  ? chainSecondary
+                  : undefined,
+            }
+          : undefined,
+        warmStartCrews:
+          loadWarmStartCrews(optimizeWarmStartCacheKey()) ?? undefined,
+        tieredScoutSims,
+        tieredTopK,
+        tieredRandomExplorationPct,
+        localRefinement,
+        searchEffort,
+        fastDiscovery:
+          fastDiscovery && selectedSeeds.length > 0 ? true : undefined,
+        noveltyLambdaText,
+        noveltyDiverseTopText,
+        noveltyPoolText,
+        noveltyHistoryAnchors:
+          noveltyHistoryAnchors &&
+          activeProfileId != null &&
+          activeProfileId !== ""
+            ? true
+            : undefined,
+        optimizeCacheKey:
+          activeProfileId != null && activeProfileId !== ""
+            ? optimizeWarmStartCacheKey()
+            : undefined,
+        enableLearnedPairPrior,
+      });
+      const { job_id } = await optimizeStart(request, activeProfileId, {
+        signal: startAbort.signal,
+        onCpuBusyWait: ({ waitMs, attempt }) => {
+          if (generation !== optimizeGenerationRef.current) return;
+          const sec = Math.max(1, Math.round(waitMs / 1000));
+          setWorkspaceInfo(
+            `Server CPU is busy (another simulation or optimization is running). Automatically retrying in ~${sec}s (attempt ${attempt})…`,
+          );
+        },
+      });
       if (generation !== optimizeGenerationRef.current) {
         cancelOptimizeJob(job_id).catch(() => {});
         return;
       }
       optimizeStartAbortRef.current = null;
       setWorkspaceInfo(null);
-      beginOptimizeTracking(job_id, maxCandidates);
+      beginOptimizeTracking(job_id, maxCandidates, submittedAt, request);
     } catch (e) {
       if (generation !== optimizeGenerationRef.current) return;
       optimizeStartAbortRef.current = null;
@@ -1424,10 +1446,12 @@ export function useWorkspace() {
     handleRunSim,
     // Optimization
     recommendations,
+    optimizeRequest,
     loadingOptimize,
     handleRunOptimize,
     handleCancelOptimize,
     optimizeProgress,
+    optimizeSubmittedAt: loadingOptimize ? optimizeSubmittedAt : null,
     optimizeCrewsDone,
     optimizeTotalCrews,
     optimizePhase,

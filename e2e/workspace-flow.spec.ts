@@ -112,6 +112,16 @@ test.describe("workspace smoke flow", () => {
       timeout: 30_000,
     });
 
+    const rankingDownload = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download search JSON" }).click();
+    const searchFile = await rankingDownload;
+    const search = JSON.parse(await readFile(await searchFile.path(), "utf-8"));
+    const submitted = startResponse.request().postDataJSON();
+    delete submitted.optimize_cache_key;
+    expect(search).toEqual({ ...submitted, seed: submitted.seed ?? 0 });
+    expect(search).not.toHaveProperty("optimize_cache_key");
+    expect(search.constraints.captain_must_be).toBe("Annorax");
+
     const presetName = `e2e-${Date.now()}`;
     await page.getByRole("button", { name: "Save as Preset" }).click();
     await expect(

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, "..");
 
+const EXAMPLES = ["examples/crew.json", "examples/search.json"];
 const EXCLUDED_DATA_ENTRIES = new Set(["import", "import_logs", "raw", "upstream"]);
 const RUNTIME_UPSTREAM_ENTRIES = [
   "hostile_ability_catalog.json",
@@ -109,7 +110,7 @@ async function verifyBundle(stageDir, binaryName) {
     "data/upstream/data-stfc-space/translations-systems.json",
     "data/upstream/data-stfc-space/translations-officer_buffs.json",
     "profiles/demo/profile.json",
-    "examples/crew.json",
+    ...EXAMPLES,
   ];
   await Promise.all(
     requiredFiles.map((relative) => assertFile(path.join(stageDir, relative))),
@@ -175,16 +176,15 @@ export async function stageReleaseBundle({ stageDir, binary }) {
   );
   await cp(path.join(REPO_ROOT, "LICENSE"), path.join(stageDir, "LICENSE"));
   await mkdir(path.join(stageDir, "examples"), { recursive: true });
-  await cp(
-    path.join(REPO_ROOT, "docs", "examples", "crew.json"),
-    path.join(stageDir, "examples", "crew.json"),
-  );
+  for (const example of EXAMPLES) {
+    await cp(path.join(REPO_ROOT, "docs", example), path.join(stageDir, example));
+  }
 
   await verifyBundle(stageDir, binaryName);
   const manifest = {
     schema_version: 1,
     binary: binaryName,
-    includes: ["frontend/dist", "data", "profiles/demo", "examples/crew.json"],
+    includes: ["frontend/dist", "data", "profiles/demo", ...EXAMPLES],
     excludes: ["data/import", "data/import_logs", "data/raw", "upstream detail caches"],
   };
   await writeFile(

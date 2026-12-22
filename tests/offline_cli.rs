@@ -3,10 +3,11 @@ use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
 use kobayashi::data::data_registry::DataRegistry;
-use kobayashi::server::api::simulate_payload;
+use kobayashi::server::api::{optimize_payload, simulate_payload};
 use serde_json::Value;
 
 const EXAMPLE: &str = include_str!("../docs/examples/crew.json");
+const SEARCH: &str = include_str!("../docs/examples/search.json");
 
 fn run(args: &[&str], input: &str) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_kobayashi"))
@@ -112,6 +113,50 @@ fn example_matches_the_server_including_warnings_context_and_seed() {
 }
 
 #[test]
+fn search_matches_the_optimizer_with_the_requested_limit_and_profile() {
+    let registry = DataRegistry::load().unwrap();
+    let mut expected: Value =
+        serde_json::from_str(&optimize_payload(&registry, SEARCH, Some("demo")).unwrap()).unwrap();
+    let mut result = json(&["search", "--input", "docs/examples/search.json"]);
+    // The two processes load separate registries. Even the reuse fingerprint
+    // must match. Only wall-clock measurements can differ.
+    for response in [&mut expected, &mut result] {
+        response.as_object_mut().unwrap().remove("duration_ms");
+        response["scenario"]["optimizer_funnel"]
+            .as_object_mut()
+            .unwrap()
+            .remove("phase_durations_ms");
+    }
+    assert!(result["scenario"]["optimize_reuse_fingerprint"].is_string());
+    assert_eq!(result, expected);
+    assert_eq!(result["recommendations"].as_array().unwrap().len(), 3);
+    assert!(result["total_recommendations"].as_u64().unwrap() > 3);
+}
+
+#[test]
+fn search_returns_field_errors_and_continues_the_batch() {
+    let mut req: Value = serde_json::from_str(SEARCH).unwrap();
+    let valid = req.to_string();
+    req["result_limit"] = 0.into();
+    let input = format!("not-json\n{req}\r\n\n{valid}");
+    let result = run(&["search", "--jsonl", "--profile", "demo"], &input);
+    assert_eq!(result.status.code(), Some(2));
+    let rows: Vec<Value> = String::from_utf8(result.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[0]["status"], "error");
+    assert_eq!(rows[1]["status"], "error");
+    assert_eq!(rows[1]["errors"][0]["field"], "result_limit");
+    assert_eq!(rows[2]["recommendations"].as_array().unwrap().len(), 3);
+    let missing = run(&["search", "--profile", "../demo"], &valid);
+    assert_eq!(missing.status.code(), Some(1));
+    assert!(missing.stdout.is_empty());
+}
+
+#[test]
 fn a_single_draw_cannot_establish_a_certain_win_rate() {
     let mut req: Value = serde_json::from_str(EXAMPLE).unwrap();
     req["num_sims"] = 1.into();
@@ -168,6 +213,7 @@ fn help_and_version_exit_successfully() {
         &["--help"][..],
         &["--version"],
         &["evaluate", "--help"],
+        &["search", "--help"],
         &["catalog", "--help"],
     ] {
         let output = run(args, "");

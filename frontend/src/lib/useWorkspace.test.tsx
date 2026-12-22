@@ -570,6 +570,54 @@ describe("useWorkspace", () => {
     expect(result.current.loadingOptimize).toBe(false);
   });
 
+  it("keeps the original submission time across a refresh", async () => {
+    const submittedAt = Date.now() - 302000;
+    persistOptimizeJob("running-job", "p1", 8192, submittedAt);
+    apiMocks.mockGetOptimizeStatus.mockResolvedValue({
+      status: "running",
+      progress: 22,
+      crews_done: 220,
+      total_crews: 1000,
+    });
+    const { result } = renderHook(() => useWorkspace(), { wrapper });
+    await waitFor(() =>
+      expect(result.current.optimizeSubmittedAt).toBe(submittedAt),
+    );
+    expect(
+      JSON.parse(
+        sessionStorage.getItem("kobayashi_active_optimize_job_v1") ?? "{}",
+      ).submittedAt,
+    ).toBe(submittedAt);
+    act(() => result.current.handleCancelOptimize());
+    expect(result.current.optimizeSubmittedAt).toBeNull();
+  });
+
+  it("keeps the submitted search with the returned seed until the results are cleared", async () => {
+    apiMocks.mockOptimizeStart.mockResolvedValueOnce({
+      job_id: "request-download",
+    });
+    const { result } = renderHook(() => useWorkspace(), { wrapper });
+    await waitFor(() => expect(result.current.activeProfileId).toBe("p1"));
+    act(() => {
+      result.current.setShipId("saladin");
+      result.current.setScenarioId("2918121098");
+      result.current.updateOptimizerSettings({
+        maxCandidates: 12,
+        optimizeCaptainMust: "Annorax",
+      });
+    });
+    await act(async () => result.current.handleRunOptimize());
+    await waitFor(() => expect(result.current.optimizeRequest).toBeDefined());
+    const submitted = apiMocks.mockOptimizeStart.mock.lastCall?.[0];
+    expect(result.current.optimizeRequest).toEqual({
+      ...submitted,
+      seed: doneOptimizeStatus.result.scenario.seed,
+    });
+    expect(result.current.optimizeRequest?.max_candidates).toBe(12);
+    act(() => result.current.setShipLevel(2));
+    expect(result.current.optimizeRequest).toBeUndefined();
+  });
+
   it("preserves warnings from a completed optimize job", async () => {
     sessionStorage.setItem(
       "kobayashi_active_optimize_job_v1",
@@ -590,6 +638,7 @@ describe("useWorkspace", () => {
         "Roster fallback was used.",
       ]);
     });
+    expect(result.current.optimizeRequest).toBeUndefined();
   });
 
   it("restores a pending loop run and saves its completed optimizer best", async () => {

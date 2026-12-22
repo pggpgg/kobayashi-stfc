@@ -31,6 +31,36 @@ fn omitted_and_explicit_balanced_give_identical_seeded_recommendations() {
 }
 
 #[test]
+fn result_limit_preserves_search_and_full_ranking_annotations() {
+    let registry = DataRegistry::load().unwrap();
+    // Keep the same crews, budget and novelty ordering in both searches.
+    let mut options = json!({
+        "strategy":"exhaustive", "novelty_lambda":0.5, "novelty_diverse_top":5, "novelty_pool":12
+    });
+    let full = run(&registry, options.clone());
+    assert!(full.get("total_recommendations").is_none());
+    let rows = full["recommendations"].as_array().unwrap();
+    assert!(rows.len() > 5);
+    for limit in [3usize, 1000] {
+        options["result_limit"] = json!(limit);
+        let limited = run(&registry, options.clone());
+        assert_eq!(limited["total_recommendations"], rows.len());
+        assert_eq!(
+            limited["recommendations"].as_array().unwrap(),
+            &rows[..limit.min(rows.len())]
+        );
+        assert_eq!(
+            limited["scenario"]["optimizer_funnel"]["final_result_count"],
+            full["scenario"]["optimizer_funnel"]["final_result_count"]
+        );
+    }
+    let body = json!({"ship":"uss_saladin","hostile":"1140710508","result_limit":0});
+    let request = parse_optimize_request_body(&body.to_string()).unwrap();
+    assert!(matches!(validate_request(&registry, &request, 64),
+        Err(OptimizePayloadError::Validation(e)) if e.errors.iter().any(|i|i.field=="result_limit")));
+}
+
+#[test]
 fn optimizer_uses_the_same_objective_for_search_and_response_assembly() {
     let registry = DataRegistry::load().unwrap();
     for (objective, field, strategy) in [

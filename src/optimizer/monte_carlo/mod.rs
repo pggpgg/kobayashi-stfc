@@ -8,6 +8,9 @@ mod compare_crews;
 pub(crate) mod crew_resolution;
 pub(crate) mod scenario;
 mod simulation;
+mod trials;
+
+pub(crate) use trials::PreparedTrials;
 
 pub use compare_crews::{
     compare_crews_monte_carlo_with_registry, compare_crews_monte_carlo_with_registry_and_context,

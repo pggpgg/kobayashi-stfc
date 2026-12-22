@@ -404,6 +404,85 @@ describe("SimResults", () => {
     expect(screen.getByText(/45%/)).toBeTruthy();
   });
 
+  it("keeps time during a long search and distinguishes the live bridge preview", () => {
+    vi.useFakeTimers();
+    try {
+      const cancel = vi.fn();
+      const submittedAt = Date.now() - 3599000;
+      const { unmount, rerender } = render(
+        <SimResults
+          {...baseProps}
+          loadingOptimize
+          optimizeSubmittedAt={submittedAt}
+          onCancelOptimize={cancel}
+        />,
+      );
+      expect(screen.getByRole("progressbar").hasAttribute("value")).toBe(false);
+      expect(screen.getByRole("timer").textContent).toContain(
+        "59m 59s elapsed",
+      );
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.getByRole("timer").textContent).toContain("1h 0m elapsed");
+      rerender(
+        <SimResults
+          {...baseProps}
+          loadingOptimize
+          optimizeSubmittedAt={submittedAt}
+          optimizeProgress={42}
+          optimizeEtaSeconds={307}
+          optimizePhase="tiered_scout"
+          optimizeThroughput={18.42}
+          optimizePreview={selectionRows("Archer", 1)}
+          onCancelOptimize={cancel}
+        />,
+      );
+      expect(screen.getByRole("progressbar").getAttribute("value")).toBe("42");
+      expect(screen.getByText("About 5m 7s left")).toBeTruthy();
+      expect(screen.getByText("18.4 crews/s")).toBeTruthy();
+      expect(screen.getByText("Bridge0")).toBeTruthy();
+      expect(screen.getByText("90.0%")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel search" }));
+      expect(cancel).toHaveBeenCalledTimes(1);
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("labels the portfolio race estimate as one round", () => {
+    render(
+      <SimResults
+        {...baseProps}
+        loadingOptimize
+        optimizePhase="portfolio_race_refine"
+        optimizeTotalCrews={80}
+        optimizeCrewsDone={20}
+        optimizeEtaSeconds={61}
+      />,
+    );
+    expect(screen.getByText("Portfolio refinement")).toBeTruthy();
+    expect(screen.getByText("20 / 80 crews")).toBeTruthy();
+    expect(screen.getByText("About 1m 1s left in this round")).toBeTruthy();
+  });
+
+  it("does not describe generations as crews", () => {
+    render(
+      <SimResults
+        {...baseProps}
+        loadingOptimize
+        optimizePhase="genetic"
+        optimizeTotalCrews={20}
+        optimizeCrewsDone={5}
+        optimizeThroughput={2}
+      />,
+    );
+    expect(screen.getByText("5 / 20 generations")).toBeTruthy();
+    expect(screen.queryByText(/crews\/s/)).toBeNull();
+  });
+
   it("displays sim result stats", () => {
     const simResult: SimulateStats = {
       win_rate: 0.85,

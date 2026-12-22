@@ -1088,54 +1088,22 @@ pub(crate) fn simulate_combat_from_setup_with_scratch(
     seed: u64,
     scratch: &mut CombatTrialScratch,
 ) -> SimulationResult {
-    scratch.reset_for_trial(setup);
-    simulate_combat_from_setup_inner(setup, seed, scratch)
+    simulate_combat_from_setup_with_damage(
+        setup,
+        seed,
+        setup.config.initial_attacker_hull_damage,
+        scratch,
+    )
 }
 
-/// Optimizer-oriented trial entry point that reuses one attacker allocation across many seeds.
-///
-/// Kept for existing callers/tests; hot Monte Carlo loops prefer [`simulate_combat_from_setup_with_scratch`].
-#[allow(dead_code)]
-pub(crate) fn simulate_combat_from_setup_reusing_attacker(
+/// The seed and carried hull damage vary per fight. Neither affects setup or effect folding.
+pub(crate) fn simulate_combat_from_setup_with_damage(
     setup: &PreCombatSetup,
     seed: u64,
-    attacker_scratch: &mut Combatant,
-) -> SimulationResult {
-    let mut scratch = CombatTrialScratch {
-        attacker: Some(std::mem::replace(attacker_scratch, setup.attacker.clone())),
-        shots_bonus_entries: Vec::new(),
-        defender_shots_bonus_entries: Vec::new(),
-        defender_on_hit_stack_entries: Vec::new(),
-        on_hit_timed_bonuses: Vec::new(),
-        attacker_damage_taken_crit_stacks: Vec::new(),
-        defender_damage_taken_crit_stacks: Vec::new(),
-        attacker_reactive_stacks: Vec::new(),
-        defender_reactive_stacks: Vec::new(),
-        attacker_timed_crit_red: Vec::new(),
-        defender_timed_crit_red: Vec::new(),
-        defender_shield_break_carry: Vec::new(),
-        galaxy_growth_by_source: if setup.has_galaxy_growth {
-            vec![0.0; setup.round_start_effects.len()]
-        } else {
-            Vec::new()
-        },
-        combat_ctx: setup.combat_begin_ctx.clone(),
-        aux_ctx: setup.combat_begin_ctx.clone(),
-        defender_aux_ctx: setup.defender_begin_ctx.clone(),
-    };
-    scratch.reset_for_trial(setup);
-    let res = simulate_combat_from_setup_inner(setup, seed, &mut scratch);
-    if let Some(owned) = scratch.attacker {
-        *attacker_scratch = owned;
-    }
-    res
-}
-
-fn simulate_combat_from_setup_inner(
-    setup: &PreCombatSetup,
-    seed: u64,
+    initial_attacker_hull_damage: f64,
     scratch: &mut CombatTrialScratch,
 ) -> SimulationResult {
+    scratch.reset_for_trial(setup);
     let mut attacker: std::borrow::Cow<'_, Combatant> = match scratch.attacker.take() {
         Some(owned) => std::borrow::Cow::Owned(owned),
         None => std::borrow::Cow::Borrowed(&setup.attacker),
@@ -1163,7 +1131,7 @@ fn simulate_combat_from_setup_inner(
         // A conditional max-hull bonus can make the carried damage exceed the
         // unbuffed maximum while the ship still has hull. Do not erase it before
         // the combat-begin max-HP effects have been applied.
-        total_attacker_hull_damage: config.initial_attacker_hull_damage.max(0.0),
+        total_attacker_hull_damage: initial_attacker_hull_damage.max(0.0),
         attacker_hull_gross_damage_this_round: 0.0,
         attacker_hull_gross_damage_last_round: 0.0,
         attacker_shield_gross_damage_this_round: 0.0,

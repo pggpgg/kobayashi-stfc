@@ -341,6 +341,9 @@
   min-width: 0;
   height: 0.65rem;
 }
+.optimize-live-eta {
+  white-space: nowrap;
+}
 .optimize-live button {
   border: 1px solid var(--line);
   background: var(--raised);

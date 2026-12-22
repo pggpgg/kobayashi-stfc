@@ -5,11 +5,8 @@ use std::collections::HashMap;
 use rayon::prelude::*;
 
 use super::simulation::{surviving_hull_fraction, unsupported_crew_health_effects};
-use crate::combat::engine::simulate_combat_from_setup_reusing_attacker;
-use crate::combat::{
-    build_combat_setup_with_officer_stat, SimulationConfig, SimulationResult as CombatSimResult,
-    TraceMode,
-};
+use super::PreparedTrials;
+use crate::combat::TraceMode;
 use crate::data::data_registry::DataRegistry;
 use crate::data::support_buffs;
 use crate::optimizer::crew_generator::CrewCandidate;
@@ -55,66 +52,6 @@ pub struct CompareCrewsOutcome {
     pub unsupported_crew_health_effects: bool,
 }
 
-fn simulate_trial(
-    shared: &SharedScenarioData,
-    input: &CombatSimulationInput,
-    iteration_seed: u64,
-    trace: TraceMode,
-) -> (CombatSimResult, f64) {
-    let mut combat_config = SimulationConfig {
-        rounds: input.rounds,
-        seed: iteration_seed,
-        trace_mode: trace,
-        initial_attacker_hull_damage: 0.0,
-        weapon_damage_profile_additive_pool: input.weapon_damage_profile_additive_pool,
-        profile_weapon_damage_fraction: input.profile_weapon_damage_fraction,
-        defender_profile_weapon_damage_fraction: input.defender_profile_weapon_damage_fraction,
-        defender_hull_faction_id: shared
-            .hostile_rec
-            .as_ref()
-            .and_then(|h| h.faction.as_ref().map(|f| f.id))
-            .unwrap_or(0),
-        defender_hull_grade: shared
-            .hostile_rec
-            .as_ref()
-            .and_then(|h| h.hull_grade)
-            .unwrap_or(0),
-        defender_hostile_tag_mask: shared.defender_hostile_tag_mask_for_combat(),
-        attacker_owner_faction: input.attacker_owner_faction,
-        engagement_enemy_types: input.engagement_enemy_types.clone(),
-        defender_level: input.defender_level,
-        attacker_roster_officer_ids: input.attacker_roster_officer_ids.clone(),
-        incoming_shield_mitigation_bonus: input.incoming_shield_mitigation_bonus,
-        incoming_shield_mitigation_bonus_rounds: input.incoming_shield_mitigation_bonus_rounds,
-        attacker_hyperthermic_decay_fraction: 0.0,
-        emit_state_snapshots: false,
-        combat_battle_type_id: input.combat_battle_type_id,
-        combat_game_context: input.combat_game_context,
-        attacker_is_defending: input.attacker_is_defending,
-        attacker_at_station: input.attacker_at_station,
-    };
-    let defender_faction = shared.defender_faction_for_combat();
-    let defender_ship_type = shared.defender_ship_type_for_combat();
-    let attacker_ship_type = shared.attacker_ship_type_for_combat();
-    combat_config.seed = iteration_seed;
-    let setup = build_combat_setup_with_officer_stat(
-        &input.attacker,
-        &input.defender,
-        &combat_config,
-        &input.crew,
-        defender_faction,
-        defender_ship_type,
-        attacker_ship_type,
-        shared.defender_opponent.defender_is_npc_hostile(),
-        shared.defender_opponent.defender_is_player_ship(),
-        &input.defender_crew,
-        input.officer_stat_round.clone(),
-    );
-    let mut attacker = setup.attacker.clone();
-    let result = simulate_combat_from_setup_reusing_attacker(&setup, iteration_seed, &mut attacker);
-    (result, attacker.hull_health)
-}
-
 fn hull_bin_index(frac: f64) -> usize {
     let idx = (frac * 10.0).floor() as i32;
     idx.clamp(0, 9) as usize
@@ -126,22 +63,18 @@ fn rounds_bucket(r: u32) -> u32 {
 
 fn collect_proc_counts(
     shared: &SharedScenarioData,
-    candidate: &CrewCandidate,
+    input: &CombatSimulationInput,
     base_seed: u64,
     proc_trials: u32,
 ) -> HashMap<String, f64> {
     let mut totals: HashMap<String, f64> = HashMap::new();
-    if proc_trials == 0 {
-        return totals;
-    }
-    let input_template = scenario_to_combat_input_from_shared(shared, candidate, base_seed);
+    let mut trials = PreparedTrials::new(shared, input, TraceMode::Events);
     let n = proc_trials as f64;
     for t in 0..proc_trials {
         let iteration_seed = base_seed
             .wrapping_add(10_000_000)
             .wrapping_add(u64::from(t));
-        let (result, _) =
-            simulate_trial(shared, &input_template, iteration_seed, TraceMode::Events);
+        let (result, _) = trials.fight(iteration_seed, 0.0);
         let mut seen: HashMap<String, u32> = HashMap::new();
         for e in &result.events {
             if PROC_LABELS.contains(&e.event_type.as_str()) {
@@ -171,10 +104,10 @@ fn distribution_for_crew(
     let mut rounds_hist: HashMap<u32, u32> = HashMap::new();
     let mut hull_bins = vec![0u32; 10];
 
+    let mut trials = PreparedTrials::new(shared, &input_template, TraceMode::Off);
     for n_done in 0..iterations {
         let iteration_seed = input_template.base_seed.wrapping_add(n_done as u64);
-        let (result, max_hull) =
-            simulate_trial(shared, &input_template, iteration_seed, TraceMode::Off);
+        let (result, max_hull) = trials.fight(iteration_seed, 0.0);
         if result.winner_by_round_limit {
             stalls += 1;
         } else if result.attacker_won {
@@ -195,7 +128,7 @@ fn distribution_for_crew(
     let proc_rates = if proc_sample_trials > 0 {
         Some(collect_proc_counts(
             shared,
-            candidate,
+            &input_template,
             base_seed,
             proc_sample_trials,
         ))

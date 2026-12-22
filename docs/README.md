@@ -5,7 +5,7 @@ main [README](../README.md) is the front page. The documents here give more deta
 
 ## Getting started
 
-- [AUTOMATION.md](AUTOMATION.md) — Find IDs and replay a Workspace simulation from a script.
+- [AUTOMATION.md](AUTOMATION.md) — Find IDs, replay a simulation or start a crew search from a script.
 - [SYNC.md](SYNC.md) — How to get your roster from the game in near-real time with the STFC
   Community Mod.
 - [DEPLOYMENT_SECURITY.md](DEPLOYMENT_SECURITY.md) — How to make the server available
@@ -33,8 +33,7 @@ main [README](../README.md) is the front page. The documents here give more deta
 - [COMBAT_EFFECT_SPEC.md](COMBAT_EFFECT_SPEC.md) — The order of effect resolution, the
   triggers, the conditions, and the rules for composition.
 - [COMBAT_TRACE.md](COMBAT_TRACE.md) — The debug trace format for a fight log.
-- [PERFORMANCE.md](PERFORMANCE.md) — Benchmark data, optimization methods, and notes on the
-  hot path.
+- [PERFORMANCE.md](PERFORMANCE.md) — Compare release builds and check the benchmark limits.
 - [combinatorics-and-optimization-theory.md](combinatorics-and-optimization-theory.md) —
   The mathematics of the search space behind the optimizer strategies.
 - [OPTIMIZATION_SPECIAL_HEURISTICS.md](OPTIMIZATION_SPECIAL_HEURISTICS.md) — The heuristics
@@ -117,10 +116,9 @@ of these records.
 - [GORN_CALIBRATION_INVESTIGATION_2026-10-25.md](GORN_CALIBRATION_INVESTIGATION_2026-10-25.md)
   — Why a Gorn calibration check failed. The check compared the kill summary with
   simulator counters that include overkill damage.
-- [GITHUB_ISSUE_VALIDATION_2026-10-24.md](GITHUB_ISSUE_VALIDATION_2026-10-24.md) and
-  [GITHUB_REMAINING_ISSUE_VALIDATION_2026-10-24.md](GITHUB_REMAINING_ISSUE_VALIDATION_2026-10-24.md)
-  — The check of issues #300 to #303 and #315 to #375 against the code, with the reports
-  that did not reproduce.
+- The October 2026 issue checks for #300 to #303 and #315 to #375 are in the Git history.
+  See the [first report](https://github.com/pggpgg/kobayashi-stfc/blob/0006133c29c4fc9eb4af7e38e1f8939a838c73eb/docs/GITHUB_ISSUE_VALIDATION_2026-10-24.md)
+  and the [follow-up report](https://github.com/pggpgg/kobayashi-stfc/blob/0006133c29c4fc9eb4af7e38e1f8939a838c73eb/docs/GITHUB_REMAINING_ISSUE_VALIDATION_2026-10-24.md).
 - [OFFICER_REALTA_VALIDATION.md](OFFICER_REALTA_VALIDATION.md) — The controlled Realta
   fight of October 2026 and the officer corrections that it supports.
 - [TOM_PARIS_CAPTAIN_SWAP_20261026.md](TOM_PARIS_CAPTAIN_SWAP_20261026.md) — New captain

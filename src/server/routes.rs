@@ -32,6 +32,7 @@ use tower_http::compression::CompressionLayer;
 use tower_http::trace::TraceLayer;
 use tracing::Span;
 
+use crate::data::catalog::{Catalog, CatalogQuery};
 use crate::data::data_registry::DataRegistry;
 use crate::mechanics::coverage::mechanics_coverage_json;
 use crate::server::api;
@@ -195,6 +196,10 @@ pub fn build_router(registry: Arc<DataRegistry>) -> Router {
         .route(
             "/api/debug/combat-effect-spec/officers/:id",
             get(handle_combat_effect_spec_debug_officer),
+        )
+        .route(
+            "/api/catalog/:kind",
+            get(handle_catalog).with_state(Arc::new(SearchCatalogs::new(&state.registry))),
         )
         .route("/api/officers", get(handle_officers))
         .route("/api/officers/:id/resolved", get(handle_officer_resolved))
@@ -574,6 +579,58 @@ async fn handle_mechanics_coverage(State(state): State<AppState>) -> impl IntoRe
     match mechanics_coverage_json(state.registry.as_ref()) {
         Ok(body) => ok_json(body).into_response(),
         Err(e) => error_json(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()).into_response(),
+    }
+}
+
+struct SearchCatalogs {
+    ships: Option<Catalog>,
+    officers: Catalog,
+    hostiles: Option<Catalog>,
+}
+
+impl SearchCatalogs {
+    fn new(registry: &DataRegistry) -> Self {
+        Self {
+            ships: registry.ship_index.as_ref().map(Catalog::ships),
+            officers: Catalog::officers(&registry.officers.officers),
+            hostiles: registry.hostile_index.as_ref().map(|index| {
+                Catalog::hostiles(
+                    index,
+                    &registry.hostile_loca_display,
+                    &registry.hostile_catalog_meta,
+                )
+            }),
+        }
+    }
+}
+
+async fn handle_catalog(
+    State(catalogs): State<Arc<SearchCatalogs>>,
+    Path(kind): Path<String>,
+    query: Result<Query<CatalogQuery>, axum::extract::rejection::QueryRejection>,
+) -> Response {
+    let catalog = match kind.as_str() {
+        "officers" => Some(&catalogs.officers),
+        "ships" => catalogs.ships.as_ref(),
+        "hostiles" => catalogs.hostiles.as_ref(),
+        _ => {
+            return error_json(
+                StatusCode::BAD_REQUEST,
+                "kind must be ships, officers or hostiles",
+            )
+            .into_response()
+        }
+    };
+    let Some(catalog) = catalog else {
+        return error_json(StatusCode::SERVICE_UNAVAILABLE, "Catalog unavailable").into_response();
+    };
+    let Query(query) = match query {
+        Ok(query) => query,
+        Err(err) => return error_json(StatusCode::BAD_REQUEST, &err.body_text()).into_response(),
+    };
+    match catalog.search(&query) {
+        Ok(page) => axum::Json(page).into_response(),
+        Err(message) => error_json(StatusCode::BAD_REQUEST, message).into_response(),
     }
 }
 
@@ -1338,15 +1395,15 @@ async fn handle_optimize_job_stream(Path(job_id): Path<String>) -> impl IntoResp
                             break;
                         }
                     };
-                    // Skip sending if nothing changed — for long-running optimize
-                    // jobs this avoids ~95% of serde passes and network writes.
-                    // Always send terminal (done/error) events so the client
-                    // receives the final state even when polled at start.
-                    if !done && payload == last_payload {
-                        tokio::time::sleep(Duration::from_millis(300)).await;
-                        continue;
+                    // Only progress events can repeat. A terminal ranking can be
+                    // large and is sent once, so it needs no comparison copy.
+                    if !done {
+                        if payload == last_payload {
+                            tokio::time::sleep(Duration::from_millis(300)).await;
+                            continue;
+                        }
+                        last_payload.clone_from(&payload);
                     }
-                    last_payload = payload.clone();
                     let event = Event::default().data(payload);
                     if tx.send(Ok(event)).await.is_err() {
                         break;

@@ -1068,7 +1068,7 @@ fn build_officer_pools_inner(
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct CrewCandidate {
     pub captain: String,
     pub bridge: Vec<String>,

@@ -126,6 +126,7 @@ async fn optimize_job_stream_terminal_error_job_emits_error_payload() {
         job_id,
         OptimizeJobState {
             status: OptimizeJobStatus::Error,
+            timing: None,
             progress: 0,
             crews_done: 0,
             total_crews: 0,
@@ -158,6 +159,7 @@ async fn optimize_job_stream_emits_running_updates_then_done() {
         job_id,
         OptimizeJobState {
             status: OptimizeJobStatus::Running,
+            timing: None,
             progress: 25,
             crews_done: 5,
             total_crews: 20,

@@ -8,6 +8,7 @@ import {
   ScanSearch,
   Waves,
 } from "lucide-react";
+import { formatRunTime } from "../lib/runTime";
 import HullDiagram from "./HullDiagram";
 import "./WorkspaceHeader.css";
 import {
@@ -775,10 +776,10 @@ export default memo(function WorkspaceHeader({
                 }
               >
                 Est. ~
-                {estimate.estimated_seconds < 1
-                  ? "<1"
-                  : estimate.estimated_seconds.toFixed(1)}{" "}
-                s{formatEstimateQualifiers(estimate)}
+                {estimate.estimated_seconds >= 60
+                  ? formatRunTime(estimate.estimated_seconds)
+                  : `${estimate.estimated_seconds < 1 ? "<1" : estimate.estimated_seconds.toFixed(1)} s`}
+                {formatEstimateQualifiers(estimate)}
               </span>
             )}
             {lastOptimizeDurationMs != null &&
@@ -787,7 +788,10 @@ export default memo(function WorkspaceHeader({
                 <span
                   style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}
                 >
-                  Completed in {(lastOptimizeDurationMs / 1000).toFixed(1)} s
+                  Completed in{" "}
+                  {lastOptimizeDurationMs >= 60_000
+                    ? formatRunTime(lastOptimizeDurationMs / 1000)
+                    : `${(lastOptimizeDurationMs / 1000).toFixed(1)} s`}
                 </span>
               )}
             {onViewResults && !loadingSim && !loadingOptimize && (
@@ -846,18 +850,33 @@ export default memo(function WorkspaceHeader({
             aria-label="Optimization progress"
           />
           <span>
-            {formatOptimizePhaseLabel(optimizePhase) || "Optimizing"}
+            {formatOptimizePhaseLabel(optimizePhase) ||
+              (optimizeProgress == null
+                ? "Waiting for progress"
+                : "Optimizing")}
             {optimizeTotalCrews != null &&
               optimizeTotalCrews > 0 &&
               optimizeCrewsDone != null &&
               ` · ${optimizePhase === "genetic" ? "gen " : ""}${optimizeCrewsDone.toLocaleString()} / ${optimizeTotalCrews.toLocaleString()}`}
-            {optimizeEtaSeconds != null && ` · ~${optimizeEtaSeconds}s left`}
+            {optimizeEtaSeconds != null && (
+              <span className="optimize-live-eta">
+                {" · ~"}
+                {formatRunTime(optimizeEtaSeconds)} left
+                {optimizePhase?.startsWith("portfolio_race_") &&
+                  " in this round"}
+              </span>
+            )}
           </span>
           {optimizeStreamMode === "reconnecting" && (
             <span className="stream-retry">Reconnecting to live progress…</span>
           )}
           {optimizeStreamMode === "polling" && (
             <span>Polling for progress</span>
+          )}
+          {onViewResults && (
+            <button type="button" onClick={onViewResults}>
+              View progress
+            </button>
           )}
           <button type="button" onClick={onCancelOptimize}>
             Cancel optimization

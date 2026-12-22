@@ -1364,9 +1364,8 @@ fn optimize_scenario_exhaustive_with_registry(
         return Vec::new();
     }
     let sims = scenario.simulation_count.max(1);
-    // Top-K progressive abandonment is opt-in (KOBAYASHI_FULLMC_EARLY_STOP=1): on this codebase's
-    // saturated win/loss matchups it rarely fires and adds leader-lock overhead, so the default is
-    // the plain full pass. See docs/PERFORMANCE.md.
+    // Balanced exhaustive search enables progressive abandonment by default.
+    // KOBAYASHI_FULLMC_EARLY_STOP=0 requests a full pass (see docs/PERFORMANCE.md).
     let simulation_results =
         if scenario.objective == OptimizationObjective::Balanced && full_mc_early_stop_enabled() {
             let abandon_k = exhaustive_abandon_top_k(scenario, candidates.len());

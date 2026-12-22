@@ -84,6 +84,88 @@ fn assert_valid(spec: &Value, schema_name: &str, instance: &Value) {
     }
 }
 
+#[tokio::test]
+async fn catalog_search_is_bounded_and_profile_independent() {
+    let spec = openapi_spec_json();
+    let app = build_router(DataRegistry::load().unwrap());
+    let query = |path: &'static str, expected: StatusCode| {
+        let app = app.clone();
+        async move {
+            let addr: SocketAddr = "127.0.0.1:12345".parse().unwrap();
+            let request = Request::get(path)
+                .header("x-profile-id", "nonexistent-profile")
+                .extension(ConnectInfo(addr))
+                .body(Body::empty())
+                .unwrap();
+            let response = app.oneshot(request).await.unwrap();
+            assert_eq!(response.status(), expected, "{path}");
+            assert_eq!(response.headers()["content-type"], "application/json");
+            let body = axum::body::to_bytes(response.into_body(), 256 * 1024)
+                .await
+                .unwrap();
+            serde_json::from_slice::<Value>(&body).unwrap()
+        }
+    };
+    let ships = query(
+        "/api/catalog/ships?q=uss_enterprise_d&limit=1",
+        StatusCode::OK,
+    )
+    .await;
+    assert_valid(&spec, "CatalogPage", &ships);
+    assert_eq!(ships["items"][0]["id"], "uss_enterprise_d");
+    let officers = query("/api/catalog/officers?q=ENT-E+Picard", StatusCode::OK).await;
+    assert_valid(&spec, "CatalogPage", &officers);
+    assert_eq!(officers["items"][0]["id"], "ent-e-picard-556227");
+    let page = query(
+        "/api/catalog/hostiles?q=Battleship&level=55&system=hAd%27MET&resource=Antimatter",
+        StatusCode::OK,
+    )
+    .await;
+    assert_valid(&spec, "CatalogPage", &page);
+    let target = page["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == "267224388")
+        .unwrap();
+    assert_eq!(target["warp"], 80);
+    assert_eq!(target["primary_resource_name"], "Antimatter Units");
+    let all = query("/api/catalog/hostiles", StatusCode::OK).await;
+    assert_eq!(all["items"].as_array().unwrap().len(), 20);
+    let next = query("/api/catalog/hostiles?offset=1&limit=1", StatusCode::OK).await;
+    assert_eq!(next["total"], all["total"]);
+    assert_eq!(next["items"][0], all["items"][1]);
+    let empty = query("/api/catalog/hostiles?offset=1000000", StatusCode::OK).await;
+    assert_eq!(empty["items"], serde_json::json!([]));
+    assert_eq!(empty["total"], all["total"]);
+
+    for path in [
+        "/api/catalog/other",
+        "/api/catalog/ships?level=10",
+        "/api/catalog/officers?system=Sol",
+        "/api/catalog/ships?resource=ore",
+        "/api/catalog/officers?limit=0",
+        "/api/catalog/hostiles?limit=101",
+        "/api/catalog/hostiles?level=-1",
+        "/api/catalog/ships?offset=invalid",
+        "/api/catalog/hostiles?limit=1&limit=2",
+        "/api/catalog/ships?typo=1",
+    ] {
+        let error = query(path, StatusCode::BAD_REQUEST).await;
+        assert_valid(&spec, "CatalogError", &error);
+    }
+    let mut missing = DataRegistry::load().unwrap();
+    std::sync::Arc::get_mut(&mut missing).unwrap().ship_index = None;
+    let request = Request::get("/api/catalog/ships")
+        .extension(ConnectInfo(
+            "127.0.0.1:12345".parse::<SocketAddr>().unwrap(),
+        ))
+        .body(Body::empty())
+        .unwrap();
+    let response = build_router(missing).oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+}
+
 #[serial_test::serial]
 #[tokio::test]
 async fn read_only_get_json_matches_openapi_schemas() {

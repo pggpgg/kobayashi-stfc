@@ -1,0 +1,108 @@
+.search-progress {
+  container: search-progress / inline-size;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  margin: 0.5rem 0;
+}
+.search-progress-title,
+.search-progress-stats,
+.search-progress-stats > span,
+.search-preview h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.search-progress-title {
+  font-size: 0.94rem;
+  color: var(--text);
+}
+.search-progress-title svg,
+.search-progress-title b {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.search-progress-title b,
+.search-progress-stats button {
+  margin-left: auto;
+}
+.search-progress progress {
+  display: block;
+  width: 100%;
+  height: 0.85rem;
+  margin: 0.55rem 0;
+  accent-color: var(--accent);
+}
+.search-progress-stats {
+  gap: 0.35rem 1.1rem;
+  flex-wrap: wrap;
+}
+.search-progress-stats button {
+  padding: 0.4rem 0.75rem;
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.search-progress-stats button:hover {
+  border-color: var(--accent);
+}
+.search-preview h3 {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.95rem;
+  color: var(--text);
+  font-family: var(--display-font);
+}
+.search-preview h3 span {
+  color: var(--cool);
+  font:
+    500 0.75rem "Inter Variable",
+    sans-serif;
+}
+.search-preview ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.search-preview li {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  border-top: 1px solid var(--border);
+  padding: 0.55rem 0;
+}
+.search-preview li div {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.search-preview li strong {
+  color: var(--text);
+}
+.search-preview li .search-preview-metric {
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 0.75rem;
+}
+.search-preview li .search-preview-metric strong {
+  font-size: 0.9rem;
+}
+.search-preview-rank {
+  text-align: center;
+  font-family: var(--mono);
+}
+@container search-progress (width < 460px) {
+  .search-progress-stats button {
+    margin: 0.4rem 0 0;
+    min-height: 2.6rem;
+    width: 100%;
+  }
+  .search-preview li div {
+    flex-direction: column;
+  }
+  .search-preview li {
+    grid-template-columns: 1rem minmax(0, 1fr) auto;
+    gap: 0.4rem;
+  }
+}

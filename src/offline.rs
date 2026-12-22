@@ -3,20 +3,20 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 
-use clap::{Parser, ValueEnum};
+use clap::{Args, Parser, ValueEnum};
 use kobayashi::data::{
+    catalog::{Catalog, CatalogQuery, DEFAULT_LIMIT, MAX_LIMIT},
     data_registry::DataRegistry,
     hostile::{load_hostile_index, DEFAULT_HOSTILES_INDEX_PATH},
     hostile_loca::{
         load_hostile_catalog_meta, load_hostile_loca_display_names, load_resource_display_names,
-        load_system_display_names, resolve_hostile_display_name,
+        load_system_display_names,
     },
     officer::{load_canonical_officers, DEFAULT_CANONICAL_OFFICERS_PATH},
     profile_index::{profile_data_dir, DEMO_PROFILE_ID},
     ship::{load_extended_ship_index, DEFAULT_SHIPS_EXTENDED_DIR},
 };
-use kobayashi::server::api::simulate_payload;
-use serde::Serialize;
+use kobayashi::server::api::{optimize_payload, simulate_payload, OptimizePayloadError};
 use serde_json::json;
 
 #[derive(Clone, Copy, ValueEnum, PartialEq)]
@@ -45,165 +45,71 @@ enum Offline {
         /// Restrict hostiles by primary loot name (case-insensitive substring).
         #[arg(long)]
         resource: Option<String>,
-        #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u32).range(1..=100))]
+        #[arg(long, default_value_t = DEFAULT_LIMIT, value_parser = clap::value_parser!(u32).range(1..=i64::from(MAX_LIMIT)))]
         limit: u32,
         #[arg(long, default_value_t = 0)]
         offset: usize,
     },
     /// Run a Workspace /api/simulate request offline. Emit the full JSON response.
-    Evaluate {
-        /// Read a JSON file instead of standard input.
-        #[arg(long)]
-        input: Option<PathBuf>,
-        /// Process one request per nonblank line, with one response each in input order.
-        #[arg(long)]
-        jsonl: bool,
-        /// Local attacker profile ID. Defaults to the bundled demo, even with another active profile.
-        #[arg(long, default_value = DEMO_PROFILE_ID)]
-        profile: String,
-    },
+    Evaluate(WorkspaceArgs),
+    /// Run a Workspace /api/optimize request offline. Use result_limit for a short ranking.
+    Search(WorkspaceArgs),
 }
 
-#[derive(Serialize)]
-struct Entry {
-    id: String,
-    name: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    level: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    ship_class: Option<String>,
-    #[serde(flatten)]
-    spawn: Option<Spawn>,
+#[derive(Args)]
+struct WorkspaceArgs {
+    /// Read a JSON file instead of standard input.
+    #[arg(long)]
+    input: Option<PathBuf>,
+    /// Process one request per nonblank line, with one response each in input order.
+    #[arg(long)]
+    jsonl: bool,
+    /// Local attacker profile ID. Defaults to the bundled demo, even with another active profile.
+    #[arg(long, default_value = DEMO_PROFILE_ID)]
+    profile: String,
 }
 
-#[derive(Serialize)]
-struct Spawn {
-    system_names: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    warp: Option<u32>,
-    has_loot: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    primary_resource_name: Option<String>,
-}
-
-fn entries(kind: Kind) -> io::Result<Vec<Entry>> {
+// Load only the requested public catalog. The CLI does not need a server registry.
+fn load_catalog(kind: Kind) -> io::Result<Catalog> {
     Ok(match kind {
-        Kind::Officers => load_canonical_officers(DEFAULT_CANONICAL_OFFICERS_PATH)?
-            .into_iter()
-            .map(|o| Entry {
-                id: o.id,
-                name: o.name,
-                level: None,
-                ship_class: None,
-                spawn: None,
-            })
-            .collect(),
-        Kind::Ships => load_extended_ship_index(Path::new(DEFAULT_SHIPS_EXTENDED_DIR))
-            .ok_or_else(|| io::Error::other("could not load ship index"))?
-            .ships
-            .into_iter()
-            .map(|s| Entry {
-                id: s.id,
-                name: s.ship_name,
-                level: None,
-                ship_class: Some(s.ship_class),
-                spawn: None,
-            })
-            .collect(),
+        Kind::Officers => {
+            Catalog::officers(&load_canonical_officers(DEFAULT_CANONICAL_OFFICERS_PATH)?)
+        }
+        Kind::Ships => Catalog::ships(
+            &load_extended_ship_index(Path::new(DEFAULT_SHIPS_EXTENDED_DIR))
+                .ok_or_else(|| io::Error::other("could not load ship index"))?,
+        ),
         Kind::Hostiles => {
             let root = kobayashi::runtime_paths::asset_root();
             let names = load_hostile_loca_display_names(root);
-            let mut locations = load_hostile_catalog_meta(
+            let locations = load_hostile_catalog_meta(
                 root,
                 &load_system_display_names(root),
                 &load_resource_display_names(root),
             );
-            load_hostile_index(DEFAULT_HOSTILES_INDEX_PATH)
-                .ok_or_else(|| io::Error::other("could not load hostile index"))?
-                .hostiles
-                .into_iter()
-                .map(|h| Entry {
-                    spawn: locations.remove(&h.id).map(|meta| Spawn {
-                        system_names: meta.system_names,
-                        warp: (meta.warp > 0).then_some(meta.warp),
-                        has_loot: meta.has_loot,
-                        primary_resource_name: meta.primary_resource_name,
-                    }),
-                    id: h.id,
-                    name: resolve_hostile_display_name(&names, h.loca_id, &h.hostile_name),
-                    level: Some(h.level),
-                    ship_class: Some(h.ship_class),
-                })
-                .collect()
+            let index = load_hostile_index(DEFAULT_HOSTILES_INDEX_PATH)
+                .ok_or_else(|| io::Error::other("could not load hostile index"))?;
+            Catalog::hostiles(&index, &names, &locations)
         }
     })
-}
-
-fn catalog(
-    kind: Kind,
-    query: &str,
-    level: Option<u32>,
-    system: Option<String>,
-    resource: Option<String>,
-    offset: usize,
-    limit: u32,
-) -> io::Result<()> {
-    if kind != Kind::Hostiles && (level.is_some() || system.is_some() || resource.is_some()) {
-        return Err(io::Error::other(
-            "--level, --system and --resource apply only to hostiles",
-        ));
-    }
-    let system = system.map(|s| s.trim().to_lowercase());
-    let resource = resource.map(|s| s.trim().to_lowercase());
-    let query = query.trim().to_lowercase();
-    let mut matches = entries(kind)?;
-    matches.retain(|item| {
-        (level.is_none() || item.level == level)
-            && system.as_ref().is_none_or(|s| {
-                item.spawn.as_ref().is_some_and(|m| {
-                    m.system_names
-                        .iter()
-                        .any(|name| name.to_lowercase().contains(s))
-                })
-            })
-            && resource.as_ref().is_none_or(|r| {
-                item.spawn
-                    .as_ref()
-                    .and_then(|m| m.primary_resource_name.as_ref())
-                    .is_some_and(|name| name.to_lowercase().contains(r))
-            })
-            && (item.name.to_lowercase().contains(&query)
-                || item.id.to_lowercase().contains(&query))
-    });
-    matches.sort_by_cached_key(|item| {
-        let name = item.name.to_lowercase();
-        let id = item.id.to_lowercase();
-        (
-            id != query,
-            name != query,
-            !name.starts_with(&query),
-            name,
-            item.level,
-            id,
-        )
-    });
-    let total = matches.len();
-    let items: Vec<_> = matches
-        .into_iter()
-        .skip(offset)
-        .take(limit as usize)
-        .collect();
-    writeln!(
-        io::stdout().lock(),
-        "{}",
-        json!({ "total": total, "offset": offset, "items": items })
-    )
 }
 
 // Match the HTTP CPU request limit, including for a single record of a long stream.
 const MAX_REQUEST: u64 = 2 * 1024 * 1024;
 
-fn evaluate(mut input: impl BufRead, jsonl: bool, profile: &str) -> io::Result<bool> {
+fn run_requests(
+    args: &WorkspaceArgs,
+    execute: impl Fn(&DataRegistry, &str, &str) -> Result<String, serde_json::Value>,
+) -> io::Result<bool> {
+    // Open relative paths before the runtime can change the working directory.
+    let mut input: Box<dyn BufRead> = match &args.input {
+        Some(path) => Box::new(BufReader::new(File::open(path)?)),
+        None => Box::new(io::stdin().lock()),
+    };
+    kobayashi::runtime_paths::activate_asset_root()?;
+    kobayashi::parallel::init_from_env();
+    let profile = args.profile.as_str();
+    let jsonl = args.jsonl;
     if profile.is_empty()
         || !profile
             .bytes()
@@ -235,7 +141,7 @@ fn evaluate(mut input: impl BufRead, jsonl: bool, profile: &str) -> io::Result<b
             bounded.read_to_end(&mut bytes)?;
         }
         if bytes.len() as u64 > MAX_REQUEST {
-            return Err(io::Error::other("simulation request exceeds 2 MiB"));
+            return Err(io::Error::other("request exceeds 2 MiB"));
         }
         if jsonl && bytes.trim_ascii().is_empty() {
             continue;
@@ -243,19 +149,11 @@ fn evaluate(mut input: impl BufRead, jsonl: bool, profile: &str) -> io::Result<b
         seen = true;
         let body = std::str::from_utf8(&bytes)
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-        match simulate_payload(
-            &registry,
-            body.trim_start_matches('\u{feff}'),
-            Some(profile),
-        ) {
+        match execute(&registry, body.trim_start_matches('\u{feff}'), profile) {
             Ok(response) => writeln!(output, "{response}")?,
             Err(error) => {
                 success = false;
-                writeln!(
-                    output,
-                    "{}",
-                    json!({"status": "error", "message": error.to_string()})
-                )?;
+                writeln!(output, "{error}")?;
             }
         }
         output.flush()?;
@@ -264,22 +162,13 @@ fn evaluate(mut input: impl BufRead, jsonl: bool, profile: &str) -> io::Result<b
         }
     }
     if !seen {
-        return Err(io::Error::other("no simulation requests"));
+        return Err(io::Error::other("no requests"));
     }
     Ok(success)
 }
 
 pub fn run() -> io::Result<bool> {
-    let command = Offline::parse();
-    // Open relative paths before the runtime can change the working directory.
-    let file = match &command {
-        Offline::Evaluate {
-            input: Some(path), ..
-        } => Some(File::open(path)?),
-        _ => None,
-    };
-    kobayashi::runtime_paths::activate_asset_root()?;
-    match command {
+    match Offline::parse() {
         Offline::Catalog {
             kind,
             query,
@@ -289,15 +178,34 @@ pub fn run() -> io::Result<bool> {
             limit,
             offset,
         } => {
-            catalog(kind, &query, level, system, resource, offset, limit)?;
+            kobayashi::runtime_paths::activate_asset_root()?;
+            let catalog = load_catalog(kind)?;
+            let page = catalog
+                .search(&CatalogQuery {
+                    q: query,
+                    level,
+                    system,
+                    resource,
+                    offset,
+                    limit: Some(limit),
+                })
+                .map_err(io::Error::other)?;
+            let mut stdout = io::stdout().lock();
+            serde_json::to_writer(&mut stdout, &page)?;
+            writeln!(stdout)?;
             Ok(true)
         }
-        Offline::Evaluate { jsonl, profile, .. } => {
-            kobayashi::parallel::init_from_env();
-            match file {
-                Some(file) => evaluate(BufReader::new(file), jsonl, &profile),
-                None => evaluate(io::stdin().lock(), jsonl, &profile),
-            }
-        }
+        Offline::Evaluate(args) => run_requests(&args, |registry, body, profile| {
+            simulate_payload(registry, body, Some(profile))
+                .map_err(|error| json!({"status": "error", "message": error.to_string()}))
+        }),
+        Offline::Search(args) => run_requests(&args, |registry, body, profile| {
+            optimize_payload(registry, body, Some(profile)).map_err(|error| match error {
+                OptimizePayloadError::Validation(details) => json!(details),
+                OptimizePayloadError::Parse(error) => {
+                    json!({"status": "error", "message": error.to_string()})
+                }
+            })
+        }),
     }
 }

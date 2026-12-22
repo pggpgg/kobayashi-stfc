@@ -105,24 +105,28 @@ Keep your profiles, sync tokens, backups and raw captures private. See the
 
 ## Use the CLI
 
-Scripts and AI agents can find IDs and test a crew without a server.
+Scripts and AI agents can find IDs, test a crew and rank crews without a server.
 In the release folder, run `./kobayashi evaluate --input examples/crew.json`.
 On Windows, run `.\kobayashi.exe evaluate --input examples/crew.json`.
 
-For a [source build](#build-from-source), use these commands with the [example request](docs/examples/crew.json).
+For a [source build](#build-from-source), use the [simulation](docs/examples/crew.json)
+and [search](docs/examples/search.json) examples.
 
 ```sh
 ./target/release/kobayashi catalog officers "Ent-E Picard"
 ./target/release/kobayashi catalog hostiles "Jem'Hadar" --level 55
 ./target/release/kobayashi evaluate --input docs/examples/crew.json
+./target/release/kobayashi search --input docs/examples/search.json
 ```
 
-Select **Download request JSON** after a Workspace simulation to replay your own request.
-The file includes the seed. Use the same build, catalogs and local profile.
-The `evaluate` command defaults to `demo`. Use `--profile <id>` for a different profile.
+Select **Download request JSON** after a Workspace simulation or **Download search JSON**
+after a crew search. Each file includes the seed. The search file excludes the local
+cache key. Use the same build, catalogs and local profile.
+Both `evaluate` and `search` use `demo` by default. Use `--profile <id>` for a different profile.
 
 See the [automation guide](docs/AUTOMATION.md) for batches, Python code and exit codes.
-See the [OpenAPI schema](docs/openapi/kobayashi-openapi.yaml) for the HTTP API.
+Use the [HTTP examples](docs/AUTOMATION.md#use-the-http-api) to find IDs or request only the top crews.
+See the [OpenAPI schema](docs/openapi/kobayashi-openapi.yaml) for all routes.
 
 ## Build from source
 

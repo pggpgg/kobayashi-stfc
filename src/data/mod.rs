@@ -4,6 +4,7 @@ pub mod budget_telemetry;
 pub mod building;
 pub mod building_bid_resolver;
 pub mod building_summary;
+pub mod catalog;
 pub mod combat_effect_spec;
 pub mod combat_effect_spec_validate;
 pub mod data_registry;

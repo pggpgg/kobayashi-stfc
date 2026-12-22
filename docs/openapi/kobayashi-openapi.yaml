@@ -179,6 +179,62 @@ paths:
         "404":
           description: Unknown ship id
 
+  /api/catalog/{kind}:
+    get:
+      operationId: searchCatalog
+      tags: [catalog]
+      summary: Find ship, hostile or officer IDs without a profile
+      description: |
+        Search names and IDs without regard to case. Exact IDs come first, then exact names,
+        name prefixes and other substring matches. Same-name hostiles can have different IDs.
+        Omit q to list all matches. Advance offset by the number of items returned.
+        Only hostiles support level, system and resource. This search does not filter by ownership.
+      parameters:
+        - in: path
+          name: kind
+          required: true
+          schema: { type: string, enum: [ships, hostiles, officers] }
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: level
+          description: Exact hostile level.
+          schema: { type: integer, minimum: 0, maximum: 4294967295 }
+        - in: query
+          name: system
+          description: Part of the name of any spawn system.
+          schema: { type: string }
+        - in: query
+          name: resource
+          description: Part of the primary loot resource name.
+          schema: { type: string }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: A page of matches, possibly empty.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogPage"
+        "400":
+          description: Unsupported kind, filter or parameter value.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogError"
+        "503":
+          description: The server could not load the requested catalog.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogError"
+
   /api/hostiles:
     get:
       tags: [catalog]
@@ -1260,6 +1316,39 @@ components:
         type: string
 
   schemas:
+    CatalogItem:
+      type: object
+      required: [id, name]
+      additionalProperties: false
+      properties:
+        id: { type: string }
+        name: { type: string }
+        level: { type: integer, minimum: 0 }
+        ship_class: { type: string }
+        system_names:
+          type: array
+          items: { type: string }
+        warp: { type: integer, minimum: 1 }
+        has_loot: { type: boolean }
+        primary_resource_name: { type: string }
+    CatalogPage:
+      type: object
+      required: [total, offset, items]
+      additionalProperties: false
+      properties:
+        total: { type: integer, minimum: 0 }
+        offset: { type: integer, minimum: 0 }
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/CatalogItem"
+    CatalogError:
+      type: object
+      required: [status, message]
+      properties:
+        status: { type: string, const: error }
+        message: { type: string }
     CpuBusyError:
       type: object
       required: [status, code, message]
@@ -1827,6 +1916,7 @@ components:
         error:
           type: string
         eta_seconds:
+          description: Estimated seconds left for the current counter. Later search stages can start new counters.
           format: uint64
           minimum: 0
           type: integer
@@ -1884,6 +1974,13 @@ components:
           $ref: "#/components/schemas/ScenarioSummary"
         status:
           type: string
+        total_recommendations:
+          description: >-
+            Number of ranked rows before applying result_limit. Present when the client asks for a
+            limit.
+          format: uint
+          minimum: 0
+          type: integer
         warnings:
           items:
             type: string
@@ -3709,6 +3806,15 @@ components:
             fix — and those crews are re-validated against the live catalog and roster.
           type:
             - string
+            - "null"
+        result_limit:
+          description: >-
+            Maximum ranked rows to return after search, scoring and optional novelty ordering. Omit to
+            return all rows. This does not reduce the search budget.
+          format: uint32
+          minimum: 1
+          type:
+            - integer
             - "null"
         search_effort:
           default: null
