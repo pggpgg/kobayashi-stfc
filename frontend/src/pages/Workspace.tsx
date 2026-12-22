@@ -133,6 +133,7 @@ export default function Workspace() {
         <WorkspaceHeader
           review={mode === "guided" && guidedStep > 0}
           onViewResults={
+            ws.loadingOptimize ||
             ws.simResult ||
             ws.lastOptimizeObjective ||
             ws.recommendations.length
@@ -300,10 +301,12 @@ export default function Workspace() {
           <button
             type="button"
             onClick={() => jumpToSection("guided-results")}
-            data-ready={Boolean(ws.simResult || ws.recommendations.length)}
+            data-ready={Boolean(
+              ws.loadingOptimize || ws.simResult || ws.recommendations.length,
+            )}
           >
             <ChartNoAxesCombined size={16} />
-            Results
+            {ws.loadingOptimize ? "Progress" : "Results"}
           </button>
         </nav>
       )}
@@ -335,6 +338,7 @@ export default function Workspace() {
               <SimResults
                 simResult={ws.simResult}
                 simRequest={ws.simRequest}
+                optimizeRequest={ws.optimizeRequest}
                 resolvedContext={ws.resolvedContext}
                 recommendations={ws.recommendations}
                 warnings={ws.resultWarnings}
@@ -342,6 +346,10 @@ export default function Workspace() {
                 loadingSim={ws.loadingSim}
                 loadingOptimize={ws.loadingOptimize}
                 optimizeProgress={ws.optimizeProgress}
+                optimizeSubmittedAt={ws.optimizeSubmittedAt}
+                onCancelOptimize={
+                  mode === "guided" ? undefined : ws.handleCancelOptimize
+                }
                 optimizeCrewsDone={ws.optimizeCrewsDone}
                 optimizeTotalCrews={ws.optimizeTotalCrews}
                 optimizePhase={ws.optimizePhase}

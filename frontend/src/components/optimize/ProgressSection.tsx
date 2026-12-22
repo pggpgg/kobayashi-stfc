@@ -1,4 +1,5 @@
 import { formatOptimizePhaseLabel } from "../../lib/api";
+import { formatRunTime } from "../../lib/runTime";
 
 /** Plain-language reason saved confirmations could not be trusted for this run. */
 function staleCacheRefusedReasonText(reason: string): string {
@@ -55,7 +56,7 @@ export default function ProgressSection({
                 optimizeThroughput != null && optimizePhase !== "genetic"
                   ? ` · ~${optimizeThroughput.toFixed(1)}/s`
                   : ""
-              }${optimizeEtaSeconds != null ? ` · ETA ~${optimizeEtaSeconds}s` : ""}`
+              }${optimizeEtaSeconds != null ? ` · ETA ~${formatRunTime(optimizeEtaSeconds)}` : ""}`
             : "Waiting for search progress…"}
         </p>
       )}

@@ -74,6 +74,58 @@ test("small screens can jump to strategy and navigate without horizontal page sc
   }
 });
 
+test("a long search can be followed and cancelled on a narrow screen", async ({
+  page,
+}) => {
+  // Poll an in-flight job so the layout does not depend on local optimizer speed.
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "EventSource", { value: undefined });
+  });
+  await page.route("**/api/optimize/start", (route) =>
+    route.fulfill({ json: { job_id: "test-progress" } }),
+  );
+  await page.route("**/api/optimize/status/test-progress", (route) =>
+    route.fulfill({
+      json: {
+        status: "running",
+        progress: 42,
+        phase: "tiered_scout",
+        crews_done: 4200,
+        total_crews: 10000,
+        eta_seconds: 307,
+        throughput_crews_per_sec: 18.4,
+        progress_preview: [{
+          captain: "Jonathan Archer",
+          bridge: ["Ent-E Picard", "Five of Eleven"],
+          below_decks: [],
+          trials_run: 100,
+          win_rate: 0.875,
+        }],
+      },
+    }),
+  );
+  await page.route("**/api/optimize/jobs/test-progress/cancel", (route) =>
+    route.fulfill({ json: { status: "ok" } }),
+  );
+  await page.goto("/");
+  await expect(page.getByRole("combobox", { name: "Ship", exact: true })).not.toHaveValue("");
+  await expect(page.getByRole("combobox", { name: "Scenario", exact: true })).not.toHaveValue("");
+  await page.getByRole("button", { name: "Run optimization" }).click();
+  await page.getByRole("button", { name: "Progress", exact: true }).click();
+  const search = page.getByRole("progressbar", { name: "Search progress" });
+  await expect(search).toHaveAttribute("value", "42");
+  await expect(search).toBeInViewport();
+  await expect(page.getByText("About 5m 7s left")).toBeVisible();
+  await expect(page.getByText("Ent-E Picard · Five of Eleven")).toBeVisible();
+  await expectPageFits(page);
+  const cancelled = page.waitForRequest("**/api/optimize/jobs/test-progress/cancel");
+  await page.getByRole("button", { name: "Cancel search" }).click();
+  await cancelled;
+  await expect(search).toBeHidden();
+  await expect(page.getByRole("button", { name: "Run optimization" })).toBeEnabled();
+});
+
 test("mobile ranking cards load a crew without toggling comparison", async ({
   page,
 }) => {

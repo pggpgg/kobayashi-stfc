@@ -1,5 +1,6 @@
 import {
   ChartNoAxesCombined,
+  Download,
   LayoutGrid,
   Table2,
   UserRoundPlus,
@@ -24,9 +25,10 @@ import {
   compareCrewsDistributions,
   crewRecommendationToSimulateCrew,
   formatApiError,
-  formatOptimizePhaseLabel,
   type LootPerHullSummary,
   type OptimizationObjective,
+  type OptimizeRequest,
+  optimizerRequestDownload,
   type ParetoTag,
   type RefinementDetail,
   type RefinementSlotChange,
@@ -47,6 +49,7 @@ import {
   summarizePortfolioResults,
 } from "../lib/portfolioAnalytics";
 import { objectiveLabels } from "../lib/useOptimizerSettings";
+import SearchProgress from "./optimize/SearchProgress";
 import CounterfactualPanel, {
   type LoadedCrewTarget,
 } from "./results/CounterfactualPanel";
@@ -564,9 +567,30 @@ interface ComparisonState {
   error: string | null;
 }
 
+const SearchDownload = memo(function SearchDownload({
+  request,
+}: {
+  request: OptimizeRequest;
+}) {
+  const json = JSON.stringify(optimizerRequestDownload(request), null, 2);
+  return (
+    <div className="sim-summary sim-summary-heading">
+      <span>Seed {request.seed}</span>
+      <a
+        download="kobayashi-search.json"
+        href={`data:application/json;charset=utf-8,${encodeURIComponent(json)}`}
+        title="Run with kobayashi search and the same profile. Includes warm-start crews and constraints. Excludes the local cache key and saved history."
+      >
+        <Download size={15} aria-hidden="true" /> Download search JSON
+      </a>
+    </div>
+  );
+});
+
 interface SimResultsProps {
   simResult: SimulateStats | null;
   simRequest?: SimulationRequest | null;
+  optimizeRequest?: OptimizeRequest;
   /** Resolved combat context returned by the server for the latest simulate/optimize run. */
   resolvedContext?: ResolvedContextSummary | null;
   recommendations: CrewRecommendation[];
@@ -577,6 +601,8 @@ interface SimResultsProps {
   loadingSim: boolean;
   loadingOptimize: boolean;
   optimizeProgress: number | null;
+  optimizeSubmittedAt?: number | null;
+  onCancelOptimize?: () => void;
   optimizeCrewsDone: number | null;
   optimizeTotalCrews: number | null;
   optimizePhase?: string | null;
@@ -594,6 +620,7 @@ interface SimResultsProps {
 export default memo(function SimResults({
   simResult,
   simRequest,
+  optimizeRequest,
   resolvedContext = null,
   recommendations,
   warnings = [],
@@ -601,6 +628,8 @@ export default memo(function SimResults({
   loadingSim,
   loadingOptimize,
   optimizeProgress,
+  optimizeSubmittedAt,
+  onCancelOptimize,
   optimizeCrewsDone,
   optimizeTotalCrews,
   optimizePhase = null,
@@ -1111,10 +1140,14 @@ export default memo(function SimResults({
     <section className="results-panel">
       <h2>
         <ChartNoAxesCombined size={19} />
-        {hasRecs || (!hasSim && optimizeObjective)
+        {loadingOptimize || hasRecs || (!hasSim && optimizeObjective)
           ? "Crew rankings"
           : "Simulation results"}
       </h2>
+
+      {hasRecs && optimizeRequest && (
+        <SearchDownload request={optimizeRequest} />
+      )}
 
       {resolvedContext && (hasSim || hasRecs) && (
         <div
@@ -1221,130 +1254,19 @@ export default memo(function SimResults({
         </div>
       )}
 
-      {(loadingSim || loadingOptimize) && (
-        <div style={{ marginBottom: "0.75rem" }}>
-          <p style={{ margin: 0, color: "var(--text-muted)" }}>
-            {loadingOptimize
-              ? "Optimization in progress… This may take a minute depending on scenario."
-              : "Running…"}
-          </p>
-          {loadingOptimize && optimizeProgress != null && (
-            <div style={{ marginTop: 8 }}>
-              <div
-                style={{
-                  height: 10,
-                  background: "var(--border)",
-                  borderRadius: 5,
-                  overflow: "hidden",
-                }}
-              >
-                <div
-                  style={{
-                    width: `${optimizeProgress}%`,
-                    height: "100%",
-                    background: "var(--accent)",
-                    borderRadius: 5,
-                    transition: "width 0.2s ease",
-                  }}
-                />
-              </div>
-              <p
-                style={{
-                  margin: "4px 0 0",
-                  fontSize: "0.8rem",
-                  color: "var(--text-muted)",
-                }}
-              >
-                {optimizePhase === "genetic" &&
-                optimizeTotalCrews != null &&
-                optimizeCrewsDone != null
-                  ? `Generation ${optimizeCrewsDone} / ${optimizeTotalCrews} (${optimizeProgress}%)`
-                  : optimizeTotalCrews != null && optimizeCrewsDone != null
-                    ? `${optimizeCrewsDone} / ${optimizeTotalCrews} units (${optimizeProgress}%)`
-                    : `${optimizeProgress}%`}
-              </p>
-              {(optimizePhase ||
-                optimizeThroughput != null ||
-                optimizeEtaSeconds != null) && (
-                <p
-                  style={{
-                    margin: "6px 0 0",
-                    fontSize: "0.75rem",
-                    color: "var(--text-muted)",
-                    lineHeight: 1.4,
-                  }}
-                >
-                  {formatOptimizePhaseLabel(optimizePhase) && (
-                    <span>{formatOptimizePhaseLabel(optimizePhase)}</span>
-                  )}
-                  {optimizeThroughput != null &&
-                    optimizePhase !== "genetic" && (
-                      <>
-                        {formatOptimizePhaseLabel(optimizePhase) ? " · " : ""}~
-                        {optimizeThroughput.toFixed(1)} crews/s
-                      </>
-                    )}
-                  {optimizeEtaSeconds != null && (
-                    <>
-                      {formatOptimizePhaseLabel(optimizePhase) ||
-                      (optimizeThroughput != null &&
-                        optimizePhase !== "genetic")
-                        ? " · "
-                        : ""}
-                      ETA ~{optimizeEtaSeconds}s
-                    </>
-                  )}
-                </p>
-              )}
-              {optimizePreview != null && optimizePreview.length > 0 && (
-                <div
-                  style={{
-                    marginTop: 10,
-                    padding: 8,
-                    background: "var(--bg)",
-                    borderRadius: 6,
-                    fontSize: "0.75rem",
-                  }}
-                >
-                  <div
-                    style={{
-                      fontWeight: 600,
-                      marginBottom: 6,
-                      color: "var(--text-muted)",
-                    }}
-                  >
-                    Top crews so far (preview)
-                  </div>
-                  <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                    <tbody>
-                      {optimizePreview.map((r, i) => (
-                        <tr key={i}>
-                          <td
-                            style={{
-                              padding: "2px 8px 2px 0",
-                              verticalAlign: "top",
-                            }}
-                          >
-                            {r.captain}
-                          </td>
-                          <td
-                            style={{
-                              padding: "2px 0",
-                              color: "var(--text-muted)",
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            {(r.win_rate * 100).toFixed(1)}% win
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+      {loadingSim && <p>Running…</p>}
+      {loadingOptimize && (
+        <SearchProgress
+          progress={optimizeProgress}
+          submittedAt={optimizeSubmittedAt}
+          done={optimizeCrewsDone}
+          total={optimizeTotalCrews}
+          phase={optimizePhase}
+          eta={optimizeEtaSeconds}
+          throughput={optimizeThroughput}
+          preview={optimizePreview}
+          onCancel={onCancelOptimize}
+        />
       )}
 
       {hasRecs && (
