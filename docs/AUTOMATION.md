@@ -1,8 +1,9 @@
-# Run a Workspace simulation from a script
+# Run simulations and crew searches from a script
 
-Use `catalog` to find IDs. Use `evaluate` for the same request and response as
-`POST /api/simulate`. Both commands work without a server or a browser. The older
-`simulate` command takes numerical combat parameters and uses a different model input.
+Use `catalog` to find IDs. Use `evaluate` for a `POST /api/simulate` request
+and `search` for a `POST /api/optimize` request. All three commands work
+without a server or a browser. The older `simulate` command uses numerical
+combat parameters.
 
 The examples use a release build from the [source instructions](../README.md#build-from-source).
 Run them at the repository root. On Windows, the executable has the suffix `.exe`.
@@ -92,19 +93,74 @@ or an oversized request stops the process with exit code 1. Keep stdout separate
 
 ## Search for a crew
 
-For a short example with the demo roster, run the optimizer with an explicit profile.
+Run the [search example](examples/search.json) with the demo roster.
 
 ```sh
-./target/release/kobayashi optimize --ship uss_enterprise_d --hostile 267224388 --sims 100 --max-candidates 12 --profile demo
+./target/release/kobayashi search --input docs/examples/search.json
 ```
 
-This command prints a JSON array of recommendations. A small search can miss
-stronger crews. Check promising crews with more trials. Use `evaluate` for
-the full response with warnings and the resolved combat context.
+The example returns the first three crews in the ranking. Read
+`total_recommendations` for the full count. Change `result_limit` to see more
+crews. A small search can miss stronger crews. Check promising crews with
+more trials. See [the request fields](#run-a-search) for details.
+
+For your own request, select **Download search JSON** after a Workspace search.
+The download includes the seed, warm-start crews and constraints from that run.
+It omits the profile ID and the local cache key. Results can differ if the
+original search used saved history. Check the crew details before you share
+the file. The link is unavailable after a page reload because the browser
+keeps only the job reference and tracking details.
+
+Use the same `--profile`, standard input and `--jsonl` options as `evaluate`.
+Each response includes the optimizer's scenario and warnings when available.
+For an invalid field, check `errors[].field` and `errors[].messages`.
+A parse error has only `status` and `message`.
+
+The flag-based `optimize` command still returns a JSON array of recommendations.
 
 ## Use the HTTP API
 
-For a long-lived service or a crew search, start `kobayashi serve`.
-See [the API schema](openapi/kobayashi-openapi.yaml) for `SimulateRequest` and
-the optimizer routes. The server also exposes the schema at `/api/openapi.json`.
+Start `kobayashi serve`. The examples use the default address and the bundled demo profile.
 Read the [deployment guide](DEPLOYMENT_SECURITY.md) before you change the bind address.
+The server publishes [the schema](openapi/kobayashi-openapi.yaml) at `/api/openapi.json`.
+
+### Find IDs with a small response
+
+```sh
+curl -fsS 'http://127.0.0.1:3000/api/catalog/ships?q=Enterprise-D&limit=3'
+curl -fsS 'http://127.0.0.1:3000/api/catalog/officers?q=Ent-E%20Picard'
+curl -fsS 'http://127.0.0.1:3000/api/catalog/hostiles?level=55&system=Had%27met&resource=Antimatter&limit=5'
+```
+
+Use the same filters and page rules as [the CLI](#find-the-target-and-crew).
+The HTTP query uses `q` for the name or ID. Send UTF-8 URL-encoded values.
+Read `items[].id` as a string. This search does not read the player profile.
+An empty page returns HTTP 200. Invalid filters return HTTP 400 and a JSON message.
+
+### Run a search
+
+```sh
+curl -fsS 'http://127.0.0.1:3000/api/optimize' \
+  -H 'Content-Type: application/json' -H 'X-Profile-Id: demo' \
+  -d '{"ship":"uss_enterprise_d","ship_tier":5,"ship_level":7,"hostile":"267224388","sims":100,"seed":42,"max_candidates":32,"result_limit":3}'
+```
+
+- `max_candidates` controls the search. `result_limit` controls the response.
+  Use a positive integer to get only the first rows after ranking and any novelty adjustment.
+  Omit `result_limit` to get all rows.
+- With a limit, `total_recommendations` gives the number of ranked crews before the limit.
+  The search still compares the full set for Pareto tags. Row-specific warnings refer to the returned rows.
+- Check `warnings`, `scenario.resolved_context`, and each crew's `trials_run` and
+  `uncertainty_reason`. An analytical estimate can have zero trials.
+
+### Track a long search
+
+1. Send the same JSON to `POST /api/optimize/start`. Save `job_id`. The request can wait for CPU capacity.
+2. Poll `GET /api/optimize/status/{job_id}` or read the SSE events from `GET /api/optimize/jobs/{job_id}/stream`.
+3. While `status` is `running`, treat `progress_preview` as preliminary. Check `phase` before you interpret the counters.
+4. On `done`, read `result`. It has the same shape as the synchronous response. On `error`, read `error`.
+
+To stop a job, send `POST /api/optimize/jobs/{job_id}/cancel` with a JSON body of `{}`.
+Cancellation takes effect at a checkpoint. A lost connection does not cancel a job.
+A server restart or eviction can make the ID unavailable. Handle HTTP 404 explicitly.
+For HTTP 503 with `code: cpu_busy`, wait for the `Retry-After` interval before you retry.
