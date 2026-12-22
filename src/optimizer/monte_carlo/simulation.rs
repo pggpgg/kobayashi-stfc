@@ -1,9 +1,14 @@
 //! Simulation orchestration: run_monte_carlo* and SimulationResult.
 
-use crate::combat::engine::{simulate_combat_from_setup_with_scratch, CombatTrialScratch};
+use super::PreparedTrials;
+#[cfg(test)]
 use crate::combat::{
-    build_combat_setup_with_officer_stat, simulate_combat_with_defender_faction_and_defender_crew,
-    CombatEvent, SimulationConfig, TraceMode,
+    build_combat_setup_with_officer_stat,
+    engine::{simulate_combat_from_setup_with_scratch, CombatTrialScratch},
+};
+use crate::combat::{
+    simulate_combat_with_defender_faction_and_defender_crew, CombatEvent, SimulationConfig,
+    TraceMode,
 };
 use crate::data::data_registry::DataRegistry;
 use crate::data::support_buffs;
@@ -21,7 +26,7 @@ use crate::perf_log;
 use rayon::prelude::*;
 use serde_json::{json, Value};
 use std::cmp::{Ordering, Reverse};
-use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet};
+use std::collections::{BTreeMap, BinaryHeap, HashMap};
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex};
 
@@ -666,10 +671,11 @@ fn run_candidate_chain_monte_carlo(
     let mut def_hull_mean = 0.0f64;
     let mut def_hull_m2 = 0.0f64;
 
+    let mut trials = PreparedTrials::new(shared, &input, TraceMode::Off);
     let mut n_done = 0usize;
     while n_done < max_iterations {
         let trial_seed = input.base_seed.wrapping_add(n_done as u64);
-        let outcome = run_chain_trial(shared, &input, chain, trial_seed);
+        let outcome = run_chain_trial(&mut trials, chain, trial_seed);
 
         let i = n_done + 1;
         let d = outcome.last_defender_hull_frac;
@@ -825,61 +831,7 @@ fn run_candidate_monte_carlo(
     let mut def_hull_mean = 0.0f64;
     let mut def_hull_m2 = 0.0f64;
 
-    let combat_config = SimulationConfig {
-        rounds: input.rounds,
-        seed: 0,
-        trace_mode: TraceMode::Off,
-        initial_attacker_hull_damage: 0.0,
-        weapon_damage_profile_additive_pool: input.weapon_damage_profile_additive_pool,
-        profile_weapon_damage_fraction: input.profile_weapon_damage_fraction,
-        defender_profile_weapon_damage_fraction: input.defender_profile_weapon_damage_fraction,
-        defender_hull_faction_id: shared
-            .hostile_rec
-            .as_ref()
-            .and_then(|h| h.faction.as_ref().map(|f| f.id))
-            .unwrap_or(0),
-        defender_hull_grade: shared
-            .hostile_rec
-            .as_ref()
-            .and_then(|h| h.hull_grade)
-            .unwrap_or(0),
-        defender_hostile_tag_mask: shared.defender_hostile_tag_mask_for_combat(),
-        attacker_owner_faction: input.attacker_owner_faction,
-        engagement_enemy_types: input.engagement_enemy_types.clone(),
-        defender_level: input.defender_level,
-        attacker_roster_officer_ids: input.attacker_roster_officer_ids.clone(),
-        incoming_shield_mitigation_bonus: input.incoming_shield_mitigation_bonus,
-        incoming_shield_mitigation_bonus_rounds: input.incoming_shield_mitigation_bonus_rounds,
-        attacker_hyperthermic_decay_fraction: 0.0,
-        emit_state_snapshots: false,
-        combat_battle_type_id: input.combat_battle_type_id,
-        combat_game_context: input.combat_game_context,
-        attacker_is_defending: input.attacker_is_defending,
-        attacker_at_station: input.attacker_at_station,
-    };
-
-    // Precompute values that don't change per trial
-    let defender_faction = shared.defender_faction_for_combat();
-    let defender_ship_type = shared.defender_ship_type_for_combat();
-    let attacker_ship_type = shared.attacker_ship_type_for_combat();
-    let defender_is_npc = shared.defender_opponent.defender_is_npc_hostile();
-    let defender_is_player = shared.defender_opponent.defender_is_player_ship();
-
-    // Build immutable combat setup once for batch reuse
-    let setup = build_combat_setup_with_officer_stat(
-        &input.attacker,
-        &input.defender,
-        &combat_config,
-        &input.crew,
-        defender_faction,
-        defender_ship_type,
-        attacker_ship_type,
-        defender_is_npc,
-        defender_is_player,
-        &input.defender_crew,
-        input.officer_stat_round.clone(),
-    );
-    let mut trial_scratch = CombatTrialScratch::for_setup(&setup);
+    let mut trials = PreparedTrials::new(shared, &input, TraceMode::Off);
 
     const BATCH_SIZE: usize = 64;
 
@@ -891,8 +843,7 @@ fn run_candidate_monte_carlo(
         // for every 64-trial checkpoint batch. Replay/debug callers retain the public batch API.
         for trial_index in n_done..batch_end {
             let iteration_seed = input.base_seed.wrapping_add(trial_index as u64);
-            let result =
-                simulate_combat_from_setup_with_scratch(&setup, iteration_seed, &mut trial_scratch);
+            let (result, max_hull) = trials.fight(iteration_seed, 0.0);
 
             if result.winner_by_round_limit {
                 stalls += 1;
@@ -902,8 +853,7 @@ fn run_candidate_monte_carlo(
                 losses += 1;
             }
 
-            let hull_draw =
-                surviving_hull_fraction(&result, trial_scratch.attacker_hull_health(&setup));
+            let hull_draw = surviving_hull_fraction(&result, max_hull);
             surviving_hull_sum += hull_draw;
             let i = trial_index + 1;
             let delta = hull_draw - hull_mean;
@@ -1140,6 +1090,7 @@ impl CandidateTrialAccumulator {
         if self.unsupported_health.is_none() {
             self.unsupported_health = Some(unsupported_crew_health_effects(&input));
         }
+        let mut trials = PreparedTrials::new(shared, &input, TraceMode::Off);
         let start = self.trials_done;
         let executed = target_trials - start;
         if let Some(scores) = trial_scores.as_deref_mut() {
@@ -1159,7 +1110,7 @@ impl CandidateTrialAccumulator {
                 .map(|lp| lp.primary_loot_for_kills(chain.kills_target));
             for trial_index in start..target_trials {
                 let trial_seed = input.base_seed.wrapping_add(trial_index as u64);
-                let outcome = run_chain_trial(shared, &input, chain, trial_seed);
+                let outcome = run_chain_trial(&mut trials, chain, trial_seed);
                 let i = trial_index + 1;
                 let d = outcome.last_defender_hull_frac;
                 let delta_d = d - self.def_hull_mean;
@@ -1222,59 +1173,11 @@ impl CandidateTrialAccumulator {
             self.loot_profile_resolved = true;
         }
 
-        let combat_config = SimulationConfig {
-            rounds: input.rounds,
-            seed: 0,
-            trace_mode: TraceMode::Off,
-            initial_attacker_hull_damage: 0.0,
-            weapon_damage_profile_additive_pool: input.weapon_damage_profile_additive_pool,
-            profile_weapon_damage_fraction: input.profile_weapon_damage_fraction,
-            defender_profile_weapon_damage_fraction: input.defender_profile_weapon_damage_fraction,
-            defender_hull_faction_id: shared
-                .hostile_rec
-                .as_ref()
-                .and_then(|h| h.faction.as_ref().map(|f| f.id))
-                .unwrap_or(0),
-            defender_hull_grade: shared
-                .hostile_rec
-                .as_ref()
-                .and_then(|h| h.hull_grade)
-                .unwrap_or(0),
-            defender_hostile_tag_mask: shared.defender_hostile_tag_mask_for_combat(),
-            attacker_owner_faction: input.attacker_owner_faction,
-            engagement_enemy_types: input.engagement_enemy_types.clone(),
-            defender_level: input.defender_level,
-            attacker_roster_officer_ids: input.attacker_roster_officer_ids.clone(),
-            incoming_shield_mitigation_bonus: input.incoming_shield_mitigation_bonus,
-            incoming_shield_mitigation_bonus_rounds: input.incoming_shield_mitigation_bonus_rounds,
-            attacker_hyperthermic_decay_fraction: 0.0,
-            emit_state_snapshots: false,
-            combat_battle_type_id: input.combat_battle_type_id,
-            combat_game_context: input.combat_game_context,
-            attacker_is_defending: input.attacker_is_defending,
-            attacker_at_station: input.attacker_at_station,
-        };
-        let defender_faction = shared.defender_faction_for_combat();
-        let setup = build_combat_setup_with_officer_stat(
-            &input.attacker,
-            &input.defender,
-            &combat_config,
-            &input.crew,
-            defender_faction,
-            shared.defender_ship_type_for_combat(),
-            shared.attacker_ship_type_for_combat(),
-            shared.defender_opponent.defender_is_npc_hostile(),
-            shared.defender_opponent.defender_is_player_ship(),
-            &input.defender_crew,
-            input.officer_stat_round.clone(),
-        );
-        let mut trial_scratch = CombatTrialScratch::for_setup(&setup);
         let def_max = input.defender.hull_health.max(1.0);
 
         for trial_index in start..target_trials {
             let iteration_seed = input.base_seed.wrapping_add(trial_index as u64);
-            let result =
-                simulate_combat_from_setup_with_scratch(&setup, iteration_seed, &mut trial_scratch);
+            let (result, max_hull) = trials.fight(iteration_seed, 0.0);
             let clean_win = if result.winner_by_round_limit {
                 self.stalls += 1;
                 false
@@ -1285,8 +1188,7 @@ impl CandidateTrialAccumulator {
                 self.losses += 1;
                 false
             };
-            let hull_draw =
-                surviving_hull_fraction(&result, trial_scratch.attacker_hull_health(&setup));
+            let hull_draw = surviving_hull_fraction(&result, max_hull);
             self.surviving_hull_sum += hull_draw;
             let i = trial_index + 1;
             let delta = hull_draw - self.hull_mean;
@@ -1543,6 +1445,59 @@ pub fn run_monte_carlo_parallel(
     )
 }
 
+/// Only identical seat order AND trial budget can share a numerical result.
+/// Preserve the first occurrence for evaluation and restore input order afterwards.
+struct TrialPlan {
+    unique: Vec<usize>,
+    first: Vec<usize>,
+}
+
+impl TrialPlan {
+    fn new(candidates: &[CrewCandidate], budget: impl Fn(usize) -> usize) -> Self {
+        let mut seen = HashMap::with_capacity(candidates.len());
+        let mut unique = Vec::with_capacity(candidates.len());
+        let mut first = Vec::with_capacity(candidates.len());
+        for (i, candidate) in candidates.iter().enumerate() {
+            let index = *seen.entry((candidate, budget(i))).or_insert_with(|| {
+                unique.push(i);
+                i
+            });
+            first.push(index);
+        }
+        Self { unique, first }
+    }
+
+    fn expand(self, results: Vec<SimulationResult>) -> Vec<SimulationResult> {
+        debug_assert_eq!(results.len(), self.unique.len());
+        if results.len() == self.first.len() {
+            return results;
+        }
+        let mut results = results.into_iter();
+        let mut rows: Vec<SimulationResult> = Vec::with_capacity(self.first.len());
+        for (i, first) in self.first.into_iter().enumerate() {
+            if i == first {
+                rows.push(results.next().expect("one result per distinct trial set"));
+            } else {
+                rows.push(rows[first].clone());
+            }
+        }
+        rows
+    }
+
+    fn evaluate(
+        self,
+        parallel: bool,
+        run: impl Fn(usize) -> SimulationResult + Sync,
+    ) -> Vec<SimulationResult> {
+        let results = if parallel {
+            self.unique.par_iter().map(|&i| run(i)).collect()
+        } else {
+            self.unique.iter().map(|&i| run(i)).collect()
+        };
+        self.expand(results)
+    }
+}
+
 /// Monte Carlo for a population that may contain duplicate crews: simulates each distinct crew once
 /// and copies rates for duplicates (deterministic, same seeds as evaluating each separately).
 #[allow(clippy::too_many_arguments)]
@@ -1560,75 +1515,17 @@ pub fn run_monte_carlo_parallel_deduped(
         return Vec::new();
     }
 
-    let mut seen_hashes: HashSet<u64> = HashSet::with_capacity(candidates.len());
-    let mut unique_indices: Vec<usize> = Vec::new();
-    for (i, c) in candidates.iter().enumerate() {
-        let k = crew_candidate_ordered_hash(c);
-        if seen_hashes.insert(k) {
-            unique_indices.push(i);
-        }
-    }
-
-    let uniq: Vec<CrewCandidate> = unique_indices
-        .iter()
-        .map(|&i| candidates[i].clone())
-        .collect();
-
-    let uniq_results = run_monte_carlo_parallel(
+    // The core evaluation already deduplicates each ordered crew.
+    run_monte_carlo_parallel(
         ship,
         hostile,
-        &uniq,
+        candidates,
         iterations,
         seed,
         support_buffs,
-        chain_grind.clone(),
+        chain_grind,
         defender_opponent,
-    );
-
-    let mut by_hash: HashMap<u64, SimulationResult> = HashMap::with_capacity(uniq_results.len());
-    for (j, r) in uniq_results.into_iter().enumerate() {
-        let c = &candidates[unique_indices[j]];
-        let k = crew_candidate_ordered_hash(c);
-        by_hash.insert(
-            k,
-            SimulationResult {
-                candidate: c.clone(),
-                unsupported_crew_health_effects: r.unsupported_crew_health_effects,
-                trials_run: r.trials_run,
-                win_rate: r.win_rate,
-                win_rate_ci_low: r.win_rate_ci_low,
-                win_rate_ci_high: r.win_rate_ci_high,
-                stall_rate: r.stall_rate,
-                stall_rate_ci_low: r.stall_rate_ci_low,
-                stall_rate_ci_high: r.stall_rate_ci_high,
-                loss_rate: r.loss_rate,
-                loss_rate_ci_low: r.loss_rate_ci_low,
-                loss_rate_ci_high: r.loss_rate_ci_high,
-                r1_kill_rate: r.r1_kill_rate,
-                r1_kill_rate_ci_low: r.r1_kill_rate_ci_low,
-                r1_kill_rate_ci_high: r.r1_kill_rate_ci_high,
-                avg_hull_remaining: r.avg_hull_remaining,
-                avg_hull_remaining_ci_low: r.avg_hull_remaining_ci_low,
-                avg_hull_remaining_ci_high: r.avg_hull_remaining_ci_high,
-                avg_defender_hull_remaining: r.avg_defender_hull_remaining,
-                avg_defender_hull_remaining_ci_low: r.avg_defender_hull_remaining_ci_low,
-                avg_defender_hull_remaining_ci_high: r.avg_defender_hull_remaining_ci_high,
-                chain: r.chain.clone(),
-                loot_per_hull: r.loot_per_hull.clone(),
-                expected_hull_damage: r.expected_hull_damage,
-            },
-        );
-    }
-
-    candidates
-        .iter()
-        .map(|c| {
-            by_hash
-                .get(&crew_candidate_ordered_hash(c))
-                .expect("dedup MC: hash present")
-                .clone()
-        })
-        .collect()
+    )
 }
 
 /// Like [`run_monte_carlo_parallel_deduped`], but evaluates distinct crews in sequential chunks of
@@ -1645,85 +1542,28 @@ pub fn run_monte_carlo_parallel_deduped_chunked(
     chain_grind: Option<ChainGrindParams>,
     defender_opponent: DefenderOpponent,
     max_unique_per_chunk: usize,
-    mut should_continue: impl FnMut() -> bool,
+    should_continue: impl FnMut() -> bool,
 ) -> Option<Vec<SimulationResult>> {
     if candidates.is_empty() {
         return Some(Vec::new());
     }
 
-    let mut seen_hashes: HashSet<u64> = HashSet::with_capacity(candidates.len());
-    let mut unique_indices: Vec<usize> = Vec::new();
-    for (i, c) in candidates.iter().enumerate() {
-        let k = crew_candidate_ordered_hash(c);
-        if seen_hashes.insert(k) {
-            unique_indices.push(i);
-        }
-    }
-
-    let uniq: Vec<CrewCandidate> = unique_indices
-        .iter()
-        .map(|&i| candidates[i].clone())
-        .collect();
-
-    let chunk_sz = max_unique_per_chunk.max(1);
-    let mut by_hash: HashMap<u64, SimulationResult> = HashMap::with_capacity(uniq.len());
-    for chunk in uniq.chunks(chunk_sz) {
-        if !should_continue() {
-            return None;
-        }
-        let part = run_monte_carlo_parallel(
-            ship,
-            hostile,
-            chunk,
-            iterations,
-            seed,
-            support_buffs,
-            chain_grind.clone(),
-            defender_opponent,
-        );
-        for (c, r) in chunk.iter().zip(part) {
-            by_hash.insert(
-                crew_candidate_ordered_hash(c),
-                SimulationResult {
-                    candidate: c.clone(),
-                    unsupported_crew_health_effects: r.unsupported_crew_health_effects,
-                    trials_run: r.trials_run,
-                    win_rate: r.win_rate,
-                    win_rate_ci_low: r.win_rate_ci_low,
-                    win_rate_ci_high: r.win_rate_ci_high,
-                    stall_rate: r.stall_rate,
-                    stall_rate_ci_low: r.stall_rate_ci_low,
-                    stall_rate_ci_high: r.stall_rate_ci_high,
-                    loss_rate: r.loss_rate,
-                    loss_rate_ci_low: r.loss_rate_ci_low,
-                    loss_rate_ci_high: r.loss_rate_ci_high,
-                    r1_kill_rate: r.r1_kill_rate,
-                    r1_kill_rate_ci_low: r.r1_kill_rate_ci_low,
-                    r1_kill_rate_ci_high: r.r1_kill_rate_ci_high,
-                    avg_hull_remaining: r.avg_hull_remaining,
-                    avg_hull_remaining_ci_low: r.avg_hull_remaining_ci_low,
-                    avg_hull_remaining_ci_high: r.avg_hull_remaining_ci_high,
-                    avg_defender_hull_remaining: r.avg_defender_hull_remaining,
-                    avg_defender_hull_remaining_ci_low: r.avg_defender_hull_remaining_ci_low,
-                    avg_defender_hull_remaining_ci_high: r.avg_defender_hull_remaining_ci_high,
-                    chain: r.chain.clone(),
-                    loot_per_hull: r.loot_per_hull.clone(),
-                    expected_hull_damage: r.expected_hull_damage,
-                },
-            );
-        }
-    }
-
-    Some(
-        candidates
-            .iter()
-            .map(|c| {
-                by_hash
-                    .get(&crew_candidate_ordered_hash(c))
-                    .expect("dedup chunked MC: hash present")
-                    .clone()
-            })
-            .collect(),
+    let shared = build_shared_scenario_data_standalone(
+        ship,
+        hostile,
+        support_buffs::SupportBuffScenarioRequest::attacker_only(support_buffs),
+        defender_opponent,
+        None,
+    );
+    run_monte_carlo_parallel_deduped_chunked_with_shared(
+        &shared,
+        candidates,
+        iterations,
+        seed,
+        chain_grind,
+        max_unique_per_chunk,
+        None,
+        should_continue,
     )
 }
 
@@ -1746,20 +1586,6 @@ pub(crate) fn run_monte_carlo_parallel_deduped_chunked_with_shared(
         return Some(Vec::new());
     }
 
-    let mut seen_hashes: HashSet<u64> = HashSet::with_capacity(candidates.len());
-    let mut unique_indices: Vec<usize> = Vec::new();
-    for (i, c) in candidates.iter().enumerate() {
-        let k = crew_candidate_ordered_hash(c);
-        if seen_hashes.insert(k) {
-            unique_indices.push(i);
-        }
-    }
-
-    let uniq: Vec<CrewCandidate> = unique_indices
-        .iter()
-        .map(|&i| candidates[i].clone())
-        .collect();
-
     // One leaderboard shared across all chunks so the abandonment cut keeps tightening as crews
     // finish (per-chunk leaders would reset the cut and prune far less). `None` = no abandonment.
     let shared_leader = abandon_top_k.map(|k| {
@@ -1769,13 +1595,18 @@ pub(crate) fn run_monte_carlo_parallel_deduped_chunked_with_shared(
         )
     });
 
-    let chunk_sz = max_unique_per_chunk.max(1);
-    let mut by_hash: HashMap<u64, SimulationResult> = HashMap::with_capacity(uniq.len());
-    for chunk in uniq.chunks(chunk_sz) {
+    let plan = TrialPlan::new(candidates, |_| iterations);
+    let unique: std::borrow::Cow<'_, [CrewCandidate]> = if plan.unique.len() == candidates.len() {
+        std::borrow::Cow::Borrowed(candidates)
+    } else {
+        std::borrow::Cow::Owned(plan.unique.iter().map(|&i| candidates[i].clone()).collect())
+    };
+    let mut results = Vec::with_capacity(unique.len());
+    for chunk in unique.chunks(max_unique_per_chunk.max(1)) {
         if !should_continue() {
             return None;
         }
-        let part = run_monte_carlo_inner_with_leader(
+        results.extend(run_monte_carlo_inner_with_leader(
             shared,
             chunk,
             iterations,
@@ -1785,51 +1616,9 @@ pub(crate) fn run_monte_carlo_parallel_deduped_chunked_with_shared(
             shared_leader.clone(),
             SeedPanelPolicy::CandidateDistinct,
             chain_grind.clone(),
-        );
-        for (c, r) in chunk.iter().zip(part) {
-            by_hash.insert(
-                crew_candidate_ordered_hash(c),
-                SimulationResult {
-                    candidate: c.clone(),
-                    unsupported_crew_health_effects: r.unsupported_crew_health_effects,
-                    trials_run: r.trials_run,
-                    win_rate: r.win_rate,
-                    win_rate_ci_low: r.win_rate_ci_low,
-                    win_rate_ci_high: r.win_rate_ci_high,
-                    stall_rate: r.stall_rate,
-                    stall_rate_ci_low: r.stall_rate_ci_low,
-                    stall_rate_ci_high: r.stall_rate_ci_high,
-                    loss_rate: r.loss_rate,
-                    loss_rate_ci_low: r.loss_rate_ci_low,
-                    loss_rate_ci_high: r.loss_rate_ci_high,
-                    r1_kill_rate: r.r1_kill_rate,
-                    r1_kill_rate_ci_low: r.r1_kill_rate_ci_low,
-                    r1_kill_rate_ci_high: r.r1_kill_rate_ci_high,
-                    avg_hull_remaining: r.avg_hull_remaining,
-                    avg_hull_remaining_ci_low: r.avg_hull_remaining_ci_low,
-                    avg_hull_remaining_ci_high: r.avg_hull_remaining_ci_high,
-                    avg_defender_hull_remaining: r.avg_defender_hull_remaining,
-                    avg_defender_hull_remaining_ci_low: r.avg_defender_hull_remaining_ci_low,
-                    avg_defender_hull_remaining_ci_high: r.avg_defender_hull_remaining_ci_high,
-                    chain: r.chain.clone(),
-                    loot_per_hull: r.loot_per_hull.clone(),
-                    expected_hull_damage: r.expected_hull_damage,
-                },
-            );
-        }
+        ));
     }
-
-    Some(
-        candidates
-            .iter()
-            .map(|c| {
-                by_hash
-                    .get(&crew_candidate_ordered_hash(c))
-                    .expect("dedup chunked MC: hash present")
-                    .clone()
-            })
-            .collect(),
-    )
+    Some(plan.expand(results))
 }
 
 /// Like [run_monte_carlo_parallel] but uses [DataRegistry] for officers and ship/hostile resolution (no reload).
@@ -2131,36 +1920,8 @@ pub fn replay_optimize_iteration_with_registry_and_context(
     let attacker_ship_type = shared.attacker_ship_type_for_combat();
 
     let combat_config = SimulationConfig {
-        rounds: input.rounds,
         seed: iteration_seed,
-        trace_mode: TraceMode::Events,
-        initial_attacker_hull_damage: 0.0,
-        weapon_damage_profile_additive_pool: input.weapon_damage_profile_additive_pool,
-        profile_weapon_damage_fraction: input.profile_weapon_damage_fraction,
-        defender_profile_weapon_damage_fraction: input.defender_profile_weapon_damage_fraction,
-        defender_hull_faction_id: shared
-            .hostile_rec
-            .as_ref()
-            .and_then(|h| h.faction.as_ref().map(|f| f.id))
-            .unwrap_or(0),
-        defender_hull_grade: shared
-            .hostile_rec
-            .as_ref()
-            .and_then(|h| h.hull_grade)
-            .unwrap_or(0),
-        defender_hostile_tag_mask: shared.defender_hostile_tag_mask_for_combat(),
-        attacker_owner_faction: input.attacker_owner_faction,
-        engagement_enemy_types: input.engagement_enemy_types.clone(),
-        defender_level: input.defender_level,
-        attacker_roster_officer_ids: input.attacker_roster_officer_ids.clone(),
-        incoming_shield_mitigation_bonus: input.incoming_shield_mitigation_bonus,
-        incoming_shield_mitigation_bonus_rounds: input.incoming_shield_mitigation_bonus_rounds,
-        attacker_hyperthermic_decay_fraction: 0.0,
-        emit_state_snapshots: false,
-        combat_battle_type_id: input.combat_battle_type_id,
-        combat_game_context: input.combat_game_context,
-        attacker_is_defending: input.attacker_is_defending,
-        attacker_at_station: input.attacker_at_station,
+        ..input.combat_config(&shared, TraceMode::Events)
     };
 
     let combat = simulate_combat_with_defender_faction_and_defender_crew(
@@ -2486,50 +2247,11 @@ fn run_monte_carlo_inner_with_leader(
         result
     };
 
-    // Deduplicate identical crews: compute results only for the first occurrence of each hash,
-    // then clone for later duplicates. This avoids re-simulating the same crew composition
-    // when it appears multiple times in the candidate list (e.g. from warm-start + generation overlap,
-    // or multi-hostile batch consolidation).
-    let n = candidates.len();
-    let hashes: Vec<u64> = candidates.iter().map(crew_candidate_ordered_hash).collect();
-    let mut unique_indices: Vec<usize> = Vec::with_capacity(n);
-    let mut seen: HashSet<u64> = HashSet::with_capacity(n);
-    for (i, &h) in hashes.iter().enumerate() {
-        if seen.insert(h) {
-            unique_indices.push(i);
-        }
-    }
-    let parallel = parallel
-        && monte_carlo_parallel_worthwhile(
-            unique_indices.len(),
-            unique_indices.len().saturating_mul(iterations.max(1)),
-        );
-
-    if unique_indices.len() == n {
-        // All candidates are unique — no dedup overhead.
-        if parallel {
-            candidates.par_iter().map(run_one).collect()
-        } else {
-            candidates.iter().map(run_one).collect()
-        }
-    } else {
-        let unique_candidates: Vec<&CrewCandidate> =
-            unique_indices.iter().map(|&i| &candidates[i]).collect();
-        let unique_results: Vec<SimulationResult> = if parallel {
-            unique_candidates.par_iter().map(|c| run_one(c)).collect()
-        } else {
-            unique_candidates.iter().map(|c| run_one(c)).collect()
-        };
-        let result_map: HashMap<u64, SimulationResult> = unique_indices
-            .iter()
-            .zip(unique_results)
-            .map(|(&i, r)| (hashes[i], r))
-            .collect();
-        hashes
-            .iter()
-            .map(|h| result_map.get(h).expect("hash in result map").clone())
-            .collect()
-    }
+    let plan = TrialPlan::new(candidates, |_| iterations);
+    let count = plan.unique.len();
+    let parallel =
+        parallel && monte_carlo_parallel_worthwhile(count, count.saturating_mul(iterations.max(1)));
+    plan.evaluate(parallel, |i| run_one(&candidates[i]))
 }
 
 /// Like [`run_monte_carlo_with_shared`] but uses a per-candidate iteration count (e.g. tiered
@@ -2543,8 +2265,10 @@ fn run_monte_carlo_inner_variable_iterations(
     chain_grind: Option<ChainGrindParams>,
 ) -> Vec<SimulationResult> {
     debug_assert_eq!(candidates.len(), iterations_per_crew.len());
-    let run_at = |idx: usize, candidate: &CrewCandidate| {
-        let it = iterations_per_crew.get(idx).copied().unwrap_or(1).max(1);
+    let budget = |i: usize| iterations_per_crew[i].max(1);
+    let run_at = |idx: usize| {
+        let candidate = &candidates[idx];
+        let it = budget(idx);
         match chain_grind.as_ref() {
             None => run_candidate_monte_carlo(
                 &shared,
@@ -2570,59 +2294,16 @@ fn run_monte_carlo_inner_variable_iterations(
         }
     };
 
-    // Deduplicate identical crews (same approach as run_monte_carlo_inner).
-    let n = candidates.len();
-    let hashes: Vec<u64> = candidates.iter().map(crew_candidate_ordered_hash).collect();
-    let mut unique_indices: Vec<usize> = Vec::with_capacity(n);
-    let mut seen: HashSet<u64> = HashSet::with_capacity(n);
-    for (i, &h) in hashes.iter().enumerate() {
-        if seen.insert(h) {
-            unique_indices.push(i);
-        }
-    }
-    let unique_iterations = unique_indices
+    let plan = TrialPlan::new(candidates, budget);
+    let unique_iterations = plan
+        .unique
         .iter()
-        .map(|&i| iterations_per_crew.get(i).copied().unwrap_or(1).max(1))
+        .copied()
+        .map(budget)
         .fold(0usize, usize::saturating_add);
     let parallel =
-        parallel && monte_carlo_parallel_worthwhile(unique_indices.len(), unique_iterations);
-
-    if unique_indices.len() == n {
-        if parallel {
-            candidates
-                .par_iter()
-                .enumerate()
-                .map(|(i, c)| run_at(i, c))
-                .collect()
-        } else {
-            candidates
-                .iter()
-                .enumerate()
-                .map(|(i, c)| run_at(i, c))
-                .collect()
-        }
-    } else {
-        let unique_results: Vec<SimulationResult> = if parallel {
-            unique_indices
-                .par_iter()
-                .map(|&i| run_at(i, &candidates[i]))
-                .collect()
-        } else {
-            unique_indices
-                .iter()
-                .map(|&i| run_at(i, &candidates[i]))
-                .collect()
-        };
-        let result_map: HashMap<u64, SimulationResult> = unique_indices
-            .iter()
-            .zip(unique_results)
-            .map(|(&i, r)| (hashes[i], r))
-            .collect();
-        hashes
-            .iter()
-            .map(|h| result_map.get(h).expect("hash in result map").clone())
-            .collect()
-    }
+        parallel && monte_carlo_parallel_worthwhile(plan.unique.len(), unique_iterations);
+    plan.evaluate(parallel, run_at)
 }
 
 /// Run Monte Carlo with per-candidate iteration counts; `iterations_per_crew.len()` must match `candidates`.
@@ -2666,6 +2347,55 @@ mod tests {
     use super::super::scenario::build_shared_scenario_data_from_registry;
     use super::*;
     use crate::combat::OpponentFactionTag;
+
+    #[test]
+    fn duplicate_crews_with_different_budgets_complete_their_own_trials() {
+        let registry = DataRegistry::load().unwrap();
+        let shared = build_shared_scenario_data_from_registry(
+            &registry,
+            "uss_enterprise_d",
+            "267224388",
+            Some(5),
+            Some(7),
+            Some("demo"),
+            Default::default(),
+            DefenderOpponent::Hostile,
+            None,
+            None,
+        );
+        let candidate = CrewCandidate {
+            captain: "Ent-E Picard".into(),
+            bridge: vec!["Ent-E Data".into(), "Five of Eleven".into()],
+            below_decks: vec!["Harry Kim".into()],
+        };
+        let budgets = [7, PARALLEL_MIN_WORK_UNITS, 7, 41];
+        let crews = vec![candidate.clone(); budgets.len()];
+        for parallel in [false, true] {
+            let results = run_monte_carlo_with_shared_variable_iterations(
+                shared.clone(),
+                &crews,
+                &budgets,
+                42,
+                parallel,
+                None,
+            );
+            for (result, budget) in results.iter().zip(budgets) {
+                let reference = run_candidate_monte_carlo(
+                    &shared,
+                    &candidate,
+                    42,
+                    budget,
+                    None,
+                    None,
+                    None,
+                    SeedPanelPolicy::CandidateDistinct,
+                );
+                assert_eq!(result.trials_run, budget);
+                assert_eq!(result.win_rate_ci_low, reference.win_rate_ci_low);
+                assert_eq!(result.avg_hull_remaining, reference.avg_hull_remaining);
+            }
+        }
+    }
 
     #[test]
     fn repeated_registry_scenario_inputs_are_bitwise_stable() {
@@ -3265,7 +2995,17 @@ mod tests {
             bridge: vec!["B".into(), "C".into()],
             below_decks: vec!["D".into(), "E".into(), "F".into()],
         };
-        let pop = vec![a.clone(), a.clone()];
+        let mut reordered_bridge = a.clone();
+        reordered_bridge.bridge.swap(0, 1);
+        let mut reordered_below = a.clone();
+        reordered_below.below_decks.swap(0, 2);
+        let pop = [
+            a.clone(),
+            reordered_bridge.clone(),
+            a,
+            reordered_below,
+            reordered_bridge,
+        ];
         // Build one immutable scenario snapshot for both paths. Rebuilding the standalone
         // scenario here makes this test observe profile/environment mutations from unrelated
         // parallel tests between the two runs, which tests disk timing rather than deduplication.
@@ -3276,31 +3016,48 @@ mod tests {
             DefenderOpponent::Hostile,
             None,
         );
-        let full = run_monte_carlo_inner(
-            &shared,
-            &pop,
-            8,
-            42,
-            false,
-            None,
-            None,
-            SeedPanelPolicy::CandidateDistinct,
-            None,
+        let run = |allow_chunks: usize| {
+            let mut checkpoints = 0;
+            let results = run_monte_carlo_parallel_deduped_chunked_with_shared(
+                &shared,
+                &pop,
+                8,
+                42,
+                None,
+                1,
+                None,
+                || {
+                    checkpoints += 1;
+                    checkpoints <= allow_chunks
+                },
+            );
+            (results, checkpoints)
+        };
+        let (cancelled, checkpoints) = run(1);
+        assert!(cancelled.is_none());
+        assert_eq!(checkpoints, 2);
+        let (complete, checkpoints) = run(3);
+        assert_eq!(
+            checkpoints, 3,
+            "only identical ordered crews can share a chunk"
         );
-        let deduped = run_monte_carlo_parallel_deduped_chunked_with_shared(
-            &shared,
-            &pop,
-            8,
-            42,
-            None,
-            pop.len(),
-            None,
-            || true,
-        )
-        .expect("deduped run should complete");
-        assert_eq!(full.len(), deduped.len());
-        assert_eq!(full[0].win_rate, deduped[0].win_rate);
-        assert_eq!(full[1].win_rate, deduped[1].win_rate);
-        assert_eq!(full[0].stall_rate, deduped[0].stall_rate);
+        let rows = complete.expect("deduped run should complete");
+        assert_eq!(rows.len(), pop.len());
+        for (row, crew) in rows.iter().zip(&pop) {
+            let reference = run_candidate_monte_carlo(
+                &shared,
+                crew,
+                42,
+                8,
+                None,
+                None,
+                None,
+                SeedPanelPolicy::CandidateDistinct,
+            );
+            assert_eq!(&row.candidate, crew);
+            assert_eq!(row.win_rate, reference.win_rate);
+            assert_eq!(row.stall_rate, reference.stall_rate);
+            assert_eq!(row.avg_hull_remaining, reference.avg_hull_remaining);
+        }
     }
 }

@@ -1,14 +1,9 @@
 //! Sequential chain-grind trials: attacker HHP carries over, SHP full each link (see DESIGN.md).
 
-use crate::combat::engine::{
-    build_combat_setup_with_officer_stat, simulate_combat_from_setup_with_scratch,
-    CombatTrialScratch,
-};
-use crate::combat::{SimulationConfig, TraceMode};
 use serde::{Deserialize, Serialize};
 
 use crate::optimizer::loot::ChainLootSummary;
-use crate::optimizer::monte_carlo::scenario::{CombatSimulationInput, SharedScenarioData};
+use crate::optimizer::monte_carlo::PreparedTrials;
 
 /// How to break ties among crews with similar chain-primary success (conditional on primary hit).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, schemars::JsonSchema)]
@@ -105,73 +100,20 @@ const FIGHT_SEED_STRIDE: u64 = 982_451_653;
 
 /// One Monte Carlo trial: up to `kills_target` consecutive clean wins with HHP carry-over and full SHP per link.
 pub(crate) fn run_chain_trial(
-    shared: &SharedScenarioData,
-    input: &CombatSimulationInput,
+    trials: &mut PreparedTrials,
     params: &ChainGrindParams,
     trial_seed: u64,
 ) -> ChainTrialOutcome {
     let n = params.kills_target.max(1);
-    let def_max = input.defender.hull_health.max(1.0);
+    let def_max = trials.defender_max_hull();
     let mut initial_hull_damage = 0.0_f64;
     let mut first_link_r1_clean_win = false;
     let mut last_def_frac = 1.0_f64;
 
-    let defender_faction = shared.defender_faction_for_combat();
-    let defender_ship_type = shared.defender_ship_type_for_combat();
-    let attacker_ship_type = shared.attacker_ship_type_for_combat();
-
     for link in 0..n {
         let fight_seed = trial_seed.wrapping_add((link as u64).wrapping_mul(FIGHT_SEED_STRIDE));
-        let combat_config = SimulationConfig {
-            rounds: input.rounds,
-            seed: fight_seed,
-            trace_mode: TraceMode::Off,
-            initial_attacker_hull_damage: initial_hull_damage,
-            weapon_damage_profile_additive_pool: input.weapon_damage_profile_additive_pool,
-            profile_weapon_damage_fraction: input.profile_weapon_damage_fraction,
-            defender_profile_weapon_damage_fraction: input.defender_profile_weapon_damage_fraction,
-            defender_hull_faction_id: shared
-                .hostile_rec
-                .as_ref()
-                .and_then(|h| h.faction.as_ref().map(|f| f.id))
-                .unwrap_or(0),
-            defender_hull_grade: shared
-                .hostile_rec
-                .as_ref()
-                .and_then(|h| h.hull_grade)
-                .unwrap_or(0),
-            defender_hostile_tag_mask: shared.defender_hostile_tag_mask_for_combat(),
-            attacker_owner_faction: input.attacker_owner_faction,
-            engagement_enemy_types: input.engagement_enemy_types.clone(),
-            defender_level: input.defender_level,
-            attacker_roster_officer_ids: input.attacker_roster_officer_ids.clone(),
-            incoming_shield_mitigation_bonus: input.incoming_shield_mitigation_bonus,
-            incoming_shield_mitigation_bonus_rounds: input.incoming_shield_mitigation_bonus_rounds,
-            attacker_hyperthermic_decay_fraction: 0.0,
-            emit_state_snapshots: false,
-            combat_battle_type_id: input.combat_battle_type_id,
-            combat_game_context: input.combat_game_context,
-            attacker_is_defending: input.attacker_is_defending,
-            attacker_at_station: input.attacker_at_station,
-        };
-
-        let setup = build_combat_setup_with_officer_stat(
-            &input.attacker,
-            &input.defender,
-            &combat_config,
-            &input.crew,
-            defender_faction,
-            defender_ship_type,
-            attacker_ship_type,
-            shared.defender_opponent.defender_is_npc_hostile(),
-            shared.defender_opponent.defender_is_player_ship(),
-            &input.defender_crew,
-            input.officer_stat_round.clone(),
-        );
-        let mut trial_scratch = CombatTrialScratch::for_setup(&setup);
-        let result =
-            simulate_combat_from_setup_with_scratch(&setup, fight_seed, &mut trial_scratch);
-        let effective_max_hull = trial_scratch.attacker_hull_health(&setup).max(1.0);
+        let (result, max_hull) = trials.fight(fight_seed, initial_hull_damage);
+        let effective_max_hull = max_hull.max(1.0);
 
         last_def_frac = (result.defender_hull_remaining / def_max).clamp(0.0, 1.0);
 
@@ -259,7 +201,11 @@ mod tests {
         Ability, AbilityClass, AbilityCondition, AbilityEffect, Combatant, CrewConfiguration,
         CrewSeat, CrewSeatContext, OpponentFactionTag, ShipType, TimingWindow,
     };
-    use crate::optimizer::monte_carlo::DefenderOpponent;
+    use crate::combat::{SimulationConfig, TraceMode};
+    use crate::optimizer::monte_carlo::{
+        scenario::{CombatSimulationInput, SharedScenarioData},
+        DefenderOpponent,
+    };
 
     fn test_shared() -> SharedScenarioData {
         SharedScenarioData {
@@ -366,8 +312,7 @@ mod tests {
         let mut input = test_input();
         let run = |input: &CombatSimulationInput, kills_target| {
             run_chain_trial(
-                &shared,
-                input,
+                &mut PreparedTrials::new(&shared, input, TraceMode::Off),
                 &ChainGrindParams {
                     kills_target,
                     secondary: ChainSecondaryObjective::MinHullDamage,
@@ -503,9 +448,9 @@ mod tests {
             ..WeaponStats::default()
         }];
 
+        let mut trials = PreparedTrials::new(&shared, &input, TraceMode::Off);
         let one = run_chain_trial(
-            &shared,
-            &input,
+            &mut trials,
             &ChainGrindParams {
                 kills_target: 1,
                 secondary: ChainSecondaryObjective::MinHullDamage,
@@ -513,8 +458,7 @@ mod tests {
             7,
         );
         let two = run_chain_trial(
-            &shared,
-            &input,
+            &mut trials,
             &ChainGrindParams {
                 kills_target: 2,
                 secondary: ChainSecondaryObjective::MinHullDamage,
