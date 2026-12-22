@@ -76,7 +76,9 @@ pub struct SupportBuffDef {
     #[serde(default)]
     pub research_levels: Vec<SupportBuffResearchLevel>,
     #[serde(default)]
-    pub static_bonuses: HashMap<String, f64>,
+    // The optimizer fingerprints the full definition. Map iteration must be
+    // stable across fresh registry loads, even for buffs with multiple stats.
+    pub static_bonuses: BTreeMap<String, f64>,
     /// When set, [`Self::static_bonuses`] route to attacker vs defender (see [`SupportBuffStaticBonusTarget`]).
     #[serde(default)]
     pub static_bonus_target: Option<SupportBuffStaticBonusTarget>,
@@ -784,11 +786,7 @@ pub fn describe_resolved_support_buffs(
                 display_name: def.display_name.clone().or_else(|| def.label.clone()),
                 source: def.source.clone(),
                 stat_targets: def.stat_targets.clone(),
-                static_bonuses: def
-                    .static_bonuses
-                    .iter()
-                    .map(|(stat, value)| (stat.clone(), *value))
-                    .collect(),
+                static_bonuses: def.static_bonuses.clone(),
                 research_levels: def.research_levels.clone(),
             })
         })
@@ -913,6 +911,20 @@ pub fn apply_support_buffs_for_request(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn multi_stat_support_definitions_have_stable_catalog_order() {
+        let load = |bonuses: &str| {
+            serde_json::from_str::<SupportBuffDef>(&format!(r#"{{"static_bonuses":{bonuses}}}"#))
+                .unwrap()
+        };
+        let a = load(r#"{"weapon_damage_additive_pool":2.5,"crit_damage_flat":0.25}"#);
+        let b = load(r#"{"crit_damage_flat":0.25,"weapon_damage_additive_pool":2.5}"#);
+        assert_eq!(format!("{a:?}"), format!("{b:?}"));
+        assert_eq!(a.static_bonuses.keys().next().unwrap(), "crit_damage_flat");
+        let changed = load(r#"{"crit_damage_flat":0.5,"weapon_damage_additive_pool":2.5}"#);
+        assert_ne!(format!("{a:?}"), format!("{changed:?}"));
+    }
 
     fn tiny_catalog() -> SupportBuffCatalog {
         let mut buffs = HashMap::new();
@@ -1066,7 +1078,7 @@ mod tests {
                 id: Some("pvp_only_def".into()),
                 display_name: Some("PvP Defender Buff".into()),
                 static_bonus_target: Some(SupportBuffStaticBonusTarget::DefenderIfPlayerOpponent),
-                static_bonuses: HashMap::from([("crit_damage_flat".into(), 0.25)]),
+                static_bonuses: BTreeMap::from([("crit_damage_flat".into(), 0.25)]),
                 ..Default::default()
             },
         );

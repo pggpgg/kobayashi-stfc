@@ -2884,7 +2884,8 @@ fn compute_data_catalog_fingerprint(
         stable_text_hash(include_str!("../../data/native_officer_core_stats.json"))
     ));
 
-    // Support buffs are HashMap-backed: sort the ids and fold each definition's Debug form.
+    // Sort the outer HashMap by ID. The nested static bonuses are a BTreeMap,
+    // so each definition's Debug form also has deterministic ordering.
     match registry.support_buffs_catalog() {
         Some(catalog) => {
             let mut ids: Vec<&String> = catalog.known_ids().collect();
