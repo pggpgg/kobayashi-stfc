@@ -925,7 +925,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Restore profiles tree from Kobayashi export zip (destructive) */
+        /**
+         * Restore profiles by ID from a Kobayashi backup ZIP
+         * @description Add profiles listed in the backup index and replace matching IDs, including their files and sync tokens. Keep other local profiles and the current default. Save the previous tree in profiles.before_restore or a numbered copy.
+         */
         post: {
             parameters: {
                 query?: never;

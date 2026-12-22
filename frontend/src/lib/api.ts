@@ -344,7 +344,7 @@ export async function exportProfilesBackup(): Promise<Blob> {
   return res.blob();
 }
 
-/** Replace `profiles/` on the server with the contents of a Kobayashi export zip. Destructive. */
+/** Restore indexed profiles from a backup ZIP, replacing only matching IDs. */
 export async function importProfilesBackup(zip: Blob): Promise<void> {
   const res = await fetch(`${API_BASE}/api/profiles/import`, {
     method: "POST",

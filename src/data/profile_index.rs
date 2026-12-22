@@ -83,7 +83,7 @@ pub fn resolve_profile_id_for_api(profile_id: Option<&str>) -> String {
 pub const PRESETS_SUBDIR: &str = "presets";
 
 /// Sanitize profile id for use in paths (alphanumeric, hyphen, underscore only).
-fn sanitize_profile_id(id: &str) -> String {
+pub(crate) fn sanitize_profile_id(id: &str) -> String {
     id.chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
@@ -120,7 +120,7 @@ fn load_profile_index_from_disk_at(root: &Path) -> ProfileIndex {
     load_profile_index_checked_at(root).unwrap_or_default()
 }
 
-fn load_profile_index_checked_at(root: &Path) -> std::io::Result<ProfileIndex> {
+pub(crate) fn load_profile_index_checked_at(root: &Path) -> std::io::Result<ProfileIndex> {
     let path = root.join("index.json");
     let raw = match fs::read(&path) {
         Ok(raw) => raw,
@@ -189,7 +189,7 @@ fn save_profile_index_at(
     Ok(())
 }
 
-fn write_profile_index_at(root: &Path, index: &ProfileIndex) -> std::io::Result<()> {
+pub(crate) fn write_profile_index_at(root: &Path, index: &ProfileIndex) -> std::io::Result<()> {
     let bytes = serde_json::to_vec_pretty(index).map_err(std::io::Error::other)?;
     crate::data::atomic_file::write_atomic(&root.join("index.json"), &bytes)
 }
