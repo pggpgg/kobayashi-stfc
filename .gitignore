@@ -54,6 +54,9 @@ benchmark_log.csv
 sync.log
 
 # User profiles (keep only demo for repo). index.json holds sync tokens — never commit.
+/profiles.before_restore/
+/profiles.before_restore.*/
+/.kobayashi_profiles_restore_staging_*/
 profiles/*
 !profiles/README.md
 !profiles/index.json.example

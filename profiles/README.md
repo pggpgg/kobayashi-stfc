@@ -18,6 +18,10 @@ The checked-in **`demo/roster.imported.json`** is intentionally a large sample (
 
 - **Backup** — Use the app’s profile menu **Export backup (zip)** to archive `profiles/` safely offline.
 
+- **Restore from backup…** adds the profiles listed in the ZIP's `profiles/index.json`. For a matching ID, it replaces the whole profile folder, name and sync token. Other profiles and the current default stay in place. Keep the ZIP private.
+
+- **Recovery** — The server saves the previous folder as `profiles.before_restore` or a numbered copy beside `profiles/`. If an older restore removed Demo, stop the server. Copy the missing `demo/` folder from that backup into `profiles/`. Leave the current `profiles/index.json` in place. Restart the server to register Demo with a new sync token.
+
 - **Leaked token** — If a sync token was ever exposed, generate a new profile or replace the token in `index.json` and update the mod’s token for that profile.
 
 ## Roster CSV / Spocks sources (optional)

@@ -225,7 +225,10 @@ export default function ProfileSwitcher() {
                   fontSize: "0.9rem",
                 }}
               >
-                <span style={{ fontWeight: 600, marginRight: 6 }}>
+                <span
+                  aria-hidden="true"
+                  style={{ fontWeight: 600, marginRight: 6 }}
+                >
                   {initials(p.name)}
                 </span>
                 {p.name}
@@ -398,7 +401,7 @@ export default function ProfileSwitcher() {
               type="button"
               onClick={handleRestorePicked}
               disabled={restoring}
-              title="Replace all profiles from a zip made by Export backup"
+              title="Add profiles from a backup ZIP and replace only matching profile IDs"
               style={{
                 display: "block",
                 width: "100%",
@@ -415,7 +418,7 @@ export default function ProfileSwitcher() {
               Restore from backup…
             </button>
           </div>
-          {createError && !showAdd && (
+          {createError && !showAdd && !restoreFile && (
             <div
               style={{
                 fontSize: "0.75rem",
@@ -449,7 +452,8 @@ export default function ProfileSwitcher() {
               padding: "1.5rem",
               borderRadius: 8,
               border: "1px solid var(--border)",
-              minWidth: 300,
+              width: "min(28rem, 90vw)",
+              overflowWrap: "anywhere",
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -463,16 +467,22 @@ export default function ProfileSwitcher() {
                 color: "var(--text-muted)",
               }}
             >
-              This replaces every profile on disk with{" "}
-              <strong>{restoreFile.name}</strong>. The current{" "}
-              <code style={{ fontSize: "0.85em" }}>profiles</code> folder is
-              renamed to{" "}
+              This adds new profiles from <strong>{restoreFile.name}</strong>.
+              Profiles with matching IDs will be replaced, including their files
+              and sync tokens. All other profiles will stay unchanged.
+            </p>
+            <p style={{ fontSize: "0.9rem", color: "var(--text-muted)" }}>
+              The server saves a copy of your current profiles in{" "}
               <code style={{ fontSize: "0.85em" }}>
                 profiles.before_restore
               </code>{" "}
-              when possible. Run the server from the project root so paths
-              resolve correctly.
+              or a numbered copy.
             </p>
+            {createError && (
+              <p role="alert" style={{ color: "var(--error)" }}>
+                {createError}
+              </p>
+            )}
             <div
               style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}
             >
