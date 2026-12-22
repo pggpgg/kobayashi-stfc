@@ -387,6 +387,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/catalog/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find ship, hostile or officer IDs without a profile
+         * @description Search names and IDs without regard to case. Exact IDs come first, then exact names,
+         *     name prefixes and other substring matches. Same-name hostiles can have different IDs.
+         *     Omit q to list all matches. Advance offset by the number of items returned.
+         *     Only hostiles support level, system and resource. This search does not filter by ownership.
+         */
+        get: operations["searchCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hostiles": {
         parameters: {
             query?: never;
@@ -2389,6 +2412,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CatalogItem: {
+            id: string;
+            name: string;
+            level?: number;
+            ship_class?: string;
+            system_names?: string[];
+            warp?: number;
+            has_loot?: boolean;
+            primary_resource_name?: string;
+        };
+        CatalogPage: {
+            total: number;
+            offset: number;
+            items: components["schemas"]["CatalogItem"][];
+        };
+        CatalogError: {
+            /** @constant */
+            status: "error";
+            message: string;
+        };
         CpuBusyError: {
             /** @constant */
             status: "error";
@@ -2664,7 +2707,10 @@ export interface components {
             /** Format: uint32 */
             crews_done?: number;
             error?: string;
-            /** Format: uint64 */
+            /**
+             * Format: uint64
+             * @description Estimated seconds left for the current counter. Later search stages can start new counters.
+             */
             eta_seconds?: number;
             phase?: string;
             /** Format: uint8 */
@@ -2691,6 +2737,11 @@ export interface components {
             recommendations: components["schemas"]["CrewRecommendation"][];
             scenario: components["schemas"]["ScenarioSummary"];
             status: string;
+            /**
+             * Format: uint
+             * @description Number of ranked rows before applying result_limit. Present when the client asks for a limit.
+             */
+            total_recommendations?: number;
             warnings?: string[];
         };
         /** @description JSON null means empty slot */
@@ -3473,6 +3524,11 @@ export interface components {
              */
             optimize_cache_key?: string | null;
             /**
+             * Format: uint32
+             * @description Maximum ranked rows to return after search, scoring and optional novelty ordering. Omit to return all rows. This does not reduce the search budget.
+             */
+            result_limit?: number | null;
+            /**
              * @description Portfolio strategy only: `"standard"` (default, same as omitted) or `"deep"`. Deep search hill-climbs the top raced crews and the best crew of each captain group with single and paired officer swaps until no tested swap helps, accepting a swap only when it also wins on a fresh set of fights. Adds roughly 2-3 million simulated fights: about 5-10x a 10,000-candidate standard run, and a larger factor for smaller runs. Other strategies ignore it.
              * @default null
              */
@@ -4173,4 +4229,55 @@ export interface components {
     pathItems: never;
 }
 export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
+export interface operations {
+    searchCatalog: {
+        parameters: {
+            query?: {
+                q?: string;
+                /** @description Exact hostile level. */
+                level?: number;
+                /** @description Part of the name of any spawn system. */
+                system?: string;
+                /** @description Part of the primary loot resource name. */
+                resource?: string;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                kind: "ships" | "hostiles" | "officers";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of matches, possibly empty. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogPage"];
+                };
+            };
+            /** @description Unsupported kind, filter or parameter value. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogError"];
+                };
+            };
+            /** @description The server could not load the requested catalog. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogError"];
+                };
+            };
+        };
+    };
+}

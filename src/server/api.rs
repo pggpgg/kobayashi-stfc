@@ -10,8 +10,8 @@ pub use pvp::{validate_scenario_target, ScenarioTarget, ScenarioTargetFields};
 pub use execution::{
     cancel_job, get_job_status, patch_optimize_job_for_tests, run_optimize,
     seed_optimize_job_for_tests, start_optimize_job, CrewRecommendation, OptimizeJobState,
-    OptimizeJobStatus, OptimizeResponse, OptimizeStartResponse, OptimizeStatusError,
-    OptimizeStatusResponse, ScenarioSummary,
+    OptimizeJobStatus, OptimizeProgressTiming, OptimizeResponse, OptimizeStartResponse,
+    OptimizeStatusError, OptimizeStatusResponse, ScenarioSummary,
 };
 pub use fleet_loadouts::{fleet_loadouts_get_payload, fleet_loadouts_put_payload};
 pub use headroom::{

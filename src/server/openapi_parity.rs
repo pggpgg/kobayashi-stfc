@@ -218,6 +218,14 @@ fn all_schema_pairs() -> Vec<SchemaPair> {
             rust_fields: rust_property_names::<ShipsListResponse>(),
         },
         SchemaPair {
+            openapi_name: "CatalogPage",
+            rust_fields: rust_property_names::<crate::data::catalog::CatalogPage<'static>>(),
+        },
+        SchemaPair {
+            openapi_name: "CatalogItem",
+            rust_fields: rust_property_names::<crate::data::catalog::CatalogItem>(),
+        },
+        SchemaPair {
             openapi_name: "HostilesListResponse",
             rust_fields: rust_property_names::<HostilesListResponse>(),
         },

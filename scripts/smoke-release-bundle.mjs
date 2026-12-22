@@ -96,17 +96,26 @@ async function main() {
       throw new Error("bundled hostile catalog lacks spawn systems or loot names");
     }
 
-    const examplePath = path.join(bundleDir, "examples", "crew.json");
-    const request = JSON.parse(await readFile(examplePath, "utf8"));
-    const { stdout } = await promisify(execFile)(binary, ["evaluate", "--input", examplePath], {
-      env,
-      cwd: outsideCwd,
-      windowsHide: true,
-      timeout: 60_000,
-    });
-    const result = JSON.parse(stdout);
+    async function runExample(command, file) {
+      const examplePath = path.join(bundleDir, "examples", file);
+      const request = JSON.parse(await readFile(examplePath, "utf8"));
+      const { stdout } = await promisify(execFile)(binary, [command, "--input", examplePath], {
+        env,
+        cwd: outsideCwd,
+        windowsHide: true,
+        timeout: 60_000,
+      });
+      return [request, JSON.parse(stdout)];
+    }
+    const [request, result] = await runExample("evaluate", "crew.json");
     if (result.status !== "ok" || result.seed !== request.seed || result.stats?.n !== request.num_sims) {
-      throw new Error("bundled example did not reproduce the requested seed and trial count");
+      throw new Error("bundled simulation did not reproduce the requested seed and trial count");
+    }
+    const [search, ranking] = await runExample("search", "search.json");
+    if (ranking.status !== "ok" || ranking.scenario?.seed !== search.seed ||
+        ranking.recommendations?.length !== search.result_limit ||
+        !(ranking.total_recommendations > search.result_limit)) {
+      throw new Error("bundled search did not return the requested shortlist");
     }
 
     const coverage = await waitForJson(`${baseUrl}/api/mechanics/coverage`, child);

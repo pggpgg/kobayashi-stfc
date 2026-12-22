@@ -1,0 +1,10 @@
+{
+  "ship": "uss_enterprise_d",
+  "ship_tier": 5,
+  "ship_level": 7,
+  "hostile": "267224388",
+  "sims": 100,
+  "seed": 42,
+  "max_candidates": 32,
+  "result_limit": 3
+}

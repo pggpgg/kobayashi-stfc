@@ -528,13 +528,12 @@ fn crew_recommendation_from_ranked(
 
 /// Attach Pareto tags and recommendation reasons to a finished result set.
 ///
-/// `ranked` and `recommendations` are the same rows in the same order — the caller maps one to the
-/// other 1:1 — so highlights land on the row they were computed for.
+/// Compare the entire ranking even when the client asks for only the leading rows.
 fn apply_pareto_highlights(
     ranked: &[RankedCrewResult],
     recommendations: &mut [CrewRecommendation],
 ) {
-    debug_assert_eq!(ranked.len(), recommendations.len());
+    debug_assert!(recommendations.len() <= ranked.len());
     let highlights = highlight_rows(ranked);
     for (rec, highlight) in recommendations.iter_mut().zip(highlights) {
         rec.pareto_tags = highlight
@@ -947,6 +946,9 @@ pub struct OptimizeResponse {
     pub engine: &'static str,
     pub scenario: ScenarioSummary,
     pub recommendations: Vec<CrewRecommendation>,
+    /// Number of ranked rows before applying result_limit. Present when the client asks for a limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total_recommendations: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub duration_ms: Option<u64>,
     pub notes: Vec<&'static str>,
@@ -1154,6 +1156,7 @@ enum OptimizeProgressSink {
     Job {
         job_id: String,
         cancel: Arc<AtomicBool>,
+        preview_limit: usize,
         heuristics_seeds_nonempty: bool,
         /// Filled by [`gather_optimize_simulation_results`] once candidates are loaded.
         is_seeded_genetic: bool,
@@ -1190,7 +1193,12 @@ impl OptimizeProgressSink {
         h_total: u32,
         results: &[SimulationResult],
     ) {
-        let Self::Job { job_id, .. } = self else {
+        let Self::Job {
+            job_id,
+            preview_limit,
+            ..
+        } = self
+        else {
             return;
         };
         info!(
@@ -1199,7 +1207,7 @@ impl OptimizeProgressSink {
             crews_done = h_total,
             total_crews = h_total,
             heuristics_only,
-            top_preview_size = results.len().min(5) as u64,
+            top_preview_size = results.len().min(*preview_limit) as u64,
             "optimize_phase_completed"
         );
         REGISTRY.with_state_mut(job_id, |state| {
@@ -1209,7 +1217,7 @@ impl OptimizeProgressSink {
             state.progress_preview = Some(
                 ranked
                     .iter()
-                    .take(5)
+                    .take(*preview_limit)
                     // Previews are emitted while the search is still running, before any
                     // refinement pass exists to attribute a row to.
                     .map(|r| crew_recommendation_from_ranked(r, "heuristics", None))
@@ -1224,6 +1232,7 @@ impl OptimizeProgressSink {
             Self::Job {
                 job_id,
                 cancel,
+                preview_limit,
                 heuristics_seeds_nonempty,
                 is_seeded_genetic,
                 skip_heuristic_standalone_mc,
@@ -1251,14 +1260,12 @@ impl OptimizeProgressSink {
                 };
                 REGISTRY.with_state_mut(job_id, |state| {
                     state.progress = progress;
-                    state.crews_done = crews_done;
-                    state.total_crews = total_crews;
-                    state.phase = Some(tick.phase.to_string());
+                    state.record_progress(tick.phase, crews_done, total_crews, Instant::now());
                     if let Some(partial) = tick.partial_top.as_ref() {
                         state.progress_preview = Some(
                             partial
                                 .iter()
-                                .take(5)
+                                .take(*preview_limit)
                                 .map(|r| {
                                     crew_recommendation_from_ranked(
                                         r,
@@ -2560,8 +2567,15 @@ fn build_optimize_response(
             novelty_history_anchors_slice,
         );
     }
+    // Limit only presentation and row-specific warnings. Observation history,
+    // novelty ordering and Pareto comparisons still use the full search.
+    let total = ranked_results.len();
+    let returned = request
+        .result_limit
+        .map_or(total, |limit| total.min(limit as usize));
+    let visible = &ranked_results[..returned];
     let ranks_for = |status: Option<bool>| -> Vec<usize> {
-        ranked_results
+        visible
             .iter()
             .enumerate()
             .filter_map(|(i, row)| {
@@ -2805,7 +2819,7 @@ fn build_optimize_response(
     let fidelity_evaluator = CrewFidelityEvaluator::from_registry(registry);
     let confirm_threshold = ((sims as usize) / 2).clamp(1, (sims as usize).max(1));
 
-    let mut recommendations: Vec<CrewRecommendation> = ranked_results
+    let mut recommendations: Vec<CrewRecommendation> = visible
         .iter()
         .map(|r| {
             let h = ranked_crew_hash(r);
@@ -2958,6 +2972,7 @@ fn build_optimize_response(
             resolved_context: Some(resolved_context_summary),
         },
         recommendations,
+        total_recommendations: request.result_limit.map(|_| total),
         duration_ms: Some(duration_ms),
         notes,
         approximate_notes,
@@ -3021,8 +3036,18 @@ pub enum OptimizeJobStatus {
     Error,
 }
 
+/// Monotonic timestamps for a single sequence of comparable progress ticks.
+/// Polling must not change the measured rate or produce a new SSE message.
+#[derive(Debug, Clone)]
+pub struct OptimizeProgressTiming {
+    start: Instant,
+    initial_done: u32,
+    observed: Instant,
+}
+
 #[derive(Debug, Clone)]
 pub struct OptimizeJobState {
+    pub timing: Option<OptimizeProgressTiming>,
     pub status: OptimizeJobStatus,
     pub progress: u8,
     pub crews_done: u32,
@@ -3035,6 +3060,59 @@ pub struct OptimizeJobState {
     /// Unix-millis at insertion. Read by the shared [`crate::server::job_registry::JobRegistry`]
     /// for oldest-finished eviction.
     pub started_at_ms: u128,
+}
+
+impl OptimizeJobState {
+    fn record_progress(&mut self, phase: &str, done: u32, total: u32, now: Instant) {
+        // Confirmation can retain the scout count. Portfolio races restart the
+        // counter for each bracket, sometimes without a phase name change.
+        if self.phase.as_deref() != Some(phase)
+            || self.total_crews != total
+            || done < self.crews_done
+        {
+            self.timing = None;
+        }
+        self.timing
+            .get_or_insert(OptimizeProgressTiming {
+                start: now,
+                initial_done: done,
+                observed: now,
+            })
+            .observed = now;
+        self.crews_done = done;
+        self.total_crews = total;
+        self.phase = Some(phase.to_owned());
+    }
+
+    fn progress_rate(&self) -> Option<(f64, u64)> {
+        let timing = self.timing.as_ref()?;
+        if !matches!(self.status, OptimizeJobStatus::Running)
+            || !matches!(
+                self.phase.as_deref()?,
+                "monte_carlo"
+                    | "tiered_scout"
+                    | "tiered_scout_refine"
+                    | "tiered_confirm"
+                    | "exhaustive_scout"
+                    | "exhaustive_confirm"
+                    | "portfolio_race_coarse"
+                    | "portfolio_race_refine"
+                    | "portfolio_confirm"
+                    | "linear_eval"
+            )
+            || self.crews_done <= timing.initial_done
+            || self.crews_done >= self.total_crews
+        {
+            return None;
+        }
+        let elapsed = timing.observed.duration_since(timing.start).as_secs_f64();
+        if elapsed <= 0.05 {
+            return None;
+        }
+        let rate = f64::from(self.crews_done - timing.initial_done) / elapsed;
+        let remaining = f64::from(self.total_crews - self.crews_done);
+        Some((rate, (remaining / rate).ceil() as u64))
+    }
 }
 
 impl crate::server::job_registry::JobState for OptimizeJobState {
@@ -3070,6 +3148,7 @@ pub struct OptimizeStatusResponse {
     /// Best-effort crews/sec for phases where `crews_done` / `total_crews` are crew counts (not generations).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub throughput_crews_per_sec: Option<f64>,
+    /// Estimated seconds left for the current counter. Later search stages can start new counters.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub eta_seconds: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -3187,6 +3266,7 @@ pub fn start_optimize_job(
     REGISTRY.insert(
         job_id.clone(),
         OptimizeJobState {
+            timing: None,
             status: OptimizeJobStatus::Running,
             progress: 0,
             crews_done: 0,
@@ -3220,6 +3300,7 @@ pub fn start_optimize_job(
         let mut sink = OptimizeProgressSink::Job {
             job_id: job_id_thread.clone(),
             cancel: cancel_flag.clone(),
+            preview_limit: request.result_limit.unwrap_or(5).min(5) as usize,
             heuristics_seeds_nonempty,
             is_seeded_genetic: false,
             skip_heuristic_standalone_mc: false,
@@ -3298,52 +3379,19 @@ pub fn get_job_status(job_id: &str) -> Result<OptimizeStatusResponse, OptimizeSt
         OptimizeJobStatus::Done => "done",
         OptimizeJobStatus::Error => "error",
     };
-    let elapsed_s = ((now_ms().saturating_sub(state.started_at_ms)) as f64) / 1000.0;
-    let crew_like_phase = state.phase.as_deref().is_none_or(|p| {
-        matches!(
-            p,
-            "heuristics"
-                | "monte_carlo"
-                | "tiered_scout"
-                | "tiered_scout_refine"
-                | "tiered_confirm"
-                | "exhaustive_scout"
-                | "exhaustive_confirm"
-                | "portfolio_race_coarse"
-                | "portfolio_race_refine"
-                | "portfolio_confirm"
-        )
-    });
-    let (throughput_crews_per_sec, eta_seconds) =
-        if matches!(state.status, OptimizeJobStatus::Running)
-            && crew_like_phase
-            && elapsed_s > 0.05
-            && state.crews_done > 0
-            && state.total_crews > state.crews_done
-        {
-            let tp = state.crews_done as f64 / elapsed_s;
-            let remaining = (state.total_crews - state.crews_done) as f64;
-            let eta = if tp > 1e-6 {
-                Some((remaining / tp).ceil().max(0.0) as u64)
-            } else {
-                None
-            };
-            (Some(tp), eta)
-        } else {
-            (None, None)
-        };
+    let (throughput_crews_per_sec, eta_seconds) = state.progress_rate().unzip();
     Ok(OptimizeStatusResponse {
         status: status.to_string(),
         progress: Some(state.progress),
         crews_done: Some(state.crews_done),
         total_crews: Some(state.total_crews),
-        phase: state.phase.clone(),
-        cancellation_point: state.cancellation_point.clone(),
+        phase: state.phase,
+        cancellation_point: state.cancellation_point,
         throughput_crews_per_sec,
         eta_seconds,
-        progress_preview: state.progress_preview.clone(),
-        result: state.result.clone(),
-        error: state.error.clone(),
+        progress_preview: state.progress_preview,
+        result: state.result,
+        error: state.error,
     })
 }
 
@@ -3388,6 +3436,7 @@ mod optimize_worker_tests {
         seed_optimize_job_for_tests(
             &job_id,
             OptimizeJobState {
+                timing: None,
                 status: OptimizeJobStatus::Running,
                 progress: 42,
                 crews_done: 4,
@@ -3401,6 +3450,36 @@ mod optimize_worker_tests {
             },
         );
         job_id
+    }
+
+    #[test]
+    fn rate_uses_only_observed_work_since_a_phase_or_bracket_change() {
+        use std::time::Duration;
+        let mut job = REGISTRY.get(&running_job()).unwrap();
+        let start = Instant::now();
+        let at = |seconds| start + Duration::from_secs(seconds);
+        job.record_progress("tiered_scout", 0, 1100, at(0));
+        job.record_progress("tiered_scout", 500, 1100, at(5));
+        assert_eq!(job.progress_rate(), Some((100.0, 6)));
+        job.record_progress("tiered_confirm", 1000, 1100, at(10));
+        assert_eq!(job.progress_rate(), None);
+        job.record_progress("tiered_confirm", 1020, 1100, at(20));
+        assert_eq!(job.progress_rate(), Some((2.0, 40)));
+
+        job.record_progress("portfolio_race_coarse", 100, 800, at(40));
+        job.record_progress("portfolio_race_coarse", 300, 800, at(50));
+        assert_eq!(job.progress_rate(), Some((20.0, 25)));
+        job.record_progress("portfolio_race_coarse", 50, 800, at(60));
+        assert_eq!(job.progress_rate(), None);
+        job.record_progress("portfolio_race_coarse", 100, 400, at(65));
+        assert_eq!(job.progress_rate(), None);
+        job.record_progress("portfolio_race_coarse", 200, 400, at(75));
+        assert_eq!(job.progress_rate(), Some((10.0, 20)));
+        job.record_progress("portfolio_race_coarse", 400, 400, at(85));
+        assert_eq!(job.progress_rate(), None);
+        job.record_progress("genetic", 0, 20, at(90));
+        job.record_progress("genetic", 10, 20, at(95));
+        assert_eq!(job.progress_rate(), None);
     }
 
     #[test]

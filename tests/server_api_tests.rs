@@ -1735,8 +1735,7 @@ async fn optimize_fast_discovery_echoes_in_scenario_and_notes() {
 #[serial_test::serial]
 #[tokio::test]
 async fn async_optimize_start_poll_completes_with_recommendations() {
-    let body =
-        r#"{"ship":"uss_saladin","hostile":"2918121098","sims":500,"seed":42,"max_candidates":16}"#;
+    let body = r#"{"ship":"uss_saladin","hostile":"2918121098","sims":500,"seed":42,"max_candidates":16,"result_limit":1}"#;
     let start = route_request_optimize_start(body).await;
     assert_eq!(start.status_code, 200, "body: {}", start.body);
     let payload: serde_json::Value =
@@ -1748,15 +1747,16 @@ async fn async_optimize_start_poll_completes_with_recommendations() {
         let status = route_request("GET", &format!("/api/optimize/status/{job_id}"), "").await;
         assert_eq!(status.status_code, 200, "status body: {}", status.body);
         let s: serde_json::Value = serde_json::from_str(&status.body).expect("status json");
+        if let Some(preview) = s["progress_preview"].as_array() {
+            assert!(preview.len() <= 1);
+        }
         if s["status"] == "done" {
             let result = s["result"].as_object().expect("result object");
             let recs = result["recommendations"]
                 .as_array()
                 .expect("recommendations array");
-            assert!(
-                !recs.is_empty(),
-                "async optimize should return recommendations"
-            );
+            assert_eq!(recs.len(), 1);
+            assert!(result["total_recommendations"].as_u64().unwrap() > 1);
             return;
         }
         assert_ne!(

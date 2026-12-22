@@ -1,9 +1,32 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { optimize, optimizeStart } from "./api";
+import { optimize, optimizerRequestDownload, optimizeStart } from "./api";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("generated optimizer request contract", () => {
+  it("keeps the shortlist limit on both paths and omits the profile key from exports", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async () => new Response("{}"));
+    vi.stubGlobal("fetch", fetchMock);
+    const request = {
+      ship: "realta",
+      hostile: "123",
+      result_limit: 3,
+      max_candidates: 40,
+      optimize_cache_key: "private-profile-key",
+    };
+    for (const send of [optimize, optimizeStart]) {
+      await send(request);
+      const wire = JSON.parse(fetchMock.mock.lastCall?.[1].body);
+      expect(wire).toMatchObject(request);
+      const exported = optimizerRequestDownload(request);
+      expect(exported).not.toHaveProperty("optimize_cache_key");
+      delete wire.optimize_cache_key;
+      expect(JSON.parse(JSON.stringify(exported))).toEqual(wire);
+    }
+  });
+
   it("preserves advanced options on synchronous optimize requests", async () => {
     const fetchMock = vi
       .fn()

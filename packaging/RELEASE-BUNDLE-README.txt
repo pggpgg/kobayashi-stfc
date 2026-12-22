@@ -2,7 +2,7 @@ Kobayashi
 =========
 
 This release includes the executable, the web interface, the game data,
-the demo profile and an example simulation. You can use it offline.
+the demo profile and two examples. You can use it offline.
 
 Start the app
 -------------
@@ -30,13 +30,14 @@ in place of ./kobayashi. You do not need to start the server.
   ./kobayashi catalog hostiles "Jem'Hadar" --level 55
   ./kobayashi catalog officers "Ent-E Picard"
   ./kobayashi evaluate --input examples/crew.json
+  ./kobayashi search --input examples/search.json
 
-The example runs 100 fights with seed 42. Check the warnings in the JSON
-response before you compare the results.
+The simulation runs 100 fights with seed 42. The search returns the first
+three crews in the ranking. Check the warnings in each JSON response.
 
 To replay a Workspace simulation, select Download request JSON in the
 results. Supply the path to that file with --input. Use the same build,
-catalogs and profile. The default profile for evaluate is demo.
+catalogs and profile. Both commands use the demo profile by default.
 Use --profile <id> for another local profile. Run ./kobayashi evaluate
 --help for batch input.
 
