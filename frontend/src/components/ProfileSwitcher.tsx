@@ -225,7 +225,10 @@ export default function ProfileSwitcher() {
                   fontSize: "0.9rem",
                 }}
               >
-                <span style={{ fontWeight: 600, marginRight: 6 }}>
+                <span
+                  aria-hidden="true"
+                  style={{ fontWeight: 600, marginRight: 6 }}
+                >
                   {initials(p.name)}
                 </span>
                 {p.name}

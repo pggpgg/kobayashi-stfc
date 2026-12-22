@@ -54,11 +54,7 @@ describe("ProfileSwitcher", () => {
       screen.getByRole("button", { name: "Switch profile, Alpha" }),
     );
 
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: "BE Beta" })).toBeTruthy();
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "BE Beta" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Beta" }));
 
     await waitFor(() => {
       expect(localStorage.getItem("kobayashi_active_profile")).toBe("b");
@@ -111,8 +107,8 @@ describe("ProfileSwitcher", () => {
     await waitFor(() => expect(screen.queryByText("pilot.zip")).toBeNull());
     expect(api.importProfilesBackup).toHaveBeenCalledWith(file);
     fireEvent.click(screen.getByTitle("Alpha"));
-    expect(screen.getByRole("button", { name: "RE Restored" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "PI Pilot" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Restored" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pilot" })).toBeTruthy();
   });
 
   it("creates a profile from add flow", async () => {
