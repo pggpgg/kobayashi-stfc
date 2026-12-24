@@ -1,0 +1,1279 @@
+{
+  "id": 2178159671,
+  "art_id": 345,
+  "loca_id": 97003,
+  "faction": {
+    "id": 2064723306,
+    "loca_id": 1
+  },
+  "rarity": 3,
+  "synergy_id": 55,
+  "max_rank": 5,
+  "ability": {
+    "id": 2169633626,
+    "index": null,
+    "value_is_percentage": true,
+    "values": [
+      {
+        "value": 0.1,
+        "chance": 1
+      },
+      {
+        "value": 0.3,
+        "chance": 1
+      },
+      {
+        "value": 0.6,
+        "chance": 1
+      },
+      {
+        "value": 1,
+        "chance": 1
+      },
+      {
+        "value": 1.5,
+        "chance": 1
+      }
+    ],
+    "art_id": 560,
+    "loca_id": 97031,
+    "show_percentage": true,
+    "value_type": 0,
+    "ranked_is_value_chance": 0
+  },
+  "captain_ability": {
+    "id": 3284832883,
+    "index": null,
+    "value_is_percentage": true,
+    "values": [
+      {
+        "value": 0,
+        "chance": 1
+      },
+      {
+        "value": 0,
+        "chance": 1
+      },
+      {
+        "value": 0,
+        "chance": 1
+      },
+      {
+        "value": 0,
+        "chance": 1
+      },
+      {
+        "value": 0,
+        "chance": 1
+      }
+    ],
+    "art_id": 219,
+    "loca_id": 97030,
+    "show_percentage": true,
+    "value_type": 0,
+    "ranked_is_value_chance": 0
+  },
+  "below_decks_ability": {
+    "id": 218381062,
+    "index": null,
+    "value_is_percentage": true,
+    "values": [
+      {
+        "value": 0.5,
+        "chance": 1
+      },
+      {
+        "value": 0.75,
+        "chance": 1
+      },
+      {
+        "value": 1.1,
+        "chance": 1
+      },
+      {
+        "value": 1.5,
+        "chance": 1
+      },
+      {
+        "value": 2,
+        "chance": 1
+      }
+    ],
+    "art_id": 573,
+    "loca_id": 97032,
+    "show_percentage": true,
+    "value_type": 0,
+    "ranked_is_value_chance": 0
+  },
+  "levels": [
+    {
+      "level": 1,
+      "xp": 100
+    },
+    {
+      "level": 2,
+      "xp": 400
+    },
+    {
+      "level": 3,
+      "xp": 700
+    },
+    {
+      "level": 4,
+      "xp": 1100
+    },
+    {
+      "level": 5,
+      "xp": 1600
+    },
+    {
+      "level": 6,
+      "xp": 8800
+    },
+    {
+      "level": 7,
+      "xp": 12200
+    },
+    {
+      "level": 8,
+      "xp": 15200
+    },
+    {
+      "level": 9,
+      "xp": 17200
+    },
+    {
+      "level": 10,
+      "xp": 18600
+    },
+    {
+      "level": 11,
+      "xp": 60000
+    },
+    {
+      "level": 12,
+      "xp": 75000
+    },
+    {
+      "level": 13,
+      "xp": 87000
+    },
+    {
+      "level": 14,
+      "xp": 96000
+    },
+    {
+      "level": 15,
+      "xp": 99000
+    },
+    {
+      "level": 16,
+      "xp": 217000
+    },
+    {
+      "level": 17,
+      "xp": 262500
+    },
+    {
+      "level": 18,
+      "xp": 297500
+    },
+    {
+      "level": 19,
+      "xp": 318500
+    },
+    {
+      "level": 20,
+      "xp": 332500
+    },
+    {
+      "level": 21,
+      "xp": 696000
+    },
+    {
+      "level": 22,
+      "xp": 848000
+    },
+    {
+      "level": 23,
+      "xp": 968000
+    },
+    {
+      "level": 24,
+      "xp": 1056000
+    },
+    {
+      "level": 25,
+      "xp": 1112000
+    },
+    {
+      "level": 26,
+      "xp": 1291500
+    },
+    {
+      "level": 27,
+      "xp": 1314000
+    },
+    {
+      "level": 28,
+      "xp": 1327500
+    },
+    {
+      "level": 29,
+      "xp": 1336500
+    },
+    {
+      "level": 30,
+      "xp": 1341000
+    },
+    {
+      "level": 31,
+      "xp": 2470000
+    },
+    {
+      "level": 32,
+      "xp": 2910000
+    },
+    {
+      "level": 33,
+      "xp": 3260000
+    },
+    {
+      "level": 34,
+      "xp": 3515000
+    },
+    {
+      "level": 35,
+      "xp": 3690000
+    },
+    {
+      "level": 36,
+      "xp": 4185500
+    },
+    {
+      "level": 37,
+      "xp": 4268000
+    },
+    {
+      "level": 38,
+      "xp": 4317500
+    },
+    {
+      "level": 39,
+      "xp": 4350500
+    },
+    {
+      "level": 40,
+      "xp": 4372500
+    },
+    {
+      "level": 41,
+      "xp": 7440000
+    },
+    {
+      "level": 42,
+      "xp": 8640000
+    },
+    {
+      "level": 43,
+      "xp": 9600000
+    },
+    {
+      "level": 44,
+      "xp": 10320000
+    },
+    {
+      "level": 45,
+      "xp": 10860000
+    },
+    {
+      "level": 46,
+      "xp": 12220000
+    },
+    {
+      "level": 47,
+      "xp": 12480000
+    },
+    {
+      "level": 48,
+      "xp": 12675000
+    },
+    {
+      "level": 49,
+      "xp": 12805000
+    },
+    {
+      "level": 50,
+      "xp": 12870000
+    },
+    {
+      "level": 51,
+      "xp": 0
+    },
+    {
+      "level": 52,
+      "xp": 0
+    },
+    {
+      "level": 53,
+      "xp": 0
+    },
+    {
+      "level": 54,
+      "xp": 0
+    },
+    {
+      "level": 55,
+      "xp": 0
+    },
+    {
+      "level": 56,
+      "xp": 0
+    },
+    {
+      "level": 57,
+      "xp": 0
+    },
+    {
+      "level": 58,
+      "xp": 0
+    },
+    {
+      "level": 59,
+      "xp": 0
+    },
+    {
+      "level": 60,
+      "xp": 0
+    },
+    {
+      "level": 61,
+      "xp": 0
+    },
+    {
+      "level": 62,
+      "xp": 0
+    },
+    {
+      "level": 63,
+      "xp": 0
+    },
+    {
+      "level": 64,
+      "xp": 0
+    },
+    {
+      "level": 65,
+      "xp": 0
+    },
+    {
+      "level": 66,
+      "xp": 0
+    },
+    {
+      "level": 67,
+      "xp": 0
+    },
+    {
+      "level": 68,
+      "xp": 0
+    },
+    {
+      "level": 69,
+      "xp": 0
+    },
+    {
+      "level": 70,
+      "xp": 0
+    },
+    {
+      "level": 71,
+      "xp": 0
+    },
+    {
+      "level": 72,
+      "xp": 0
+    },
+    {
+      "level": 73,
+      "xp": 0
+    },
+    {
+      "level": 74,
+      "xp": 0
+    },
+    {
+      "level": 75,
+      "xp": 0
+    },
+    {
+      "level": 76,
+      "xp": 0
+    },
+    {
+      "level": 77,
+      "xp": 0
+    },
+    {
+      "level": 78,
+      "xp": 0
+    },
+    {
+      "level": 79,
+      "xp": 0
+    },
+    {
+      "level": 80,
+      "xp": 0
+    },
+    {
+      "level": 81,
+      "xp": 0
+    },
+    {
+      "level": 82,
+      "xp": 0
+    },
+    {
+      "level": 83,
+      "xp": 0
+    },
+    {
+      "level": 84,
+      "xp": 0
+    },
+    {
+      "level": 85,
+      "xp": 0
+    },
+    {
+      "level": 86,
+      "xp": 0
+    },
+    {
+      "level": 87,
+      "xp": 0
+    },
+    {
+      "level": 88,
+      "xp": 0
+    },
+    {
+      "level": 89,
+      "xp": 0
+    },
+    {
+      "level": 90,
+      "xp": 0
+    },
+    {
+      "level": 91,
+      "xp": 0
+    },
+    {
+      "level": 92,
+      "xp": 0
+    },
+    {
+      "level": 93,
+      "xp": 0
+    },
+    {
+      "level": 94,
+      "xp": 0
+    },
+    {
+      "level": 95,
+      "xp": 0
+    },
+    {
+      "level": 96,
+      "xp": 0
+    },
+    {
+      "level": 97,
+      "xp": 0
+    },
+    {
+      "level": 98,
+      "xp": 0
+    },
+    {
+      "level": 99,
+      "xp": 0
+    },
+    {
+      "level": 100,
+      "xp": 0
+    }
+  ],
+  "stats": [
+    {
+      "level": 1,
+      "attack": 40,
+      "defense": 60,
+      "health": 60
+    },
+    {
+      "level": 2,
+      "attack": 44.24,
+      "defense": 66.36,
+      "health": 66.36
+    },
+    {
+      "level": 3,
+      "attack": 51.6,
+      "defense": 77.4,
+      "health": 77.4
+    },
+    {
+      "level": 4,
+      "attack": 60.8,
+      "defense": 91.19999999999999,
+      "health": 91.19999999999999
+    },
+    {
+      "level": 5,
+      "attack": 71.44,
+      "defense": 107.16,
+      "health": 107.16
+    },
+    {
+      "level": 6,
+      "attack": 83.36,
+      "defense": 125.03999999999999,
+      "health": 125.03999999999999
+    },
+    {
+      "level": 7,
+      "attack": 96.4,
+      "defense": 144.60000000000002,
+      "health": 144.60000000000002
+    },
+    {
+      "level": 8,
+      "attack": 110.4,
+      "defense": 165.60000000000002,
+      "health": 165.60000000000002
+    },
+    {
+      "level": 9,
+      "attack": 125.28,
+      "defense": 187.92000000000002,
+      "health": 187.92000000000002
+    },
+    {
+      "level": 10,
+      "attack": 141.12,
+      "defense": 211.68,
+      "health": 211.68
+    },
+    {
+      "level": 11,
+      "attack": 157.68,
+      "defense": 236.52,
+      "health": 236.52
+    },
+    {
+      "level": 12,
+      "attack": 174.96,
+      "defense": 262.44,
+      "health": 262.44
+    },
+    {
+      "level": 13,
+      "attack": 192.96,
+      "defense": 289.44,
+      "health": 289.44
+    },
+    {
+      "level": 14,
+      "attack": 211.68,
+      "defense": 317.52,
+      "health": 317.52
+    },
+    {
+      "level": 15,
+      "attack": 230.96,
+      "defense": 346.44,
+      "health": 346.44
+    },
+    {
+      "level": 16,
+      "attack": 250.96,
+      "defense": 376.44,
+      "health": 376.44
+    },
+    {
+      "level": 17,
+      "attack": 271.44,
+      "defense": 407.15999999999997,
+      "health": 407.15999999999997
+    },
+    {
+      "level": 18,
+      "attack": 292.56,
+      "defense": 438.84000000000003,
+      "health": 438.84000000000003
+    },
+    {
+      "level": 19,
+      "attack": 314.24,
+      "defense": 471.36,
+      "health": 471.36
+    },
+    {
+      "level": 20,
+      "attack": 336.48,
+      "defense": 504.72,
+      "health": 504.72
+    },
+    {
+      "level": 21,
+      "attack": 359.2,
+      "defense": 538.8,
+      "health": 538.8
+    },
+    {
+      "level": 22,
+      "attack": 382.4,
+      "defense": 573.5999999999999,
+      "health": 573.5999999999999
+    },
+    {
+      "level": 23,
+      "attack": 406.16,
+      "defense": 609.24,
+      "health": 609.24
+    },
+    {
+      "level": 24,
+      "attack": 430.32,
+      "defense": 645.48,
+      "health": 645.48
+    },
+    {
+      "level": 25,
+      "attack": 455.04,
+      "defense": 682.5600000000001,
+      "health": 682.5600000000001
+    },
+    {
+      "level": 26,
+      "attack": 480.16,
+      "defense": 720.24,
+      "health": 720.24
+    },
+    {
+      "level": 27,
+      "attack": 505.76,
+      "defense": 758.64,
+      "health": 758.64
+    },
+    {
+      "level": 28,
+      "attack": 531.76,
+      "defense": 797.64,
+      "health": 797.64
+    },
+    {
+      "level": 29,
+      "attack": 558.16,
+      "defense": 837.24,
+      "health": 837.24
+    },
+    {
+      "level": 30,
+      "attack": 585.04,
+      "defense": 877.56,
+      "health": 877.56
+    },
+    {
+      "level": 31,
+      "attack": 612.32,
+      "defense": 918.48,
+      "health": 918.48
+    },
+    {
+      "level": 32,
+      "attack": 640,
+      "defense": 960,
+      "health": 960
+    },
+    {
+      "level": 33,
+      "attack": 668.08,
+      "defense": 1002.1200000000001,
+      "health": 1002.1200000000001
+    },
+    {
+      "level": 34,
+      "attack": 696.48,
+      "defense": 1044.72,
+      "health": 1044.72
+    },
+    {
+      "level": 35,
+      "attack": 725.36,
+      "defense": 1088.04,
+      "health": 1088.04
+    },
+    {
+      "level": 36,
+      "attack": 754.56,
+      "defense": 1131.84,
+      "health": 1131.84
+    },
+    {
+      "level": 37,
+      "attack": 784.16,
+      "defense": 1176.24,
+      "health": 1176.24
+    },
+    {
+      "level": 38,
+      "attack": 814.08,
+      "defense": 1221.1200000000001,
+      "health": 1221.1200000000001
+    },
+    {
+      "level": 39,
+      "attack": 844.4,
+      "defense": 1266.6,
+      "health": 1266.6
+    },
+    {
+      "level": 40,
+      "attack": 875.04,
+      "defense": 1312.56,
+      "health": 1312.56
+    },
+    {
+      "level": 41,
+      "attack": 906.08,
+      "defense": 1359.1200000000001,
+      "health": 1359.1200000000001
+    },
+    {
+      "level": 42,
+      "attack": 937.36,
+      "defense": 1406.04,
+      "health": 1406.04
+    },
+    {
+      "level": 43,
+      "attack": 969.12,
+      "defense": 1453.68,
+      "health": 1453.68
+    },
+    {
+      "level": 44,
+      "attack": 1001.12,
+      "defense": 1501.68,
+      "health": 1501.68
+    },
+    {
+      "level": 45,
+      "attack": 1033.44,
+      "defense": 1550.16,
+      "health": 1550.16
+    },
+    {
+      "level": 46,
+      "attack": 1066.16,
+      "defense": 1599.2400000000002,
+      "health": 1599.2400000000002
+    },
+    {
+      "level": 47,
+      "attack": 1099.12,
+      "defense": 1648.6799999999998,
+      "health": 1648.6799999999998
+    },
+    {
+      "level": 48,
+      "attack": 1132.4,
+      "defense": 1698.6000000000001,
+      "health": 1698.6000000000001
+    },
+    {
+      "level": 49,
+      "attack": 1166.08,
+      "defense": 1749.12,
+      "health": 1749.12
+    },
+    {
+      "level": 50,
+      "attack": 1200,
+      "defense": 1800,
+      "health": 1800
+    },
+    {
+      "level": 51,
+      "attack": 1233.92,
+      "defense": 1850.88,
+      "health": 1850.88
+    },
+    {
+      "level": 52,
+      "attack": 1271.04,
+      "defense": 1906.56,
+      "health": 1906.56
+    },
+    {
+      "level": 53,
+      "attack": 1309.44,
+      "defense": 1964.16,
+      "health": 1964.16
+    },
+    {
+      "level": 54,
+      "attack": 1348.8,
+      "defense": 2023.1999999999998,
+      "health": 2023.1999999999998
+    },
+    {
+      "level": 55,
+      "attack": 1388.8,
+      "defense": 2083.2,
+      "health": 2083.2
+    },
+    {
+      "level": 56,
+      "attack": 1429.28,
+      "defense": 2143.92,
+      "health": 2143.92
+    },
+    {
+      "level": 57,
+      "attack": 1470.24,
+      "defense": 2205.36,
+      "health": 2205.36
+    },
+    {
+      "level": 58,
+      "attack": 1511.6,
+      "defense": 2267.3999999999996,
+      "health": 2267.3999999999996
+    },
+    {
+      "level": 59,
+      "attack": 1553.36,
+      "defense": 2330.04,
+      "health": 2330.04
+    },
+    {
+      "level": 60,
+      "attack": 1595.36,
+      "defense": 2393.04,
+      "health": 2393.04
+    },
+    {
+      "level": 61,
+      "attack": 1637.6,
+      "defense": 2456.3999999999996,
+      "health": 2456.3999999999996
+    },
+    {
+      "level": 62,
+      "attack": 1680.16,
+      "defense": 2520.2400000000002,
+      "health": 2520.2400000000002
+    },
+    {
+      "level": 63,
+      "attack": 1722.96,
+      "defense": 2584.44,
+      "health": 2584.44
+    },
+    {
+      "level": 64,
+      "attack": 1766,
+      "defense": 2649,
+      "health": 2649
+    },
+    {
+      "level": 65,
+      "attack": 1809.2,
+      "defense": 2713.8,
+      "health": 2713.8
+    },
+    {
+      "level": 66,
+      "attack": 1852.64,
+      "defense": 2778.96,
+      "health": 2778.96
+    },
+    {
+      "level": 67,
+      "attack": 1896.24,
+      "defense": 2844.36,
+      "health": 2844.36
+    },
+    {
+      "level": 68,
+      "attack": 1940,
+      "defense": 2910,
+      "health": 2910
+    },
+    {
+      "level": 69,
+      "attack": 1983.92,
+      "defense": 2975.88,
+      "health": 2975.88
+    },
+    {
+      "level": 70,
+      "attack": 2028,
+      "defense": 3042,
+      "health": 3042
+    },
+    {
+      "level": 71,
+      "attack": 2072.24,
+      "defense": 3108.3599999999997,
+      "health": 3108.3599999999997
+    },
+    {
+      "level": 72,
+      "attack": 2116.56,
+      "defense": 3174.84,
+      "health": 3174.84
+    },
+    {
+      "level": 73,
+      "attack": 2161.04,
+      "defense": 3241.56,
+      "health": 3241.56
+    },
+    {
+      "level": 74,
+      "attack": 2205.68,
+      "defense": 3308.5199999999995,
+      "health": 3308.5199999999995
+    },
+    {
+      "level": 75,
+      "attack": 2250.48,
+      "defense": 3375.7200000000003,
+      "health": 3375.7200000000003
+    },
+    {
+      "level": 76,
+      "attack": 2295.28,
+      "defense": 3442.92,
+      "health": 3442.92
+    },
+    {
+      "level": 77,
+      "attack": 2340.32,
+      "defense": 3510.4800000000005,
+      "health": 3510.4800000000005
+    },
+    {
+      "level": 78,
+      "attack": 2385.44,
+      "defense": 3578.16,
+      "health": 3578.16
+    },
+    {
+      "level": 79,
+      "attack": 2430.64,
+      "defense": 3645.96,
+      "health": 3645.96
+    },
+    {
+      "level": 80,
+      "attack": 2475.92,
+      "defense": 3713.88,
+      "health": 3713.88
+    },
+    {
+      "level": 81,
+      "attack": 2521.36,
+      "defense": 3782.04,
+      "health": 3782.04
+    },
+    {
+      "level": 82,
+      "attack": 2566.8,
+      "defense": 3850.2000000000003,
+      "health": 3850.2000000000003
+    },
+    {
+      "level": 83,
+      "attack": 2612.4,
+      "defense": 3918.6000000000004,
+      "health": 3918.6000000000004
+    },
+    {
+      "level": 84,
+      "attack": 2658.16,
+      "defense": 3987.24,
+      "health": 3987.24
+    },
+    {
+      "level": 85,
+      "attack": 2703.92,
+      "defense": 4055.88,
+      "health": 4055.88
+    },
+    {
+      "level": 86,
+      "attack": 2749.76,
+      "defense": 4124.64,
+      "health": 4124.64
+    },
+    {
+      "level": 87,
+      "attack": 2795.76,
+      "defense": 4193.64,
+      "health": 4193.64
+    },
+    {
+      "level": 88,
+      "attack": 2841.76,
+      "defense": 4262.64,
+      "health": 4262.64
+    },
+    {
+      "level": 89,
+      "attack": 2887.92,
+      "defense": 4331.88,
+      "health": 4331.88
+    },
+    {
+      "level": 90,
+      "attack": 2934.08,
+      "defense": 4401.12,
+      "health": 4401.12
+    },
+    {
+      "level": 91,
+      "attack": 2980.32,
+      "defense": 4470.4800000000005,
+      "health": 4470.4800000000005
+    },
+    {
+      "level": 92,
+      "attack": 3026.72,
+      "defense": 4540.08,
+      "health": 4540.08
+    },
+    {
+      "level": 93,
+      "attack": 3073.12,
+      "defense": 4609.68,
+      "health": 4609.68
+    },
+    {
+      "level": 94,
+      "attack": 3119.6,
+      "defense": 4679.4,
+      "health": 4679.4
+    },
+    {
+      "level": 95,
+      "attack": 3166.16,
+      "defense": 4749.24,
+      "health": 4749.24
+    },
+    {
+      "level": 96,
+      "attack": 3212.8,
+      "defense": 4819.200000000001,
+      "health": 4819.200000000001
+    },
+    {
+      "level": 97,
+      "attack": 3259.52,
+      "defense": 4889.28,
+      "health": 4889.28
+    },
+    {
+      "level": 98,
+      "attack": 3306.24,
+      "defense": 4959.36,
+      "health": 4959.36
+    },
+    {
+      "level": 99,
+      "attack": 3353.12,
+      "defense": 5029.68,
+      "health": 5029.68
+    },
+    {
+      "level": 100,
+      "attack": 3400,
+      "defense": 5100,
+      "health": 5100
+    }
+  ],
+  "ranks": [
+    {
+      "rank": 1,
+      "max_level": 5,
+      "shards_required": 38,
+      "rating_factor": 2,
+      "costs": []
+    },
+    {
+      "rank": 2,
+      "max_level": 10,
+      "shards_required": 93,
+      "rating_factor": 3,
+      "costs": [
+        {
+          "resource_id": 2268080862,
+          "amount": 10000
+        }
+      ]
+    },
+    {
+      "rank": 3,
+      "max_level": 15,
+      "shards_required": 208,
+      "rating_factor": 4,
+      "costs": [
+        {
+          "resource_id": 2123124315,
+          "amount": 400
+        },
+        {
+          "resource_id": 2268080862,
+          "amount": 25000
+        }
+      ]
+    },
+    {
+      "rank": 4,
+      "max_level": 20,
+      "shards_required": 363,
+      "rating_factor": 5,
+      "costs": [
+        {
+          "resource_id": 420082937,
+          "amount": 1
+        },
+        {
+          "resource_id": 2123124315,
+          "amount": 1000
+        },
+        {
+          "resource_id": 2268080862,
+          "amount": 50000
+        }
+      ]
+    },
+    {
+      "rank": 5,
+      "max_level": 30,
+      "shards_required": 588,
+      "rating_factor": 6,
+      "costs": [
+        {
+          "resource_id": 420082937,
+          "amount": 2
+        },
+        {
+          "resource_id": 2123124315,
+          "amount": 1400
+        },
+        {
+          "resource_id": 2268080862,
+          "amount": 120000
+        }
+      ]
+    }
+  ],
+  "trait_config": {
+    "progression": [
+      {
+        "required_rank": 1,
+        "trait_id": 2552274115
+      },
+      {
+        "required_rank": 1,
+        "trait_id": 2286439376
+      }
+    ],
+    "traits": [
+      {
+        "trait_id": 2552274115,
+        "loca_id": 108,
+        "cost": [
+          {
+            "level": "1",
+            "costs": [
+              {
+                "resource_id": 2188873676,
+                "amount": 1500
+              }
+            ]
+          },
+          {
+            "level": "2",
+            "costs": [
+              {
+                "resource_id": 2188873676,
+                "amount": 2700
+              }
+            ]
+          },
+          {
+            "level": "3",
+            "costs": [
+              {
+                "resource_id": 2188873676,
+                "amount": 3800
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "trait_id": 2286439376,
+        "loca_id": 326,
+        "cost": [
+          {
+            "level": "1",
+            "costs": [
+              {
+                "resource_id": 2188873676,
+                "amount": 7650
+              }
+            ]
+          },
+          {
+            "level": "2",
+            "costs": [
+              {
+                "resource_id": 2188873676,
+                "amount": 6000
+              }
+            ]
+          },
+          {
+            "level": "3",
+            "costs": [
+              {
+                "resource_id": 2188873676,
+                "amount": 7000
+              }
+            ]
+          },
+          {
+            "level": "4",
+            "costs": [
+              {
+                "resource_id": 2188873676,
+                "amount": 8850
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "class": 2
+}

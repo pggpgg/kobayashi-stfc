@@ -2,12 +2,12 @@
   "schema_version": 1,
   "entries": {
     "https://data.stfc.space/building/summary.json": {
-      "etag": "\"52aa839450454194a0a611e5a23841b9\"",
-      "lastModified": "Thu, 12 Nov 2026 11:29:43 GMT"
+      "etag": "\"33eaa1caeab16ab26655894de9924315\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:35 GMT"
     },
     "https://data.stfc.space/consumable/summary.json": {
-      "etag": "\"b6596bd46c0a2245568f582bd1728063\"",
-      "lastModified": "Thu, 12 Nov 2026 11:29:48 GMT"
+      "etag": "\"b966603b58168bc32b37967612f6de80\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:39 GMT"
     },
     "https://data.stfc.space/forbidden_tech/1005637686.json": {
       "etag": "\"092eada9f1b9bcd6da789483e62b0d5b\"",
@@ -21,21 +21,1313 @@
       "etag": "\"c35f27f4ed1dc67f4e7a6a75d1053873\"",
       "lastModified": "Thu, 12 Nov 2026 11:29:49 GMT"
     },
+    "https://data.stfc.space/forbidden_tech/3441389908.json": {
+      "etag": "\"9d13ae47cc6b53039bbae1c1dcb007d8\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:40 GMT"
+    },
+    "https://data.stfc.space/forbidden_tech/3902065675.json": {
+      "etag": "\"cbb9692e0e30d50de3fac08686b4486b\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:40 GMT"
+    },
     "https://data.stfc.space/forbidden_tech/summary.json": {
-      "etag": "\"fb4408b40fd4fa1433d36f527e036cf1\"",
-      "lastModified": "Thu, 12 Nov 2026 11:29:49 GMT"
+      "etag": "\"764dd2011fe9889ec73d31f2d47bde4d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:40 GMT"
     },
     "https://data.stfc.space/hazards/summary.json": {
       "etag": "\"460b0b50112584f3a8d19423afb865ca\"",
       "lastModified": "Thu, 12 Nov 2026 11:29:49 GMT"
     },
+    "https://data.stfc.space/hostile/1001270436.json": {
+      "etag": "\"06566f95578d74ab691ba963e90bebc3\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:40 GMT"
+    },
+    "https://data.stfc.space/hostile/1004351798.json": {
+      "etag": "\"f962afeeffa9168e16c8d94334ff3731\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:40 GMT"
+    },
+    "https://data.stfc.space/hostile/1017904974.json": {
+      "etag": "\"3427587524b40175780dc60ca0e2f40d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:40 GMT"
+    },
+    "https://data.stfc.space/hostile/1039651240.json": {
+      "etag": "\"c5ecf9c16f0c3ac01b7875c8552ddbf5\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:41 GMT"
+    },
+    "https://data.stfc.space/hostile/1044532918.json": {
+      "etag": "\"1c0a0f8ccf68569bbcb38dbe66752a3b\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:41 GMT"
+    },
+    "https://data.stfc.space/hostile/1045649018.json": {
+      "etag": "\"700596a0bb2fc304c0dc7ab97cf34254\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:41 GMT"
+    },
+    "https://data.stfc.space/hostile/1071878450.json": {
+      "etag": "\"9b8577b8d755237027f495407ae62b84\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:41 GMT"
+    },
+    "https://data.stfc.space/hostile/1081946674.json": {
+      "etag": "\"38c769feff5f1b630d939b6fdd612cc4\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:41 GMT"
+    },
+    "https://data.stfc.space/hostile/1082054813.json": {
+      "etag": "\"bc3504ed37c99b60ed5f62d1b36317cf\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:41 GMT"
+    },
+    "https://data.stfc.space/hostile/1091692754.json": {
+      "etag": "\"11cd2dc7b984f93b23b87ed89ed55eb7\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:42 GMT"
+    },
+    "https://data.stfc.space/hostile/1111067298.json": {
+      "etag": "\"9992154be273dd6fa54d870008c91967\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:42 GMT"
+    },
+    "https://data.stfc.space/hostile/1116615401.json": {
+      "etag": "\"5bf674fe9d9cf1e3c087ad721b169afa\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:42 GMT"
+    },
+    "https://data.stfc.space/hostile/1119887692.json": {
+      "etag": "\"6a964593e4120b7497ce9998cc064e4f\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:42 GMT"
+    },
+    "https://data.stfc.space/hostile/1121165597.json": {
+      "etag": "\"281e391de0d933d83ddaeeae9632e957\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:42 GMT"
+    },
+    "https://data.stfc.space/hostile/1122168362.json": {
+      "etag": "\"216ba0e600996c85ac35ccecaa6c98ed\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:42 GMT"
+    },
+    "https://data.stfc.space/hostile/1133986586.json": {
+      "etag": "\"b0fef7ad7064113d8af4198ba76615e8\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:42 GMT"
+    },
+    "https://data.stfc.space/hostile/1144614366.json": {
+      "etag": "\"15ea41ad36665d777e11fb7a4eb9f345\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:43 GMT"
+    },
+    "https://data.stfc.space/hostile/1160792189.json": {
+      "etag": "\"1b7a2d883a708e9056c355b496e991b3\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:43 GMT"
+    },
+    "https://data.stfc.space/hostile/1161257349.json": {
+      "etag": "\"4423bbe26f56dc7836b4f515e7bb1ba5\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:43 GMT"
+    },
+    "https://data.stfc.space/hostile/1207425135.json": {
+      "etag": "\"71eab252e4ca367d835b9dd3c1f35e5c\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:44 GMT"
+    },
+    "https://data.stfc.space/hostile/1216834818.json": {
+      "etag": "\"413a94b00117888e5b2a7bb8523710ca\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:44 GMT"
+    },
+    "https://data.stfc.space/hostile/1217546474.json": {
+      "etag": "\"f7f228ee0cf11882f3369c1837b196f4\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:44 GMT"
+    },
+    "https://data.stfc.space/hostile/1219302004.json": {
+      "etag": "\"472bf75b2d34afda48dac4f5a8badc35\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:44 GMT"
+    },
+    "https://data.stfc.space/hostile/1226209980.json": {
+      "etag": "\"d8776f3a5835f440b0eab1ec157cd875\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:44 GMT"
+    },
+    "https://data.stfc.space/hostile/1269742100.json": {
+      "etag": "\"2b6d9ae3285b6f37024e33ced56e3c0e\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:45 GMT"
+    },
+    "https://data.stfc.space/hostile/1270244755.json": {
+      "etag": "\"ebd4164de1413bfb62440abfa59b5c66\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:45 GMT"
+    },
+    "https://data.stfc.space/hostile/1295744179.json": {
+      "etag": "\"c060193dabab4b8f6e527434909b9246\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:45 GMT"
+    },
+    "https://data.stfc.space/hostile/1303341055.json": {
+      "etag": "\"ee4ba0758af371824b46d7c6eb6fa91b\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:45 GMT"
+    },
+    "https://data.stfc.space/hostile/1304982103.json": {
+      "etag": "\"1b3c19bdbb270b682eec38c91d661edd\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:45 GMT"
+    },
+    "https://data.stfc.space/hostile/1329350440.json": {
+      "etag": "\"f0abb4adda3694dfd3805b4199289744\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:45 GMT"
+    },
+    "https://data.stfc.space/hostile/1330914448.json": {
+      "etag": "\"56bf51df3b9dd09ef74093460b0bdad3\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:45 GMT"
+    },
+    "https://data.stfc.space/hostile/1332264900.json": {
+      "etag": "\"95e0cf5cc53418ee767e720b64b1db8b\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:45 GMT"
+    },
+    "https://data.stfc.space/hostile/1354442548.json": {
+      "etag": "\"f5adf023a306b285dbc0bbe03c002d9a\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:46 GMT"
+    },
+    "https://data.stfc.space/hostile/1377815267.json": {
+      "etag": "\"e9ab78638a2aaf63f284f5056be8f4e6\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:46 GMT"
+    },
+    "https://data.stfc.space/hostile/1381422620.json": {
+      "etag": "\"a435e5f0d7230f40725a029e3de84f55\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:46 GMT"
+    },
+    "https://data.stfc.space/hostile/1403122430.json": {
+      "etag": "\"41de20d9e798f14bf120f1d7c575429b\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:47 GMT"
+    },
+    "https://data.stfc.space/hostile/1414971390.json": {
+      "etag": "\"94e05371b7a8f7bef662ffecc602f71b\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:47 GMT"
+    },
+    "https://data.stfc.space/hostile/1423101161.json": {
+      "etag": "\"badcbb9a41b84248914a1cc00581f143\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:47 GMT"
+    },
+    "https://data.stfc.space/hostile/1431511553.json": {
+      "etag": "\"381985150df479b416f28e2171f5dfc1\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:47 GMT"
+    },
+    "https://data.stfc.space/hostile/1445016328.json": {
+      "etag": "\"e78a61f94b991728ab964518be073be4\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:48 GMT"
+    },
+    "https://data.stfc.space/hostile/1453707734.json": {
+      "etag": "\"70812eed3c4265233fd9137b32751407\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:48 GMT"
+    },
+    "https://data.stfc.space/hostile/1457615833.json": {
+      "etag": "\"14c6bc425c4d385de8961c62f4e5bc26\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:48 GMT"
+    },
+    "https://data.stfc.space/hostile/1464342676.json": {
+      "etag": "\"909907e8cd63f6192deb1dd3436084ba\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:48 GMT"
+    },
+    "https://data.stfc.space/hostile/1471961076.json": {
+      "etag": "\"168ec62a84d8c45fb46b380b7afb51e1\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:48 GMT"
+    },
+    "https://data.stfc.space/hostile/14954893.json": {
+      "etag": "\"7de4db56cd7ada749d3803862cd61adf\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:48 GMT"
+    },
+    "https://data.stfc.space/hostile/1500738462.json": {
+      "etag": "\"c7e3ed5293012968d29932d172a74cbc\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:48 GMT"
+    },
+    "https://data.stfc.space/hostile/1504529854.json": {
+      "etag": "\"409f4675db8d2be29cc8c958ab957594\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:48 GMT"
+    },
+    "https://data.stfc.space/hostile/1511313305.json": {
+      "etag": "\"ee155abe101416b48adec6f6b2a374f5\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:49 GMT"
+    },
+    "https://data.stfc.space/hostile/1523380382.json": {
+      "etag": "\"a7353288f746562ca948b354e0e305cb\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:49 GMT"
+    },
+    "https://data.stfc.space/hostile/1530079123.json": {
+      "etag": "\"5e04633f046c94ff7a1acdbc28deaa8a\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:49 GMT"
+    },
+    "https://data.stfc.space/hostile/1542461550.json": {
+      "etag": "\"9db38c967e8082629eaeb39e9b7ca29a\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:49 GMT"
+    },
+    "https://data.stfc.space/hostile/1546098886.json": {
+      "etag": "\"2e5b905c84b5124afd7923507bac9e78\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:49 GMT"
+    },
+    "https://data.stfc.space/hostile/1549989251.json": {
+      "etag": "\"3e9b6116e23fa83c482452a0e857f0f1\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:49 GMT"
+    },
+    "https://data.stfc.space/hostile/1559732563.json": {
+      "etag": "\"731826c6998eeee58b5d1197d47604ba\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:49 GMT"
+    },
+    "https://data.stfc.space/hostile/1572177000.json": {
+      "etag": "\"2876fa5f4fc83da784977ce49df7577d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:50 GMT"
+    },
+    "https://data.stfc.space/hostile/1593295863.json": {
+      "etag": "\"f887f1b72eff6a0588416aa7d676cb2d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:50 GMT"
+    },
+    "https://data.stfc.space/hostile/1594915029.json": {
+      "etag": "\"338f56c501b0f08fa7d1bed79059a7ec\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:50 GMT"
+    },
+    "https://data.stfc.space/hostile/1606908618.json": {
+      "etag": "\"7b3ef567d61ee96c9c25e18e4d467f93\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:50 GMT"
+    },
+    "https://data.stfc.space/hostile/1610334261.json": {
+      "etag": "\"a5df11dc8940092934417e6317514de2\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:50 GMT"
+    },
+    "https://data.stfc.space/hostile/1616195791.json": {
+      "etag": "\"dc3718a1cd06e85acce1bdd1f191a1cf\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:50 GMT"
+    },
+    "https://data.stfc.space/hostile/1641331027.json": {
+      "etag": "\"c131808bc8bc7866770de7698e36c4a8\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:51 GMT"
+    },
+    "https://data.stfc.space/hostile/1667689978.json": {
+      "etag": "\"9b5f406d557943ed2e77053f8c4db8b1\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:51 GMT"
+    },
+    "https://data.stfc.space/hostile/1719919331.json": {
+      "etag": "\"eb610e8c65382c507ab273ebf19db729\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:52 GMT"
+    },
+    "https://data.stfc.space/hostile/1744814304.json": {
+      "etag": "\"3fe428d2d2e2a342586ba5cecc7887af\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:53 GMT"
+    },
+    "https://data.stfc.space/hostile/1748991561.json": {
+      "etag": "\"6bb75ec721e5b680cea55a15b73e387b\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:53 GMT"
+    },
+    "https://data.stfc.space/hostile/1755753037.json": {
+      "etag": "\"826dc0c5be008e248b2d8f98c6be6ace\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:53 GMT"
+    },
+    "https://data.stfc.space/hostile/1768108001.json": {
+      "etag": "\"cd7c4a2a41f5f6268fa537c1e73fe6ff\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:53 GMT"
+    },
+    "https://data.stfc.space/hostile/1770437496.json": {
+      "etag": "\"a95005ad467eeb730464c7aecdc2e85f\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:53 GMT"
+    },
+    "https://data.stfc.space/hostile/1803592079.json": {
+      "etag": "\"cb3b63dc5526a0a49572b13afb2706c2\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:54 GMT"
+    },
+    "https://data.stfc.space/hostile/1803836149.json": {
+      "etag": "\"81765178b59f6afc788fabc81731abb6\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:54 GMT"
+    },
+    "https://data.stfc.space/hostile/1810118259.json": {
+      "etag": "\"4848955cad92f283d63f478fd0522432\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:54 GMT"
+    },
+    "https://data.stfc.space/hostile/1817027207.json": {
+      "etag": "\"da2a695df4cad67acf2b751a4c3203a7\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:54 GMT"
+    },
+    "https://data.stfc.space/hostile/1864834058.json": {
+      "etag": "\"534b60a9cc825d0849f9a1ca1d551c8d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:54 GMT"
+    },
+    "https://data.stfc.space/hostile/1867582866.json": {
+      "etag": "\"b3652cf4cfb69638c2c7d986c52ab7e5\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:54 GMT"
+    },
+    "https://data.stfc.space/hostile/1883269548.json": {
+      "etag": "\"342accf3a18913d626c4d24a6203e2c9\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:55 GMT"
+    },
+    "https://data.stfc.space/hostile/1920198437.json": {
+      "etag": "\"812c912b5c103cbc16671904c333528d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:55 GMT"
+    },
+    "https://data.stfc.space/hostile/192335840.json": {
+      "etag": "\"60955046576d3418bb3ea127f2bdfbed\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:56 GMT"
+    },
+    "https://data.stfc.space/hostile/1946036178.json": {
+      "etag": "\"51b8b077a16710708607efe7726c3298\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:56 GMT"
+    },
+    "https://data.stfc.space/hostile/199386674.json": {
+      "etag": "\"730d70474c5cfc59cb94e40b403f8c13\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:57 GMT"
+    },
+    "https://data.stfc.space/hostile/200288875.json": {
+      "etag": "\"33b418c844f29d72016fe4080d8f91fc\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:57 GMT"
+    },
+    "https://data.stfc.space/hostile/2018982563.json": {
+      "etag": "\"e8200217bda2814685234b89bead72b4\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:57 GMT"
+    },
+    "https://data.stfc.space/hostile/2020422764.json": {
+      "etag": "\"2660f5a98ec349dda6b32bdea5d93ad4\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:57 GMT"
+    },
+    "https://data.stfc.space/hostile/2026378300.json": {
+      "etag": "\"76cd505d1018f98ed6e8d1a9a3a0ba1d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:58 GMT"
+    },
+    "https://data.stfc.space/hostile/2034427796.json": {
+      "etag": "\"58e51f0bcd5878feaf2ba653e841f06c\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:58 GMT"
+    },
+    "https://data.stfc.space/hostile/2058613518.json": {
+      "etag": "\"6714218e37d3b2b212e2e520b93760c1\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:58 GMT"
+    },
+    "https://data.stfc.space/hostile/2079529332.json": {
+      "etag": "\"5cb7e65925d9d66ea7de89f961fcdb7e\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:58 GMT"
+    },
+    "https://data.stfc.space/hostile/2080364576.json": {
+      "etag": "\"f39a648e56b337e841ed24bacd67d313\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:58 GMT"
+    },
+    "https://data.stfc.space/hostile/2083691059.json": {
+      "etag": "\"a4dd28f7a43e60b1a1865ce7644bd9e6\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:59 GMT"
+    },
+    "https://data.stfc.space/hostile/2085197091.json": {
+      "etag": "\"6dc3b52507b598c20e269241e97a9e48\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:59 GMT"
+    },
+    "https://data.stfc.space/hostile/2092257098.json": {
+      "etag": "\"0c94c6f294ad162341bc56be36567e73\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:59 GMT"
+    },
+    "https://data.stfc.space/hostile/2101154469.json": {
+      "etag": "\"d2702ed0efaab4599503596698a12d81\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:59 GMT"
+    },
+    "https://data.stfc.space/hostile/210125661.json": {
+      "etag": "\"c688ea39a0235c7b73806c7e240f0660\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:59 GMT"
+    },
+    "https://data.stfc.space/hostile/2109133272.json": {
+      "etag": "\"27e848f4509439d6940582b215aa9258\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:59 GMT"
+    },
+    "https://data.stfc.space/hostile/2111113754.json": {
+      "etag": "\"60be7245a70638e9167347606f889d9a\"",
+      "lastModified": "Thu, 10 Dec 2026 11:57:59 GMT"
+    },
+    "https://data.stfc.space/hostile/2151062531.json": {
+      "etag": "\"cfb8b68e3e94ecf9434ffcc0e0f4f570\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:00 GMT"
+    },
+    "https://data.stfc.space/hostile/2174334381.json": {
+      "etag": "\"8fbcc3ff33ad30e12617998b51266f45\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:00 GMT"
+    },
+    "https://data.stfc.space/hostile/2201126334.json": {
+      "etag": "\"d059747ccbe4045286232023081b0a22\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:00 GMT"
+    },
+    "https://data.stfc.space/hostile/2213016843.json": {
+      "etag": "\"3d103b86348d1d46f102574359f1fa94\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:01 GMT"
+    },
+    "https://data.stfc.space/hostile/222215122.json": {
+      "etag": "\"5463ea107e3c2258626a08e9286c4961\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:01 GMT"
+    },
+    "https://data.stfc.space/hostile/2265614361.json": {
+      "etag": "\"97582651617c07bcdfe23b5b158246f7\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:01 GMT"
+    },
+    "https://data.stfc.space/hostile/2277359673.json": {
+      "etag": "\"3ffe5dc66ed7b98b7ea939b34e15a277\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:02 GMT"
+    },
+    "https://data.stfc.space/hostile/2306623405.json": {
+      "etag": "\"6597107159ab1e76c2b98203b3a01bcb\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:02 GMT"
+    },
+    "https://data.stfc.space/hostile/2308833475.json": {
+      "etag": "\"3cf362d58b7a4972158a51bfd0fc051d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:02 GMT"
+    },
+    "https://data.stfc.space/hostile/2321740954.json": {
+      "etag": "\"dd449f8cc040bca567462294c9f87f4f\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:03 GMT"
+    },
+    "https://data.stfc.space/hostile/2331433119.json": {
+      "etag": "\"d02129d9374d83f29d5e43ba5c15b8fd\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:03 GMT"
+    },
+    "https://data.stfc.space/hostile/2343109849.json": {
+      "etag": "\"f01d380bfdd4506eebc60c0306587670\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:03 GMT"
+    },
+    "https://data.stfc.space/hostile/2346167882.json": {
+      "etag": "\"097cd74569ec42a946eb77f808f7013d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:03 GMT"
+    },
+    "https://data.stfc.space/hostile/2364764595.json": {
+      "etag": "\"ea1309dc15c307dfba0130bc9f1fba70\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:03 GMT"
+    },
+    "https://data.stfc.space/hostile/2370504363.json": {
+      "etag": "\"d0c74bda60b9d23c69c67eabd68f78e8\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:03 GMT"
+    },
+    "https://data.stfc.space/hostile/2372497956.json": {
+      "etag": "\"3e703135b2e7db174557fe1d8b79bd84\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:03 GMT"
+    },
+    "https://data.stfc.space/hostile/2375309248.json": {
+      "etag": "\"601a56a2fac196fa295cca2ad3ef1022\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:03 GMT"
+    },
+    "https://data.stfc.space/hostile/2385878939.json": {
+      "etag": "\"2b3ed4c130c4a58a2c31ef7fb9dd4f10\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:04 GMT"
+    },
+    "https://data.stfc.space/hostile/2386012914.json": {
+      "etag": "\"48e5bad04e970e441dc25227a456875a\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:04 GMT"
+    },
+    "https://data.stfc.space/hostile/2386225949.json": {
+      "etag": "\"a7aa912fe13b4bb85d82705b243461fd\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:04 GMT"
+    },
+    "https://data.stfc.space/hostile/2396323453.json": {
+      "etag": "\"99cee160d85a731743361817a2d27444\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:04 GMT"
+    },
+    "https://data.stfc.space/hostile/239884548.json": {
+      "etag": "\"ea048587204d27d48721f3cf125d80a1\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:04 GMT"
+    },
+    "https://data.stfc.space/hostile/2400222204.json": {
+      "etag": "\"fc3b2de8a8f4138a33ab875f03d9eec0\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:04 GMT"
+    },
+    "https://data.stfc.space/hostile/2404450213.json": {
+      "etag": "\"345cd0ac0ecaa5efa353d0f33ec1e866\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:04 GMT"
+    },
+    "https://data.stfc.space/hostile/2404715383.json": {
+      "etag": "\"4b8b60b807ab2d1b40aa77ad5164efc3\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:04 GMT"
+    },
+    "https://data.stfc.space/hostile/2419933330.json": {
+      "etag": "\"997a86db126c42da86f82ab6f9db7d0e\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:04 GMT"
+    },
+    "https://data.stfc.space/hostile/244957356.json": {
+      "etag": "\"2cc74bb09ab318eb7df6dfcbf6ab6acf\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:05 GMT"
+    },
+    "https://data.stfc.space/hostile/2465762799.json": {
+      "etag": "\"9215a58381e70361303c3addc948c369\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:05 GMT"
+    },
+    "https://data.stfc.space/hostile/2482826252.json": {
+      "etag": "\"86f7ff9a929c3d46b43665bdb5302357\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:05 GMT"
+    },
+    "https://data.stfc.space/hostile/2526606425.json": {
+      "etag": "\"afc7fa20867e51c1037120ad44b63acd\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:06 GMT"
+    },
+    "https://data.stfc.space/hostile/2530130481.json": {
+      "etag": "\"6d4d8be4b2feff15ab4e7fae0d214d18\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:06 GMT"
+    },
+    "https://data.stfc.space/hostile/2547560179.json": {
+      "etag": "\"5ed79e5f37e160d129588882278f0404\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:06 GMT"
+    },
+    "https://data.stfc.space/hostile/254915181.json": {
+      "etag": "\"abce91154aa770df9ad80d8d972d2869\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:06 GMT"
+    },
+    "https://data.stfc.space/hostile/2551351688.json": {
+      "etag": "\"ed058ade97290a67a04fe5f7a7fb065b\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:07 GMT"
+    },
+    "https://data.stfc.space/hostile/2556685858.json": {
+      "etag": "\"f8bd008e96da27e6f7f5612fff35354c\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:07 GMT"
+    },
+    "https://data.stfc.space/hostile/256133136.json": {
+      "etag": "\"93b874366ebb3bc26e537ddb88e4f2df\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:07 GMT"
+    },
+    "https://data.stfc.space/hostile/256765031.json": {
+      "etag": "\"ecb6b314ea5b8ca901f84555d5ab338b\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:07 GMT"
+    },
+    "https://data.stfc.space/hostile/2568076464.json": {
+      "etag": "\"bceff284dca43ebfe7266e34d59c73c4\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:07 GMT"
+    },
+    "https://data.stfc.space/hostile/2568096846.json": {
+      "etag": "\"70586bfc06ee7bdae6faebff89c37b37\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:07 GMT"
+    },
+    "https://data.stfc.space/hostile/2595047395.json": {
+      "etag": "\"68bfde9e09ca7206afee3f323900cd5c\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:07 GMT"
+    },
+    "https://data.stfc.space/hostile/2600289125.json": {
+      "etag": "\"56f48f054b130e90118c06987c864399\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:08 GMT"
+    },
+    "https://data.stfc.space/hostile/2603227481.json": {
+      "etag": "\"644e6d5c52d97df908752e5d736fce41\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:08 GMT"
+    },
+    "https://data.stfc.space/hostile/2616789911.json": {
+      "etag": "\"f9b6cbcb38a568cb4bb565895ff57d2c\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:08 GMT"
+    },
+    "https://data.stfc.space/hostile/2630981442.json": {
+      "etag": "\"b15525e446c053f50673bef433949cf7\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:08 GMT"
+    },
+    "https://data.stfc.space/hostile/2641095754.json": {
+      "etag": "\"3fc23cb25da71c7e42549220d8b0c831\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:08 GMT"
+    },
+    "https://data.stfc.space/hostile/2656216746.json": {
+      "etag": "\"2d9e930f82de71101d4f3b40b2cc2371\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:09 GMT"
+    },
+    "https://data.stfc.space/hostile/2719495937.json": {
+      "etag": "\"11ccff8409d3ada213cbcf2178a14dd1\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:10 GMT"
+    },
+    "https://data.stfc.space/hostile/2743516923.json": {
+      "etag": "\"0aca9cc990cdaec2f506339ae708d4aa\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:10 GMT"
+    },
+    "https://data.stfc.space/hostile/2776180277.json": {
+      "etag": "\"ba6dffb5fc0cfbd3f872faa2bc35d841\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:10 GMT"
+    },
+    "https://data.stfc.space/hostile/2802828696.json": {
+      "etag": "\"51cfbc89946fd715d16d71852c23fa67\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:11 GMT"
+    },
+    "https://data.stfc.space/hostile/2804187031.json": {
+      "etag": "\"e7119b7dc1fccacd44a72a87f2f68a52\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:11 GMT"
+    },
+    "https://data.stfc.space/hostile/2805582633.json": {
+      "etag": "\"222b0143355255315ae261d667c98211\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:11 GMT"
+    },
+    "https://data.stfc.space/hostile/2813921197.json": {
+      "etag": "\"62e2adfb6922ca324f325209d4b3cab2\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:11 GMT"
+    },
+    "https://data.stfc.space/hostile/2824567688.json": {
+      "etag": "\"af006eda6546e91a33628ba146cbd7e6\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:11 GMT"
+    },
+    "https://data.stfc.space/hostile/2851405034.json": {
+      "etag": "\"ab25a83d747bc7ff2c6b24186f4db79e\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:12 GMT"
+    },
+    "https://data.stfc.space/hostile/2876387244.json": {
+      "etag": "\"0c01a46a44cf426eda1fce68e1f02f61\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:12 GMT"
+    },
+    "https://data.stfc.space/hostile/2878203436.json": {
+      "etag": "\"9c7930230a0a21fa56bc910e62e293d8\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:12 GMT"
+    },
+    "https://data.stfc.space/hostile/2899995818.json": {
+      "etag": "\"9e93c1d07269ed1763e8b6db321f3dcf\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:12 GMT"
+    },
+    "https://data.stfc.space/hostile/2914324606.json": {
+      "etag": "\"335979d254c867ba100e7b89add87491\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:13 GMT"
+    },
+    "https://data.stfc.space/hostile/2932455127.json": {
+      "etag": "\"2c852ef5ca3ac9ef382c6e31bc1c26b5\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:13 GMT"
+    },
+    "https://data.stfc.space/hostile/2933124783.json": {
+      "etag": "\"6917b7033a0f44170e1ced5ad075c943\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:13 GMT"
+    },
+    "https://data.stfc.space/hostile/2950514589.json": {
+      "etag": "\"79f4dcd1f9c8540c89a5403bcd5f674e\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:13 GMT"
+    },
+    "https://data.stfc.space/hostile/2951388944.json": {
+      "etag": "\"4666b98f1623ce18f2dd588d8a6732d6\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:13 GMT"
+    },
+    "https://data.stfc.space/hostile/2963501091.json": {
+      "etag": "\"9cd2fa1e28288ce6769ed49432eb6dde\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:14 GMT"
+    },
+    "https://data.stfc.space/hostile/2963924919.json": {
+      "etag": "\"721207a39cc0a351d1ec5f97d6b1764b\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:14 GMT"
+    },
+    "https://data.stfc.space/hostile/2970324498.json": {
+      "etag": "\"73e8e2439ccf2ddae7fe828eb8c92d2f\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:14 GMT"
+    },
+    "https://data.stfc.space/hostile/2973498636.json": {
+      "etag": "\"b2e544627ede50cd10c1103adad7c5dc\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:14 GMT"
+    },
+    "https://data.stfc.space/hostile/298133235.json": {
+      "etag": "\"c4c0b8a1a1228c643341c744b01f365c\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:14 GMT"
+    },
+    "https://data.stfc.space/hostile/2985945506.json": {
+      "etag": "\"b2bad8c9bdc81fb77a33438484e90bc5\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:14 GMT"
+    },
+    "https://data.stfc.space/hostile/2997127568.json": {
+      "etag": "\"735569014a418f2c0c15e7ab096028b3\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:14 GMT"
+    },
+    "https://data.stfc.space/hostile/3013374932.json": {
+      "etag": "\"2ea31155ba5af926d293aab02d41344f\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:14 GMT"
+    },
+    "https://data.stfc.space/hostile/3017870875.json": {
+      "etag": "\"393952955945a7ba1b0cdae419a1cc3d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:14 GMT"
+    },
+    "https://data.stfc.space/hostile/3055571876.json": {
+      "etag": "\"f6333b2fe039f5ea4942a005d2fc69b7\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:15 GMT"
+    },
+    "https://data.stfc.space/hostile/30576577.json": {
+      "etag": "\"ac86b4a7d6db179649d04f957da47b41\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:15 GMT"
+    },
+    "https://data.stfc.space/hostile/3063536793.json": {
+      "etag": "\"d7194c00e80e20e24cb8eb9f5b98c103\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:15 GMT"
+    },
+    "https://data.stfc.space/hostile/3081301775.json": {
+      "etag": "\"b1a342a251be403b235d4890fa55a065\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:16 GMT"
+    },
+    "https://data.stfc.space/hostile/3091351430.json": {
+      "etag": "\"3d3a3e41b3792c089dca71073d73f093\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:16 GMT"
+    },
+    "https://data.stfc.space/hostile/3091907261.json": {
+      "etag": "\"c84fc757e800de208258a766afe5fa4e\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:16 GMT"
+    },
+    "https://data.stfc.space/hostile/3092817610.json": {
+      "etag": "\"9b89d2f82a6da7d5b7efa27607aa784a\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:16 GMT"
+    },
+    "https://data.stfc.space/hostile/3098141782.json": {
+      "etag": "\"16f6a9109ceab4ac8c5955592e9b9fc8\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:16 GMT"
+    },
+    "https://data.stfc.space/hostile/3098467110.json": {
+      "etag": "\"f9bc0d9d2256ef22e6fc9d82d0bf714f\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:16 GMT"
+    },
+    "https://data.stfc.space/hostile/3108103599.json": {
+      "etag": "\"63dd34cd77f6a86abf1795ca1e3038cb\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:16 GMT"
+    },
+    "https://data.stfc.space/hostile/3110168798.json": {
+      "etag": "\"90370e6d0a23602851689db2be6a1393\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:16 GMT"
+    },
+    "https://data.stfc.space/hostile/3132976161.json": {
+      "etag": "\"07eb3e81874f89f3202c28d58508a4b6\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:17 GMT"
+    },
+    "https://data.stfc.space/hostile/3146463282.json": {
+      "etag": "\"25d00d12264d3e09a3eac5b0878add55\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:17 GMT"
+    },
+    "https://data.stfc.space/hostile/31484663.json": {
+      "etag": "\"f625938c0a6fe047ac0d0c4fe16fd422\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:17 GMT"
+    },
+    "https://data.stfc.space/hostile/3151329842.json": {
+      "etag": "\"c5831638d89c19b977ee4f1bb405cb02\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:17 GMT"
+    },
+    "https://data.stfc.space/hostile/3181737381.json": {
+      "etag": "\"9e2ec990d51a4772441a4291b4d6d62d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:18 GMT"
+    },
+    "https://data.stfc.space/hostile/3185338680.json": {
+      "etag": "\"04af8f1a955237f0db9a8310b556fbeb\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:18 GMT"
+    },
+    "https://data.stfc.space/hostile/3185875189.json": {
+      "etag": "\"c8b6475db9f4337d7fc47ae27ebf36cc\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:18 GMT"
+    },
+    "https://data.stfc.space/hostile/3195685251.json": {
+      "etag": "\"bcc1b87ba332b9e3bc580bc121b0628c\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:18 GMT"
+    },
+    "https://data.stfc.space/hostile/319639369.json": {
+      "etag": "\"fb32a7e5e769b55a9e03feb811deeefd\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:18 GMT"
+    },
+    "https://data.stfc.space/hostile/3211100862.json": {
+      "etag": "\"1c2bd41e4d77d3edf9906bc35a27b498\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:18 GMT"
+    },
+    "https://data.stfc.space/hostile/3216296290.json": {
+      "etag": "\"b5755ba5c65e355ff14b676bef685cba\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:18 GMT"
+    },
+    "https://data.stfc.space/hostile/322361711.json": {
+      "etag": "\"a75620169d16927b55568a9b6dd42e94\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:18 GMT"
+    },
+    "https://data.stfc.space/hostile/3229448966.json": {
+      "etag": "\"c55514c86fd4f92a7557b446f1e4ef76\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:18 GMT"
+    },
+    "https://data.stfc.space/hostile/3231977959.json": {
+      "etag": "\"c7c2163552731986e847742034508c56\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:18 GMT"
+    },
+    "https://data.stfc.space/hostile/3255111786.json": {
+      "etag": "\"0fa2fa1e4d085e464ca9ca68155d1b7e\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:19 GMT"
+    },
+    "https://data.stfc.space/hostile/3270124039.json": {
+      "etag": "\"5d3a8f3fd6b98ef6e7913fb1446c35e5\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:19 GMT"
+    },
+    "https://data.stfc.space/hostile/3285668975.json": {
+      "etag": "\"b91bc85d0055597bd6b0b0be73c4a068\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:19 GMT"
+    },
+    "https://data.stfc.space/hostile/3288662563.json": {
+      "etag": "\"4e4df211b6fe44da30238e2cbea5fd14\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:19 GMT"
+    },
+    "https://data.stfc.space/hostile/3290648188.json": {
+      "etag": "\"303fe22be42f1cb1cec6e9d59aa3ec1e\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:19 GMT"
+    },
+    "https://data.stfc.space/hostile/331295628.json": {
+      "etag": "\"80887133072f6242d0045ffe41d82de7\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:20 GMT"
+    },
+    "https://data.stfc.space/hostile/3313053100.json": {
+      "etag": "\"bd022118d2d2ede7a018cc1a289276fa\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:20 GMT"
+    },
+    "https://data.stfc.space/hostile/3335694806.json": {
+      "etag": "\"3b181092c69a5410c86355f1b0535338\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:20 GMT"
+    },
+    "https://data.stfc.space/hostile/3337225810.json": {
+      "etag": "\"a0cb726cce57e838c529ef88bcb85fac\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:20 GMT"
+    },
+    "https://data.stfc.space/hostile/3344746202.json": {
+      "etag": "\"2f728547660b29b2bc2a2646e4262faa\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:20 GMT"
+    },
+    "https://data.stfc.space/hostile/3357272587.json": {
+      "etag": "\"d3c209bac5375c6bb375cb6dedd21014\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:20 GMT"
+    },
+    "https://data.stfc.space/hostile/3421977582.json": {
+      "etag": "\"278ef63b5bafad2c07f9406dcfa09de8\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:21 GMT"
+    },
+    "https://data.stfc.space/hostile/344126312.json": {
+      "etag": "\"eb160c103a80c1dac03ab56bde40827b\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:22 GMT"
+    },
+    "https://data.stfc.space/hostile/3445535742.json": {
+      "etag": "\"259f7a7d3de3c05bdb57e58be72e1298\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:22 GMT"
+    },
+    "https://data.stfc.space/hostile/34848040.json": {
+      "etag": "\"6dc1cb1714b3752028502e42e1a1d051\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:23 GMT"
+    },
+    "https://data.stfc.space/hostile/3492924806.json": {
+      "etag": "\"b6eec7d9c9562c6d441ad33cc31680ea\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:23 GMT"
+    },
+    "https://data.stfc.space/hostile/3499387875.json": {
+      "etag": "\"ab0f8bc1e029d6b501e8aa51405a3dbe\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:23 GMT"
+    },
+    "https://data.stfc.space/hostile/3500973605.json": {
+      "etag": "\"8a173dd85341c960b687f62c782019bc\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:23 GMT"
+    },
+    "https://data.stfc.space/hostile/3502236709.json": {
+      "etag": "\"df3b090a67153085f660045bc92c5fbc\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:23 GMT"
+    },
+    "https://data.stfc.space/hostile/3519265924.json": {
+      "etag": "\"7043bf2495f69c92b54974de3ab65fca\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:23 GMT"
+    },
+    "https://data.stfc.space/hostile/3532778290.json": {
+      "etag": "\"86fd449c394c62c134dc79ab2c0148b9\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:23 GMT"
+    },
+    "https://data.stfc.space/hostile/3552314402.json": {
+      "etag": "\"39b5eaaa5b287b4b6930b66b36f498bf\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:24 GMT"
+    },
+    "https://data.stfc.space/hostile/3553368537.json": {
+      "etag": "\"711a2d5bfc7d954394f9a8c4ec6f9b84\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:24 GMT"
+    },
+    "https://data.stfc.space/hostile/3557977412.json": {
+      "etag": "\"0e839ab821edd910120719836538cd3b\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:24 GMT"
+    },
+    "https://data.stfc.space/hostile/3558686892.json": {
+      "etag": "\"4c0cd36a06c2690770d257a1eee36e60\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:24 GMT"
+    },
+    "https://data.stfc.space/hostile/3562887727.json": {
+      "etag": "\"82b03f418031f590462f8c7d2c6c0ee2\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:24 GMT"
+    },
+    "https://data.stfc.space/hostile/3565940260.json": {
+      "etag": "\"ce0f559715d6826d2dcc83014059968e\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:24 GMT"
+    },
+    "https://data.stfc.space/hostile/3577869937.json": {
+      "etag": "\"6ef9e4f5f9877aee6cb0614b5ba47dda\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:24 GMT"
+    },
+    "https://data.stfc.space/hostile/3579716002.json": {
+      "etag": "\"08bed731b10f095bac69748ff6a95713\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:24 GMT"
+    },
+    "https://data.stfc.space/hostile/3637815014.json": {
+      "etag": "\"b945922c7cc082f5efb9acb5216ac750\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:25 GMT"
+    },
+    "https://data.stfc.space/hostile/3690000507.json": {
+      "etag": "\"8849fff7535ff4c128bc4608e8dc9de5\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:26 GMT"
+    },
+    "https://data.stfc.space/hostile/3701467499.json": {
+      "etag": "\"d5940e178e812af0338bdf7faa0de8f2\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:26 GMT"
+    },
+    "https://data.stfc.space/hostile/3724865617.json": {
+      "etag": "\"7ae94ff8a9ef6e3c3cb77e79f2102ced\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:27 GMT"
+    },
+    "https://data.stfc.space/hostile/3731680012.json": {
+      "etag": "\"079a122c628f4188817669cd3fcdc969\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:27 GMT"
+    },
+    "https://data.stfc.space/hostile/3732026455.json": {
+      "etag": "\"5c274956141f076b49cba65a83599ab3\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:27 GMT"
+    },
+    "https://data.stfc.space/hostile/3746061780.json": {
+      "etag": "\"fdcc92c101b3c002699855f091a9c3ac\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:27 GMT"
+    },
+    "https://data.stfc.space/hostile/3761646767.json": {
+      "etag": "\"0237071fd5decdfd4af24249e0db0b11\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:27 GMT"
+    },
+    "https://data.stfc.space/hostile/3768572046.json": {
+      "etag": "\"e01adabf343afa0b77b42fb7e6d52343\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:28 GMT"
+    },
+    "https://data.stfc.space/hostile/3774632052.json": {
+      "etag": "\"14d9dbd86a5e144a1c2fc27083909799\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:28 GMT"
+    },
+    "https://data.stfc.space/hostile/3781417670.json": {
+      "etag": "\"cf549a9e15023a8f3e4642ac9c574a09\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:28 GMT"
+    },
+    "https://data.stfc.space/hostile/3798667077.json": {
+      "etag": "\"e8e21f3df4839747bb8a725091ace0fd\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:28 GMT"
+    },
+    "https://data.stfc.space/hostile/3854675614.json": {
+      "etag": "\"59650e4901db18ec4ae23c9f198c7745\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:29 GMT"
+    },
+    "https://data.stfc.space/hostile/3862357111.json": {
+      "etag": "\"f32594fbee052e0203de130255720162\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:29 GMT"
+    },
+    "https://data.stfc.space/hostile/3869361820.json": {
+      "etag": "\"60c9ddd65c65cd1ee342b6ed01ad024f\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:29 GMT"
+    },
+    "https://data.stfc.space/hostile/387238339.json": {
+      "etag": "\"0cbc77afb40b51768dc8e6742926813f\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:29 GMT"
+    },
+    "https://data.stfc.space/hostile/3890043714.json": {
+      "etag": "\"6867402cef9534bf38393202fbef70b3\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:29 GMT"
+    },
+    "https://data.stfc.space/hostile/3920995716.json": {
+      "etag": "\"ea14189e47cb1b395a1a87ac0e698654\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:30 GMT"
+    },
+    "https://data.stfc.space/hostile/3921176187.json": {
+      "etag": "\"d2ccf1b076d2a036b5e7b2d9cd12a02d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:30 GMT"
+    },
+    "https://data.stfc.space/hostile/3958591351.json": {
+      "etag": "\"401a76ee453b2c87de432d215ebb0b11\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:31 GMT"
+    },
+    "https://data.stfc.space/hostile/3962457945.json": {
+      "etag": "\"48de039aaa4ba01ab4f51a680f6ee9b1\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:31 GMT"
+    },
+    "https://data.stfc.space/hostile/3962564519.json": {
+      "etag": "\"a0a98cef3229c0f4b7ed9ef7b24fe39f\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:31 GMT"
+    },
+    "https://data.stfc.space/hostile/3963965714.json": {
+      "etag": "\"a4ba54384ea041fdeb9935017e8226fe\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:31 GMT"
+    },
+    "https://data.stfc.space/hostile/3966017896.json": {
+      "etag": "\"ee218c956fa38cf37715b790cedc0e26\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:31 GMT"
+    },
+    "https://data.stfc.space/hostile/3967714780.json": {
+      "etag": "\"b96f74c7e21dd8cdce99976cbd8c84b6\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:31 GMT"
+    },
+    "https://data.stfc.space/hostile/3999959631.json": {
+      "etag": "\"6024bcc893d99e8622836158216bcb2c\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:31 GMT"
+    },
+    "https://data.stfc.space/hostile/4011467219.json": {
+      "etag": "\"578df9575a631390c9b7d0353315f613\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:32 GMT"
+    },
+    "https://data.stfc.space/hostile/4049215494.json": {
+      "etag": "\"b7b6bc705dff8f285b1f46e42047d437\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:32 GMT"
+    },
+    "https://data.stfc.space/hostile/4087916466.json": {
+      "etag": "\"05c7d0263f469d1fe188bfb04d2c6846\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:33 GMT"
+    },
+    "https://data.stfc.space/hostile/4111344279.json": {
+      "etag": "\"e200ec1d88658227ae0143ad05a7ce4e\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:33 GMT"
+    },
+    "https://data.stfc.space/hostile/4122629384.json": {
+      "etag": "\"73e71195c5b72887eeff4cb567587746\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:33 GMT"
+    },
+    "https://data.stfc.space/hostile/4129038843.json": {
+      "etag": "\"479d77758d519830b36405df7e4d4edc\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:33 GMT"
+    },
+    "https://data.stfc.space/hostile/4143736326.json": {
+      "etag": "\"1446c3930ed13004557c482ed423dbd7\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:34 GMT"
+    },
+    "https://data.stfc.space/hostile/4151883525.json": {
+      "etag": "\"685487846f5f14039bc7f8e4d36349b1\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:34 GMT"
+    },
+    "https://data.stfc.space/hostile/4173744570.json": {
+      "etag": "\"4a95c120ff269b4f4eb4b38275b4fa1d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:34 GMT"
+    },
+    "https://data.stfc.space/hostile/4203865320.json": {
+      "etag": "\"f10ec5a62601c7aa7e19ab36f7b592d3\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:35 GMT"
+    },
+    "https://data.stfc.space/hostile/4224404268.json": {
+      "etag": "\"02513f3263a3c0726489feba9f9470b9\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:35 GMT"
+    },
+    "https://data.stfc.space/hostile/4238625067.json": {
+      "etag": "\"e0da9b2bcc08778904ca529d0cff29ec\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:35 GMT"
+    },
+    "https://data.stfc.space/hostile/4246989917.json": {
+      "etag": "\"bbdc60ac5f558bf98db429d39568dd7e\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:35 GMT"
+    },
+    "https://data.stfc.space/hostile/425265798.json": {
+      "etag": "\"bd4a10379befe57390d9a780e593cee6\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:35 GMT"
+    },
+    "https://data.stfc.space/hostile/4269696184.json": {
+      "etag": "\"b992996d400baa004a1d105a866c4209\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:36 GMT"
+    },
+    "https://data.stfc.space/hostile/4273317675.json": {
+      "etag": "\"6379f0b406a2974d4383b662cc6babfa\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:36 GMT"
+    },
+    "https://data.stfc.space/hostile/4278699328.json": {
+      "etag": "\"e94853772e7974a1ecbd8646de1d8c77\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:36 GMT"
+    },
+    "https://data.stfc.space/hostile/432870786.json": {
+      "etag": "\"64286f396029dbb1b65bf2cc207089f7\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:36 GMT"
+    },
+    "https://data.stfc.space/hostile/438803226.json": {
+      "etag": "\"de48856f2dad0f05f124a50cb1ac6953\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:36 GMT"
+    },
+    "https://data.stfc.space/hostile/443122959.json": {
+      "etag": "\"6ce4d21536da99c057fe27e9ec958f33\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:36 GMT"
+    },
+    "https://data.stfc.space/hostile/468333501.json": {
+      "etag": "\"5d6fe0cd8df617a33689dc6d73fa4408\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:37 GMT"
+    },
+    "https://data.stfc.space/hostile/477107092.json": {
+      "etag": "\"4f5820d338ce8493db42988d96cedeb3\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:37 GMT"
+    },
+    "https://data.stfc.space/hostile/497492261.json": {
+      "etag": "\"4be6b5c86a9c624bb3cfe9998a653ff1\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:37 GMT"
+    },
+    "https://data.stfc.space/hostile/499800626.json": {
+      "etag": "\"ed971bb6e2e8b50b93664db6bb582c91\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:37 GMT"
+    },
+    "https://data.stfc.space/hostile/50575368.json": {
+      "etag": "\"41641e606de248116907345b50c7e1f6\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:37 GMT"
+    },
+    "https://data.stfc.space/hostile/506407035.json": {
+      "etag": "\"f91ee885906b5cc7dd59b65bf169d000\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:37 GMT"
+    },
+    "https://data.stfc.space/hostile/516935209.json": {
+      "etag": "\"f64de7bd5a33a7ea3ff98816fc5fdaec\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:38 GMT"
+    },
+    "https://data.stfc.space/hostile/522244530.json": {
+      "etag": "\"1e02da954cdd40c12e224d2bc0552125\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:38 GMT"
+    },
+    "https://data.stfc.space/hostile/528631942.json": {
+      "etag": "\"c9d83f3545caf65a09beee3794e102fb\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:38 GMT"
+    },
+    "https://data.stfc.space/hostile/530732888.json": {
+      "etag": "\"204b6a10f0629d22a6709d1137ae7ad8\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:38 GMT"
+    },
+    "https://data.stfc.space/hostile/569460333.json": {
+      "etag": "\"a7dfe3addcd47414e3ef037b03ae1f82\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:38 GMT"
+    },
+    "https://data.stfc.space/hostile/580144420.json": {
+      "etag": "\"01c21f8b91824b3d5b9c3f11f8e2341e\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:39 GMT"
+    },
+    "https://data.stfc.space/hostile/590412597.json": {
+      "etag": "\"8dc5e6074735e4e58350bdb0f7b60688\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:39 GMT"
+    },
+    "https://data.stfc.space/hostile/611297533.json": {
+      "etag": "\"ae4afe0ce7b6a1346c444df07d95468b\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:39 GMT"
+    },
+    "https://data.stfc.space/hostile/637757169.json": {
+      "etag": "\"199f66506e125b948ebfb0bc5c5e7ce5\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:39 GMT"
+    },
+    "https://data.stfc.space/hostile/643814217.json": {
+      "etag": "\"ad97e935bf5c8e19fbcdf1412965455b\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:40 GMT"
+    },
+    "https://data.stfc.space/hostile/644377095.json": {
+      "etag": "\"ee4da95f398f204854253abb778d2f1d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:40 GMT"
+    },
+    "https://data.stfc.space/hostile/657360721.json": {
+      "etag": "\"5dcda4643e03406c734a47b198addc4e\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:40 GMT"
+    },
+    "https://data.stfc.space/hostile/666285051.json": {
+      "etag": "\"c03224febc272e93aea76ec57ac8b138\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:40 GMT"
+    },
+    "https://data.stfc.space/hostile/691237716.json": {
+      "etag": "\"e1ba629ec3a797620e10f24b6c61be07\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:40 GMT"
+    },
+    "https://data.stfc.space/hostile/706419367.json": {
+      "etag": "\"42d954fe6c2bd020101dadfa4fddbe29\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:40 GMT"
+    },
+    "https://data.stfc.space/hostile/706566920.json": {
+      "etag": "\"67d415a09d25bb6e840963e714d27883\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:40 GMT"
+    },
+    "https://data.stfc.space/hostile/718120653.json": {
+      "etag": "\"b87117f7a8442fc243628c19d2825331\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:41 GMT"
+    },
+    "https://data.stfc.space/hostile/71857559.json": {
+      "etag": "\"121c831065100dec1bd6a881aef456be\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:41 GMT"
+    },
+    "https://data.stfc.space/hostile/723063565.json": {
+      "etag": "\"1dac34b72cdd3098a8a4dc9769797e6f\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:41 GMT"
+    },
+    "https://data.stfc.space/hostile/735644807.json": {
+      "etag": "\"ee82125a0f5f68a9917ed189738f08ef\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:41 GMT"
+    },
+    "https://data.stfc.space/hostile/754399539.json": {
+      "etag": "\"c355e5acb9eef44c6f4732b447421dee\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:41 GMT"
+    },
+    "https://data.stfc.space/hostile/7596861.json": {
+      "etag": "\"70600ba3a1af76c90895fbcada5ff962\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:41 GMT"
+    },
+    "https://data.stfc.space/hostile/77510533.json": {
+      "etag": "\"d81ca4b9bb7061917028cf1fc942a066\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:42 GMT"
+    },
+    "https://data.stfc.space/hostile/778478383.json": {
+      "etag": "\"eba030f95bf1c30c28fc01665d95a514\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:42 GMT"
+    },
+    "https://data.stfc.space/hostile/781034749.json": {
+      "etag": "\"d7fef3b52eebddf2a3cb5315228f96d1\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:42 GMT"
+    },
+    "https://data.stfc.space/hostile/782927111.json": {
+      "etag": "\"ff3f724e2f49d4a4f92c3192c77df181\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:42 GMT"
+    },
+    "https://data.stfc.space/hostile/786232216.json": {
+      "etag": "\"54224ffb3b714a4fc97f27911faf5b92\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:42 GMT"
+    },
+    "https://data.stfc.space/hostile/791865805.json": {
+      "etag": "\"88db4b28eb27c14b570f5edcf8317872\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:42 GMT"
+    },
+    "https://data.stfc.space/hostile/797904723.json": {
+      "etag": "\"74fd50aa0c8575a813ce355d77848740\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:42 GMT"
+    },
+    "https://data.stfc.space/hostile/826406818.json": {
+      "etag": "\"fd26d2eef0244956f81bf7d9a56e1e9d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:43 GMT"
+    },
+    "https://data.stfc.space/hostile/84312991.json": {
+      "etag": "\"711b1bed3c44c1aae0b4c17ace2fa192\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:43 GMT"
+    },
+    "https://data.stfc.space/hostile/845564613.json": {
+      "etag": "\"4cadab1978d6f4147d7625a977aa4f8d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:43 GMT"
+    },
+    "https://data.stfc.space/hostile/857022280.json": {
+      "etag": "\"fdab6d8317cb18f6a7d986e03c1aef7f\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:43 GMT"
+    },
+    "https://data.stfc.space/hostile/864275304.json": {
+      "etag": "\"42d711e10ceb4b4eff860f0f8cfb6be7\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:43 GMT"
+    },
+    "https://data.stfc.space/hostile/882687641.json": {
+      "etag": "\"1786646e215a8d0b5761fa68afb069f1\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:44 GMT"
+    },
+    "https://data.stfc.space/hostile/884200507.json": {
+      "etag": "\"28e7be1b50e5aed7cc23b92d961f4e03\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:44 GMT"
+    },
+    "https://data.stfc.space/hostile/892763923.json": {
+      "etag": "\"9a6fb95934b9ee725d7bca095a4ab98d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:44 GMT"
+    },
+    "https://data.stfc.space/hostile/898222477.json": {
+      "etag": "\"22bf8a71f84d639e5621365a101e493f\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:44 GMT"
+    },
+    "https://data.stfc.space/hostile/908835360.json": {
+      "etag": "\"99b07aa4a25a8892768876f512f26e0f\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:44 GMT"
+    },
+    "https://data.stfc.space/hostile/914738548.json": {
+      "etag": "\"552d4c98094a3ea48fe04333b1e553fd\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:44 GMT"
+    },
+    "https://data.stfc.space/hostile/925239367.json": {
+      "etag": "\"788df28828987a6841f1e72864bc47ef\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:44 GMT"
+    },
+    "https://data.stfc.space/hostile/934807367.json": {
+      "etag": "\"60f9069711af29ab0cb63cfe976be66f\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:45 GMT"
+    },
+    "https://data.stfc.space/hostile/94208946.json": {
+      "etag": "\"2c97f8159e48825948f3d1ed07460d5f\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:45 GMT"
+    },
+    "https://data.stfc.space/hostile/948844096.json": {
+      "etag": "\"dfc897631203126a628d94988edeb874\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:45 GMT"
+    },
+    "https://data.stfc.space/hostile/950860267.json": {
+      "etag": "\"69c52394795b9b19de135584ac7e19ff\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:45 GMT"
+    },
+    "https://data.stfc.space/hostile/979446022.json": {
+      "etag": "\"4999a5d88c9c4f0f9e062e9000c0df88\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:45 GMT"
+    },
+    "https://data.stfc.space/hostile/980517887.json": {
+      "etag": "\"544e339f8643c7a9d302fa3ad292b252\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:45 GMT"
+    },
+    "https://data.stfc.space/hostile/986718290.json": {
+      "etag": "\"b9e4d678829ee179160061f8f88933ea\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:45 GMT"
+    },
+    "https://data.stfc.space/hostile/98996152.json": {
+      "etag": "\"39d0224cb7e9c57e5ecdcc8df5398321\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:46 GMT"
+    },
     "https://data.stfc.space/hostile/summary.json": {
-      "etag": "\"5f146ddb9dee98119624e373ddf8e37c\"",
-      "lastModified": "Thu, 12 Nov 2026 11:30:57 GMT"
+      "etag": "\"677f95e8a308a74f475113bd9a465f8b\"",
+      "lastModified": "Thu, 10 Dec 2026 11:58:46 GMT"
     },
     "https://data.stfc.space/mission/summary.json": {
-      "etag": "\"f51d4a789b02d88683c56ab5ab82d284\"",
-      "lastModified": "Thu, 12 Nov 2026 11:31:49 GMT"
+      "etag": "\"13232b83b418b61cca5058c4e1c87196\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:37 GMT"
     },
     "https://data.stfc.space/officer/1384069720.json": {
       "etag": "\"c4543e494fc056e0999f845789a07c54\"",
@@ -48,6 +1340,14 @@
     "https://data.stfc.space/officer/1843096541.json": {
       "etag": "\"4431d0c12af72f6d0901ff4fada07ee8\"",
       "lastModified": "Thu, 12 Nov 2026 11:31:49 GMT"
+    },
+    "https://data.stfc.space/officer/2178159671.json": {
+      "etag": "\"1b889e03ec31030091a4524d6a0e5d7c\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:38 GMT"
+    },
+    "https://data.stfc.space/officer/246324659.json": {
+      "etag": "\"0d61e3ac03ce97ff44f2fa9339e3c33f\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:38 GMT"
     },
     "https://data.stfc.space/officer/2817471102.json": {
       "etag": "\"b488236cf1c069f84d5cb0db340c0193\"",
@@ -65,21 +1365,137 @@
       "etag": "\"0e8b558396bd783f9874ad9c30c10e31\"",
       "lastModified": "Thu, 12 Nov 2026 11:31:51 GMT"
     },
+    "https://data.stfc.space/officer/513776384.json": {
+      "etag": "\"eef6e5fee81d47492f34883872b954ca\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:40 GMT"
+    },
     "https://data.stfc.space/officer/summary.json": {
-      "etag": "\"d17f72983c20505b51ab2c719da14530\"",
-      "lastModified": "Thu, 12 Nov 2026 11:31:52 GMT"
+      "etag": "\"b8a4e40efb1d131dfdd8ccdd5a12739d\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:40 GMT"
     },
     "https://data.stfc.space/pvp_bands/summary.json": {
       "etag": "\"d361c5d7176504ed312ce3f1ad04baef\"",
       "lastModified": "Thu, 12 Nov 2026 11:31:52 GMT"
     },
+    "https://data.stfc.space/research/1318028000.json": {
+      "etag": "\"e88d1c6ffadebab1cbf49ec84ad60f91\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:43 GMT"
+    },
+    "https://data.stfc.space/research/1531170460.json": {
+      "etag": "\"9579cdc2f8aabaf4703d27ae4a6eba57\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:44 GMT"
+    },
+    "https://data.stfc.space/research/1682647990.json": {
+      "etag": "\"1a861e4f4f192d80bbd4f4716c1314c4\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:45 GMT"
+    },
+    "https://data.stfc.space/research/1782396664.json": {
+      "etag": "\"c55073e900dd99db6b57eef414a363e6\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:46 GMT"
+    },
+    "https://data.stfc.space/research/2359891588.json": {
+      "etag": "\"25eb5ef9f61d4c6305155b1dd508d22c\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:50 GMT"
+    },
+    "https://data.stfc.space/research/2576104457.json": {
+      "etag": "\"3fc1e2e8ad0afdb0d0efc8071185db48\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:52 GMT"
+    },
+    "https://data.stfc.space/research/2603082420.json": {
+      "etag": "\"ebda0f1c4b3f5e4fa616a9a9ddf18dd1\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:52 GMT"
+    },
+    "https://data.stfc.space/research/2983359846.json": {
+      "etag": "\"ac0fa7db4d0ba05abf2f6e4f32345058\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:54 GMT"
+    },
+    "https://data.stfc.space/research/3002166307.json": {
+      "etag": "\"60f0df8eeb2a11bb136b45a632856497\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:55 GMT"
+    },
+    "https://data.stfc.space/research/3006204653.json": {
+      "etag": "\"1f5ddf1d1af8514ccce2122cbb33dbc9\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:55 GMT"
+    },
+    "https://data.stfc.space/research/3181702265.json": {
+      "etag": "\"d867795c4b24a1a829fb2c434af1fa59\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:56 GMT"
+    },
+    "https://data.stfc.space/research/3240186632.json": {
+      "etag": "\"355c5765a17d66d3961b69788d14c942\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:56 GMT"
+    },
+    "https://data.stfc.space/research/3444890595.json": {
+      "etag": "\"86ec3b4829d8e2d84147e1b472113e0e\"",
+      "lastModified": "Thu, 10 Dec 2026 11:59:58 GMT"
+    },
+    "https://data.stfc.space/research/3875655116.json": {
+      "etag": "\"1e5346258b83034faec6f43fcf27cc64\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:01 GMT"
+    },
+    "https://data.stfc.space/research/3903369588.json": {
+      "etag": "\"8bac295dfe02e5ebd1ecdd2e7ec6820f\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:01 GMT"
+    },
+    "https://data.stfc.space/research/3923303889.json": {
+      "etag": "\"25fcc5d8cbacfacaeb8b164081d76618\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:01 GMT"
+    },
+    "https://data.stfc.space/research/416187135.json": {
+      "etag": "\"185d7233b4a619b0ddbbf1f08d60ab62\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:03 GMT"
+    },
+    "https://data.stfc.space/research/4248841461.json": {
+      "etag": "\"312b8411d9f642aedd154ca20a4efa25\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:04 GMT"
+    },
+    "https://data.stfc.space/research/481863482.json": {
+      "etag": "\"54bf3d20533fceaa306c699443f4abc7\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:04 GMT"
+    },
+    "https://data.stfc.space/research/534125516.json": {
+      "etag": "\"e4e817bde98703fe52a2d8f7bfe461ee\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:05 GMT"
+    },
+    "https://data.stfc.space/research/56184881.json": {
+      "etag": "\"b3eff8b4a4606fe64b952304dc0fbaa7\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:05 GMT"
+    },
+    "https://data.stfc.space/research/572873044.json": {
+      "etag": "\"8d5ace5e77efb922b9b9569f393412fe\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:05 GMT"
+    },
+    "https://data.stfc.space/research/688192898.json": {
+      "etag": "\"a4f089d0ca5704254879e803d47e2163\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:06 GMT"
+    },
+    "https://data.stfc.space/research/75524589.json": {
+      "etag": "\"df1ec192b6987e5222941dd40ed8d7ed\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:06 GMT"
+    },
+    "https://data.stfc.space/research/858227548.json": {
+      "etag": "\"07dacdb66fd0f69078c2a66e65a8aee6\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:07 GMT"
+    },
+    "https://data.stfc.space/research/883812921.json": {
+      "etag": "\"adc7c349a4de8398f244e679eb7ee8e1\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:07 GMT"
+    },
+    "https://data.stfc.space/research/899655023.json": {
+      "etag": "\"99cfd73bfe1a59b02df41c2b0ef0635a\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:08 GMT"
+    },
+    "https://data.stfc.space/research/990416320.json": {
+      "etag": "\"87d079d815e9ada07c471eabedd35db0\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:08 GMT"
+    },
     "https://data.stfc.space/research/summary.json": {
-      "etag": "\"b76e97a527d605e37849239c017864da\"",
-      "lastModified": "Thu, 12 Nov 2026 11:32:21 GMT"
+      "etag": "\"f819dc569beb24450da97a73aa9c1faa\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:09 GMT"
     },
     "https://data.stfc.space/resource/summary.json": {
-      "etag": "\"7f17b69c1b6ec4b9fb6beaf6f08f86ca\"",
-      "lastModified": "Thu, 12 Nov 2026 11:32:21 GMT"
+      "etag": "\"7b071ba7f242a4873b697b0bbe8a85fb\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:09 GMT"
     },
     "https://data.stfc.space/ship/1027217748.json": {
       "etag": "\"a3d9787e502026eebf5ad43ad4b26f6b\"",
@@ -550,92 +1966,92 @@
       "lastModified": "Thu, 12 Nov 2026 11:32:22 GMT"
     },
     "https://data.stfc.space/system/summary.json": {
-      "etag": "\"66fda3abe4e4a4b98caf9411d21c9516-3\"",
-      "lastModified": "Thu, 12 Nov 2026 11:32:52 GMT"
+      "etag": "\"2124ca6627c01f4bee921126f0f3b72f-3\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:39 GMT"
     },
     "https://data.stfc.space/translations/en/blueprints.json": {
       "etag": "\"7ed3925fa46fadc8d036e3cf0472889d\"",
       "lastModified": "Thu, 12 Nov 2026 11:32:52 GMT"
     },
     "https://data.stfc.space/translations/en/consumables.json": {
-      "etag": "\"d3993eee4ece6d62e6164f891a3124b8\"",
-      "lastModified": "Thu, 12 Nov 2026 11:32:52 GMT"
+      "etag": "\"d5160315c50045d9872ef5da0bfd0dd6\"",
+      "lastModified": "Thu, 10 Dec 2026 12:00:39 GMT"
     },
     "https://data.stfc.space/translations/en/event_titles.json": {
-      "etag": "\"4712f38f3d746c229d82d3972c33348a-2\"",
-      "lastModified": "Thu, 12 Nov 2026 11:51:24 GMT"
+      "etag": "\"7a5474ec8b7ceff99beb04f71b9ae7da-2\"",
+      "lastModified": "Thu, 10 Dec 2026 12:19:32 GMT"
     },
     "https://data.stfc.space/translations/en/factions.json": {
-      "etag": "\"1b1f945dbfccd5337de26509ce4005d9\"",
-      "lastModified": "Thu, 12 Nov 2026 11:51:24 GMT"
+      "etag": "\"97bbb9632f41accadd64b76bc56ee5af\"",
+      "lastModified": "Thu, 10 Dec 2026 12:19:32 GMT"
     },
     "https://data.stfc.space/translations/en/forbidden_tech.json": {
-      "etag": "\"accb65680bb352c272b4c3bd4afaacd3\"",
-      "lastModified": "Thu, 12 Nov 2026 11:51:25 GMT"
+      "etag": "\"0dc0dd0674a1e6ebeba5583704ccc98e\"",
+      "lastModified": "Thu, 10 Dec 2026 12:19:33 GMT"
     },
     "https://data.stfc.space/translations/en/hud.json": {
-      "etag": "\"7c3eea515bb463ca477a0f66fe179369\"",
-      "lastModified": "Thu, 12 Nov 2026 11:51:25 GMT"
+      "etag": "\"25ef9a7bb5801876b44ab84086753b88\"",
+      "lastModified": "Thu, 10 Dec 2026 12:19:32 GMT"
     },
     "https://data.stfc.space/translations/en/loyalty.json": {
       "etag": "\"926c410156fbc7bd9b70f9a27a9b948a\"",
       "lastModified": "Thu, 12 Nov 2026 11:51:25 GMT"
     },
     "https://data.stfc.space/translations/en/materials.json": {
-      "etag": "\"4b15b09fb96c45874026d3b80ab0ac9c\"",
-      "lastModified": "Thu, 12 Nov 2026 11:51:25 GMT"
+      "etag": "\"0f7df04e51c96a78e38a2e78acc6759d\"",
+      "lastModified": "Thu, 10 Dec 2026 12:19:33 GMT"
     },
     "https://data.stfc.space/translations/en/mission_titles.json": {
-      "etag": "\"1b6fea2dd28f956baeeccf05fed137d5\"",
-      "lastModified": "Thu, 12 Nov 2026 11:52:12 GMT"
+      "etag": "\"d76aea1074cfbed5cdaca9b81f15ad87\"",
+      "lastModified": "Thu, 10 Dec 2026 12:20:21 GMT"
     },
     "https://data.stfc.space/translations/en/navigation.json": {
-      "etag": "\"9e2612fe9fba9b0fc23eaf0a3e10a1c5\"",
-      "lastModified": "Thu, 12 Nov 2026 11:52:12 GMT"
+      "etag": "\"95738724981eedcb2d966f8767d20049\"",
+      "lastModified": "Thu, 10 Dec 2026 12:20:21 GMT"
     },
     "https://data.stfc.space/translations/en/officer_buffs.json": {
-      "etag": "\"6b7f66ac2d151a9546d0538c392af130\"",
-      "lastModified": "Thu, 12 Nov 2026 11:52:12 GMT"
+      "etag": "\"8108989ad7d210ccb72a9ed2af5a8f69\"",
+      "lastModified": "Thu, 10 Dec 2026 12:20:21 GMT"
     },
     "https://data.stfc.space/translations/en/officer_flavor_text.json": {
-      "etag": "\"ee2d6b9b79b4ce69680d2924cea3b1e4\"",
-      "lastModified": "Thu, 12 Nov 2026 11:52:12 GMT"
+      "etag": "\"d770b5a3d52ecb1cdc22d11b27586e3e\"",
+      "lastModified": "Thu, 10 Dec 2026 12:20:21 GMT"
     },
     "https://data.stfc.space/translations/en/officer_names.json": {
-      "etag": "\"d637da11102072b1018a41ffd80c88f9\"",
-      "lastModified": "Thu, 12 Nov 2026 11:52:12 GMT"
+      "etag": "\"5c6bd51c618a0e0a8df2a301e9fffbd1\"",
+      "lastModified": "Thu, 10 Dec 2026 12:20:21 GMT"
     },
     "https://data.stfc.space/translations/en/officers.json": {
-      "etag": "\"9e4265ad707bee4b08108b167ffa36c7\"",
-      "lastModified": "Thu, 12 Nov 2026 11:52:12 GMT"
+      "etag": "\"de62f850c8c2f8c61c3447cc7be12b53\"",
+      "lastModified": "Thu, 10 Dec 2026 12:20:21 GMT"
     },
     "https://data.stfc.space/translations/en/player_avatars.json": {
-      "etag": "\"a3fb186b5874854b2f9975d2776556a9\"",
-      "lastModified": "Thu, 12 Nov 2026 11:52:12 GMT"
+      "etag": "\"118c68d8ceacf438aab7e732e8448446\"",
+      "lastModified": "Thu, 10 Dec 2026 12:20:21 GMT"
     },
     "https://data.stfc.space/translations/en/research.json": {
-      "etag": "\"b590436d243cf2c3a7c2b9a9a6ee507f\"",
-      "lastModified": "Thu, 12 Nov 2026 11:52:12 GMT"
+      "etag": "\"6f0a965e9eacfb5f8d88a7307d587a45\"",
+      "lastModified": "Thu, 10 Dec 2026 12:20:21 GMT"
     },
     "https://data.stfc.space/translations/en/ship_buffs.json": {
-      "etag": "\"865566d6bdeb0f2dbb334c2f2fdb59d2\"",
-      "lastModified": "Thu, 12 Nov 2026 11:52:12 GMT"
+      "etag": "\"233428149721769c85e9a0589d8a8703\"",
+      "lastModified": "Thu, 10 Dec 2026 12:20:21 GMT"
     },
     "https://data.stfc.space/translations/en/ship_components.json": {
       "etag": "\"cb8dbe6861c3f0037a944e71690b8c93\"",
       "lastModified": "Thu, 12 Nov 2026 11:52:12 GMT"
     },
     "https://data.stfc.space/translations/en/ships.json": {
-      "etag": "\"021045eb91a5717c264d6565fcbc7437\"",
-      "lastModified": "Thu, 12 Nov 2026 11:52:12 GMT"
+      "etag": "\"62851e0b067f3fc259e3b36070fe5bf9\"",
+      "lastModified": "Thu, 10 Dec 2026 12:20:21 GMT"
     },
     "https://data.stfc.space/translations/en/starbase_modules.json": {
-      "etag": "\"9d6125d15c591f03285e74e559b67f05\"",
-      "lastModified": "Thu, 12 Nov 2026 11:52:13 GMT"
+      "etag": "\"d624c946c2314d5b54cc5f017afb67fc\"",
+      "lastModified": "Thu, 10 Dec 2026 12:20:21 GMT"
     },
     "https://data.stfc.space/translations/en/systems.json": {
-      "etag": "\"0f8c495df2fc267760a1eeb223b48f3d\"",
-      "lastModified": "Thu, 12 Nov 2026 11:52:13 GMT"
+      "etag": "\"6807cef2cfd247ea4758309f10d745ca\"",
+      "lastModified": "Thu, 10 Dec 2026 12:20:22 GMT"
     },
     "https://data.stfc.space/translations/en/traits.json": {
       "etag": "\"9a8b849275c0fb7bc411bedb4dee5587\"",

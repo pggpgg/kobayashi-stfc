@@ -1,0 +1,17 @@
+{
+  "started": "2026-12-24T19:41:08.311Z",
+  "source": "https://data.stfc.space",
+  "segment": "officer",
+  "mode": "missing-only",
+  "concurrency": 6,
+  "total": 300,
+  "fetched": 3,
+  "not_modified": 0,
+  "skipped": 297,
+  "failed": 0,
+  "stale_cache_used": 0,
+  "uncovered_failures": 0,
+  "failures": [],
+  "finished": "2026-12-24T19:41:10.023Z",
+  "duration_ms": 1712
+}

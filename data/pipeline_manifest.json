@@ -1,30 +1,30 @@
 {
   "schema_version": 1,
-  "combined_sha256": "de42f73e00c729081adcb1d04ca375fcbc99231a4b0ea1a0e0d9ddb2af99811e",
+  "combined_sha256": "95616f5190c42cab50c630809b91ca82a73082ebc7e25e3b6d0a5eec64394de9",
   "upstream": {
     "details_forbidden_tech": {
       "path": "data/upstream/data-stfc-space/forbidden_tech",
       "present": true,
-      "file_count": 74,
-      "sha256": "d4012ccf528f22dc59e33b8a0ff75c7dbe60881c874b286a584a88303797a3c1"
+      "file_count": 76,
+      "sha256": "d3092649eb507c6a26b442a7cbb90d7d77ee791ff95daf136ed8ab262e4b2cc6"
     },
     "details_hostiles": {
       "path": "data/upstream/data-stfc-space/hostiles",
       "present": true,
-      "file_count": 6443,
-      "sha256": "a81427af95e4a62d3108dfcb82aa724125c30f3c6799859663efee7b90201e35"
+      "file_count": 6494,
+      "sha256": "a4b67466bf94b438fb44cf527bf892c74b9089b9d57e954b1805acd6cf963165"
     },
     "details_officers": {
       "path": "data/upstream/data-stfc-space/officers",
       "present": true,
-      "file_count": 297,
-      "sha256": "ee0865b19d16699af49ccf7e225445d5f086339ef4385602dafbe8e1e0e36900"
+      "file_count": 300,
+      "sha256": "8a7f87a03ee8611053e6687c44b2759df796d37815969c1495236cd780af1c13"
     },
     "details_research": {
       "path": "data/upstream/data-stfc-space/research",
       "present": true,
-      "file_count": 2662,
-      "sha256": "0a5fcdf9be1810acff16235560d90cb6d671bd7379dede364f710873d5a8727c"
+      "file_count": 2690,
+      "sha256": "19246c0f283acd16b768047774980bf610456cd01d4f917591b619fee6970bcc"
     },
     "details_ships": {
       "path": "data/upstream/data-stfc-space/ships",
@@ -35,32 +35,32 @@
     "summary_building": {
       "path": "data/upstream/data-stfc-space/summary-building.json",
       "present": true,
-      "sha256": "838efe773afa554a3b8a86b023c2672b810be65a03e4bc9ae0e1ed446962f1a2",
-      "records": 111
+      "sha256": "28e18917fe5d2f5ac937852e7fd8fdce647253b55aedde25330b2b0770de644f",
+      "records": 112
     },
     "summary_forbidden_tech": {
       "path": "data/upstream/data-stfc-space/summary-forbidden_tech.json",
       "present": true,
-      "sha256": "5b4225d59076f3a414b9331a04ab0c1908799777d714c549919c4ea4e8b72461",
-      "records": 74
+      "sha256": "a6ac950dda566829ec1d90b08c981dbde705cda1ba93f979aa033af82929e5a4",
+      "records": 76
     },
     "summary_hostile": {
       "path": "data/upstream/data-stfc-space/summary-hostile.json",
       "present": true,
-      "sha256": "85bdf55cbfd1b5eab0c46248f697822772f83150822c8d59ade7cc4f97ff6cbf",
-      "records": 6437
+      "sha256": "ace8306b348168f5746156cf7bab5d23f78e49c43274f5d625cf9a8cef5e8807",
+      "records": 6488
     },
     "summary_officer": {
       "path": "data/upstream/data-stfc-space/summary-officer.json",
       "present": true,
-      "sha256": "1e828042103428c476e60b5afec06ec082b8a6148d923838973858f8e93ebc7d",
-      "records": 297
+      "sha256": "eac1c07b6eb933b756bbd35cbfaf4a9278a5e370cc3a8d2c9b3c814d38f55915",
+      "records": 300
     },
     "summary_research": {
       "path": "data/upstream/data-stfc-space/summary-research.json",
       "present": true,
-      "sha256": "3d9d3e67cecc49662995ada8625392229dc0ba17c2d3b188461ac5e5e4c83bb5",
-      "records": 2662
+      "sha256": "43dbfe1e0224511cab9ec110e2a004d5f21bc68e7a17a1c997262e9fb1004d73",
+      "records": 2690
     },
     "summary_ship": {
       "path": "data/upstream/data-stfc-space/summary-ship.json",
@@ -71,72 +71,72 @@
     "translations_factions": {
       "path": "data/upstream/data-stfc-space/translations-factions.json",
       "present": true,
-      "sha256": "21c2bb366ec8f62bb6ce81303f84a56080d571f698a9fa7af2a5de329397660f",
-      "records": 641
+      "sha256": "c1d9c86e0f116f6045252cc846cec6b23a867ae19205503e069efb572ef81f3b",
+      "records": 642
     },
     "translations_forbidden_tech": {
       "path": "data/upstream/data-stfc-space/translations-forbidden_tech.json",
       "present": true,
-      "sha256": "5ec118bf45880fe24386bcd0af69c228bfa32364efb6f68aa487c4a5d90bafaf",
-      "records": 1100
+      "sha256": "0ed9b02d472978fe9d2e8bb89015858cbc882feab9b346b68431b9ce607815f1",
+      "records": 1157
     },
     "translations_officer_buffs": {
       "path": "data/upstream/data-stfc-space/translations-officer_buffs.json",
       "present": true,
-      "sha256": "72252059ee459b380f3f3b2882a6e3f8f9e9cf28276a4f2ad42949aa1d3452cb",
-      "records": 2126
+      "sha256": "c5459cbe9cda30652e44f78bd3bb8cac4eed6132da861e81aaf9081af2532720",
+      "records": 2154
     },
     "translations_officers": {
       "path": "data/upstream/data-stfc-space/translations-officers.json",
       "present": true,
-      "sha256": "ae8947b93678c87a1b9500699614a953d3ee88f3ec585994002107baf9207c86",
-      "records": 1594
+      "sha256": "dacbb90e7f79d4e28a215620a581aa5234eeeeab9aaa62782a6f7e51af09c6b3",
+      "records": 1620
     },
     "translations_research": {
       "path": "data/upstream/data-stfc-space/translations-research.json",
       "present": true,
-      "sha256": "ca67469105f7b2e663126ee549c803c331fc846d138bec6f3633ca8adc0718d5",
-      "records": 5533
+      "sha256": "9d33ad0389dfa4c1db842dbd604c6d63cf7e39c389029b348fc8043fd9dd2dab",
+      "records": 5644
     },
     "translations_ships": {
       "path": "data/upstream/data-stfc-space/translations-ships.json",
       "present": true,
-      "sha256": "9366472292e2866f0cad6db36524b0bd27b5221e6fdc4b18174b241671bf1cc5",
-      "records": 1241
+      "sha256": "8a945034f909b1c0a8938ef083d7c3d3941d6e497ab2ad373dbf179bc741ac14",
+      "records": 1272
     },
     "translations_starbase_modules": {
       "path": "data/upstream/data-stfc-space/translations-starbase_modules.json",
       "present": true,
-      "sha256": "56b65f13623a777f47f96ab2e917876e46531907d6273d49a4b1d80741492e61",
-      "records": 931
+      "sha256": "a2ecb312236280062905224abef569cb535ffeced5efdb9f3f1364668fa41c54",
+      "records": 946
     }
   },
   "normalized": {
     "buildings": {
       "path": "data/buildings",
       "present": true,
-      "file_count": 117,
-      "sha256": "89ca24b85757b83a4ac4ed0b21040a4487be0b48b7a5535e0de845ad3fb82976",
-      "data_version": "stfcspace-2026-12-07"
+      "file_count": 118,
+      "sha256": "60a07735b98cf8dd80918fe6bb121c8f3540502c8548989ea78484d69510ecaa",
+      "data_version": "stfcspace-2026-12-24"
     },
     "forbidden_chaos_tech": {
       "path": "data/forbidden_chaos_tech.json",
       "present": true,
-      "sha256": "97cf8bf817837533b4787857caf455e27683bb8aa41f11c3ca5cc18126e776c0",
+      "sha256": "ab8ae7885bdc35e1ceb2735e6257ce2e09a3c8813c2f9702c04489ddb6704689",
       "records": 74
     },
     "hostile_ability_catalog": {
       "path": "data/upstream/data-stfc-space/hostile_ability_catalog.json",
       "present": true,
-      "sha256": "fd775e19d99e33b6b32f49dc24a85e7e4ddcb8bf52d4962afdd7826a2809bdfd",
+      "sha256": "f767d2a59e6d1a82728bb84d7881eb792f7dcd709537665727f50f688e5418fe",
       "records": 2
     },
     "hostiles": {
       "path": "data/hostiles",
       "present": true,
-      "file_count": 6447,
-      "sha256": "134023d6ac0b28769d59fb74db590c48c07ba217370e0d3a769ab4c9ccf839b7",
-      "data_version": "stfcspace-hostiles-2026-12-07+native-vger-gorn-l62-2026-11-10"
+      "file_count": 6498,
+      "sha256": "aa46d443b0277c17e297771269a18f4e7749854eba6b0766425eb10ecb4bcad4",
+      "data_version": "stfcspace-hostiles-2026-12-24+native-vger-gorn-l62-2026-11-10"
     },
     "hull_id_registry": {
       "path": "data/hull_id_registry.json",
@@ -160,7 +160,7 @@
     "research_catalog": {
       "path": "data/research_catalog.json",
       "present": true,
-      "sha256": "4edeb5b8ec5957a85799abf6efb47edf80955fc33057971f88745928b96d697a",
+      "sha256": "2c5715bf821a53eec22a402fd8fab9cbddc0a673f31489704c68569aa619838c",
       "records": 229
     },
     "ship_ability_catalog": {
@@ -180,8 +180,8 @@
       "path": "data/ships_extended",
       "present": true,
       "file_count": 117,
-      "sha256": "42b9856666b95434e16b1280c8f42afd886d60c54feb5e5f15969719ec1d2d51",
-      "data_version": "stfcspace-ships-2026-12-07"
+      "sha256": "217241a68f357472224c994e1a9277cbbe0f2a234317b153bae2b1c9d3f05692",
+      "data_version": "stfcspace-ships-2026-12-24"
     },
     "support_buffs": {
       "path": "data/support_buffs.json",
@@ -192,7 +192,7 @@
     "syndicate_reputation": {
       "path": "data/syndicate_reputation.json",
       "present": true,
-      "sha256": "9a849ecb670eb52306826bee9d472a93acb322ba55363c8a5720fd2c8136f245",
+      "sha256": "057926db2d77190ae6e4e6050ef9f8cea71e5f08e89ee4f80d3d8611cfc5c92c",
       "records": 2
     }
   }
