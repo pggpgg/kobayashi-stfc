@@ -840,8 +840,9 @@ def classify_hostile_ability(_loca: int, text: str) -> tuple[dict, str]:
         if "defense" in p or "defence" in p:
             # The Warship variants state an explicit fight limit in a separate sentence.
             # Dreadnought cores omit that sentence and keep the normal round budget.
+            # The noun is not fixed: upstream renamed "Invading Entities" to "Squadrons".
             limit = re.search(
-                r"battles vs (?:charged|static) krenim invading entities only last ([1-9]\d*) rounds\b",
+                r"battles vs (?:charged|static) krenim [a-z ]+ only last ([1-9]\d*) rounds\b",
                 p,
             )
             extras = []

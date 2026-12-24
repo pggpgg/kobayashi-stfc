@@ -10,7 +10,7 @@ samples from alternating paired blocks. Build manifests can verify compiler,
 feature and source identities. Timeouts retain child output and failure metadata.
 The [measurement report](../docs/performance/2026-10-26.md) gives commands, scopes
 and the distinction between throughput gain and elapsed-time reduction. Run the
-driver tests with `python -m unittest discover -s scripts/test -p test_compare_hot_path.py`.
+Python script tests with `python -m unittest discover -s scripts/test -p "test_*.py"`.
 
 ## Optimizer API contracts
 
