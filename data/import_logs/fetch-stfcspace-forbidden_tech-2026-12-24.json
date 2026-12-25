@@ -1,0 +1,17 @@
+{
+  "started": "2026-12-24T19:41:10.024Z",
+  "source": "https://data.stfc.space",
+  "segment": "forbidden_tech",
+  "mode": "missing-only",
+  "concurrency": 6,
+  "total": 76,
+  "fetched": 2,
+  "not_modified": 0,
+  "skipped": 74,
+  "failed": 0,
+  "stale_cache_used": 0,
+  "uncovered_failures": 0,
+  "failures": [],
+  "finished": "2026-12-24T19:41:10.528Z",
+  "duration_ms": 504
+}

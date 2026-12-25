@@ -1,5 +1,5 @@
 {
-  "data_version": "stfcspace-2026-12-07",
+  "data_version": "stfcspace-2026-12-24",
   "source_note": "stfc.space backend API (data.stfc.space building summary/buffs)",
   "buildings": [
     {
@@ -493,6 +493,12 @@
       "building_name": "Polaron Research Center",
       "file": "96_polaron_research_center",
       "bid": 96
+    },
+    {
+      "id": "building_97",
+      "building_name": "Polaron Squadron Command",
+      "file": "97_polaron_squadron_command",
+      "bid": 97
     },
     {
       "id": "building_1000",

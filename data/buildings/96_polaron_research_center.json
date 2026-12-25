@@ -1,7 +1,7 @@
 {
   "id": "building_96",
   "building_name": "Polaron Research Center",
-  "data_version": "stfcspace-2026-12-07",
+  "data_version": "stfcspace-2026-12-24",
   "source_note": "stfc.space backend API (data.stfc.space building summary/buffs)",
   "levels": [
     {
@@ -2531,28 +2531,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 51.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 51.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 51.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 51.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -2573,28 +2573,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 53,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 53,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 53,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 53,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -2615,28 +2615,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 54.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 54.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 54.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 54.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -2657,28 +2657,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 56,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 56,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 56,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 56,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -2699,28 +2699,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 57.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 57.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 57.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 57.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -2741,28 +2741,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 59,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 59,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 59,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 59,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -2783,28 +2783,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 60.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 60.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 60.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 60.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -2825,28 +2825,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 62,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 62,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 62,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 62,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -2867,28 +2867,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 63.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 63.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 63.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 63.5,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -2909,28 +2909,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -2951,28 +2951,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -2993,28 +2993,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -3035,28 +3035,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -3077,28 +3077,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -3119,28 +3119,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -3161,28 +3161,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -3203,28 +3203,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -3245,28 +3245,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -3287,28 +3287,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
@@ -3329,28 +3329,28 @@
       "bonuses": [
         {
           "stat": "buff_1086284298",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96100"
         },
         {
           "stat": "buff_1362879928",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96101"
         },
         {
           "stat": "buff_391704391",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96102"
         },
         {
           "stat": "buff_1934225428",
-          "value": 50,
+          "value": 65,
           "operator": "add",
           "conditions": [],
           "notes": "auto-imported from data.stfc.space; loca_id=96103"
