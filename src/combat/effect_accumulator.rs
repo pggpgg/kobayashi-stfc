@@ -1215,6 +1215,7 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileShieldRestoreOnDeplete
                 | AbilityEffect::HostilePolaronDamageBonus { .. }
                 | AbilityEffect::HostileLethalIfAttackerOfficer { .. }
+                | AbilityEffect::HostileLethalOnWeaponHitIfAttackerOfficer
                 | AbilityEffect::CritMitigationRating(_)
                 | AbilityEffect::InfusionCapacitors(_)
                 | AbilityEffect::InfusionCapacitorSpike(_)
@@ -1444,6 +1445,7 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileShieldRestoreOnDeplete
                 | AbilityEffect::HostilePolaronDamageBonus { .. }
                 | AbilityEffect::HostileLethalIfAttackerOfficer { .. }
+                | AbilityEffect::HostileLethalOnWeaponHitIfAttackerOfficer
                 | AbilityEffect::CritMitigationRating(_)
                 | AbilityEffect::InfusionCapacitors(_)
                 | AbilityEffect::InfusionCapacitorSpike(_)
@@ -1655,6 +1657,7 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileShieldRestoreOnDeplete
                 | AbilityEffect::HostilePolaronDamageBonus { .. }
                 | AbilityEffect::HostileLethalIfAttackerOfficer { .. }
+                | AbilityEffect::HostileLethalOnWeaponHitIfAttackerOfficer
                 | AbilityEffect::CritMitigationRating(_)
                 | AbilityEffect::InfusionCapacitors(_)
                 | AbilityEffect::InfusionCapacitorSpike(_)
@@ -1847,6 +1850,7 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileShieldRestoreOnDeplete
                 | AbilityEffect::HostilePolaronDamageBonus { .. }
                 | AbilityEffect::HostileLethalIfAttackerOfficer { .. }
+                | AbilityEffect::HostileLethalOnWeaponHitIfAttackerOfficer
                 | AbilityEffect::CritMitigationRating(_)
                 | AbilityEffect::InfusionCapacitors(_)
                 | AbilityEffect::InfusionCapacitorSpike(_)
@@ -2087,6 +2091,7 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileShieldRestoreOnDeplete
                 | AbilityEffect::HostilePolaronDamageBonus { .. }
                 | AbilityEffect::HostileLethalIfAttackerOfficer { .. }
+                | AbilityEffect::HostileLethalOnWeaponHitIfAttackerOfficer
                 | AbilityEffect::CritMitigationRating(_)
                 | AbilityEffect::InfusionCapacitors(_)
                 | AbilityEffect::InfusionCapacitorSpike(_)
@@ -2342,6 +2347,7 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileShieldRestoreOnDeplete
                 | AbilityEffect::HostilePolaronDamageBonus { .. }
                 | AbilityEffect::HostileLethalIfAttackerOfficer { .. }
+                | AbilityEffect::HostileLethalOnWeaponHitIfAttackerOfficer
                 | AbilityEffect::CritMitigationRating(_)
                 | AbilityEffect::InfusionCapacitors(_)
                 | AbilityEffect::InfusionCapacitorSpike(_)
@@ -2967,6 +2973,7 @@ pub(crate) fn scale_effect(effect: AbilityEffect, assimilated_active: bool) -> A
         | AbilityEffect::HostileShieldRestoreOnDeplete
         | AbilityEffect::HostilePolaronDamageBonus { .. }
         | AbilityEffect::HostileLethalIfAttackerOfficer { .. }
+        | AbilityEffect::HostileLethalOnWeaponHitIfAttackerOfficer
         | AbilityEffect::HostileLethalUnlessAttackerFaction { .. }
         | AbilityEffect::HostileLethalCombatBegin { .. }
         | AbilityEffect::HostileSelfMorale { .. }

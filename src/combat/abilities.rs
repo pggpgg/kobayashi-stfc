@@ -694,6 +694,12 @@ pub enum AbilityEffect {
         forbid_yuki: bool,
         forbid_tal: bool,
     },
+    /// Hostile **Bane of the Enemy** (Polaron Solo Squadron `Polaron Weaponry ∃`): instantly
+    /// destroys a player ship with any of [`BANE_OF_THE_ENEMY_OFFICER_LCARS_IDS`] on board *when a
+    /// hostile weapon hits it*. Unlike [`Self::HostileLethalIfAttackerOfficer`] this is not a
+    /// combat-begin loss: a round without a landed hostile shot (warm-up, delay, deflection) is
+    /// survived. Resolved out of band in counter-fire.
+    HostileLethalOnWeaponHitIfAttackerOfficer,
 }
 
 /// Which counter-fire channel a [`AbilityEffect::DefenderOnHitStack`] feeds.
@@ -1088,6 +1094,11 @@ pub const TAL_OFFICER_LCARS_ID: &str = "tal-c3e4eb";
 
 /// LCARS officer id for Yuki (`officers.canonical.json`); keep in sync with officer data.
 pub const YUKI_OFFICER_LCARS_ID: &str = "yuki-1ab97a";
+
+/// LCARS officer ids named by hostile **Bane of the Enemy** (translation `97001`): Dajash Tolra,
+/// Chang and Toli. Keep in sync with `officers.canonical.json`.
+pub const BANE_OF_THE_ENEMY_OFFICER_LCARS_IDS: [&str; 3] =
+    ["dajash-tolra-1e809f", "chang-ecc238", "toli-2d704a"];
 
 /// True if Tal is assigned in a Captain or Bridge seat (canonical gate for `SelfOfficerTalNotOnBridge`).
 pub fn attacker_crew_tal_assigned_captain_or_bridge(crew: &CrewConfiguration) -> bool {
@@ -1994,6 +2005,7 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
         | AbilityEffect::HostileShieldRestoreOnDeplete
         | AbilityEffect::HostilePolaronDamageBonus { .. }
         | AbilityEffect::HostileLethalIfAttackerOfficer { .. }
+        | AbilityEffect::HostileLethalOnWeaponHitIfAttackerOfficer
         | AbilityEffect::HostileLethalUnlessAttackerFaction { .. }
         | AbilityEffect::HostileLethalCombatBegin { .. }
         | AbilityEffect::HostileSelfMorale { .. }
@@ -2328,6 +2340,48 @@ pub fn hostile_shield_restore_on_deplete_active(crew: &CrewConfiguration) -> boo
     })
 }
 
+/// True when `officer_id` is assigned anywhere on the attacking ship (captain, bridge, or
+/// below-decks), from either the resolved crew seats or the scenario roster ids.
+fn attacker_has_officer_on_board(
+    attacker_crew: &CrewConfiguration,
+    attacker_roster_officer_ids: &[String],
+    officer_id: &str,
+) -> bool {
+    attacker_roster_officer_ids
+        .iter()
+        .any(|o| o.eq_ignore_ascii_case(officer_id))
+        || attacker_crew.seats.iter().any(|s| {
+            s.officer_id
+                .as_deref()
+                .is_some_and(|o| o.eq_ignore_ascii_case(officer_id))
+        })
+}
+
+/// The first **Bane of the Enemy** officer on the attacking ship, when the hostile defender crew
+/// carries [`AbilityEffect::HostileLethalOnWeaponHitIfAttackerOfficer`]. `None` leaves counter-fire
+/// unchanged.
+pub fn hostile_lethal_on_weapon_hit_officer(
+    defender_crew: &CrewConfiguration,
+    attacker_crew: &CrewConfiguration,
+    attacker_roster_officer_ids: &[String],
+) -> Option<&'static str> {
+    defender_crew
+        .seats
+        .iter()
+        .any(|s| {
+            matches!(
+                s.ability.effect,
+                AbilityEffect::HostileLethalOnWeaponHitIfAttackerOfficer
+            )
+        })
+        .then(|| {
+            BANE_OF_THE_ENEMY_OFFICER_LCARS_IDS.into_iter().find(|id| {
+                attacker_has_officer_on_board(attacker_crew, attacker_roster_officer_ids, id)
+            })
+        })
+        .flatten()
+}
+
 /// True when the hostile defender crew carries **Thorn in My Side** and a forbidden officer
 /// (Yuki, or Yuki/Tal) is assigned anywhere on the attacking ship (captain, bridge, or below-decks).
 pub fn hostile_lethal_attacker_officer_instant_loss(
@@ -2335,16 +2389,8 @@ pub fn hostile_lethal_attacker_officer_instant_loss(
     attacker_crew: &CrewConfiguration,
     attacker_roster_officer_ids: &[String],
 ) -> bool {
-    let has_officer = |id: &str| {
-        attacker_roster_officer_ids
-            .iter()
-            .any(|o| o.eq_ignore_ascii_case(id))
-            || attacker_crew.seats.iter().any(|s| {
-                s.officer_id
-                    .as_deref()
-                    .is_some_and(|o| o.eq_ignore_ascii_case(id))
-            })
-    };
+    let has_officer =
+        |id: &str| attacker_has_officer_on_board(attacker_crew, attacker_roster_officer_ids, id);
     for s in &defender_crew.seats {
         if let AbilityEffect::HostileLethalIfAttackerOfficer {
             forbid_yuki,

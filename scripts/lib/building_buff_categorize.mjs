@@ -35,7 +35,7 @@ const UNLOCK_PATTERN =
   /unlock|additional .* slots|exocomp|fleet commander|maverick task key|consumables store/;
 
 const REWARD_META_PATTERN =
-  /one time reward|rewards obtained|rewards for completing|tokens gained|particles,|skill points|protomatter rewarded|warchest|artifact tokens|credits earned|fkr credits|claim daily|countdown speed ups granted|cardassian loot|increase rewards|daily challenge|bounty challenge|broken ship parts dropped/;
+  /squadron credits(?:<\/color>)? gained|one time reward|rewards obtained|rewards for completing|tokens gained|particles,|skill points|protomatter rewarded|warchest|artifact tokens|credits earned|fkr credits|claim daily|countdown speed ups granted|cardassian loot|increase rewards|daily challenge|bounty challenge|broken ship parts dropped/;
 
 const COST_REDUCTION_PATTERN =
   /cost efficiency|repair costs.*decreased|cost of 7★|reduces the cost|service awards when used for research/;
@@ -49,8 +49,9 @@ const DEFENSE_PLATFORM_PATTERN =
 const DEFENSE_PLATFORM_DAMAGE_PATTERN =
   /defense platform damage|weapon damage dealt by your defense platforms|armor, shield deflection and dodge of your defense platforms/;
 
+// Upstream wraps the squadron type in <color> tags, so allow markup inside the phrase.
 const ARMADA_SLOT_META_PATTERN =
-  /maximum number of ships that can take part in your armada attacks on hostile|maximum number of ships that can take part in your open armada attacks on hostile/;
+  /maximum number of ships that can take part in your armada attacks on hostile|maximum number of ships that can take part in your open armada attacks on hostile|maximum number of ships that can take part in your (?:<[^>]*>)?(?:polaron )?(?:solo squadrons|raid squadron)\b/;
 
 const SOLO_ARMADA_LIMIT_PATTERN =
   /solo armadas.*can only be fought with \d+ ship|q's interference/;

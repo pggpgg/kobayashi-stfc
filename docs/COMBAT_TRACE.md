@@ -28,6 +28,10 @@ For each weapon sub-round, the engine records:
      account for display rounding before comparing an interval; a rounded point alone
      cannot establish agreement with a narrower bound.
 
+1c. **`hostile_lethal_weapon_hit`** (phase `counter`)
+   - Emitted once, when a landed hostile shot destroys the player ship because of an officer on board (Bane of the Enemy).
+   - `forbidden_officer_id` is the officer that triggered it. `lethal_hull_damage` is the hull HP removed beyond the shot's own damage.
+
 2. **`pierce_calc`** (phase `attack`)  
    - **`pierce`**: effective additive pierce for this round (ship base + pre-attack pierce bonuses, ×1.10 when Morale fired — Morale also lowers per-shot dynamic mitigation via +10% on all piercing stats).  
    - **`damage_through_factor`**: how much of the attack **gets through** mitigation for damage scaling:  

@@ -445,6 +445,10 @@
       "category": "economy_meta",
       "reason": "Tritanium Generator F: The Σ-Tritanium Production Rate Per Hour of this Generator is increas…; economy/meta; intentionally unmapped for ship-vs-hostile sim"
     },
+    "buff_2713333638": {
+      "category": "reward_meta",
+      "reason": "Polaron Squadron Command: Increases your base quantity of <color=#40FF60>Uncommon Squadron Cred…; reward/meta; intentionally unmapped for ship-vs-hostile sim"
+    },
     "buff_2717945152": {
       "category": "economy_meta",
       "reason": "Active Plasma Harvester A: The amount of Active Plasma which can be stored within this harvester.; economy/meta; intentionally unmapped for ship-vs-hostile sim"
@@ -784,6 +788,10 @@
     "buff_4007778307": {
       "category": "economy_meta",
       "reason": "Treasury: The protected cargo size of Survey ships is increased when the Treasu…; economy/meta; intentionally unmapped for ship-vs-hostile sim"
+    },
+    "buff_4009030364": {
+      "category": "armada_slot_meta",
+      "reason": "Polaron Squadron Command: Increases the maximum number of ships that can take part in your <col…; armada slot meta; intentionally unmapped for ship-vs-hostile sim"
     },
     "buff_4016535201": {
       "category": "economy_meta",

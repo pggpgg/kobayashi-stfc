@@ -6,8 +6,8 @@ Directory: `data/buildings`
 
 These keys are not merged into the player combat profile (see `merge_building_bonuses_into_profile` / `normalize_profile_combat_stat` in `src/data/profile/mod.rs`). Descriptions are from stfc.space / game translations (`starbase_module_buff_description`) matched via `loca_id` in each bonus’s `notes` field.
 
-- Distinct opaque: **255**
-- Allowlisted: **255**
+- Distinct opaque: **257**
+- Allowlisted: **257**
 - Still actionable: **0**
 
 No actionable opaque `buff_*` stats.

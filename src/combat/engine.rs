@@ -214,6 +214,9 @@ pub struct PreCombatSetup {
     pub faction_gate_instant_loss: bool,
     /// Hostile **Thorn in My Side** (`Experimental Defense Array`): forbidden officer on board → instant loss.
     pub lethal_attacker_officer_instant_loss: bool,
+    /// Hostile **Bane of the Enemy**: the named officer on board whose presence makes the first
+    /// landed hostile weapon shot destroy the player ship. `None` when the mechanic is inactive.
+    pub lethal_on_weapon_hit_officer: Option<&'static str>,
     /// Hostile **Isolytic Vulnerability**: player outbound hits apply only the isolytic leg to defender HP.
     pub defender_isolytic_vulnerability: bool,
     /// Hostile **Inertial Diverters** (`Experimental Defense Array` / `Polaron Arsenal`): negates
@@ -846,6 +849,12 @@ pub fn build_combat_setup_with_officer_stat(
             &attacker_crew,
             &config.attacker_roster_officer_ids,
         );
+    let lethal_on_weapon_hit_officer =
+        crate::combat::abilities::hostile_lethal_on_weapon_hit_officer(
+            &defender_crew,
+            &attacker_crew,
+            &config.attacker_roster_officer_ids,
+        );
     let attacker_shield_mitigation_forced_zero =
         crate::combat::abilities::hostile_attacker_shield_mitigation_zero_active(&defender_crew);
     let outbound_final_damage_factor = 1.0
@@ -899,6 +908,7 @@ pub fn build_combat_setup_with_officer_stat(
         evo_assim_instant_loss,
         faction_gate_instant_loss,
         lethal_attacker_officer_instant_loss,
+        lethal_on_weapon_hit_officer,
         defender_isolytic_vulnerability,
         defender_negates_standard_damage,
         defender_shield_restore_on_deplete,
@@ -2687,6 +2697,7 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                         defender_has_kemocite: setup.defender_has_kemocite,
                         defender_has_on_hit_stacks: setup.defender_has_on_hit_stacks,
                         defender_polaron_damage_bonus: setup.defender_polaron_damage_bonus,
+                        lethal_on_weapon_hit_officer: setup.lethal_on_weapon_hit_officer,
                     });
                 }
             }
@@ -5828,6 +5839,7 @@ struct FireDefenderCounter<'a> {
     defender_has_kemocite: bool,
     defender_has_on_hit_stacks: bool,
     defender_polaron_damage_bonus: f64,
+    lethal_on_weapon_hit_officer: Option<&'static str>,
 }
 
 /// Defender counter-fire for one weapon sub-round: hostile weapon shots vs the player ship,
@@ -5899,6 +5911,7 @@ fn fire_defender_counter(p: FireDefenderCounter) {
         defender_has_kemocite,
         defender_has_on_hit_stacks,
         defender_polaron_damage_bonus,
+        lethal_on_weapon_hit_officer,
     } = p;
     let is_polaron_weapon = defender.weapon_type(weapon_index) == WeaponType::Polaron;
     // Defender counter-attack: hostile weapon fire vs the player ship (attacker struct).
@@ -5933,6 +5946,13 @@ fn fire_defender_counter(p: FireDefenderCounter) {
             return;
         }
     }
+    // Bane of the Enemy: the first landed shot destroys the ship, so the rest of the volley has no
+    // target. That shot still resolves normally (damage, stacks, crit rolls) before the kill below.
+    let def_effective_shots = if lethal_on_weapon_hit_officer.is_some() {
+        def_effective_shots.min(1)
+    } else {
+        def_effective_shots
+    };
 
     let need_defender_effects_ctx = !defender_combat_begin_effects.is_empty()
         || !defender_round_start_effects.is_empty()
@@ -7027,6 +7047,36 @@ fn fire_defender_counter(p: FireDefenderCounter) {
             st.assimilated_rounds_remaining > 0,
             round_index,
         );
+    }
+
+    // Applied after the hit's own reactive effects so an on-hit hull repair cannot undo it. Same
+    // accounting as the scheduled round-end lethal: raise cumulative hull damage to at least max HHP.
+    if let Some(officer_id) = lethal_on_weapon_hit_officer.filter(|_| def_effective_shots > 0) {
+        let max_hull = attacker.hull_health.max(0.0);
+        let lethal_damage = (max_hull - st.total_attacker_hull_damage).max(0.0);
+        st.total_attacker_hull_damage =
+            (st.total_attacker_hull_damage + lethal_damage).max(max_hull);
+        st.attacker_hull_gross_damage_this_round += lethal_damage;
+        trace.record_if(|| CombatEvent {
+            event_type: "hostile_lethal_weapon_hit".to_string(),
+            round_index,
+            phase: "counter".to_string(),
+            source: EventSource {
+                hostile_ability_id: Some(format!("{}_bane_of_the_enemy", defender.id)),
+                ..EventSource::default()
+            },
+            weapon_index: Some(weapon_index as u32),
+            values: Map::from_iter([
+                (
+                    "forbidden_officer_id".to_string(),
+                    Value::String(officer_id.to_string()),
+                ),
+                (
+                    "lethal_hull_damage".to_string(),
+                    Value::from(round_f64(lethal_damage)),
+                ),
+            ]),
+        });
     }
 }
 
