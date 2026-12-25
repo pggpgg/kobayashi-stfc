@@ -1,0 +1,17 @@
+{
+  "started": "2026-12-24T19:40:20.172Z",
+  "source": "https://data.stfc.space",
+  "segment": "hostile",
+  "mode": "missing-and-drifted",
+  "concurrency": 6,
+  "total": 6488,
+  "fetched": 231,
+  "not_modified": 90,
+  "skipped": 6167,
+  "failed": 0,
+  "stale_cache_used": 0,
+  "uncovered_failures": 0,
+  "failures": [],
+  "finished": "2026-12-24T19:40:55.570Z",
+  "duration_ms": 35398
+}

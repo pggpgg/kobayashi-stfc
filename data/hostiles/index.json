@@ -1,5 +1,5 @@
 {
-  "data_version": "stfcspace-hostiles-2026-12-07+native-vger-gorn-l62-2026-11-10",
+  "data_version": "stfcspace-hostiles-2026-12-24+native-vger-gorn-l62-2026-11-10",
   "source_note": "data.stfc.space hostile detail (cached under data/upstream/data-stfc-space/hostiles) Includes reviewed native-static L62 V'ger Gorn Hunter supplement; no data.stfc.space detail record is claimed.",
   "hostiles": [
     {
@@ -1334,6 +1334,17 @@
       "upstream_ship_type": 5,
       "loca_id": 509,
       "inferred_enemy_type": "red_moving_space"
+    },
+    {
+      "id": "84312991",
+      "hostile_name": "Klingon Polaron Solo Squadron",
+      "level": 67,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97101,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "klingon"
     },
     {
       "id": "84378506",
@@ -3220,6 +3231,17 @@
       "upstream_ship_type": 7,
       "loca_id": 85506,
       "inferred_enemy_type": "outpost_retaliation_attackers"
+    },
+    {
+      "id": "200288875",
+      "hostile_name": "Federation Polaron Solo Squadron",
+      "level": 70,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97100,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "federation"
     },
     {
       "id": "200596317",
@@ -5223,6 +5245,17 @@
       "faction_tag": "federation"
     },
     {
+      "id": "319639369",
+      "hostile_name": "Federation Polaron Solo Squadron",
+      "level": 79,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97100,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "federation"
+    },
+    {
       "id": "320710612",
       "hostile_name": "Romulan War Coalition",
       "level": 39,
@@ -6821,6 +6854,17 @@
       ]
     },
     {
+      "id": "425265798",
+      "hostile_name": "Federation Polaron Solo Squadron",
+      "level": 72,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97100,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "federation"
+    },
+    {
       "id": "427164523",
       "hostile_name": "Species 8472 Infiltrator",
       "level": 38,
@@ -6947,6 +6991,17 @@
       "upstream_ship_type": 2,
       "loca_id": 54057,
       "inferred_enemy_type": "red_moving_space"
+    },
+    {
+      "id": "438803226",
+      "hostile_name": "Federation Polaron Solo Squadron",
+      "level": 75,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97100,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "federation"
     },
     {
       "id": "438953081",
@@ -7553,6 +7608,17 @@
       "faction_tag": "borg"
     },
     {
+      "id": "477107092",
+      "hostile_name": "Klingon Polaron Solo Squadron",
+      "level": 70,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97101,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "klingon"
+    },
+    {
       "id": "479716379",
       "hostile_name": "Klingon Polaron Prototype ∃",
       "level": 66,
@@ -7997,6 +8063,17 @@
       "upstream_ship_type": 8,
       "loca_id": 13903,
       "inferred_enemy_type": "red_moving_space",
+      "faction_tag": "klingon"
+    },
+    {
+      "id": "506407035",
+      "hostile_name": "Klingon Polaron Solo Squadron",
+      "level": 75,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97101,
+      "inferred_enemy_type": "group_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -9400,6 +9477,17 @@
       "hostile_tags": [
         "texas_class"
       ]
+    },
+    {
+      "id": "590412597",
+      "hostile_name": "Romulan Polaron Solo Squadron",
+      "level": 72,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97102,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "romulan"
     },
     {
       "id": "591072579",
@@ -12190,6 +12278,17 @@
       ]
     },
     {
+      "id": "778478383",
+      "hostile_name": "Romulan Polaron Solo Squadron",
+      "level": 73,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97102,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "romulan"
+    },
+    {
       "id": "778730330",
       "hostile_name": "Klingon Patrol",
       "level": 54,
@@ -12328,6 +12427,17 @@
       "loca_id": 35009,
       "inferred_enemy_type": "red_moving_space",
       "faction_tag": "klingon"
+    },
+    {
+      "id": "786232216",
+      "hostile_name": "Romulan Polaron Solo Squadron",
+      "level": 79,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97102,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "romulan"
     },
     {
       "id": "787235230",
@@ -14374,6 +14484,17 @@
       "faction_tag": "federation"
     },
     {
+      "id": "892763923",
+      "hostile_name": "Klingon Polaron Solo Squadron",
+      "level": 51,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97101,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "klingon"
+    },
+    {
       "id": "893688319",
       "hostile_name": "Veteran Klingon Patrol",
       "level": 40,
@@ -14446,6 +14567,17 @@
       "upstream_ship_type": 7,
       "loca_id": 10002,
       "inferred_enemy_type": "red_moving_space"
+    },
+    {
+      "id": "898222477",
+      "hostile_name": "Romulan Polaron Solo Squadron",
+      "level": 59,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97102,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "romulan"
     },
     {
       "id": "898331759",
@@ -14618,6 +14750,17 @@
       "upstream_ship_type": 10,
       "loca_id": 14020,
       "inferred_enemy_type": "red_moving_space"
+    },
+    {
+      "id": "914738548",
+      "hostile_name": "Klingon Polaron Solo Squadron",
+      "level": 79,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97101,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "klingon"
     },
     {
       "id": "917316615",
@@ -15786,6 +15929,17 @@
       "upstream_ship_type": 2,
       "loca_id": 54059,
       "inferred_enemy_type": "red_moving_space"
+    },
+    {
+      "id": "979446022",
+      "hostile_name": "Klingon Polaron Solo Squadron",
+      "level": 63,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97101,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "klingon"
     },
     {
       "id": "979968375",
@@ -17401,6 +17555,17 @@
       "faction_tag": "xindi"
     },
     {
+      "id": "1071878450",
+      "hostile_name": "Klingon Polaron Solo Squadron",
+      "level": 65,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97101,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "klingon"
+    },
+    {
       "id": "1072466025",
       "hostile_name": "Hijacked D7 Class",
       "level": 56,
@@ -18198,6 +18363,17 @@
       "loca_id": 47048,
       "inferred_enemy_type": "red_moving_space",
       "faction_tag": "dominion"
+    },
+    {
+      "id": "1116615401",
+      "hostile_name": "Federation Polaron Solo Squadron",
+      "level": 71,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97100,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "federation"
     },
     {
       "id": "1117012705",
@@ -21007,6 +21183,17 @@
       "inferred_enemy_type": "q_trial"
     },
     {
+      "id": "1295744179",
+      "hostile_name": "Federation Polaron Solo Squadron",
+      "level": 73,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97100,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "federation"
+    },
+    {
       "id": "1295883935",
       "hostile_name": "Actian Chrysalis ⇀",
       "level": 38,
@@ -21114,6 +21301,17 @@
       "faction_tag": "mirror_universe"
     },
     {
+      "id": "1303341055",
+      "hostile_name": "Romulan Polaron Solo Squadron",
+      "level": 77,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97102,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "romulan"
+    },
+    {
       "id": "1303425562",
       "hostile_name": "Federation Polaron Prototype ∃",
       "level": 51,
@@ -21133,6 +21331,17 @@
       "upstream_ship_type": 5,
       "loca_id": 509,
       "inferred_enemy_type": "red_moving_space"
+    },
+    {
+      "id": "1304982103",
+      "hostile_name": "Klingon Polaron Solo Squadron",
+      "level": 72,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97101,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "klingon"
     },
     {
       "id": "1306108099",
@@ -23298,6 +23507,17 @@
       "faction_tag": "actian"
     },
     {
+      "id": "1431511553",
+      "hostile_name": "Klingon Polaron Solo Squadron",
+      "level": 61,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97101,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "klingon"
+    },
+    {
       "id": "1431646358",
       "hostile_name": "Federation Elite Assassin",
       "level": 39,
@@ -23615,6 +23835,17 @@
       "loca_id": 96502,
       "inferred_enemy_type": "red_moving_space",
       "faction_tag": "federation"
+    },
+    {
+      "id": "1453707734",
+      "hostile_name": "Klingon Polaron Solo Squadron",
+      "level": 55,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97101,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "klingon"
     },
     {
       "id": "1454014641",
@@ -25801,6 +26032,17 @@
       "faction_tag": "klingon"
     },
     {
+      "id": "1594915029",
+      "hostile_name": "Romulan Polaron Solo Squadron",
+      "level": 75,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97102,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "romulan"
+    },
+    {
       "id": "1595143838",
       "hostile_name": "Galor-Class Warship Elite",
       "level": 66,
@@ -27242,6 +27484,17 @@
       "inferred_enemy_type": "red_moving_space"
     },
     {
+      "id": "1667689978",
+      "hostile_name": "Klingon Polaron Solo Squadron",
+      "level": 53,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97101,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "klingon"
+    },
+    {
       "id": "1667939836",
       "hostile_name": "Academy Training Drone",
       "level": 76,
@@ -28418,6 +28671,17 @@
       "inferred_enemy_type": "q_trial"
     },
     {
+      "id": "1744814304",
+      "hostile_name": "Klingon Polaron Solo Squadron",
+      "level": 71,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97101,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "klingon"
+    },
+    {
       "id": "1744873150",
       "hostile_name": "VERIN GANG MARAUDER",
       "level": 56,
@@ -28470,6 +28734,17 @@
       "upstream_ship_type": 7,
       "loca_id": 60034,
       "inferred_enemy_type": "red_moving_space"
+    },
+    {
+      "id": "1748991561",
+      "hostile_name": "Federation Polaron Solo Squadron",
+      "level": 59,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97100,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "federation"
     },
     {
       "id": "1749613835",
@@ -33075,6 +33350,17 @@
       "faction_tag": "borg"
     },
     {
+      "id": "2018982563",
+      "hostile_name": "Romulan Polaron Solo Squadron",
+      "level": 70,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97102,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "romulan"
+    },
+    {
       "id": "2019128616",
       "hostile_name": "Alliance Bird-of-Prey",
       "level": 45,
@@ -33302,6 +33588,17 @@
       "loca_id": 84513,
       "inferred_enemy_type": "outpost_retaliation_attackers",
       "faction_tag": "borg"
+    },
+    {
+      "id": "2034427796",
+      "hostile_name": "Federation Polaron Solo Squadron",
+      "level": 77,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97100,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "federation"
     },
     {
       "id": "2034641055",
@@ -34144,6 +34441,17 @@
       "inferred_enemy_type": "red_moving_space"
     },
     {
+      "id": "2085197091",
+      "hostile_name": "Romulan Polaron Solo Squadron",
+      "level": 51,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97102,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "romulan"
+    },
+    {
       "id": "2085593068",
       "hostile_name": "Lost Andorian Bounty Hunter",
       "level": 29,
@@ -34377,6 +34685,17 @@
       "faction_tag": "romulan"
     },
     {
+      "id": "2101154469",
+      "hostile_name": "Romulan Polaron Solo Squadron",
+      "level": 71,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97102,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "romulan"
+    },
+    {
       "id": "2101245886",
       "hostile_name": "Romulan Intruder",
       "level": 60,
@@ -34507,6 +34826,17 @@
       "upstream_ship_type": 1,
       "loca_id": 96602,
       "inferred_enemy_type": "group_armadas"
+    },
+    {
+      "id": "2111113754",
+      "hostile_name": "Romulan Polaron Solo Squadron",
+      "level": 57,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97102,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "romulan"
     },
     {
       "id": "2112319502",
@@ -39041,6 +39371,17 @@
       "faction_tag": "federation"
     },
     {
+      "id": "2386225949",
+      "hostile_name": "Federation Polaron Solo Squadron",
+      "level": 65,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97100,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "federation"
+    },
+    {
       "id": "2386288524",
       "hostile_name": "U.S.S. NORTHCUTT",
       "level": 54,
@@ -39313,6 +39654,17 @@
       "faction_tag": "klingon"
     },
     {
+      "id": "2404450213",
+      "hostile_name": "Romulan Polaron Solo Squadron",
+      "level": 63,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97102,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "romulan"
+    },
+    {
       "id": "2404715383",
       "hostile_name": "Romulan Polaron Prototype ∃",
       "level": 67,
@@ -39520,6 +39872,17 @@
       "loca_id": 67100,
       "inferred_enemy_type": "red_moving_space",
       "faction_tag": "mirror_universe"
+    },
+    {
+      "id": "2419933330",
+      "hostile_name": "Klingon Polaron Solo Squadron",
+      "level": 69,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97101,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "klingon"
     },
     {
       "id": "2422877550",
@@ -41740,6 +42103,17 @@
       "hostile_tags": [
         "academy_hostile"
       ]
+    },
+    {
+      "id": "2551351688",
+      "hostile_name": "Romulan Polaron Solo Squadron",
+      "level": 69,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97102,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "romulan"
     },
     {
       "id": "2551685767",
@@ -45896,6 +46270,17 @@
       ]
     },
     {
+      "id": "2802828696",
+      "hostile_name": "Federation Polaron Solo Squadron",
+      "level": 55,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97100,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "federation"
+    },
+    {
       "id": "2803153249",
       "hostile_name": "Federation Peacekeeper",
       "level": 42,
@@ -48632,6 +49017,17 @@
       "faction_tag": "borg"
     },
     {
+      "id": "2963501091",
+      "hostile_name": "Klingon Polaron Solo Squadron",
+      "level": 59,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97101,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "klingon"
+    },
+    {
       "id": "2963924919",
       "hostile_name": "Romulan Polaron Prototype ∃",
       "level": 69,
@@ -49142,6 +49538,17 @@
       "upstream_ship_type": 2,
       "loca_id": 54059,
       "inferred_enemy_type": "red_moving_space"
+    },
+    {
+      "id": "2997127568",
+      "hostile_name": "Klingon Polaron Solo Squadron",
+      "level": 73,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97101,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "klingon"
     },
     {
       "id": "2997560381",
@@ -50868,6 +51275,17 @@
       "faction_tag": "romulan"
     },
     {
+      "id": "3092817610",
+      "hostile_name": "Klingon Polaron Solo Squadron",
+      "level": 57,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97101,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "klingon"
+    },
+    {
       "id": "3092869516",
       "hostile_name": "Alliance Recon",
       "level": 60,
@@ -51478,6 +51896,17 @@
       "loca_id": 96501,
       "inferred_enemy_type": "red_moving_space",
       "faction_tag": "federation"
+    },
+    {
+      "id": "3132976161",
+      "hostile_name": "Romulan Polaron Solo Squadron",
+      "level": 65,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97102,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "romulan"
     },
     {
       "id": "3133171010",
@@ -52424,6 +52853,17 @@
       "inferred_enemy_type": "red_moving_space"
     },
     {
+      "id": "3181737381",
+      "hostile_name": "Romulan Polaron Solo Squadron",
+      "level": 55,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97102,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "romulan"
+    },
+    {
       "id": "3183685215",
       "hostile_name": "Vaaran Marauder",
       "level": 29,
@@ -52610,6 +53050,17 @@
       "upstream_ship_type": 2,
       "loca_id": 60016,
       "inferred_enemy_type": "red_moving_space"
+    },
+    {
+      "id": "3195685251",
+      "hostile_name": "Klingon Polaron Solo Squadron",
+      "level": 77,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97101,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "klingon"
     },
     {
       "id": "3197653352",
@@ -53223,6 +53674,17 @@
       "loca_id": 90512,
       "inferred_enemy_type": "red_moving_space",
       "faction_tag": "venari_ral"
+    },
+    {
+      "id": "3231977959",
+      "hostile_name": "Federation Polaron Solo Squadron",
+      "level": 53,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97100,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "federation"
     },
     {
       "id": "3232201809",
@@ -54088,6 +54550,17 @@
       "upstream_ship_type": 11,
       "loca_id": 11001,
       "inferred_enemy_type": "red_moving_space",
+      "faction_tag": "federation"
+    },
+    {
+      "id": "3290648188",
+      "hostile_name": "Federation Polaron Solo Squadron",
+      "level": 67,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97100,
+      "inferred_enemy_type": "group_armadas",
       "faction_tag": "federation"
     },
     {
@@ -56507,6 +56980,17 @@
       "faction_tag": "borg"
     },
     {
+      "id": "3445535742",
+      "hostile_name": "Federation Polaron Solo Squadron",
+      "level": 69,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97100,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "federation"
+    },
+    {
       "id": "3445633140",
       "hostile_name": "Frontier Raider HAZ",
       "level": 65,
@@ -58784,6 +59268,17 @@
       "loca_id": 45045,
       "inferred_enemy_type": "red_moving_space",
       "faction_tag": "actian"
+    },
+    {
+      "id": "3579716002",
+      "hostile_name": "Romulan Polaron Solo Squadron",
+      "level": 67,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97102,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "romulan"
     },
     {
       "id": "3581470617",
@@ -62451,6 +62946,17 @@
       "faction_tag": "romulan"
     },
     {
+      "id": "3798667077",
+      "hostile_name": "Federation Polaron Solo Squadron",
+      "level": 51,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97100,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "federation"
+    },
+    {
       "id": "3798970112",
       "hostile_name": "SILENT ENEMY",
       "level": 64,
@@ -63795,6 +64301,17 @@
       "faction_tag": "klingon"
     },
     {
+      "id": "3890043714",
+      "hostile_name": "Romulan Polaron Solo Squadron",
+      "level": 53,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97102,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "romulan"
+    },
+    {
       "id": "3890077196",
       "hostile_name": "Reman Bounty Hunter",
       "level": 41,
@@ -65113,6 +65630,17 @@
       "faction_tag": "federation"
     },
     {
+      "id": "3962564519",
+      "hostile_name": "Federation Polaron Solo Squadron",
+      "level": 57,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97100,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "federation"
+    },
+    {
       "id": "3962674824",
       "hostile_name": "Academy Training Drone",
       "level": 76,
@@ -66026,6 +66554,17 @@
       "upstream_ship_type": 8,
       "loca_id": 12003,
       "inferred_enemy_type": "red_moving_space",
+      "faction_tag": "romulan"
+    },
+    {
+      "id": "4011467219",
+      "hostile_name": "Romulan Polaron Solo Squadron",
+      "level": 61,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97102,
+      "inferred_enemy_type": "group_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -67699,6 +68238,17 @@
       "inferred_enemy_type": "red_moving_space"
     },
     {
+      "id": "4122629384",
+      "hostile_name": "Federation Polaron Solo Squadron",
+      "level": 63,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97100,
+      "inferred_enemy_type": "group_armadas",
+      "faction_tag": "federation"
+    },
+    {
       "id": "4124198801",
       "hostile_name": "Jem'Hadar Flagship",
       "level": 47,
@@ -67784,6 +68334,17 @@
       "upstream_ship_type": 5,
       "loca_id": 705,
       "inferred_enemy_type": "red_moving_space",
+      "faction_tag": "federation"
+    },
+    {
+      "id": "4129038843",
+      "hostile_name": "Federation Polaron Solo Squadron",
+      "level": 61,
+      "ship_class": "survey",
+      "rarity": 2,
+      "upstream_ship_type": 1,
+      "loca_id": 97100,
+      "inferred_enemy_type": "group_armadas",
       "faction_tag": "federation"
     },
     {

@@ -1,0 +1,1688 @@
+{
+  "id": "building_97",
+  "building_name": "Polaron Squadron Command",
+  "data_version": "stfcspace-2026-12-24",
+  "source_note": "stfc.space backend API (data.stfc.space building summary/buffs)",
+  "levels": [
+    {
+      "level": 1,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 1,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 0.1,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 1,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 0.3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 3,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 1,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 0.51,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 4,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 1,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 0.71,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 5,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 1,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 0.92,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 6,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 1,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 1.13,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 7,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 1,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 1.33,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 8,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 1,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 1.54,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 9,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 1,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 1.74,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 10,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 1,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 1.95,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 11,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 1,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 2.45,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 12,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 1,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 2.96,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 13,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 1,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 3.46,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 14,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 1,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 3.97,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 15,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 1,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 4.47,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 16,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 2,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 4.98,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 17,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 2,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 5.49,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 18,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 2,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 5.99,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 19,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 2,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 6.5,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 20,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 2,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 7,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 21,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 2,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 7.51,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 22,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 2,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 8.01,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 23,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 2,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 8.52,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 24,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 2,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 9.02,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 25,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 2,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 9.53,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 26,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 2,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 10.04,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 27,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 2,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 10.54,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 28,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 2,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 11.05,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 29,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 2,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 11.55,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 30,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 12.06,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 31,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 12.56,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 32,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 13.07,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 33,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 13.57,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 34,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 14.08,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 35,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 14.58,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 36,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 15.95,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 37,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 17.31,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 38,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 18.67,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 39,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 20.03,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 40,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 21.39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 41,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 22.75,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 42,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 24.11,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 43,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 25.47,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 44,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 26.83,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 45,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 28.19,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 46,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 29.56,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 47,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 30.92,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 48,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 32.28,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 49,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 33.64,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 50,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 3,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 51,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 52,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 53,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 54,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 55,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 56,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 57,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 58,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 59,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 60,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 61,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 62,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 63,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 64,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 65,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 66,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 67,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 68,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 69,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 70,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 71,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 72,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 73,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 74,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 75,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 76,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 77,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 78,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 79,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    },
+    {
+      "level": 80,
+      "ops_min": 51,
+      "ops_max": null,
+      "bonuses": [
+        {
+          "stat": "buff_4009030364",
+          "value": 39,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97101"
+        },
+        {
+          "stat": "buff_2713333638",
+          "value": 35,
+          "operator": "add",
+          "conditions": [],
+          "notes": "auto-imported from data.stfc.space; loca_id=97103"
+        }
+      ]
+    }
+  ]
+}

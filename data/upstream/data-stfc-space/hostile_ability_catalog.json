@@ -811,6 +811,20 @@
       "value_is_percentage": false,
       "ignore_upstream_value_is_percentage": true
     },
+    "431997058": {
+      "timing": "combat_begin",
+      "effect_type": "isolytic_defense",
+      "value_is_percentage": false,
+      "ignore_upstream_value_is_percentage": true,
+      "value_override": 50.0
+    },
+    "435761413": {
+      "timing": "combat_begin",
+      "effect_type": "combat_noop",
+      "value_is_percentage": false,
+      "ignore_upstream_value_is_percentage": true,
+      "value_override": 0
+    },
     "436377471": {
       "timing": "combat_begin",
       "effect_type": "crit_damage",

@@ -1,0 +1,691 @@
+{
+  "id": 1782396664,
+  "loca_id": 97152,
+  "art_id": 2119,
+  "view_level": 50,
+  "research_tree": {
+    "id": 1543228739,
+    "loca_id": 24,
+    "type": 0
+  },
+  "buffs": [
+    {
+      "id": 1679733295,
+      "index": null,
+      "value_is_percentage": true,
+      "values": [
+        {
+          "value": 0.5,
+          "chance": 1
+        },
+        {
+          "value": 1,
+          "chance": 1
+        },
+        {
+          "value": 1.5,
+          "chance": 1
+        },
+        {
+          "value": 2,
+          "chance": 1
+        },
+        {
+          "value": 2.5,
+          "chance": 1
+        },
+        {
+          "value": 3,
+          "chance": 1
+        },
+        {
+          "value": 4,
+          "chance": 1
+        },
+        {
+          "value": 6,
+          "chance": 1
+        },
+        {
+          "value": 8,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        },
+        {
+          "value": 10,
+          "chance": 1
+        }
+      ],
+      "art_id": 2119,
+      "loca_id": 97152,
+      "show_percentage": true,
+      "value_type": 0,
+      "ranked_is_value_chance": 0
+    }
+  ],
+  "levels": [
+    {
+      "id": 1,
+      "strength": 45302,
+      "strength_increase": 45302,
+      "research_time_in_seconds": 3672000,
+      "costs": [
+        {
+          "resource_id": 733419347,
+          "amount": 31490
+        },
+        {
+          "resource_id": 1738637189,
+          "amount": 500
+        }
+      ],
+      "hard_currency_cost": -1,
+      "requirements": [
+        {
+          "requirement_type": "ResearchLevel",
+          "requirement_id": 3903369588,
+          "requirement_level": 1
+        },
+        {
+          "requirement_type": "BuildingLevel",
+          "requirement_id": 25,
+          "requirement_level": 71
+        }
+      ],
+      "rewards": []
+    },
+    {
+      "id": 2,
+      "strength": 48926,
+      "strength_increase": 48926,
+      "research_time_in_seconds": 4795200,
+      "costs": [
+        {
+          "resource_id": 733419347,
+          "amount": 41990
+        },
+        {
+          "resource_id": 1738637189,
+          "amount": 550
+        }
+      ],
+      "hard_currency_cost": -1,
+      "requirements": [
+        {
+          "requirement_type": "BuildingLevel",
+          "requirement_id": 25,
+          "requirement_level": 72
+        }
+      ],
+      "rewards": []
+    },
+    {
+      "id": 3,
+      "strength": 52840,
+      "strength_increase": 52840,
+      "research_time_in_seconds": 6566400,
+      "costs": [
+        {
+          "resource_id": 733419347,
+          "amount": 55150
+        },
+        {
+          "resource_id": 1738637189,
+          "amount": 600
+        }
+      ],
+      "hard_currency_cost": -1,
+      "requirements": [
+        {
+          "requirement_type": "BuildingLevel",
+          "requirement_id": 25,
+          "requirement_level": 73
+        }
+      ],
+      "rewards": []
+    },
+    {
+      "id": 4,
+      "strength": 57068,
+      "strength_increase": 57068,
+      "research_time_in_seconds": 8553600,
+      "costs": [
+        {
+          "resource_id": 733419347,
+          "amount": 66830
+        },
+        {
+          "resource_id": 1738637189,
+          "amount": 660
+        }
+      ],
+      "hard_currency_cost": -1,
+      "requirements": [
+        {
+          "requirement_type": "BuildingLevel",
+          "requirement_id": 25,
+          "requirement_level": 74
+        }
+      ],
+      "rewards": []
+    },
+    {
+      "id": 5,
+      "strength": 61633,
+      "strength_increase": 61633,
+      "research_time_in_seconds": 11707200,
+      "costs": [
+        {
+          "resource_id": 733419347,
+          "amount": 88350
+        },
+        {
+          "resource_id": 1738637189,
+          "amount": 730
+        }
+      ],
+      "hard_currency_cost": -1,
+      "requirements": [
+        {
+          "requirement_type": "BuildingLevel",
+          "requirement_id": 25,
+          "requirement_level": 75
+        }
+      ],
+      "rewards": []
+    },
+    {
+      "id": 6,
+      "strength": 66564,
+      "strength_increase": 66564,
+      "research_time_in_seconds": 15206400,
+      "costs": [
+        {
+          "resource_id": 733419347,
+          "amount": 116620
+        },
+        {
+          "resource_id": 3942487338,
+          "amount": 400
+        }
+      ],
+      "hard_currency_cost": -1,
+      "requirements": [
+        {
+          "requirement_type": "BuildingLevel",
+          "requirement_id": 25,
+          "requirement_level": 76
+        }
+      ],
+      "rewards": []
+    },
+    {
+      "id": 7,
+      "strength": 71889,
+      "strength_increase": 71889,
+      "research_time_in_seconds": 20822400,
+      "costs": [
+        {
+          "resource_id": 733419347,
+          "amount": 153740
+        },
+        {
+          "resource_id": 3942487338,
+          "amount": 440
+        }
+      ],
+      "hard_currency_cost": -1,
+      "requirements": [
+        {
+          "requirement_type": "BuildingLevel",
+          "requirement_id": 25,
+          "requirement_level": 77
+        }
+      ],
+      "rewards": []
+    },
+    {
+      "id": 8,
+      "strength": 77640,
+      "strength_increase": 77640,
+      "research_time_in_seconds": 27129600,
+      "costs": [
+        {
+          "resource_id": 733419347,
+          "amount": 202220
+        },
+        {
+          "resource_id": 3942487338,
+          "amount": 490
+        }
+      ],
+      "hard_currency_cost": -1,
+      "requirements": [
+        {
+          "requirement_type": "BuildingLevel",
+          "requirement_id": 25,
+          "requirement_level": 78
+        }
+      ],
+      "rewards": []
+    },
+    {
+      "id": 9,
+      "strength": 83851,
+      "strength_increase": 83851,
+      "research_time_in_seconds": 36979200,
+      "costs": [
+        {
+          "resource_id": 733419347,
+          "amount": 267900
+        },
+        {
+          "resource_id": 3942487338,
+          "amount": 540
+        }
+      ],
+      "hard_currency_cost": -1,
+      "requirements": [
+        {
+          "requirement_type": "BuildingLevel",
+          "requirement_id": 25,
+          "requirement_level": 79
+        }
+      ],
+      "rewards": []
+    },
+    {
+      "id": 10,
+      "strength": 90559,
+      "strength_increase": 90559,
+      "research_time_in_seconds": 48124800,
+      "costs": [
+        {
+          "resource_id": 733419347,
+          "amount": 353260
+        },
+        {
+          "resource_id": 3942487338,
+          "amount": 590
+        }
+      ],
+      "hard_currency_cost": -1,
+      "requirements": [
+        {
+          "requirement_type": "ResearchLevel",
+          "requirement_id": 1318028000,
+          "requirement_level": 10
+        },
+        {
+          "requirement_type": "ResearchLevel",
+          "requirement_id": 2576104457,
+          "requirement_level": 15
+        },
+        {
+          "requirement_type": "BuildingLevel",
+          "requirement_id": 25,
+          "requirement_level": 80
+        }
+      ],
+      "rewards": []
+    }
+  ],
+  "row": 1,
+  "column": 23,
+  "generation": 1
+}

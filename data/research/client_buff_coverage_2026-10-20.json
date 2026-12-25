@@ -5559,7 +5559,7 @@
       "projects": [
         {
           "rid": 3111263072,
-          "name": "Ω Invading Entity Weakpoints"
+          "name": "Ω Squadron Weakpoints"
         }
       ]
     },
@@ -9264,7 +9264,7 @@
       "projects": [
         {
           "rid": 2178460616,
-          "name": "Krenim Invading Entity Damage"
+          "name": "Krenim Squadron Damage"
         }
       ]
     },
@@ -20469,7 +20469,7 @@
       "projects": [
         {
           "rid": 1178899856,
-          "name": "Krenim Invading Entity Apex Barrier"
+          "name": "Krenim Squadron Apex Barrier"
         }
       ]
     },
