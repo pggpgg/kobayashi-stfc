@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "combined_sha256": "95616f5190c42cab50c630809b91ca82a73082ebc7e25e3b6d0a5eec64394de9",
+  "combined_sha256": "d903efb0e75348e4510e89f68257deb5418118f2b31465582f14fcbcd512cc51",
   "upstream": {
     "details_forbidden_tech": {
       "path": "data/upstream/data-stfc-space/forbidden_tech",
@@ -116,7 +116,7 @@
       "path": "data/buildings",
       "present": true,
       "file_count": 118,
-      "sha256": "60a07735b98cf8dd80918fe6bb121c8f3540502c8548989ea78484d69510ecaa",
+      "sha256": "565af2a8bc79e2d7cd79cfa0e22965600be9c62148d5b02f56d71f8b299e3582",
       "data_version": "stfcspace-2026-12-24"
     },
     "forbidden_chaos_tech": {
