@@ -1343,7 +1343,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -3240,7 +3240,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -5252,7 +5252,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -6861,7 +6861,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -7000,7 +7000,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -7615,7 +7615,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -8073,7 +8073,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -9486,7 +9486,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -12285,7 +12285,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -12436,7 +12436,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -14491,7 +14491,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -14576,7 +14576,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -14759,7 +14759,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -15938,7 +15938,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -17562,7 +17562,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -18372,7 +18372,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -21190,7 +21190,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -21308,7 +21308,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -21340,7 +21340,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -23514,7 +23514,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -23844,7 +23844,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -26039,7 +26039,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -27491,7 +27491,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -28678,7 +28678,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -28743,7 +28743,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -33357,7 +33357,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -33597,7 +33597,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -34448,7 +34448,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -34692,7 +34692,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -34835,7 +34835,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -39378,7 +39378,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -39661,7 +39661,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -39881,7 +39881,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -42112,7 +42112,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -46277,7 +46277,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -49024,7 +49024,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -49547,7 +49547,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -51282,7 +51282,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -51905,7 +51905,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -52860,7 +52860,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -53059,7 +53059,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -53683,7 +53683,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -54560,7 +54560,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -56987,7 +56987,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -59277,7 +59277,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -62953,7 +62953,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -64308,7 +64308,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -65637,7 +65637,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -66564,7 +66564,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -68245,7 +68245,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -68344,7 +68344,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {

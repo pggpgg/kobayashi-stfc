@@ -290,7 +290,12 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   Shield Mitigation (`4181985846`), Armada Shield Repair (`2320550224`), and Ultimate Plating
 ///   (`3556967991`) gated on `AbilityCondition::DefenderHullGradeIs(6)` backed by
 ///   `data/hostiles/native_armada_hull_grades.json`.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 58;
+/// * 58 → 59 (2026-12): Polaron Solo Squadrons (`loca_id` 97100..=97102) infer as `solo_armadas`,
+///   their Experimental Defense Array (`431997058`) negates Standard Damage and restores shields,
+///   and Bane of the Enemy (`435761413`) destroys a ship with Dajash Tolra, Chang or Toli on board
+///   on the first landed hostile weapon shot. Canary am covers the on-hit kill; the catalog and
+///   engagement changes are resolved before the engine, so the canaries cannot see them.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 59;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -1025,6 +1030,50 @@ fn canary_fight_summaries() -> Vec<String> {
     summaries.push(format!(
         "ad_polaron_weapon_mitigation:ahull={:.6};ashield={:.6};",
         pol_res.attacker_hull_remaining, pol_res.attacker_shield_remaining
+    ));
+
+    // Bane of the Enemy: the hostile's first shot is in round 2, so the ship fights round 1 and is
+    // destroyed by that shot. A combat-begin loss or a full three-shot volley would both differ.
+    let mut bane_att = canary_combatant("canary_am_attacker");
+    bane_att.attack = 330.0;
+    bane_att.hull_health = 10_000.0;
+    let mut bane_def = canary_combatant("canary_am_defender");
+    bane_def.hull_health = 10_000.0;
+    bane_def.weapons = vec![crate::combat::WeaponStats {
+        attack: 100.0,
+        shots: Some(3),
+        weapon_type: crate::combat::WeaponType::Polaron,
+        firing_schedule: Some(crate::combat::types::WeaponFiringSchedule {
+            first_round: 2,
+            interval_rounds: 1,
+        }),
+        ..Default::default()
+    }];
+    let mut bane_cfg = canary_config(4, 101);
+    bane_cfg.attacker_roster_officer_ids =
+        vec![crate::combat::abilities::BANE_OF_THE_ENEMY_OFFICER_LCARS_IDS[0].to_string()];
+    let bane_res = crate::combat::simulate_combat_with_defender_faction_and_defender_crew(
+        &bane_att,
+        &bane_def,
+        &bane_cfg,
+        &CrewConfiguration::default(),
+        crate::combat::OpponentFactionTag::Federation,
+        crate::combat::ShipType::Armada,
+        crate::combat::ShipType::Explorer,
+        true,
+        false,
+        &CrewConfiguration {
+            seats: vec![canary_seat(
+                CrewSeat::Ship,
+                AbilityClass::ShipAbility,
+                TimingWindow::CombatBegin,
+                AbilityEffect::HostileLethalOnWeaponHitIfAttackerOfficer,
+            )],
+        },
+    );
+    summaries.push(format!(
+        "am_bane_of_the_enemy_first_hit:dmg={:.6};ahull={:.6};rounds={};",
+        bane_res.total_damage, bane_res.attacker_hull_remaining, bane_res.rounds_simulated
     ));
 
     // Additive engagement tags (e.g. Wave Defense `[RedMovingSpace, Waves]`): both a
@@ -3540,7 +3589,13 @@ mod tests {
     #[test]
     fn canary_fights_are_not_degenerate() {
         let summaries = canary_fight_summaries();
-        assert_eq!(summaries.len(), 48);
+        assert_eq!(summaries.len(), 49);
+        assert!(
+            summaries
+                .iter()
+                .any(|s| s
+                    == "am_bane_of_the_enemy_first_hit:dmg=330.000000;ahull=0.000000;rounds=2;")
+        );
         assert!(summaries
             .iter()
             .any(|s| s == "ak_academy_crit_mitigation_and_shred:dmg=2000.000000;dhull=98000.000000;ahull=999227.500000;"));

@@ -27,7 +27,7 @@ export const BUILDING_ALLOWLIST_CATEGORIES = new Set([
 
 /** Building-specific economy patterns not always caught by research categorizer. */
 const BUILDING_ECONOMY_EXTRA = new RegExp(
-  "drydock|harvester|vault|warehouse|material fragments|fleet commander|exocomp|skill points|one time reward|warchest|protomatter|transogen|plasma|collisional|magnetic plasma|axionic|maverick|faction store|cannot be stolen|protected when your|harvested|claim daily|construction speed|constructing ships|constructing all ships|constructing station modules|research speed|speed of research|station upgrades|7★ crystal|ore for station|credits earned|fkr credits|squadron credits|nova squadron particles|artifact tokens gained|armada countdown speed|countdown speed ups|mining rate|storage indicates|production rate|repair costs|repair speed|maximum amount|cost efficiency|service awards|independent archives|tiering up chaos|gift|bundle|unlock|tier up speed|scrapping speed|scraping speed|cardassian loot|mirror universe|daily challenge|bounty challenge",
+  "drydock|harvester|vault|warehouse|material fragments|fleet commander|exocomp|skill points|one time reward|warchest|protomatter|transogen|plasma|collisional|magnetic plasma|axionic|maverick|faction store|cannot be stolen|protected when your|harvested|claim daily|construction speed|constructing ships|constructing all ships|constructing station modules|research speed|speed of research|station upgrades|7★ crystal|ore for station|credits earned|fkr credits|nova squadron particles|artifact tokens gained|armada countdown speed|countdown speed ups|mining rate|storage indicates|production rate|repair costs|repair speed|maximum amount|cost efficiency|service awards|independent archives|tiering up chaos|gift|bundle|unlock|tier up speed|scrapping speed|scraping speed|cardassian loot|mirror universe|daily challenge|bounty challenge",
   "i",
 );
 
@@ -35,7 +35,7 @@ const UNLOCK_PATTERN =
   /unlock|additional .* slots|exocomp|fleet commander|maverick task key|consumables store/;
 
 const REWARD_META_PATTERN =
-  /one time reward|rewards obtained|rewards for completing|tokens gained|particles,|skill points|protomatter rewarded|warchest|artifact tokens|credits earned|fkr credits|claim daily|countdown speed ups granted|cardassian loot|increase rewards|daily challenge|bounty challenge|broken ship parts dropped/;
+  /squadron credits(?:<\/color>)? gained|one time reward|rewards obtained|rewards for completing|tokens gained|particles,|skill points|protomatter rewarded|warchest|artifact tokens|credits earned|fkr credits|claim daily|countdown speed ups granted|cardassian loot|increase rewards|daily challenge|bounty challenge|broken ship parts dropped/;
 
 const COST_REDUCTION_PATTERN =
   /cost efficiency|repair costs.*decreased|cost of 7★|reduces the cost|service awards when used for research/;
@@ -49,12 +49,9 @@ const DEFENSE_PLATFORM_PATTERN =
 const DEFENSE_PLATFORM_DAMAGE_PATTERN =
   /defense platform damage|weapon damage dealt by your defense platforms|armor, shield deflection and dodge of your defense platforms/;
 
+// Upstream wraps the squadron type in <color> tags, so allow markup inside the phrase.
 const ARMADA_SLOT_META_PATTERN =
-  /maximum number of ships that can take part in your armada attacks on hostile|maximum number of ships that can take part in your open armada attacks on hostile/;
-
-/** Solo Squadron ship-count cap; descriptions wrap the name in `<color>` markup. */
-const SOLO_SQUADRON_SLOT_PATTERN =
-  /maximum number of ships that can take part in your (?:<[^>]*>)?solo squadrons/;
+  /maximum number of ships that can take part in your armada attacks on hostile|maximum number of ships that can take part in your open armada attacks on hostile|maximum number of ships that can take part in your (?:<[^>]*>)?(?:polaron )?(?:solo squadrons|raid squadron)\b/;
 
 const SOLO_ARMADA_LIMIT_PATTERN =
   /solo armadas.*can only be fought with \d+ ship|q's interference/;
@@ -90,7 +87,6 @@ export function categorizeBuildingBuffDescription(desc) {
   if (CRIT_MITIGATION_ACAD_PATTERN.test(d)) return "crit_mitigation_unmodeled";
   if (HYPERTHERMIC_AGGREGATION_PATTERN.test(d)) return "aggregation_hyperthermic_unmodeled";
   if (ARMADA_SLOT_META_PATTERN.test(d)) return "armada_slot_meta";
-  if (SOLO_SQUADRON_SLOT_PATTERN.test(d)) return "armada_slot_meta";
   if (SOLO_ARMADA_LIMIT_PATTERN.test(d)) return "solo_armada_meta";
   if (DEFENSE_PLATFORM_DAMAGE_PATTERN.test(d)) return "defense_platform_damage";
   if (DEFENSE_PLATFORM_PATTERN.test(d)) return "defense_platform";

@@ -75,6 +75,9 @@ pub fn is_verified_solo_armada_target(
                 | Some(88_050..=88_052)
                 // Arena Solo Armada (71952 Arena Armada stays GroupArmadas)
                 | Some(71_953)
+                // Federation / Klingon / Romulan Polaron Solo Squadron. The Raid Squadrons
+                // (97200..=97302) are the multi-player counterpart and stay GroupArmadas.
+                | Some(97_100..=97_102)
         )
 }
 
@@ -1027,6 +1030,9 @@ mod tests {
             (356_485_724, 88_050),   // Conqueror Borg Solo Armada
             (356_485_724, 88_052),   // Rare Conqueror Borg Solo Armada
             (-1, 71_953),            // Arena Solo Armada
+            (2_064_723_306, 97_100), // Federation Polaron Solo Squadron
+            (4_153_667_145, 97_101), // Klingon Polaron Solo Squadron
+            (669_838_839, 97_102),   // Romulan Polaron Solo Squadron
         ] {
             assert_eq!(
                 infer_hostile_engagement_enemy_type_from_fields(1, false, Some(fid), Some(loca)),
@@ -1041,6 +1047,8 @@ mod tests {
             (-1, 57_201),            // Rare Formation Armada
             (-1, 71_952),            // Arena Armada
             (2_064_723_306, 18_000), // Federation Lt. Commander
+            (2_064_723_306, 97_200), // Federation Apex Polaron Raid Squadron
+            (669_838_839, 97_302),   // Romulan Epic Polaron Raid Squadron
         ] {
             assert_eq!(
                 infer_hostile_engagement_enemy_type_from_fields(1, false, Some(fid), Some(loca)),

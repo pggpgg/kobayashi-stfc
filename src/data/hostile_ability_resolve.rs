@@ -541,6 +541,12 @@ pub(crate) fn hostile_ability_effect_from_catalog(
                 forbid_tal: true,
             })
         }
+        "hostile_lethal_on_weapon_hit_if_tolra_chang_or_toli_on_board" => {
+            if timing != TimingWindow::CombatBegin {
+                return None;
+            }
+            Some(AbilityEffect::HostileLethalOnWeaponHitIfAttackerOfficer)
+        }
         "crit_mitigation_rating" => {
             if timing != TimingWindow::CombatBegin {
                 return None;
