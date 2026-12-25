@@ -50,7 +50,7 @@
   "crit_damage_is_bonus": true,
   "hostile_tags": [],
   "engagement_enemy_types": [
-    "group_armadas"
+    "solo_armadas"
   ],
   "components": [
     {

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "combined_sha256": "d903efb0e75348e4510e89f68257deb5418118f2b31465582f14fcbcd512cc51",
+  "combined_sha256": "bda4bb667503f968ce70b69cb45f9f13c836619840ce64f1b5a77978fdbcd973",
   "upstream": {
     "details_forbidden_tech": {
       "path": "data/upstream/data-stfc-space/forbidden_tech",
@@ -116,7 +116,7 @@
       "path": "data/buildings",
       "present": true,
       "file_count": 118,
-      "sha256": "565af2a8bc79e2d7cd79cfa0e22965600be9c62148d5b02f56d71f8b299e3582",
+      "sha256": "d005bbc8f39c94104c983215777197b8ebe4b5188cc42d42f1a747a679b801df",
       "data_version": "stfcspace-2026-12-24"
     },
     "forbidden_chaos_tech": {
@@ -128,14 +128,14 @@
     "hostile_ability_catalog": {
       "path": "data/upstream/data-stfc-space/hostile_ability_catalog.json",
       "present": true,
-      "sha256": "f767d2a59e6d1a82728bb84d7881eb792f7dcd709537665727f50f688e5418fe",
+      "sha256": "1acba4b4b3b4afbe568515df09d4f7aabf81410a7c4b4ebda2717a1228b09049",
       "records": 2
     },
     "hostiles": {
       "path": "data/hostiles",
       "present": true,
       "file_count": 6498,
-      "sha256": "aa46d443b0277c17e297771269a18f4e7749854eba6b0766425eb10ecb4bcad4",
+      "sha256": "b7adf0dc6b72631de09fb44affe024333ac35bbe8bf72ff14faf3510bc0d5d39",
       "data_version": "stfcspace-hostiles-2026-12-24+native-vger-gorn-l62-2026-11-10"
     },
     "hull_id_registry": {

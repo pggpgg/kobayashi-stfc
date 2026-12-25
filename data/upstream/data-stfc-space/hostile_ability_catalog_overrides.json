@@ -399,6 +399,38 @@
         }
       ],
       "source_note": "Augment Exile [WOK] Hijacked D7 Class & DY-200-class (loca 78052): bundles Augmented Force (+15% Isolytic Damage) and Not So Wounded (+5,000 Apex Barrier) at combat start."
+    },
+    "431997058": {
+      "timing": "combat_begin",
+      "effect_type": "isolytic_defense",
+      "value_is_percentage": false,
+      "ignore_upstream_value_is_percentage": true,
+      "value_override": 50,
+      "extra_seats": [
+        {
+          "timing": "combat_begin",
+          "effect_type": "hostile_negates_standard_damage",
+          "value_is_percentage": false,
+          "ignore_upstream_value_is_percentage": true,
+          "value_override": 0
+        },
+        {
+          "timing": "combat_begin",
+          "effect_type": "hostile_shield_restore_on_deplete",
+          "value_is_percentage": false,
+          "ignore_upstream_value_is_percentage": true,
+          "value_override": 0
+        }
+      ],
+      "source_note": "Polaron Solo Squadron Experimental Defense Array (loca 97002): +5000% Isolytic Dampeners, Inertial Diverters (negates Standard Damage; Infusion and Isolytic apply), Shield Sweep (100% shield mitigation floor and 100% shield restore on deplete). The text gives no number for the combat-start max shield increase, so that size stays unmodeled. Unlike loca 96501 it has no Not Worthy, Thorn in My Side or Test of Power clause."
+    },
+    "435761413": {
+      "timing": "combat_begin",
+      "effect_type": "hostile_lethal_on_weapon_hit_if_tolra_chang_or_toli_on_board",
+      "value_is_percentage": false,
+      "ignore_upstream_value_is_percentage": true,
+      "value_override": 0,
+      "source_note": "Polaron Solo Squadron Polaron Weaponry (loca 97001): Bane of the Enemy destroys a ship with Dajash Tolra, Chang or Toli on board when a hostile weapon hits it. The Polaron bypass comes from weapon_type=6, not from this row. The text has no Known Weakness or On Lookout clause, so hostile_polaron_weaponry must not be used here."
     }
   }
 }

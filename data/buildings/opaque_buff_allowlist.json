@@ -446,8 +446,8 @@
       "reason": "Tritanium Generator F: The Σ-Tritanium Production Rate Per Hour of this Generator is increas…; economy/meta; intentionally unmapped for ship-vs-hostile sim"
     },
     "buff_2713333638": {
-      "category": "economy_meta",
-      "reason": "Polaron Squadron Command: Increases your base quantity of <color=#40FF60>Uncommon Squadron Cred…; economy/meta; intentionally unmapped for ship-vs-hostile sim"
+      "category": "reward_meta",
+      "reason": "Polaron Squadron Command: Increases your base quantity of <color=#40FF60>Uncommon Squadron Cred…; reward/meta; intentionally unmapped for ship-vs-hostile sim"
     },
     "buff_2717945152": {
       "category": "economy_meta",
