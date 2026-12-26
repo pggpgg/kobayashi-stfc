@@ -2,9 +2,12 @@
 //! single-fight (`loot_per_hull` and `loot_per_kill`) objectives.
 //!
 //! Combines upstream hostile resource drops (`HostileRecord::resources`), applicable canonical
-//! officer loot & cargo bonuses (`officers.canonical.json`), and ship cargo capacity
+//! officer loot & cargo bonuses, ship and research rewards, and ship cargo capacity
 //! (`Cargo.max_resources`) so Loops, chain-grind, and single-fight optimization can balance
 //! combat survival, loot multipliers, and cargo hold limits.
+
+mod splicers;
+pub(crate) use splicers::SplicerBonuses;
 
 use std::collections::HashMap;
 
@@ -36,7 +39,7 @@ pub struct ChainLootSummary {
     pub expected_loot_ci_high: f64,
     /// Mean unbuffed drop per single hostile kill (`(min + max) / 2`).
     pub base_drop_per_kill: f64,
-    /// Effective multiplicative loot factor (`1.0 + sum_applicable_officer_loot_bonuses`).
+    /// One plus the sum of applicable officer, ship and research loot bonuses.
     pub loot_multiplier: f64,
     /// Effective ship cargo hold capacity after officer `CargoCapacity` bonuses (`None` when ship
     /// cargo data is unavailable, in which case drops are uncapped).
@@ -44,7 +47,7 @@ pub struct ChainLootSummary {
     pub cargo_capacity: Option<f64>,
     /// True when uncapped `kills_target` drops exceed `cargo_capacity`.
     pub cargo_capped: bool,
-    /// Human-readable summary of officer loot/cargo bonuses applied to this crew.
+    /// Sources of the loot and cargo bonuses for this crew.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub loot_sources: Vec<String>,
 }
@@ -85,14 +88,14 @@ pub struct LootPerHullSummary {
     pub expected_kills_per_hull: f64,
     /// Mean unbuffed drop per single hostile kill (`1.0` unitless when the hostile has no catalog drops).
     pub base_drop_per_kill: f64,
-    /// Effective multiplicative loot factor (`1.0 + sum_applicable_officer_loot_bonuses`).
+    /// One plus the sum of applicable officer, ship and research loot bonuses.
     pub loot_multiplier: f64,
     /// Effective ship cargo hold capacity after officer `CargoCapacity` bonuses (`None` when unavailable).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cargo_capacity: Option<f64>,
     /// True when uncapped expected loot per hull meets or exceeds effective primary cargo capacity.
     pub cargo_capped: bool,
-    /// Human-readable summary of officer loot/cargo bonuses applied to this crew.
+    /// Sources of the loot and cargo bonuses for this crew.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub loot_sources: Vec<String>,
 }
@@ -220,9 +223,10 @@ fn officer_rank_1_based(officer: &Officer, explicit_tier: Option<u8>, opts: &Res
     opts.tier.unwrap_or(1).clamp(1, 5)
 }
 
-/// Captain synergy value: `value_by_rank[0]` base + `value_by_rank[1]` (1 bridge synergy match)
-/// + `value_by_rank[2]` (2 bridge synergy matches). Mirrors `SynergyBuffData::CalculateValueAndChance`.
+/// Native captain curves store a base plus two class-dependent increments.
+/// Index zero means no synergy, not a second copy of the base.
 fn captain_synergy_value(
+    shared: &SharedScenarioData,
     captain: &Officer,
     bridge: &[&Officer],
     ability: &OfficerAbility,
@@ -231,36 +235,37 @@ fn captain_synergy_value(
     if !base.is_finite() {
         return None;
     }
-    let cap_group = captain.group.as_deref().map(str::trim).unwrap_or("");
-    let matching_bridge = if cap_group.is_empty() {
-        0usize
-    } else {
-        bridge
-            .iter()
-            .filter(|b| {
-                b.group
-                    .as_deref()
-                    .map(str::trim)
-                    .is_some_and(|g| !g.is_empty() && g.eq_ignore_ascii_case(cap_group))
-            })
-            .count()
+    let identity = |officer: &Officer| {
+        shared
+            .lcars_data
+            .as_ref()?
+            .by_id
+            .get(&officer.id)?
+            .native_synergy
+            .as_ref()
+            .map(|s| s.identity)
     };
-    let mut total = base;
-    if matching_bridge >= 1 {
-        if let Some(&s1) = ability.value_by_rank.get(1) {
-            if s1.is_finite() {
-                total += s1;
+    let Some(cap) = identity(captain) else {
+        return Some(base);
+    };
+    let seats = std::array::from_fn(|i| {
+        let officer = *bridge.get(i)?;
+        if officer.id == captain.id || (i == 1 && officer.id == bridge[0].id) {
+            return None;
+        }
+        identity(officer)
+    });
+    let mut value = base;
+    for i in crate::data::synergy::captain_synergy_indices(cap, seats) {
+        if i != 0 {
+            if let Some(&inc) = ability.value_by_rank.get(i) {
+                if inc.is_finite() {
+                    value += inc;
+                }
             }
         }
     }
-    if matching_bridge >= 2 {
-        if let Some(&s2) = ability.value_by_rank.get(2) {
-            if s2.is_finite() {
-                total += s2;
-            }
-        }
-    }
-    Some(total)
+    Some(value)
 }
 
 fn rank_scaled_value(
@@ -484,10 +489,14 @@ pub(crate) fn resolve_crew_loot_profile(
         .filter_map(|s| lookup_officer_with_tier(&shared.officer_index, s))
         .collect();
 
-    let mut primary_loot_bonus = 0.0_f64;
-    let mut other_loot_bonus = 0.0_f64;
     let mut cargo_bonus = 0.0_f64;
-    let mut loot_sources: Vec<String> = Vec::new();
+    let mut loot_sources = Vec::new();
+    let (mut primary_loot_bonus, mut other_loot_bonus) = shared.splicer_bonuses.bonuses(
+        hostile,
+        resource_id,
+        other_base_per_kill,
+        &mut loot_sources,
+    );
 
     // Helper to evaluate one seated officer's abilities for its active slot(s).
     let mut eval_officer =
@@ -505,7 +514,7 @@ pub(crate) fn resolve_crew_loot_profile(
                     continue;
                 }
                 let val = if slot == "captain" && is_captain_seat {
-                    captain_synergy_value(off, &bridge_offs, ab)
+                    captain_synergy_value(shared, off, &bridge_offs, ab)
                 } else {
                     rank_scaled_value(off, explicit_tier, ab, &shared.resolve_options)
                 };
@@ -654,7 +663,7 @@ pub(crate) fn resolve_crew_loot_profile_for_objective(
                     continue;
                 }
                 let val = if slot == "captain" && is_captain_seat {
-                    captain_synergy_value(off, &bridge_offs, ab)
+                    captain_synergy_value(shared, off, &bridge_offs, ab)
                 } else {
                     rank_scaled_value(off, explicit_tier, ab, &shared.resolve_options)
                 };
@@ -870,40 +879,24 @@ pub(crate) fn fallback_unit_loot_per_hull_estimate(
     )
 }
 
-/// Static heuristic score contribution for loot/cargo officers in diversity beam search when
-/// a loot objective (single fight or chain `max_expected_loot`) is active.
-pub(crate) fn officer_seat_loot_beam_bonus(
+/// The sustain beam compares base reward fractions directly. Cargo expansion
+/// is useful for full holds, but does not increase rewards on an empty ship.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct SeatLoot {
+    pub reward: f64,
+    pub synergy: [f64; 3],
+    pub tactical_bonus: f64,
+}
+
+pub(crate) fn officer_seat_loot(
     officer: &Officer,
     active_slots: &[&str],
     shared: &SharedScenarioData,
-) -> f64 {
-    if !shared.defender_opponent.defender_is_npc_hostile() {
-        return 0.0;
-    }
-    let Some(hostile) = shared.hostile_rec.as_ref() else {
-        return 0.0;
-    };
-    let defender_is_armada = shared.defender_ship_type_for_combat() == ShipType::Armada;
-    let defender_faction = hostile.opponent_faction_tag();
-    let ship_id = shared
-        .ship_rec
-        .as_ref()
-        .map(|s| s.id.as_str())
-        .unwrap_or(shared.ship.as_str());
-    let resource_name = select_hostile_farming_drops(hostile, shared.resource_names.as_ref())
-        .map(|(_, name, _, _)| name)
-        .unwrap_or_default();
-
-    let mut bonus = 0.0_f64;
+) -> SeatLoot {
+    let mut loot = SeatLoot::default();
     for ab in &officer.abilities {
         let slot = ab.slot.as_str();
-        if !active_slots.contains(&slot) {
-            continue;
-        }
-        let Some(modifier) = ab.modifier.as_deref() else {
-            continue;
-        };
-        if !loot_ability_conditions_match(&ab.conditions, ship_id, true, defender_is_armada) {
+        if !active_slots.contains(&slot) || !ability_applies_to_scenario_loot(ab, shared) {
             continue;
         }
         let val = if slot == "captain" {
@@ -914,28 +907,111 @@ pub(crate) fn officer_seat_loot_beam_bonus(
         } else {
             rank_scaled_value(officer, None, ab, &shared.resolve_options)
         };
-        let Some(val) = val else {
-            continue;
-        };
-        if modifier == "CargoCapacity" {
-            bonus += val.min(2.0) * 1.4;
-        } else if loot_modifier_applies(
-            modifier,
-            hostile,
-            defender_faction,
-            defender_is_armada,
-            &resource_name,
-        ) {
-            bonus += val.min(3.5) * 2.5;
+        let Some(val) = val else { continue };
+        if ab.modifier.as_deref() == Some("CargoCapacity") {
+            loot.tactical_bonus += val.min(2.0) * 1.4;
+        } else {
+            loot.tactical_bonus += val.min(3.5) * 2.5;
+            loot.reward += val;
+            if slot == "captain" {
+                for (i, &increment) in ab.value_by_rank.iter().take(3).enumerate().skip(1) {
+                    if increment.is_finite() && increment > 0.0 {
+                        loot.synergy[i] += increment;
+                    }
+                }
+            }
         }
     }
-    bonus
+    loot
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::data::hostile::{HostileFactionRef, HostileResourceDrop};
+
+    #[test]
+    fn reliant_payoff_and_mark_stack_with_native_loot_synergy() {
+        use crate::data::{data_registry::DataRegistry, import::ResearchEntry};
+        use crate::optimizer::monte_carlo::scenario::{
+            build_shared_scenario_data_from_registry, DefenderOpponent,
+        };
+        let registry = DataRegistry::load().unwrap();
+        let mut shared = build_shared_scenario_data_from_registry(
+            &registry,
+            "uss_reliant",
+            "3059053872",
+            Some(8),
+            Some(40),
+            Some("demo"),
+            Default::default(),
+            DefenderOpponent::Hostile,
+            None,
+            None,
+        );
+        let research = [ResearchEntry {
+            rid: 2_637_597_410,
+            level: 5,
+        }];
+        shared.splicer_bonuses = SplicerBonuses::resolve(
+            shared.hostile_rec.as_ref(),
+            shared.ship_rec.as_ref(),
+            Some(40),
+            &research,
+            &[],
+            0,
+        );
+        let mut crew = CrewCandidate {
+            captain: "Ent-E Picard".into(),
+            bridge: vec!["Ent-E Data".into(), "Five Of Eleven (T5)".into()],
+            below_decks: vec!["The Doctor (T3)".into()],
+        };
+        let profile = resolve_crew_loot_profile(&shared, &crew).unwrap();
+        // Base 100% + ship 600% + research 100% + captain (60+40)% + Five 100% + Doctor 30%.
+        assert!((profile.primary_loot_multiplier - 10.3).abs() < 1e-10);
+        assert!((profile.other_loot_multiplier - 10.3).abs() < 1e-10);
+        assert!((profile.primary_loot_for_kills(5) - 664_350.0).abs() < 1e-8);
+        assert!(
+            (profile
+                .per_kill_summary(0.5, 0.4, 0.6)
+                .expected_loot_per_attempt
+                - 66_435.0)
+                .abs()
+                < 1e-8
+        );
+        assert!(profile
+            .loot_sources
+            .iter()
+            .any(|s| s == "Ent-E Picard (+100% loot)"));
+        crew.bridge.reverse();
+        assert_eq!(
+            resolve_crew_loot_profile(&shared, &crew)
+                .unwrap()
+                .primary_loot_multiplier,
+            profile.primary_loot_multiplier
+        );
+
+        // With no catalog drops the unit fallback keeps the same native synergy
+        // but cannot infer a Splicer payout. Two officers of the same non-captain
+        // class get indices 2 and 1. Different non-captain classes get 2 and 2.
+        shared.hostile_rec.as_mut().unwrap().resources.clear();
+        crew.below_decks.clear();
+        for (bridge, expected) in [
+            (["Spock", "Kang"], 1.6),
+            (["Ent-E Riker", "Kang"], 1.8),
+            (["Ent-E Data", "Kang"], 2.0),
+            (["Ent-E Data", "Ent-E Troi"], 2.2),
+            (["Ent-E Data", "Rachel Garrett (T3)"], 3.2),
+        ] {
+            crew.bridge = bridge.map(str::to_string).to_vec();
+            let unit = resolve_crew_loot_profile_for_objective(&shared, &crew);
+            assert!(!unit.has_catalog_drop);
+            assert!(
+                (unit.primary_loot_multiplier - expected).abs() < 1e-10,
+                "{bridge:?} {unit:?}"
+            );
+        }
+    }
 
     fn yoton_cruiser_stub() -> HostileRecord {
         HostileRecord {

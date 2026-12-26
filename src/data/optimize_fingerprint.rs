@@ -301,7 +301,9 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   equipment selection and tier/level resolution happen before combat.
 /// * 61 → 62: FKR hostile bonuses also apply to tagged Squadrons. The canary
 ///   checks the alternative gate, but equipment and officer selection precede it.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 62;
+/// * 62 → 63: Loot estimates use native captain synergy and ship/research
+///   Splicer rewards. Post-fight payouts are outside the combat canaries.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 63;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -3016,6 +3018,17 @@ fn compute_data_catalog_fingerprint(
     canonical.push_str(&format!(
         "native_officer_core_stats={:016x};",
         stable_text_hash(include_str!("../../data/native_officer_core_stats.json"))
+    ));
+
+    // Post-combat Splicer curves are absent from the normalized combat catalogs.
+    canonical.push_str(&format!(
+        "splicer_rewards={:016x},{:016x};",
+        stable_text_hash(include_str!(
+            "../../data/upstream/data-stfc-space/ships/1328894295.json"
+        )),
+        stable_text_hash(include_str!(
+            "../../data/upstream/data-stfc-space/research/2637597410.json"
+        )),
     ));
 
     // Sort the outer HashMap by ID. The nested static bonuses are a BTreeMap,

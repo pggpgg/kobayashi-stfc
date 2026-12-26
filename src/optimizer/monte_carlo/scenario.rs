@@ -1058,6 +1058,7 @@ pub(crate) struct SharedScenarioData {
     pub defender_incoming_shield_mitigation_bonus_rounds: u32,
     /// Base ship cargo hold capacity (`Cargo.max_resources`) before officer `CargoCapacity` bonuses.
     pub ship_cargo_capacity: Option<f64>,
+    pub splicer_bonuses: crate::optimizer::loot::SplicerBonuses,
     /// Upstream resource id → English display name for farming loot summaries.
     pub resource_names: std::sync::Arc<HashMap<u64, String>>,
     /// Single-fight search objective determines which loot profile and summary to compute.
@@ -3505,9 +3506,14 @@ fn build_shared_scenario_data_standalone_for_profile(
         &resolve_options,
     );
 
+    let imported_buffs =
+        import::load_imported_buffs(&profile_path(pid, BUFFS_IMPORTED).to_string_lossy())
+            .unwrap_or_default();
+    let now = chrono::Utc::now().timestamp();
     let (native_defense_derived_seats, native_defense_rounding) =
         native_combat_start_seats_for_profile(
-            pid,
+            &imported_buffs,
+            now,
             ship_rec.as_ref(),
             profile.syndicate_level,
             defender_opponent.defender_is_player_ship(),
@@ -3520,7 +3526,16 @@ fn build_shared_scenario_data_standalone_for_profile(
         .as_ref()
         .and_then(|s| standalone_ship_cargo_capacity_cached(asset_root, &s.id));
 
+    let splicer_bonuses = crate::optimizer::loot::SplicerBonuses::resolve(
+        hostile_rec.as_ref(),
+        ship_rec.as_ref(),
+        None,
+        &imported_research,
+        &imported_buffs,
+        now,
+    );
     SharedScenarioData {
+        splicer_bonuses,
         ship: ship.to_string(),
         hostile: hostile.to_string(),
         officer_index,
@@ -3735,29 +3750,26 @@ fn merge_scenario_building_bonuses(
 /// Resolve source membership and ranks once per scenario, outside crew search.
 /// Opponent and combat-start gates remain typed conditions on the resulting seats.
 fn native_combat_start_seats_for_profile(
-    pid: &str,
+    imported: &[import::GlobalBuffEntry],
+    now: i64,
     ship: Option<&ShipRecord>,
     syndicate_level: Option<u32>,
     opponent_is_player: bool,
     support_gates: &SupportBuffResearchGateState,
 ) -> (Vec<CrewSeatContext>, bool) {
-    let imported =
-        import::load_imported_buffs(&profile_path(pid, BUFFS_IMPORTED).to_string_lossy())
-            .unwrap_or_default();
     let ship_class = ship.map(|ship| ship.ship_class.as_str());
-    let now = chrono::Utc::now().timestamp();
     let mut seats =
         crate::data::native_research_buffs::combat_start_defense_seats_for_imported_buffs(
-            &imported, ship_class, now,
+            imported, ship_class, now,
         );
     seats.extend(
         crate::data::native_building_buffs::combat_start_defense_seats_for_imported_buffs(
-            &imported, ship_class, now,
+            imported, ship_class, now,
         ),
     );
     seats.extend(
         crate::data::native_consumable_buffs::combat_start_defense_seats_for_imported_buffs(
-            &imported, ship_class, now,
+            imported, ship_class, now,
         ),
     );
     let has_defense_pool = |bonuses: &HashMap<String, f64>| {
@@ -3769,12 +3781,12 @@ fn native_combat_start_seats_for_profile(
     };
     let launch_source_present =
         crate::data::native_research_buffs::research_bonuses_for_imported_buffs(
-            &imported, ship_class, now,
+            imported, ship_class, now,
         )
         .as_ref()
         .is_some_and(has_defense_pool)
             || crate::data::native_building_buffs::building_bonuses_for_imported_buffs(
-                &imported,
+                imported,
                 ship_class,
                 syndicate_level,
                 now,
@@ -3783,20 +3795,20 @@ fn native_combat_start_seats_for_profile(
             .is_some_and(has_defense_pool)
             || has_defense_pool(
                 &crate::data::native_consumable_buffs::bonuses_for_imported_buffs(
-                    &imported, ship_class, now,
+                    imported, ship_class, now,
                 ),
             );
     let rounding = launch_source_present || !seats.is_empty();
     seats.extend(
         crate::data::native_research_buffs::combat_start_opponent_weapon_damage_reduction_seats_for_imported_buffs(
-            &imported, now,
+            imported, now,
         ),
     );
     let ship_grade = ship.and_then(|ship| ship.grade);
     let ship_id = ship.map(|ship| ship.id.as_str());
     seats.extend(
         crate::data::native_research_buffs::combat_start_offense_and_cdr_seats_for_ship_with_support_gates(
-            &imported,
+            imported,
             ship_grade,
             ship_id,
             support_gates,
@@ -3805,17 +3817,17 @@ fn native_combat_start_seats_for_profile(
     );
     seats.extend(
         crate::data::native_building_buffs::combat_start_offense_seats_for_imported_buffs(
-            &imported, ship_grade, now,
+            imported, ship_grade, now,
         ),
     );
     seats.extend(
         crate::data::native_consumable_buffs::combat_start_offense_seats_for_imported_buffs(
-            &imported, now,
+            imported, now,
         ),
     );
     seats.extend(
         crate::data::native_consumable_buffs::combat_start_apex_seats_for_imported_buffs(
-            &imported,
+            imported,
             ship.map(|ship| ship.id.as_str()),
             opponent_is_player,
             now,
@@ -3823,7 +3835,7 @@ fn native_combat_start_seats_for_profile(
     );
     seats.extend(
         crate::data::native_consumable_buffs::combat_start_infusion_seats_for_imported_buffs(
-            &imported, now,
+            imported, now,
         ),
     );
     (seats, rounding)
@@ -4482,9 +4494,14 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
         .map(|p| p.defender_ship.clone())
         .unwrap_or_else(|| hostile.to_string());
 
+    let imported_buffs =
+        import::load_imported_buffs(&profile_path(&pid, BUFFS_IMPORTED).to_string_lossy())
+            .unwrap_or_default();
+    let now = chrono::Utc::now().timestamp();
     let (native_defense_derived_seats, native_defense_rounding) =
         native_combat_start_seats_for_profile(
-            &pid,
+            &imported_buffs,
+            now,
             ship_rec.as_ref(),
             profile.syndicate_level,
             defender_opponent.defender_is_player_ship(),
@@ -4495,7 +4512,16 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
         registry.resolve_ship_cargo_capacity(ship, ship_tier, ship_level, &imported_ships);
     let resource_names = registry.resource_names_arc();
 
+    let splicer_bonuses = crate::optimizer::loot::SplicerBonuses::resolve(
+        hostile_rec.as_ref(),
+        ship_rec.as_ref(),
+        ship_level,
+        &imported_research,
+        &imported_buffs,
+        now,
+    );
     SharedScenarioData {
+        splicer_bonuses,
         ship: ship.to_string(),
         hostile: scenario_hostile_key,
         officer_index,
@@ -6036,6 +6062,7 @@ mod tests {
             defender_incoming_shield_mitigation_bonus: 0.0,
             defender_incoming_shield_mitigation_bonus_rounds: 0,
             ship_cargo_capacity: None,
+            splicer_bonuses: Default::default(),
             resource_names: std::sync::Arc::new(HashMap::new()),
             single_fight_objective: Default::default(),
         };

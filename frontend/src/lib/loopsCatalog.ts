@@ -72,14 +72,14 @@ export const LOOP_GOALS: readonly LoopGoal[] = [
     label: "Max loot per kill",
     shortLabel: "Loot per kill",
     description:
-      "Make limited armada tokens count. Rank crews by win chance × loot on a kill, including officer bonuses and cargo limits. A loss or stall earns zero. Ladder clearance uses win rate.",
+      "Make limited armada tokens count. Rank crews by win chance × loot on a kill, including bonuses and cargo limits. A loss or stall earns zero. Ladder clearance uses win rate.",
   },
   {
     id: "farming_loot",
     label: "Optimize for farming loot",
     shortLabel: "Farming loot",
     description:
-      "Runs chain-grind simulation for consecutive kills and maximizes expected primary resource payout — accounting for hostile drops, applicable officer loot bonuses, and ship cargo capacity — while keeping chain completion rate visible.",
+      "Rank crews by the chance of completing the chain, then by expected primary resource payout. Estimates include applicable officer, ship and research bonuses and cargo limits.",
   },
   {
     id: "smallest_ship",
@@ -386,7 +386,7 @@ const ALL_GOALS: readonly LoopGoalId[] = [
 /**
  * Default chain-grind API parameters for chain-backed loop goals.
  * - `kills_per_hull`: repeat-kill survival (`min_hull_damage` — real ending hull %).
- * - `farming_loot`: expected resource payout (`max_expected_loot` — drops, officer bonuses & cargo).
+ * - `farming_loot`: expected resource payout (`max_expected_loot` — drops, bonuses & cargo).
  */
 export function chainGrindForLoopGoal(
   goalId: LoopGoalId,

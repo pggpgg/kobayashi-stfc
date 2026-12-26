@@ -69,6 +69,7 @@ struct RoleProfile {
     norm: String,
     group_slug: String,
     synergy: Option<OfficerSynergyIdentity>,
+    loot: crate::optimizer::loot::SeatLoot,
     /// Tactical scores along the 6 beam objectives (unconditional / statically true / non-state).
     scores: [f64; NUM_BEAMS],
     /// Tactical scores gated on dynamic combat states (`needs_state != 0`), discounted when unmet.
@@ -88,6 +89,16 @@ struct RoleProfile {
 }
 
 impl RoleProfile {
+    // Preserve the five other combat strategies. On loot searches, dedicate
+    // the sustain beam to finding high-payout cores before combat tiebreaks.
+    fn reward(&self, beam: usize) -> f64 {
+        if beam == BEAM_SUSTAIN_CHAIN {
+            self.loot.reward
+        } else {
+            0.0
+        }
+    }
+
     #[inline]
     fn standalone_score(&self, beam: usize) -> f64 {
         if beam == BEAM_CAPTAIN_DIVERSITY {
@@ -859,30 +870,6 @@ fn build_role_profile(
         *s += power_tie;
     }
 
-    if shared.single_fight_objective.is_loot() {
-        let active_slots: &[&str] = match seat_role {
-            CrewSeat::Captain => &["captain", "officer"],
-            CrewSeat::Bridge => &["officer"],
-            CrewSeat::BelowDeck => &["below_decks"],
-            CrewSeat::Ship => &[],
-        };
-        if let Some(canonical) = shared
-            .officer_index
-            .get(&crate::data::officer::normalize_officer_lookup_key(name))
-        {
-            let loot_bonus = crate::optimizer::loot::officer_seat_loot_beam_bonus(
-                canonical,
-                active_slots,
-                shared,
-            );
-            if loot_bonus > 0.0 {
-                scores[BEAM_SUSTAIN_CHAIN] += loot_bonus;
-                scores[BEAM_SURVIVABILITY] += loot_bonus * 0.65;
-                scores[BEAM_CAPTAIN_DIVERSITY] += loot_bonus * 0.85;
-            }
-        }
-    }
-
     let curated_bd_bonus = curated_bd_rank
         .get(&norm)
         .map(|&rank| 2.5 - (rank as f64 * 0.06).min(1.8))
@@ -898,6 +885,7 @@ fn build_role_profile(
         norm,
         group_slug,
         synergy,
+        loot: Default::default(),
         scores,
         state_gated_scores,
         bridge_effectiveness_boost: bridge_boost,
@@ -952,16 +940,23 @@ pub(crate) fn propose_diversity_beam_crews_with_seats(
         pools,
         params.below_decks_pool_mode,
         params.below_decks_slots,
-        false,
+        shared.single_fight_objective.is_loot(),
         params.constraints,
     );
-    propose_diversity_beam_crews_from_pools_with_seats(registry, shared, &pools, params)
+    propose_diversity_beam_crews_from_pools_with_seats(
+        registry,
+        shared,
+        &pools,
+        shared.single_fight_objective.is_loot(),
+        params,
+    )
 }
 
 pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
     registry: &DataRegistry,
     shared: &SharedScenarioData,
     pools: &OfficerPools,
+    loot_active: bool,
     params: &BeamSearchParams<'_>,
 ) -> (Vec<CrewCandidate>, RankedOfficerSeats) {
     if params.target_count == 0 || pools.captains.is_empty() {
@@ -971,7 +966,7 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
         return (Vec::new(), RankedOfficerSeats::default());
     }
 
-    let profiles = seat_profiles(registry, shared, pools);
+    let profiles = seat_profiles(registry, shared, pools, loot_active);
     let (captain_profiles, bridge_profiles, below_profiles) =
         (&profiles.captains, &profiles.bridge, &profiles.below_decks);
 
@@ -1005,8 +1000,13 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
         let mut idxs: Vec<usize> = (0..bridge_profiles.len()).collect();
         idxs.sort_by(|&a, &b| {
             bridge_profiles[b]
-                .standalone_score(beam)
-                .total_cmp(&bridge_profiles[a].standalone_score(beam))
+                .reward(beam)
+                .total_cmp(&bridge_profiles[a].reward(beam))
+                .then_with(|| {
+                    bridge_profiles[b]
+                        .standalone_score(beam)
+                        .total_cmp(&bridge_profiles[a].standalone_score(beam))
+                })
                 .then_with(|| {
                     bridge_profiles[b]
                         .officer_power
@@ -1021,8 +1021,13 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
         let mut idxs: Vec<usize> = (0..below_profiles.len()).collect();
         idxs.sort_by(|&a, &b| {
             below_profiles[b]
-                .standalone_score(beam)
-                .total_cmp(&below_profiles[a].standalone_score(beam))
+                .reward(beam)
+                .total_cmp(&below_profiles[a].reward(beam))
+                .then_with(|| {
+                    below_profiles[b]
+                        .standalone_score(beam)
+                        .total_cmp(&below_profiles[a].standalone_score(beam))
+                })
                 .then_with(|| {
                     below_profiles[b]
                         .curated_bd_bonus
@@ -1071,7 +1076,10 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
             } else {
                 captain_profiles[b].standalone_score(beam)
             };
-            sb.total_cmp(&sa)
+            captain_profiles[b]
+                .reward(beam)
+                .total_cmp(&captain_profiles[a].reward(beam))
+                .then_with(|| sb.total_cmp(&sa))
                 .then_with(|| {
                     captain_profiles[b]
                         .officer_power
@@ -1129,9 +1137,8 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
         };
 
         // Step 2: Expand (captain, bridge1, bridge2) cores.
-        // Track `(per_cap_rank, score, cidx, b1_idx, b2_idx)` so every selected captain gets its
-        // strongest bridge core first before any single captain claims 2nd/3rd/4th slots.
-        let mut scored_cores: Vec<(usize, f64, usize, usize, usize)> = Vec::new();
+        // Within a payout tier, give each captain a turn before repeating one.
+        let mut scored_cores = Vec::new();
         for &cidx in &selected_captains {
             let cap = &captain_profiles[cidx];
             let mut shortlist: Vec<usize> = Vec::with_capacity(28);
@@ -1159,8 +1166,13 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
                         .collect();
                     sorted_partners.sort_by(|&a, &b| {
                         bridge_profiles[b]
-                            .standalone_score(beam)
-                            .total_cmp(&bridge_profiles[a].standalone_score(beam))
+                            .reward(beam)
+                            .total_cmp(&bridge_profiles[a].reward(beam))
+                            .then_with(|| {
+                                bridge_profiles[b]
+                                    .standalone_score(beam)
+                                    .total_cmp(&bridge_profiles[a].standalone_score(beam))
+                            })
                             .then_with(|| {
                                 bridge_profiles[b]
                                     .officer_power
@@ -1242,7 +1254,7 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
 
             let bridge_mult = 1.0 + cap.bridge_effectiveness_boost.clamp(0.0, 2.0);
 
-            let mut per_cap_pairs: Vec<(f64, usize, usize)> = Vec::new();
+            let mut per_cap_pairs = Vec::new();
             for i in 0..shortlist.len() {
                 let b1_idx = shortlist[i];
                 let b1 = &bridge_profiles[b1_idx];
@@ -1254,13 +1266,10 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
                     let provided = cap.provides_state | b1.provides_state | b2.provides_state;
                     let needed = cap.needs_state | b1.needs_state | b2.needs_state;
                     let cap_base = cap.effective_score(beam, provided);
-                    let syn_bonus = match cap.synergy {
-                        Some(cap_syn) => {
-                            let idx = captain_synergy_indices(cap_syn, [b1.synergy, b2.synergy]);
-                            (idx[0] + idx[1]) as f64 / 4.0
-                        }
-                        None => 0.0,
-                    };
+                    let idx = cap.synergy.map_or([0, 0], |cap_syn| {
+                        captain_synergy_indices(cap_syn, [b1.synergy, b2.synergy])
+                    });
+                    let syn_bonus = (idx[0] + idx[1]) as f64 / 4.0;
                     let cap_amp = 1.0
                         + 0.85 * syn_bonus
                         + (b1.captain_maneuver_boost + b2.captain_maneuver_boost).clamp(0.0, 1.5)
@@ -1287,26 +1296,37 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
                         + (b1_s + b2_s) * bridge_mult
                         + state_bonus
                         + must_bonus;
-                    per_cap_pairs.push((joint, b1_idx, b2_idx));
+                    let reward = if beam == BEAM_SUSTAIN_CHAIN {
+                        cap.loot.reward
+                            + cap.loot.synergy[idx[0]]
+                            + cap.loot.synergy[idx[1]]
+                            + b1.loot.reward
+                            + b2.loot.reward
+                    } else {
+                        0.0
+                    };
+                    per_cap_pairs.push((joint, b1_idx, b2_idx, reward));
                 }
             }
 
             per_cap_pairs.sort_by(|a, b| {
-                b.0.total_cmp(&a.0)
+                b.3.total_cmp(&a.3)
+                    .then_with(|| b.0.total_cmp(&a.0))
                     .then_with(|| bridge_profiles[a.1].name.cmp(&bridge_profiles[b.1].name))
                     .then_with(|| bridge_profiles[a.2].name.cmp(&bridge_profiles[b.2].name))
             });
-            for (per_cap_rank, (score, b1_idx, b2_idx)) in per_cap_pairs
+            for (per_cap_rank, (score, b1_idx, b2_idx, reward)) in per_cap_pairs
                 .into_iter()
                 .take(max_cores_per_captain)
                 .enumerate()
             {
-                scored_cores.push((per_cap_rank, score, cidx, b1_idx, b2_idx));
+                scored_cores.push((per_cap_rank, score, cidx, b1_idx, b2_idx, reward));
             }
         }
 
         scored_cores.sort_by(|a, b| {
-            a.0.cmp(&b.0)
+            b.5.total_cmp(&a.5)
+                .then_with(|| a.0.cmp(&b.0))
                 .then_with(|| b.1.total_cmp(&a.1))
                 .then_with(|| captain_profiles[a.2].name.cmp(&captain_profiles[b.2].name))
                 .then_with(|| bridge_profiles[a.3].name.cmp(&bridge_profiles[b.3].name))
@@ -1317,7 +1337,7 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
         // Step 3: Fill below-decks slots for each bridge core (primary + optional shifted variant).
         let bd_order = &below_order_by_beam[beam];
         let mut beam_crews: Vec<CrewCandidate> = Vec::with_capacity(scored_cores.len() * 2);
-        for (core_rank, &(_, _, cidx, b1_idx, b2_idx)) in scored_cores.iter().enumerate() {
+        for (core_rank, &(_, _, cidx, b1_idx, b2_idx, _)) in scored_cores.iter().enumerate() {
             let cap_name = &captain_profiles[cidx].name;
             let b1_name = &bridge_profiles[b1_idx].name;
             let b2_name = &bridge_profiles[b2_idx].name;
@@ -1427,6 +1447,7 @@ fn seat_profiles(
     registry: &DataRegistry,
     shared: &SharedScenarioData,
     pools: &OfficerPools,
+    loot_active: bool,
 ) -> SeatProfiles {
     let static_ctx = static_context_from_shared(shared);
     let polaron_ctx = polaron_context_from_shared(shared);
@@ -1502,11 +1523,30 @@ fn seat_profiles(
             )
         })
         .collect();
-    SeatProfiles {
+    let mut profiles = SeatProfiles {
         captains: captain_profiles,
         bridge: bridge_profiles,
         below_decks: below_profiles,
+    };
+    if loot_active {
+        for (seats, slots) in [
+            (&mut profiles.captains, &["captain", "officer"][..]),
+            (&mut profiles.bridge, &["officer"][..]),
+            (&mut profiles.below_decks, &["below_decks"][..]),
+        ] {
+            for p in seats {
+                let key = crate::data::officer::normalize_officer_lookup_key(&p.name);
+                if let Some(officer) = shared.officer_index.get(&key) {
+                    p.loot = crate::optimizer::loot::officer_seat_loot(officer, slots, shared);
+                    let bonus = p.loot.tactical_bonus;
+                    p.scores[BEAM_SUSTAIN_CHAIN] += bonus;
+                    p.scores[BEAM_SURVIVABILITY] += bonus * 0.65;
+                    p.scores[BEAM_CAPTAIN_DIVERSITY] += bonus * 0.85;
+                }
+            }
+        }
     }
+    profiles
 }
 
 fn bridge_by_synergy_group(bridge_profiles: &[RoleProfile]) -> HashMap<u64, Vec<usize>> {
@@ -1629,11 +1669,12 @@ pub(crate) fn rank_officer_seats_from_pools(
     registry: &DataRegistry,
     shared: &SharedScenarioData,
     pools: &OfficerPools,
+    loot_active: bool,
 ) -> RankedOfficerSeats {
     if pools.captains.is_empty() {
         return RankedOfficerSeats::default();
     }
-    let profiles = seat_profiles(registry, shared, pools);
+    let profiles = seat_profiles(registry, shared, pools, loot_active);
     if profiles.captains.is_empty() || profiles.bridge.len() < BRIDGE_SLOTS {
         return RankedOfficerSeats::default();
     }
@@ -1905,6 +1946,7 @@ mod tests {
     #[test]
     fn role_profile_effective_score_discounts_unmet_state_gated_scores() {
         let mut p = RoleProfile {
+            loot: Default::default(),
             name: "Gated Officer".to_string(),
             norm: "gated officer".to_string(),
             group_slug: "test".to_string(),

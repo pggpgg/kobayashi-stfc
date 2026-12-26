@@ -28,7 +28,6 @@ use crate::optimizer::beam::{
     propose_diversity_beam_crews_from_pools_with_seats, BeamSearchParams, RankedOfficerSeats,
     METHOD_BEAM_DIVERSITY,
 };
-use crate::optimizer::chain::ChainSecondaryObjective;
 use crate::optimizer::constraints::{
     filter_candidates, normalize_officer_name, CrewSearchConstraints,
 };
@@ -456,11 +455,7 @@ where
     if !elig_tags.contains(&scenario.enemy_type) {
         elig_tags.push(scenario.enemy_type);
     }
-    let loot_objective_active = scenario.objective.is_loot()
-        || scenario
-            .chain_grind
-            .as_ref()
-            .is_some_and(|c| c.secondary == ChainSecondaryObjective::MaxExpectedLoot);
+    let loot_objective_active = scenario.optimizes_loot();
     let scenario_pools = build_officer_pools_from_registry_for_tags(
         registry,
         scenario.below_decks_pool_mode,
@@ -487,6 +482,7 @@ where
             registry,
             &shared,
             pools,
+            loot_objective_active,
             &BeamSearchParams {
                 target_count: beam_target,
                 below_decks_slots: scenario.below_decks_slots,
@@ -1032,6 +1028,62 @@ mod tests {
             assert!(
                 out1.qd_cells_by_hash.contains_key(&h),
                 "every confirmed crew must carry a qd_cell label"
+            );
+        }
+    }
+
+    #[test]
+    fn farming_search_discovers_loot_synergy_without_warm_starts() {
+        use crate::optimizer::{ChainGrindParams, ChainSecondaryObjective, OptimizationObjective};
+        let registry = DataRegistry::load().unwrap();
+        for chain in [true, false] {
+            let mut scenario = sample_scenario(128, None);
+            scenario.ship = "uss_reliant";
+            scenario.ship_tier = Some(8);
+            scenario.ship_level = Some(40);
+            scenario.hostile = "565037258";
+            scenario.below_decks_slots = 5;
+            if chain {
+                // Make Data the only available +40% synergy partner.
+                scenario.constraints = Some(CrewSearchConstraints {
+                    exclude: vec!["Rachel Garrett".into(), "Ent-E Troi".into()],
+                    ..Default::default()
+                });
+                scenario.chain_grind = Some(ChainGrindParams {
+                    kills_target: 5,
+                    secondary: ChainSecondaryObjective::MaxExpectedLoot,
+                });
+            } else {
+                scenario.objective = OptimizationObjective::LootPerKill;
+            }
+            let out =
+                run_portfolio_with_registry_with_progress(&registry, &scenario, |_| true, || true);
+            let best = out.ranked.first().unwrap();
+            assert_eq!(best.captain, "Ent-E Picard");
+            assert!(
+                best.bridge.iter().any(|n| n == "Five Of Eleven"),
+                "{:?}",
+                best.bridge
+            );
+            assert!(best.below_decks.iter().any(|n| n == "The Doctor"));
+            if chain {
+                assert!(best.bridge.iter().any(|n| n == "Ent-E Data"));
+            }
+            let sources = if chain {
+                &best
+                    .chain
+                    .as_ref()
+                    .unwrap()
+                    .loot
+                    .as_ref()
+                    .unwrap()
+                    .loot_sources
+            } else {
+                &best.loot_per_kill.as_ref().unwrap().loot_sources
+            };
+            assert!(
+                sources.iter().any(|s| s == "Ent-E Picard (+100% loot)"),
+                "{sources:?}"
             );
         }
     }

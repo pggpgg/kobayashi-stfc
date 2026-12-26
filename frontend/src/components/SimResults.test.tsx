@@ -815,7 +815,10 @@ describe("SimResults", () => {
             loot_multiplier: 4.0,
             cargo_capacity: 4_240_000,
             cargo_capped: true,
-            loot_sources: ["Jonathan Archer (+300% loot)"],
+            loot_sources: [
+              "Reliant Payoff (+600% Hijacked Splicers)",
+              "Jonathan Archer (+300% loot)",
+            ],
           },
         },
       },
@@ -826,7 +829,11 @@ describe("SimResults", () => {
     expect(screen.getByText("Hull %*|hit")).toBeTruthy();
     expect(screen.getByText(/4\.14M/)).toBeTruthy();
     expect(screen.getByText("(full)")).toBeTruthy();
-    expect(screen.getByTitle(/Cargo capacity: 4,240,000/)).toBeTruthy();
+    const tooltipCell = screen.getByTitle(/Cargo capacity: 4,240,000/);
+    expect(tooltipCell.getAttribute("title")).toContain(
+      "Reliant Payoff (+600% Hijacked Splicers)",
+    );
+    expect(tooltipCell.getAttribute("title")).not.toContain("Officer bonuses:");
   });
 
   it("limits selection to 5 rows", () => {
@@ -1168,7 +1175,13 @@ describe("SimResults", () => {
     expect(screen.getByText(/18\.50M/)).toBeTruthy();
     expect(screen.getByText("(full)")).toBeTruthy();
     expect(screen.getByTitle(/Est\. kills \/ hull: 4\.75/)).toBeTruthy();
-    expect(screen.getByTitle(/Cargo capacity: 20,000,000/)).toBeTruthy();
+    const hullTooltipCell = screen.getByTitle(/Cargo capacity: 20,000,000/);
+    expect(hullTooltipCell.getAttribute("title")).toContain(
+      "Jonathan Archer (+300% loot)",
+    );
+    expect(hullTooltipCell.getAttribute("title")).not.toContain(
+      "Officer bonuses:",
+    );
   });
 
   it("supports accessible multi-column sorting, toggling, selection preservation, and reset", () => {
