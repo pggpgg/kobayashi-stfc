@@ -12,8 +12,8 @@ pub enum ChainSecondaryObjective {
     /// Maximize mean attacker hull fraction after the Nth kill (minimize hull damage over the chain).
     MinHullDamage,
     /// Maximize expected primary farming resource payout over the chain, accounting for hostile drops,
-    /// applicable canonical officer loot bonuses, and ship cargo capacity (including CargoCapacity
-    /// officers). Ties break by ending hull fraction.
+    /// applicable officer, ship and research bonuses, and cargo capacity. Ties break by ending
+    /// hull fraction.
     MaxExpectedLoot,
     /// Legacy placeholder: `kills / (1 - hull_frac + eps)` before real loot/cargo modeling.
     MaxLootPerHullProxy,
@@ -265,6 +265,7 @@ mod tests {
             defender_incoming_shield_mitigation_bonus: 0.0,
             defender_incoming_shield_mitigation_bonus_rounds: 0,
             ship_cargo_capacity: None,
+            splicer_bonuses: Default::default(),
             resource_names: std::sync::Arc::new(std::collections::HashMap::new()),
             single_fight_objective: Default::default(),
         }

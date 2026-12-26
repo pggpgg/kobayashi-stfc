@@ -838,6 +838,14 @@ impl Default for OptimizationScenario<'_> {
 }
 
 impl OptimizationScenario<'_> {
+    fn optimizes_loot(&self) -> bool {
+        self.objective.is_loot()
+            || self
+                .chain_grind
+                .as_ref()
+                .is_some_and(|c| c.secondary == ChainSecondaryObjective::MaxExpectedLoot)
+    }
+
     /// Effective [`ScenarioEngagementOverride`] for simulation setup: preserves explicit
     /// `engagement_override` (including `wave_defense` and explicit `Some(RedMovingSpace)`),
     /// and promotes non-default `enemy_type` when `engagement_override` was left unset.
@@ -1709,10 +1717,7 @@ fn run_local_refinement_pass(
     ) else {
         return LocalRefinementPassReport::default();
     };
-    let loot_objective_active = scenario.objective.is_loot()
-        || scenario.chain_grind.as_ref().is_some_and(|c| {
-            c.secondary == crate::optimizer::chain::ChainSecondaryObjective::MaxExpectedLoot
-        });
+    let loot_objective_active = scenario.optimizes_loot();
     let pools = crate::optimizer::crew_generator::filter_officer_pools_for_scenario(
         registry,
         &shared,
@@ -1741,7 +1746,12 @@ fn run_local_refinement_pass(
     // pools with the same scenario-folded LCARS scorer the beam and deep search use.
     let pools = crate::optimizer::refinement::order_pools_by_rank(
         &pools,
-        &crate::optimizer::beam::rank_officer_seats_from_pools(registry, &shared, &pools),
+        &crate::optimizer::beam::rank_officer_seats_from_pools(
+            registry,
+            &shared,
+            &pools,
+            loot_objective_active,
+        ),
     );
     let ctx = RefinementContext {
         objective: scenario.objective,

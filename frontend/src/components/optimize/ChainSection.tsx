@@ -107,7 +107,7 @@ export default function ChainSection({ settings, onChange }: Props) {
                   }}
                 >
                   {chainSecondary === "max_expected_loot"
-                    ? "Repeats the same hostile. Ranks by chain completion rate, then expected primary resource payout (hostile drops, officer loot bonuses, and cargo hold capacity)."
+                    ? "Ranks crews by chain completion rate, then expected primary resource payout after bonuses and cargo limits."
                     : "Repeats the same hostile. Results show how often the crew completes the chain and how much ending hull remains."}
                 </p>
               </>

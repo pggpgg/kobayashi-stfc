@@ -514,6 +514,7 @@ mod tests {
             defender_incoming_shield_mitigation_bonus: 0.0,
             defender_incoming_shield_mitigation_bonus_rounds: 0,
             ship_cargo_capacity: None,
+            splicer_bonuses: Default::default(),
             resource_names: std::sync::Arc::new(std::collections::HashMap::new()),
             single_fight_objective: Default::default(),
         }

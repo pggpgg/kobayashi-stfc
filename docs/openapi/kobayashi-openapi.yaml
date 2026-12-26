@@ -4091,8 +4091,8 @@ components:
           type: string
         - description: >-
             Maximize expected primary farming resource payout over the chain, accounting for hostile
-            drops, applicable canonical officer loot bonuses, and ship cargo capacity (including
-            CargoCapacity officers). Ties break by ending hull fraction.
+            drops, applicable officer, ship and research bonuses, and cargo capacity. Ties break by
+            ending hull fraction.
           enum:
             - max_expected_loot
           type: string

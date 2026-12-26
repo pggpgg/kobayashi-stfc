@@ -203,7 +203,7 @@ function formatChainLootTooltip(loot: ChainLootSummary): string {
     );
   }
   if (loot.loot_sources && loot.loot_sources.length > 0) {
-    lines.push(`Officer bonuses: ${loot.loot_sources.join(", ")}`);
+    lines.push(...loot.loot_sources);
   }
   return lines.join("\n");
 }
@@ -235,7 +235,7 @@ function formatLootPerHullTooltip(loot: LootPerHullSummary): string {
     );
   }
   if (loot.loot_sources && loot.loot_sources.length > 0) {
-    lines.push(`Officer bonuses: ${loot.loot_sources.join(", ")}`);
+    lines.push(...loot.loot_sources);
   }
   return lines.join("\n");
 }
@@ -1334,10 +1334,9 @@ export default memo(function SimResults({
                 {showChainLoot ? (
                   <>
                     &quot;{chainLootHeader}&quot; shows expected payout per
-                    sortie (hostile drops, applicable officer loot bonuses, and
-                    cargo hold cap; hover for breakdown). &quot;Hull
-                    %*|hit&quot; shows ending hull after completing all{" "}
-                    {chainMeta.kills_target} kills.
+                    sortie after bonuses and cargo limits. Hover over the payout
+                    to see the breakdown. &quot;Hull %*|hit&quot; shows ending
+                    hull after completing all {chainMeta.kills_target} kills.
                   </>
                 ) : (
                   <>
