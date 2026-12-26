@@ -160,6 +160,12 @@ jobs:
             --json-report /tmp/pipeline_report.json \
             --markdown-report /tmp/pipeline_report.md
 
+      - name: Compare summary IDs, usable details and normalized catalogs
+        run: |
+          node scripts/report_stfcspace_coverage.mjs \
+            --catalog-fetch /tmp/catalog_fetch.json \
+            --json-out /tmp/scrape_coverage.json
+
       - name: Core combat and schema test suite (hard gate)
         env:
           CI: true
@@ -253,6 +259,7 @@ jobs:
             --validate-json /tmp/validate_data.json \
             --before-manifest /tmp/before_manifest.json \
             --gates-json /tmp/coverage_gates.json \
+            --coverage-json /tmp/scrape_coverage.json \
             --workflow-name "${{ github.workflow }}" \
             --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             --fetch-summary "Concurrent Node v2 fetcher (\`--concurrency ${FETCH_CONCURRENCY}\`, ETag conditional cache, drift-targeted hostile/research refresh, missing-only officers/forbidden_tech)" \
@@ -276,6 +283,7 @@ jobs:
             /tmp/triage_meta.json
             /tmp/pipeline_report.json
             /tmp/drift.json
+            /tmp/scrape_coverage.json
             /tmp/validate_data.md
           retention-days: 14
 
