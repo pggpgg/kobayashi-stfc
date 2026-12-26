@@ -1,6 +1,8 @@
 use crate::optimizer::chain::{chain_ranking_scalar, ChainSimulationSummary};
 use crate::optimizer::crew_generator::CrewCandidate;
-use crate::optimizer::loot::{fallback_unit_loot_per_hull_estimate, LootPerHullSummary};
+use crate::optimizer::loot::{
+    fallback_unit_loot_per_hull_estimate, LootPerHullSummary, LootPerKillSummary,
+};
 use crate::optimizer::monte_carlo::SimulationResult;
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +29,7 @@ pub enum OptimizationObjective {
     HullRemaining,
     DamageDealt,
     LootPerHull,
+    LootPerKill,
 }
 
 /// Point estimate and interval on the same scale. Higher is always better.
@@ -61,6 +64,15 @@ macro_rules! estimate {
                 1.0 - r.avg_defender_hull_remaining_ci_high,
                 1.0 - r.avg_defender_hull_remaining_ci_low,
             ),
+            // Use unbuffed drops as a common unit for racing across crews on one target.
+            LootPerKill => match r.loot_per_kill.as_ref() {
+                Some(l) => (
+                    l.expected_loot_per_attempt / l.base_drop_per_kill,
+                    l.expected_loot_per_attempt_ci_low / l.base_drop_per_kill,
+                    l.expected_loot_per_attempt_ci_high / l.base_drop_per_kill,
+                ),
+                None => (0.0, 0.0, 0.0),
+            },
             LootPerHull => match r.loot_per_hull.as_ref() {
                 Some(l) => (
                     l.normalized_score,
@@ -88,6 +100,10 @@ macro_rules! estimate {
 }
 
 impl OptimizationObjective {
+    pub(crate) fn is_loot(self) -> bool {
+        matches!(self, Self::LootPerHull | Self::LootPerKill)
+    }
+
     pub(crate) fn estimate(self, r: &SimulationResult) -> Estimate {
         estimate!(self, r)
     }
@@ -162,6 +178,9 @@ pub struct RankedCrewResult {
     /// Single-fight effective loot per trip/hull summary when `objective == loot_per_hull`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub loot_per_hull: Option<LootPerHullSummary>,
+    /// Reward on a win and expected payout per attempt for the loot_per_kill objective.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loot_per_kill: Option<LootPerKillSummary>,
     /// Closed-form expected hull damage when ranked by linear eval (no Monte Carlo).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expected_hull_damage: Option<f64>,
@@ -206,6 +225,7 @@ pub fn rank_results_by_expected_damage(scored: Vec<(CrewCandidate, f64)>) -> Vec
             },
             chain: None,
             loot_per_hull: None,
+            loot_per_kill: None,
             expected_hull_damage: Some(damage),
         })
         .collect()
@@ -269,6 +289,7 @@ fn rank_for(
                 score: RankingScore { value: score },
                 chain: result.chain.clone(),
                 loot_per_hull: result.loot_per_hull.clone(),
+                loot_per_kill: result.loot_per_kill.clone(),
                 expected_hull_damage: result.expected_hull_damage,
             }
         })
@@ -489,6 +510,7 @@ mod novelty_tests {
             },
             chain: None,
             loot_per_hull: None,
+            loot_per_kill: None,
             expected_hull_damage: None,
         }
     }
@@ -671,8 +693,57 @@ mod novelty_tests {
             avg_defender_hull_remaining_ci_high: avg_defender_hull_remaining,
             chain: None,
             loot_per_hull: None,
+            loot_per_kill: None,
             expected_hull_damage: None,
         }
+    }
+
+    #[test]
+    fn limited_attempts_reward_expected_loot_without_extrapolating_repairs() {
+        use crate::optimizer::loot::CrewLootProfile;
+        let row = |name, win: f64, hull, loot, cargo| {
+            let mut result = sim_result_for_score_test(name, 100, win, hull, 0.0);
+            let profile = CrewLootProfile {
+                resource_id: 1,
+                resource_name: "Tokens".into(),
+                has_catalog_drop: true,
+                primary_base_per_kill: 100.,
+                other_base_per_kill: 0.,
+                primary_loot_multiplier: loot,
+                other_loot_multiplier: 1.,
+                base_cargo_capacity: cargo,
+                effective_cargo_capacity: cargo,
+                loot_sources: vec![],
+            };
+            result.loot_per_kill = Some(profile.per_kill_summary(win, win * 0.9, win));
+            result
+        };
+        let goal = OptimizationObjective::LootPerKill;
+        let crew = row("Winner", 0.8, 0.1, 2., None);
+        let stat = goal.estimate(&crew);
+        assert!((stat.low - 1.44).abs() < 1e-9);
+        assert_eq!(stat.value, 1.6);
+        let ranked = goal.rank(vec![
+            row("Reliable", 1., 0.99, 1., None),
+            row("Risky", 0.5, 0.45, 3., None),
+            row("Capped", 1., 0.9, 3., Some(110.)),
+            row("Never wins", 0., 0., 10., None),
+            crew,
+        ]);
+        assert_eq!(
+            ranked
+                .iter()
+                .map(|r| r.captain.as_str())
+                .collect::<Vec<_>>(),
+            ["Winner", "Risky", "Capped", "Reliable", "Never wins"]
+        );
+        let top = ranked[0].loot_per_kill.as_ref().unwrap();
+        assert_eq!(
+            (top.loot_per_kill, top.expected_loot_per_attempt),
+            (200., 160.)
+        );
+        assert!(ranked[2].loot_per_kill.as_ref().unwrap().cargo_capped);
+        assert_eq!(ranked[4].score.value, 0.);
     }
 
     #[test]

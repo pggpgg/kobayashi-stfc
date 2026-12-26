@@ -1,5 +1,5 @@
 //! Farming loot & cargo capacity evaluation for chain-grind (`max_expected_loot`) and
-//! single-fight (`loot_per_hull`) objectives.
+//! single-fight (`loot_per_hull` and `loot_per_kill`) objectives.
 //!
 //! Combines upstream hostile resource drops (`HostileRecord::resources`), applicable canonical
 //! officer loot & cargo bonuses (`officers.canonical.json`), and ship cargo capacity
@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::combat::{OpponentFactionTag, ShipType};
 use crate::data::hostile::HostileRecord;
-use crate::data::hostile_loca::is_basic_currency_name;
+use crate::data::hostile_loca::{is_basic_currency_name, is_faction_point_resource};
 use crate::data::officer::{normalize_officer_lookup_key, Officer, OfficerAbility};
 use crate::lcars::ResolveOptions;
 use crate::optimizer::crew_generator::CrewCandidate;
@@ -97,6 +97,29 @@ pub struct LootPerHullSummary {
     pub loot_sources: Vec<String>,
 }
 
+/// Payout from one opportunity. A loss or stall consumes an attempt and pays zero.
+/// Without catalog drops, quantities are multiples of one unbuffed drop.
+#[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct LootPerKillSummary {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource_id: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource_name: Option<String>,
+    pub base_drop_per_kill: f64,
+    pub loot_multiplier: f64,
+    /// Expected primary resource on one successful kill after the cargo limit.
+    pub loot_per_kill: f64,
+    /// Win probability times loot per kill. The interval propagates win-rate uncertainty.
+    pub expected_loot_per_attempt: f64,
+    pub expected_loot_per_attempt_ci_low: f64,
+    pub expected_loot_per_attempt_ci_high: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cargo_capacity: Option<f64>,
+    pub cargo_capped: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub loot_sources: Vec<String>,
+}
+
 /// Precomputed per-crew farming loot parameters for a scenario.
 #[derive(Debug, Clone)]
 pub struct CrewLootProfile {
@@ -113,6 +136,23 @@ pub struct CrewLootProfile {
 }
 
 impl CrewLootProfile {
+    pub(crate) fn per_kill_summary(&self, win: f64, low: f64, high: f64) -> LootPerKillSummary {
+        let payout = self.primary_loot_for_kills(1);
+        LootPerKillSummary {
+            resource_id: self.has_catalog_drop.then_some(self.resource_id),
+            resource_name: self.has_catalog_drop.then(|| self.resource_name.clone()),
+            base_drop_per_kill: self.primary_base_per_kill,
+            loot_multiplier: self.primary_loot_multiplier,
+            loot_per_kill: payout,
+            expected_loot_per_attempt: win * payout,
+            expected_loot_per_attempt_ci_low: low * payout,
+            expected_loot_per_attempt_ci_high: high * payout,
+            cargo_capacity: self.effective_cargo_capacity,
+            cargo_capped: self.is_cargo_capped_at_target(1),
+            loot_sources: self.loot_sources.clone(),
+        }
+    }
+
     /// Expected primary resource quantity collected after `kills` clean hostile kills, enforcing
     /// total cargo capacity across all positive drops from this hostile.
     pub fn primary_loot_for_kills(&self, kills: u32) -> f64 {
@@ -335,6 +375,9 @@ pub fn select_hostile_farming_drops(
 ) -> Option<(u64, String, f64, f64)> {
     let mut drops: Vec<(u64, String, f64, bool)> = Vec::new();
     for drop in &hostile.resources {
+        if is_faction_point_resource(drop.resource_id) {
+            continue;
+        }
         let lo = drop.min.max(0) as f64;
         let hi = drop.max.max(0) as f64;
         let mean = (lo + hi) * 0.5;
@@ -394,11 +437,9 @@ pub(crate) fn ability_applies_to_scenario_loot(
     if modifier.eq_ignore_ascii_case("CargoCapacity") {
         return true;
     }
-    let Some((_, resource_name, _, _)) =
-        select_hostile_farming_drops(hostile, shared.resource_names.as_ref())
-    else {
-        return false;
-    };
+    let resource_name = select_hostile_farming_drops(hostile, shared.resource_names.as_ref())
+        .map(|(_, name, _, _)| name)
+        .unwrap_or_default();
     let defender_faction = hostile.opponent_faction_tag();
     loot_modifier_applies(
         modifier,
@@ -541,7 +582,7 @@ pub(crate) fn resolve_crew_loot_profile(
     })
 }
 
-/// Resolve a [`CrewLootProfile`] for the single-fight `loot_per_hull` objective.
+/// Resolve a [`CrewLootProfile`] for the single-fight loot objectives.
 ///
 /// Uses [`resolve_crew_loot_profile`] when the hostile has positive catalog drops; otherwise falls
 /// back to a unit-drop (`1.0` per kill) profile that still evaluates applicable NPC hostile loot
@@ -830,7 +871,7 @@ pub(crate) fn fallback_unit_loot_per_hull_estimate(
 }
 
 /// Static heuristic score contribution for loot/cargo officers in diversity beam search when
-/// a loot objective (`loot_per_hull` or chain `max_expected_loot`) is active.
+/// a loot objective (single fight or chain `max_expected_loot`) is active.
 pub(crate) fn officer_seat_loot_beam_bonus(
     officer: &Officer,
     active_slots: &[&str],

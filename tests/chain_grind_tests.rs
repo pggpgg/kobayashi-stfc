@@ -125,6 +125,7 @@ fn simulation_result_chain(
             loot: None,
         }),
         loot_per_hull: None,
+        loot_per_kill: None,
         expected_hull_damage: None,
     }
 }

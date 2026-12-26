@@ -128,6 +128,9 @@ pub struct OptimizeHistoryCrewRecord {
     pub chain: Option<crate::optimizer::chain::ChainSimulationSummary>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loot_per_hull: Option<crate::optimizer::loot::LootPerHullSummary>,
+    /// Reward on a win and expected payout per attempt for the loot_per_kill objective.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loot_per_kill: Option<crate::optimizer::loot::LootPerKillSummary>,
     #[serde(default)]
     pub trials_run: usize,
 }
@@ -180,6 +183,7 @@ impl OptimizeHistoryCrewRecord {
             avg_defender_hull_remaining_ci_high: r.avg_defender_hull_remaining_ci_high,
             chain: r.chain.clone(),
             loot_per_hull: r.loot_per_hull.clone(),
+            loot_per_kill: r.loot_per_kill.clone(),
             trials_run: r.trials_run,
         }
     }
@@ -213,6 +217,7 @@ impl OptimizeHistoryCrewRecord {
             avg_defender_hull_remaining_ci_high: self.avg_defender_hull_remaining_ci_high,
             chain: self.chain.clone(),
             loot_per_hull: self.loot_per_hull.clone(),
+            loot_per_kill: self.loot_per_kill.clone(),
             expected_hull_damage: None,
         }
     }
@@ -450,6 +455,7 @@ fn crew_record_to_ranked_anchor(r: &OptimizeHistoryCrewRecord) -> RankedCrewResu
         score: RankingScore { value: score_val },
         chain: r.chain.clone(),
         loot_per_hull: r.loot_per_hull.clone(),
+        loot_per_kill: r.loot_per_kill.clone(),
         expected_hull_damage: None,
     }
 }
@@ -756,6 +762,7 @@ fn ranked_to_simulation(r: &RankedCrewResult) -> SimulationResult {
         avg_defender_hull_remaining_ci_high: r.avg_defender_hull_remaining_ci_high,
         chain: r.chain.clone(),
         loot_per_hull: r.loot_per_hull.clone(),
+        loot_per_kill: r.loot_per_kill.clone(),
         trials_run: r.trials_run,
         expected_hull_damage: r.expected_hull_damage,
     }
@@ -1097,6 +1104,7 @@ mod tests {
             avg_defender_hull_remaining_ci_high: 0.0,
             chain: None,
             loot_per_hull: None,
+            loot_per_kill: None,
             expected_hull_damage: None,
         }
     }

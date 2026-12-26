@@ -3703,6 +3703,8 @@ export interface components {
             local_optimum_certified?: boolean;
             /** @description Single-fight effective loot per trip/hull summary when `objective == loot_per_hull`. */
             loot_per_hull?: components["schemas"]["LootPerHullSummary"];
+            /** @description Reward on a win and expected payout per attempt for the loot_per_kill objective. */
+            loot_per_kill?: components["schemas"]["LootPerKillSummary"];
             /** Format: double */
             loss_rate: number;
             /** Format: double */
@@ -4152,7 +4154,7 @@ export interface components {
          * @description Search target for a single fight. Chain simulations have their own objectives.
          * @enum {string}
          */
-        OptimizationObjective: "balanced" | "win_rate" | "round_one" | "hull_remaining" | "damage_dealt" | "loot_per_hull";
+        OptimizationObjective: "balanced" | "win_rate" | "round_one" | "hull_remaining" | "damage_dealt" | "loot_per_hull" | "loot_per_kill";
         /**
          * @description Single-fight effective loot per trip/hull summary attached when `objective == loot_per_hull`.
          *
@@ -4213,6 +4215,34 @@ export interface components {
              */
             resource_id?: number;
             /** @description Human-readable name of the primary farming resource (e.g. `"Tech Module"`), when known. */
+            resource_name?: string;
+        };
+        /** @description Payout from one opportunity. A loss or stall consumes an attempt and pays zero. Without catalog drops, quantities are multiples of one unbuffed drop. */
+        LootPerKillSummary: {
+            /** Format: double */
+            base_drop_per_kill: number;
+            /** Format: double */
+            cargo_capacity?: number;
+            cargo_capped: boolean;
+            /**
+             * Format: double
+             * @description Win probability times loot per kill. The interval propagates win-rate uncertainty.
+             */
+            expected_loot_per_attempt: number;
+            /** Format: double */
+            expected_loot_per_attempt_ci_high: number;
+            /** Format: double */
+            expected_loot_per_attempt_ci_low: number;
+            /** Format: double */
+            loot_multiplier: number;
+            /**
+             * Format: double
+             * @description Expected primary resource on one successful kill after the cargo limit.
+             */
+            loot_per_kill: number;
+            loot_sources?: string[];
+            /** Format: uint64 */
+            resource_id?: number;
             resource_name?: string;
         };
     };

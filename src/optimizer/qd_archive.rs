@@ -408,6 +408,7 @@ mod tests {
             avg_defender_hull_remaining_ci_high: 0.0,
             chain: None,
             loot_per_hull: None,
+            loot_per_kill: None,
             expected_hull_damage: None,
         }
     }
