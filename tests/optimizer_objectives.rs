@@ -150,3 +150,40 @@ fn loot_per_hull_objective_populates_summary_and_ranks_descending() {
         ));
     }
 }
+
+#[test]
+fn loot_per_kill_reports_the_win_weighted_payout_in_search_order() {
+    let registry = DataRegistry::load().unwrap();
+    for strategy in [
+        "portfolio",
+        "tiered",
+        "exhaustive",
+        "random_stratified",
+        "genetic",
+    ] {
+        let body = run(
+            &registry,
+            json!({
+                "objective":"loot_per_kill","strategy":strategy,
+                "max_candidates":128,"below_decks_slots":0,
+                "ship":"enterprise_nx_01","ship_tier":12,"ship_level":60,"hostile":"1284290168"
+            }),
+        );
+        assert_eq!(body["scenario"]["objective"], "loot_per_kill");
+        let mut last = f64::INFINITY;
+        for row in body["recommendations"].as_array().unwrap() {
+            assert!(row.get("chain").is_none() && row.get("loot_per_hull").is_none());
+            let loot = &row["loot_per_kill"];
+            assert_eq!(loot["resource_name"], "Tech Module");
+            let value = loot["expected_loot_per_attempt"].as_f64().unwrap();
+            assert!(value <= last, "{strategy}");
+            last = value;
+            assert_eq!(
+                value,
+                row["win_rate"].as_f64().unwrap() * loot["loot_per_kill"].as_f64().unwrap()
+            );
+            assert!(loot["expected_loot_per_attempt_ci_low"].as_f64().unwrap() <= value);
+            assert!(loot["expected_loot_per_attempt_ci_high"].as_f64().unwrap() >= value);
+        }
+    }
+}

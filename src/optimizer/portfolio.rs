@@ -419,7 +419,7 @@ where
         scenario.pvp.clone(),
         scenario.effective_engagement_override(),
     );
-    shared.compute_loot_per_hull = scenario.objective == OptimizationObjective::LootPerHull;
+    shared.single_fight_objective = scenario.objective;
 
     let target_total = scenario
         .max_candidates
@@ -456,7 +456,7 @@ where
     if !elig_tags.contains(&scenario.enemy_type) {
         elig_tags.push(scenario.enemy_type);
     }
-    let loot_objective_active = scenario.objective == OptimizationObjective::LootPerHull
+    let loot_objective_active = scenario.objective.is_loot()
         || scenario
             .chain_grind
             .as_ref()
@@ -1059,6 +1059,7 @@ mod tests {
             OptimizationObjective::DamageDealt,
             OptimizationObjective::HullRemaining,
             OptimizationObjective::WinRate,
+            OptimizationObjective::LootPerKill,
         ] {
             let mut scenario = sample_scenario(48, None);
             scenario.objective = objective;

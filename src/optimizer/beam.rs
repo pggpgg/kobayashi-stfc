@@ -859,7 +859,7 @@ fn build_role_profile(
         *s += power_tie;
     }
 
-    if shared.compute_loot_per_hull {
+    if shared.single_fight_objective.is_loot() {
         let active_slots: &[&str] = match seat_role {
             CrewSeat::Captain => &["captain", "officer"],
             CrewSeat::Bridge => &["officer"],

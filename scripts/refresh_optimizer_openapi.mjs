@@ -23,7 +23,7 @@ const previous = {
 const outputOnly = new Set([
   "OptimizeResponse", "OptimizeStatusResponse", "ScenarioSummary", "CrewRecommendation",
   "CrewFidelitySummary", "RefinementDetail", "RefinementSlotChange", "OptimizerFunnelTelemetry",
-  "OptimizerRolePoolTelemetry", "ResolvedContextSummary", "LootPerHullSummary",
+  "OptimizerRolePoolTelemetry", "ResolvedContextSummary", "LootPerHullSummary", "LootPerKillSummary",
 ]);
 
 // These response DTOs omit None rather than serializing null. Schemars models
@@ -49,7 +49,8 @@ function retainAnnotations(fresh, prior) {
 }
 
 for (const [name, schema] of Object.entries(schemas)) {
-  retainAnnotations(schema, previous[name]);
+  // The objective enum comes directly from the Rust optimizer.
+  if (name !== "OptimizationObjective") retainAnnotations(schema, previous[name]);
   if (outputOnly.has(name)) for (const field of Object.values(schema.properties ?? {})) omitOutputNull(field);
 }
 schemas.OptimizeRequest.properties.below_decks_slots.minimum = 0;

@@ -333,6 +333,7 @@ pub fn build_from_history_entry(
             },
             chain: crew.chain.clone(),
             loot_per_hull: crew.loot_per_hull.clone(),
+            loot_per_kill: crew.loot_per_kill.clone(),
             expected_hull_damage: None,
         })
         .collect();
@@ -414,6 +415,7 @@ mod tests {
             score: crate::optimizer::ranking::RankingScore { value: 0.82 },
             chain: None,
             loot_per_hull: None,
+            loot_per_kill: None,
             expected_hull_damage: None,
         };
 
@@ -455,6 +457,7 @@ mod tests {
             score: crate::optimizer::ranking::RankingScore { value: 0.82 },
             chain: None,
             loot_per_hull: None,
+            loot_per_kill: None,
             expected_hull_damage: None,
         };
         scores.update_from_results(std::slice::from_ref(&result), "romulan", "defiant");

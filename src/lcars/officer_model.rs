@@ -31,7 +31,7 @@ use std::path::Path;
 use serde::Deserialize;
 
 use crate::data::combat_effect_spec::OfficerStat;
-use crate::lcars::canonical_conditions::{lcars_cond_base, lcars_not};
+use crate::lcars::canonical_conditions::{lcars_cond_base, lcars_not, lcars_or};
 use crate::lcars::{
     canonical_conditions_to_lcars, map_canonical_condition_token, LcarsAbility, LcarsCondition,
     LcarsDuration, LcarsEffect, LcarsFile, LcarsLevelStats, LcarsOfficer, LcarsScaling,
@@ -756,10 +756,14 @@ fn effect_condition_from_canonical(
         .conditions
         .iter()
         .any(|c| c.trim().eq_ignore_ascii_case("EnemyHullFaction"));
-    let wants_combat_battle_type = a
-        .conditions
-        .iter()
-        .any(|c| c.trim().eq_ignore_ascii_case("CombatBattleType"));
+    let include_squadrons = a.conditions.iter().any(|c| {
+        c.trim()
+            .eq_ignore_ascii_case("CombatBattleTypeOrPolaronSquadron")
+    });
+    let wants_combat_battle_type = include_squadrons
+        || a.conditions
+            .iter()
+            .any(|c| c.trim().eq_ignore_ascii_case("CombatBattleType"));
     let wants_combat_game_context = a
         .conditions
         .iter()
@@ -787,6 +791,7 @@ fn effect_condition_from_canonical(
             let t = c.trim();
             !t.eq_ignore_ascii_case("EnemyHullFaction")
                 && !t.eq_ignore_ascii_case("CombatBattleType")
+                && !t.eq_ignore_ascii_case("CombatBattleTypeOrPolaronSquadron")
                 && !t.eq_ignore_ascii_case("CombatGameContext")
                 && !t.eq_ignore_ascii_case("TargetMaxLevel")
                 && !t.eq_ignore_ascii_case("HullHealthBelowStartOfCombat")
@@ -867,25 +872,19 @@ fn effect_condition_from_canonical(
 
     if wants_combat_battle_type {
         match battle_types_from_canonical_attributes(attrs) {
-            Some(ids) if !ids.is_empty() => conditions.push(LcarsCondition {
-                weapon_scope: Default::default(),
-                condition_type: "combat_battle_type_any".to_string(),
-                stat: None,
-                threshold_pct: None,
-                min: None,
-                max: None,
-                faction: None,
-                group: None,
-                min_members: None,
-                tag: None,
-                ship_type: None,
-                faction_id: None,
-                ship_id: None,
-                enemy_type: None,
-                battle_types: Some(ids),
-                game_context: None,
-                conditions: None,
-            }),
+            Some(ids) if !ids.is_empty() => {
+                let mut battle = lcars_cond_base("combat_battle_type_any");
+                battle.battle_types = Some(ids);
+                conditions.push(if include_squadrons {
+                    lcars_or(vec![
+                        battle,
+                        map_canonical_condition_token("EnemyPolaronSquadron")
+                            .expect("known Squadron family"),
+                    ])
+                } else {
+                    battle
+                });
+            }
             _ => {
                 failed_gate = true;
                 eprintln!(

@@ -29,7 +29,9 @@ use kobayashi::data::officer_eligibility::{
     derive_combat_battle_type_id, infer_base_hostile_enemy_type,
 };
 use kobayashi::data::profile::{
-    merge_tech_fids_into_profile_with_level_tier, squadron_forbidden_tech_seats, PlayerProfile,
+    infusion_modulator_forbidden_tech_seats, merge_tech_fids_into_profile_with_level_tier,
+    squadron_forbidden_tech_seats, PlayerProfile,
+    INFUSION_MODULATOR_FORBIDDEN_TECH_FID as MODULATOR,
 };
 use kobayashi::lcars::{
     build_officer_model_default, index_lcars_officers_by_id, resolve_crew_to_buff_set,
@@ -612,6 +614,152 @@ fn planetfall(
         },
     )
     .crew
+}
+
+#[test]
+fn fkr_bonuses_stack_on_squadrons_without_opening_other_armadas() {
+    use OpponentFactionTag::{Borg, Federation, Unknown};
+    let officers = index_lcars_officers_by_id(build_officer_model_default().unwrap());
+    let catalog = load_forbidden_chaos(DEFAULT_FORBIDDEN_CHAOS_PATH).unwrap();
+    let tech = |tier, level| {
+        infusion_modulator_forbidden_tech_seats(
+            &[ForbiddenTechEntry {
+                fid: MODULATOR,
+                tier,
+                level,
+                shard_count: 0,
+            }],
+            &[MODULATOR],
+            &catalog,
+        )
+    };
+    assert_eq!(tech(2, 11).len(), 1);
+    assert_eq!(tech(3, 11).len(), 2);
+    assert_eq!(tech(5, 26).len(), 2);
+    assert_eq!(tech(6, 26).len(), 3);
+
+    let kirk = "planetfall-kirk-0def07";
+    let ortegas = "planetfall-ortegas-408465";
+    let scotty = "planetfall-scotty-5a60c7";
+    let uhura = "planetfall-uhura-f1ba9e";
+    let mut crew = planetfall(&officers, 1, kirk, &[ortegas, scotty], &[]);
+    crew.seats.extend(tech(1, 1));
+    let defender = mock_defender(polaron_weapon(12000., 1, 1));
+    let defense = defender_crew(&squadron(SQUADRONS[0].0));
+    let run =
+        |crew: &CrewConfiguration, target: &HostileRecord, battle, ship, owner, enemy, npc| {
+            let cfg = SimulationConfig {
+                rounds: 1,
+                attacker_owner_faction: owner,
+                combat_battle_type_id: Some(battle),
+                defender_hostile_tag_mask: target.hostile_tag_mask(),
+                engagement_enemy_types: target.engagement_enemy_types_for_combat(),
+                ..Default::default()
+            };
+            let result = simulate_combat_with_defender_faction_and_defender_crew(
+                &combatant(ship),
+                &defender,
+                &cfg,
+                crew,
+                enemy,
+                ShipType::Armada,
+                ShipType::Explorer,
+                npc,
+                !npc,
+                &defense,
+            );
+            (
+                100_000. - result.defender_hull_remaining,
+                1_000_000. - result.attacker_hull_remaining,
+            )
+        };
+    let attack = |c, h: &HostileRecord, kind| {
+        run(
+            c,
+            h,
+            kind,
+            "uss_enterprise",
+            Federation,
+            h.opponent_faction_tag(),
+            true,
+        )
+    };
+    // 2,000 Kirk + 1,000 Modulator amplified by 10% Scotty. Ortegas gives
+    // 5,000 mitigation doubled by full Kirk captain synergy.
+    let active = (330., 10_000.);
+    let inactive = (0., 12_000.);
+    let index = load_hostile_index(DEFAULT_HOSTILES_INDEX_PATH).unwrap();
+    let mut seen = 0;
+    for row in index
+        .hostiles
+        .iter()
+        .filter(|h| h.hostile_name.ends_with("Polaron Solo Squadron"))
+    {
+        let record = squadron(&row.id);
+        assert_eq!(attack(&crew, &record, 8), active, "{}", row.id);
+        seen += 1;
+    }
+    assert_eq!(seen, 51);
+    let mut h = squadron(SQUADRONS[0].0);
+    let bridge = planetfall(&officers, 5, "", &[uhura], &[]);
+    assert_eq!(attack(&bridge, &h, 8), (200., 12_000.));
+    // Isolate each remaining bridge effect. Give Scotty a known pool to amplify.
+    let kirk_only = planetfall(&officers, 1, "", &[kirk], &[]);
+    assert_eq!(attack(&kirk_only, &h, 8), (200., 12_000.));
+    let ortegas_only = planetfall(&officers, 1, "", &[ortegas], &[]);
+    let (outgoing, incoming) = attack(&ortegas_only, &h, 8);
+    assert_eq!(outgoing, 0.);
+    assert!((incoming - 12_000. / 1.1).abs() < 1e-6);
+    let mut scotty_only = planetfall(&officers, 5, "", &[scotty], &[]);
+    scotty_only
+        .seats
+        .push(ship_seat(AbilityEffect::InfusionCapacitors(1000.)));
+    assert_eq!(attack(&scotty_only, &h, 8), (200., 12_000.));
+    let mut captain = planetfall(&officers, 1, kirk, &[], &[]);
+    captain
+        .seats
+        .push(ship_seat(AbilityEffect::PolaronMitigation(5000.)));
+    let (_, incoming) = attack(&captain, &h, 8);
+    assert!((incoming - 12_000. / 1.12).abs() < 1e-6);
+    assert_eq!(
+        run(&crew, &h, 8, "uss_vengeance", Unknown, Federation, true),
+        active
+    );
+    assert_eq!(
+        run(&crew, &h, 8, "borg_cube", Borg, Federation, true),
+        inactive
+    );
+    assert_eq!(
+        run(&crew, &h, 8, "uss_enterprise", Federation, Borg, true),
+        inactive
+    );
+    assert_eq!(
+        run(
+            &crew,
+            &h,
+            1,
+            "uss_enterprise",
+            Federation,
+            Federation,
+            false
+        ),
+        inactive
+    );
+    assert_eq!(attack(&crew, &squadron("25478842"), 7), inactive);
+    h.loca_id = None;
+    assert_eq!(attack(&crew, &h, 8), inactive);
+    for kind in [2, 5, 6] {
+        assert_eq!(attack(&crew, &h, kind), active);
+    }
+    h.engagement_enemy_types = Some(EnemyType::GroupArmadas.into());
+    for id in [97_200, 97_210, 97_220, 97_300] {
+        h.loca_id = Some(id);
+        assert_eq!(attack(&crew, &h, 7), active);
+        assert_eq!(attack(&bridge, &h, 7), (200., 12_000.));
+    }
+    h.loca_id = Some(97_205);
+    assert_eq!(attack(&crew, &h, 7), inactive);
+    assert_eq!(attack(&bridge, &h, 7), inactive);
 }
 
 #[test]

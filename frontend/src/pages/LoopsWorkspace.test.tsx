@@ -944,6 +944,30 @@ describe("LoopsWorkspace", () => {
     ).toBeTruthy();
   });
 
+  it("sends the per-kill objective without starting a chain for token-limited climbs", async () => {
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <LoopsWorkspace />
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Polaron Solo Squadrons" }),
+    );
+    await screen.findByText("Federation Polaron Solo Squadron");
+    fireEvent.change(screen.getByLabelText("Rank crews by"), {
+      target: { value: "loot_per_kill" },
+    });
+    const climb = screen.getByRole("button", { name: "Climb this loop" });
+    await waitFor(() => expect(climb.hasAttribute("disabled")).toBe(false));
+    fireEvent.click(climb);
+    await waitFor(() => expect(optimizeStart).toHaveBeenCalledTimes(1));
+    const request = vi.mocked(optimizeStart).mock.calls[0][0];
+    expect(request.objective).toBe("loot_per_kill");
+    expect(request.chain).toBeUndefined();
+  });
+
   it("starts a Polaron Solo Squadron climb against the selected faction", async () => {
     render(
       <MemoryRouter initialEntries={["/loops"]}>

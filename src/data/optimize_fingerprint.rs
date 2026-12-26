@@ -299,7 +299,9 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   tag gate, but source-bound captain synergy resolves before the fight.
 /// * 60 → 61: Squadron Forbidden Tech. The canary covers the damage pool, but
 ///   equipment selection and tier/level resolution happen before combat.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 61;
+/// * 61 → 62: FKR hostile bonuses also apply to tagged Squadrons. The canary
+///   checks the alternative gate, but equipment and officer selection precede it.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 62;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -925,6 +927,7 @@ fn canary_fight_summaries() -> Vec<String> {
     raid_only.ability.condition = Some(tag_gate("polaron_raid_squadron"));
     squadron_crew.seats.push(raid_only);
     let mut squadron_cfg = canary_config(1, 103);
+    squadron_cfg.combat_battle_type_id = Some(8);
     squadron_cfg.engagement_enemy_types = crate::combat::EnemyType::SoloArmadas.into();
     squadron_cfg.defender_hostile_tag_mask =
         crate::combat::hostile_tags::polaron_squadron_tag(Some(97_100))
@@ -961,7 +964,11 @@ fn canary_fight_summaries() -> Vec<String> {
                 TimingWindow::CombatBegin,
                 effect,
             );
-            seat.ability.condition = Some(tag_gate("polaron_solo_squadron"));
+            seat.ability.condition = Some(AbilityCondition::Or(vec![
+                AbilityCondition::CombatBattleTypeAny(vec![2, 5, 6]),
+                tag_gate("polaron_solo_squadron"),
+                tag_gate("polaron_raid_squadron"),
+            ]));
             seat
         })
         .collect(),

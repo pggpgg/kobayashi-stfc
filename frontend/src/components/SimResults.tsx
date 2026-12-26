@@ -41,6 +41,7 @@ import {
   hostileTagLabel,
   shipClassLabel,
 } from "../lib/enemyTypes";
+import { payoutAmount, payoutDetails } from "../lib/lootPerKill";
 import {
   EMPTY_RECOMMENDATION_FILTERS,
   filterRecommendations,
@@ -255,6 +256,8 @@ type SortKey =
   | "r1_kill_rate"
   | "chain_loot"
   | "loot_per_hull"
+  | "loot_per_attempt"
+  | "loot_per_kill"
   | "avg_hull_remaining"
   | "defender_hull"
   | "enemy_damage";
@@ -315,6 +318,10 @@ function numericSortValue(
       return rec.chain?.loot?.expected_loot_mean ?? null;
     case "loot_per_hull":
       return rec.loot_per_hull?.expected_loot_per_hull ?? null;
+    case "loot_per_attempt":
+      return rec.loot_per_kill?.expected_loot_per_attempt ?? null;
+    case "loot_per_kill":
+      return rec.loot_per_kill?.loot_per_kill ?? null;
     case "avg_hull_remaining":
       return rec.avg_hull_remaining;
     case "defender_hull":
@@ -764,6 +771,23 @@ export default memo(function SimResults({
   const chainMode = chainMeta != null;
   const showChainLoot = chainMode && chainLootMeta != null;
   const showLootPerHull = !chainMode && lootPerHullMeta != null;
+  const payoutColumns = useMemo(() => {
+    const loot = recommendations.find((r) => r.loot_per_kill)?.loot_per_kill;
+    if (chainMode || !loot) return [];
+    const resource = loot.resource_name ?? "Base loot";
+    return [
+      {
+        key: "loot_per_attempt" as const,
+        label: `${resource} / attempt`,
+        field: "expected_loot_per_attempt" as const,
+      },
+      {
+        key: "loot_per_kill" as const,
+        label: `${resource} / kill`,
+        field: "loot_per_kill" as const,
+      },
+    ];
+  }, [chainMode, recommendations]);
   const linearEvalMode =
     optimizeEffectiveStrategy === "linear_eval" ||
     recommendations.some((r) => r.expected_hull_damage != null);
@@ -825,6 +849,7 @@ export default memo(function SimResults({
               { key: "stall_rate", label: "Stall %" },
               { key: "loss_rate", label: "Loss %" },
               { key: "r1_kill_rate", label: "R1 %" },
+              ...payoutColumns,
               ...(showLootPerHull
                 ? [{ key: "loot_per_hull" as const, label: lootPerHullHeader }]
                 : []),
@@ -842,6 +867,7 @@ export default memo(function SimResults({
       showChainLoot,
       chainLootHeader,
       showLootPerHull,
+      payoutColumns,
       lootPerHullHeader,
       chainHullHeader,
     ],
@@ -1901,6 +1927,24 @@ export default memo(function SimResults({
                               )}
                             </td>
                           )}
+                          {payoutColumns.map(({ key, label, field }) => {
+                            const payout = r.loot_per_kill;
+                            return (
+                              <td
+                                key={key}
+                                style={cards ? undefined : styles.tdNumeric}
+                                data-label={label}
+                                title={payout && payoutDetails(payout)}
+                              >
+                                {payout
+                                  ? payoutAmount(payout, payout[field])
+                                  : "—"}
+                                {field === "loot_per_kill" &&
+                                  payout?.cargo_capped &&
+                                  " (full)"}
+                              </td>
+                            );
+                          })}
                           {showLootPerHull && (
                             <td
                               style={cards ? undefined : styles.tdNumeric}

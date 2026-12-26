@@ -37,6 +37,7 @@ Tokens with no runtime predicate remain mapped to LCARS `literal_true` / `litera
 
 - **`SelfAtSoloArmada`** → LCARS `engagement_includes` (`solo_armadas`).
 - **`EnemyPolaronSoloSquadron`** and **`EnemyPolaronRaidSquadron`** match the corresponding `defender_hostile_tag` from the [ship translation IDs](../src/combat/hostile_tags.rs). **`EnemyPolaronSquadron`** accepts either tag. The Planetfall abilities also require `EnemyHostile`, `EnemyFkr` and `SelfFkrOrVengeance`. An engagement override alone cannot turn another Armada into a Squadron.
+- **`CombatBattleTypeOrPolaronSquadron`** accepts a battle type listed in the ability's `battle_types` attribute or either Polaron Squadron tag. Use it for effects that also apply to ordinary hostiles. The ship, NPC and faction conditions still apply to both paths. Missing or invalid battle types disable the effect.
 - **`SelfAtWaveDefenseChallenge`** → LCARS `engagement_includes` (`waves`), enabled via additive `wave_defense: true` or `enemy_type: "waves"`.
 - **`SelfAtAssault2`** → LCARS `engagement_includes` (`assaults`).
 - **`EnemySentinel`** / **`TargetNotPlayerStation`** → LCARS `engagement_includes` (`pvp_station`) / `not(engagement_includes: pvp_station)`.

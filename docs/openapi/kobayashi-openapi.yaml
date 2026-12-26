@@ -4215,6 +4215,9 @@ components:
         loot_per_hull:
           description: Single-fight effective loot per trip/hull summary when `objective == loot_per_hull`.
           $ref: "#/components/schemas/LootPerHullSummary"
+        loot_per_kill:
+          description: Reward on a win and expected payout per attempt for the loot_per_kill objective.
+          $ref: "#/components/schemas/LootPerKillSummary"
         loss_rate:
           format: double
           type: number
@@ -5045,6 +5048,7 @@ components:
         - hull_remaining
         - damage_dealt
         - loot_per_hull
+        - loot_per_kill
       type: string
 
     LootPerHullSummary:
@@ -5133,4 +5137,54 @@ components:
         - normalized_score
         - normalized_score_ci_high
         - normalized_score_ci_low
+      type: object
+
+    LootPerKillSummary:
+      description: >-
+        Payout from one opportunity. A loss or stall consumes an attempt and pays zero. Without catalog
+        drops, quantities are multiples of one unbuffed drop.
+      properties:
+        base_drop_per_kill:
+          format: double
+          type: number
+        cargo_capacity:
+          format: double
+          type: number
+        cargo_capped:
+          type: boolean
+        expected_loot_per_attempt:
+          description: Win probability times loot per kill. The interval propagates win-rate uncertainty.
+          format: double
+          type: number
+        expected_loot_per_attempt_ci_high:
+          format: double
+          type: number
+        expected_loot_per_attempt_ci_low:
+          format: double
+          type: number
+        loot_multiplier:
+          format: double
+          type: number
+        loot_per_kill:
+          description: Expected primary resource on one successful kill after the cargo limit.
+          format: double
+          type: number
+        loot_sources:
+          items:
+            type: string
+          type: array
+        resource_id:
+          format: uint64
+          minimum: 0
+          type: integer
+        resource_name:
+          type: string
+      required:
+        - base_drop_per_kill
+        - cargo_capped
+        - expected_loot_per_attempt
+        - expected_loot_per_attempt_ci_high
+        - expected_loot_per_attempt_ci_low
+        - loot_multiplier
+        - loot_per_kill
       type: object

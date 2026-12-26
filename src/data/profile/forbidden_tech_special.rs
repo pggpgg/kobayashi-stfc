@@ -36,7 +36,7 @@ pub const SILICON_BASED_PARASITES_CHAOS_TECH_FID: i64 = 2_509_318_364;
 const SILICON_PARASITES_WEAPON_DAMAGE_BUFF_ID: u64 = 1_083_514_166;
 
 /// **`[PRO] Infusion Modulator`** (Update 96 forbidden tech): Infusion Capacitors, Weapon Damage,
-/// and Critical Damage vs FKR Hostiles on FKR ships or the U.S.S. Vengeance. Never merged flat.
+/// and Critical Damage vs FKR Hostiles and Squadrons on FKR ships or the U.S.S. Vengeance.
 pub const INFUSION_MODULATOR_FORBIDDEN_TECH_FID: i64 = 2_933_035_524;
 const INFUSION_MODULATOR_CAPACITORS_BUFF_ID: u64 = 2_751_824_553;
 const INFUSION_MODULATOR_WEAPON_DAMAGE_BUFF_ID: u64 = 3_264_000_304;
@@ -699,6 +699,24 @@ fn fkr_defender_condition() -> AbilityCondition {
     ])
 }
 
+fn polaron_squadron_condition(include_raid: bool) -> AbilityCondition {
+    use crate::combat::hostile_tags::{
+        HOSTILE_TAG_MASK_POLARON_RAID_SQUADRON, HOSTILE_TAG_MASK_POLARON_SOLO_SQUADRON,
+    };
+    let solo = AbilityCondition::DefenderHostileTagsAllPresent {
+        required_mask: HOSTILE_TAG_MASK_POLARON_SOLO_SQUADRON,
+    };
+    if !include_raid {
+        return solo;
+    }
+    AbilityCondition::Or(vec![
+        solo,
+        AbilityCondition::DefenderHostileTagsAllPresent {
+            required_mask: HOSTILE_TAG_MASK_POLARON_RAID_SQUADRON,
+        },
+    ])
+}
+
 /// Stage I targets Solo Squadrons. The Scanner also targets the known Raid families.
 /// Both use base weapon damage before Inertial Diverters suppress the standard leg.
 pub fn squadron_forbidden_tech_seats(
@@ -706,9 +724,6 @@ pub fn squadron_forbidden_tech_seats(
     effective_fids: &[i64],
     catalog: &ForbiddenChaosList,
 ) -> Vec<CrewSeatContext> {
-    use crate::combat::hostile_tags::{
-        HOSTILE_TAG_MASK_POLARON_RAID_SQUADRON, HOSTILE_TAG_MASK_POLARON_SOLO_SQUADRON,
-    };
     let mut seats = Vec::new();
     for fid in [PROTOMORPHOSIS_T_CELL_FID, KLINGON_MIND_SCANNER_FID] {
         if !effective_fids.contains(&fid) {
@@ -718,24 +733,11 @@ pub fn squadron_forbidden_tech_seats(
             continue;
         };
         let equipped = imported.iter().rev().find(|row| row.fid == fid);
-        let solo = AbilityCondition::DefenderHostileTagsAllPresent {
-            required_mask: HOSTILE_TAG_MASK_POLARON_SOLO_SQUADRON,
-        };
-        let family = if fid == KLINGON_MIND_SCANNER_FID {
-            AbilityCondition::Or(vec![
-                solo,
-                AbilityCondition::DefenderHostileTagsAllPresent {
-                    required_mask: HOSTILE_TAG_MASK_POLARON_RAID_SQUADRON,
-                },
-            ])
-        } else {
-            solo
-        };
         let gate = AbilityCondition::And(vec![
             fkr_or_vengeance_condition(),
             AbilityCondition::DefenderIsNpcHostile,
             fkr_defender_condition(),
-            family,
+            polaron_squadron_condition(fid == KLINGON_MIND_SCANNER_FID),
         ]);
         for &(stat, buff_id, tier) in squadron_tech_buffs(fid) {
             let Some(bonus) = record.bonuses.iter().find(|b| {
@@ -843,7 +845,7 @@ pub fn silicon_based_parasites_chaos_tech_seats(
 }
 
 /// `[PRO] Infusion Modulator` (Update 96 forbidden tech): Infusion Capacitors (T1+), Weapon Damage
-/// (T3+), and Critical Damage (T6+) vs FKR Hostiles while installed on an FKR ship or U.S.S. Vengeance.
+/// (T3+), and Critical Damage (T6+) vs FKR Hostiles and Squadrons while installed on an FKR ship or U.S.S. Vengeance.
 /// Uses exact upstream rank curves; base loot (T8+) stays out of combat.
 pub fn infusion_modulator_forbidden_tech_seats(
     imported: &[ForbiddenTechEntry],
@@ -867,7 +869,10 @@ pub fn infusion_modulator_forbidden_tech_seats(
     let gate = AbilityCondition::And(vec![
         fkr_or_vengeance_condition(),
         AbilityCondition::DefenderIsNpcHostile,
-        AbilityCondition::CombatBattleTypeAny(vec![2, 5, 6]),
+        AbilityCondition::Or(vec![
+            AbilityCondition::CombatBattleTypeAny(vec![2, 5, 6]),
+            polaron_squadron_condition(true),
+        ]),
         fkr_defender_condition(),
     ]);
     record

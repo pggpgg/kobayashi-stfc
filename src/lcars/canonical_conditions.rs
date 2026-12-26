@@ -68,7 +68,7 @@ fn lcars_attacker_ship_id_is(ship_id: &str) -> LcarsCondition {
     c
 }
 
-fn lcars_or(children: Vec<LcarsCondition>) -> LcarsCondition {
+pub(super) fn lcars_or(children: Vec<LcarsCondition>) -> LcarsCondition {
     LcarsCondition {
         weapon_scope: Default::default(),
         condition_type: "or".to_string(),
@@ -380,6 +380,7 @@ pub fn is_canonical_condition_mapped(token: &str) -> bool {
 const OFFICER_LCARS_ATTRIBUTE_MERGED_CONDITION_TOKENS: &[&str] = &[
     "EnemyHullFaction",
     "CombatBattleType",
+    "CombatBattleTypeOrPolaronSquadron",
     "CombatGameContext",
     "TargetMaxLevel",
     "HullHealthBelowStartOfCombat",

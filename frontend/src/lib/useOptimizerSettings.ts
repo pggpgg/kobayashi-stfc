@@ -25,6 +25,7 @@ export const objectiveLabels = {
   round_one: "Round-one kills",
   hull_remaining: "Hull remaining",
   damage_dealt: "Enemy hull removed",
+  loot_per_kill: "Max loot per kill",
   loot_per_hull: "Loot per hull",
 } satisfies Record<OptimizationObjective, string>;
 

@@ -28,6 +28,8 @@ const rankingHelp: Record<OptimizerSettings["objective"], string> = {
     "Crews rank by average hull remaining. Losses and stalls count as zero.",
   damage_dealt:
     "Crews rank by the average fraction of enemy hull removed across all fights.",
+  loot_per_kill:
+    "Ranks by expected loot per attempt (win chance × loot on a kill). Losses and stalls pay zero. Use this when each attempt costs tokens.",
   loot_per_hull:
     "Crews rank by effective loot per trip (win rate × loot per kill over hull lost, smoothly capped by cargo hold).",
 };

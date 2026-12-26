@@ -19,7 +19,7 @@ use crate::optimizer::chain::{
 use crate::optimizer::crew_generator::CrewCandidate;
 use crate::optimizer::loot::{
     evaluate_loot_per_hull, resolve_crew_loot_profile, resolve_crew_loot_profile_for_objective,
-    ChainLootSummary, CrewLootProfile, LootPerHullSummary,
+    ChainLootSummary, CrewLootProfile, LootPerHullSummary, LootPerKillSummary,
 };
 use crate::optimizer::OptimizationObjective;
 use crate::perf_log;
@@ -71,6 +71,8 @@ pub struct SimulationResult {
     pub chain: Option<ChainSimulationSummary>,
     /// Single-fight effective loot per trip/hull summary when `objective == loot_per_hull`.
     pub loot_per_hull: Option<LootPerHullSummary>,
+    /// Reward on a win and expected payout per attempt for the loot_per_kill objective.
+    pub loot_per_kill: Option<LootPerKillSummary>,
     /// Closed-form expected hull damage when ranked by linear eval (no Monte Carlo).
     pub expected_hull_damage: Option<f64>,
 }
@@ -109,6 +111,7 @@ pub(crate) fn zeroed_loss_result(candidate: CrewCandidate) -> SimulationResult {
         avg_defender_hull_remaining_ci_high: 0.0,
         chain: None,
         loot_per_hull: None,
+        loot_per_kill: None,
         expected_hull_damage: None,
     }
 }
@@ -804,6 +807,7 @@ fn run_candidate_chain_monte_carlo(
         avg_defender_hull_remaining_ci_high,
         chain: Some(summary),
         loot_per_hull: None,
+        loot_per_kill: None,
         expected_hull_damage: None,
     }
 }
@@ -956,23 +960,7 @@ fn run_candidate_monte_carlo(
         )
     };
 
-    let loot_per_hull = if shared.compute_loot_per_hull {
-        let lp = resolve_crew_loot_profile_for_objective(shared, candidate);
-        Some(evaluate_loot_per_hull(
-            &lp,
-            n_done,
-            win_rate,
-            win_rate_ci_low,
-            win_rate_ci_high,
-            avg_hull_remaining,
-            avg_hull_remaining_ci_low,
-            avg_hull_remaining_ci_high,
-        ))
-    } else {
-        None
-    };
-
-    SimulationResult {
+    let mut result = SimulationResult {
         candidate: candidate.clone(),
         unsupported_crew_health_effects: Some(unsupported_crew_health_effects(&input)),
         trials_run: n_done,
@@ -995,8 +983,43 @@ fn run_candidate_monte_carlo(
         avg_defender_hull_remaining_ci_low,
         avg_defender_hull_remaining_ci_high,
         chain: None,
-        loot_per_hull,
+        loot_per_hull: None,
+        loot_per_kill: None,
         expected_hull_damage: None,
+    };
+    if shared.single_fight_objective.is_loot() {
+        result.attach_loot(
+            shared.single_fight_objective,
+            &resolve_crew_loot_profile_for_objective(shared, candidate),
+        );
+    }
+    result
+}
+
+impl SimulationResult {
+    fn attach_loot(&mut self, objective: OptimizationObjective, profile: &CrewLootProfile) {
+        match objective {
+            OptimizationObjective::LootPerKill => {
+                self.loot_per_kill = Some(profile.per_kill_summary(
+                    self.win_rate,
+                    self.win_rate_ci_low,
+                    self.win_rate_ci_high,
+                ));
+            }
+            OptimizationObjective::LootPerHull => {
+                self.loot_per_hull = Some(evaluate_loot_per_hull(
+                    profile,
+                    self.trials_run,
+                    self.win_rate,
+                    self.win_rate_ci_low,
+                    self.win_rate_ci_high,
+                    self.avg_hull_remaining,
+                    self.avg_hull_remaining_ci_low,
+                    self.avg_hull_remaining_ci_high,
+                ));
+            }
+            _ => {}
+        }
     }
 }
 
@@ -1026,6 +1049,7 @@ pub(crate) struct CandidateTrialAccumulator {
     chain_hull_m2: f64,
     loot_mean: f64,
     loot_m2: f64,
+    single_fight_objective: OptimizationObjective,
     loot_profile_resolved: bool,
     loot_profile: Option<CrewLootProfile>,
     unsupported_health: Option<bool>,
@@ -1052,6 +1076,7 @@ impl CandidateTrialAccumulator {
             chain_hull_m2: 0.0,
             loot_mean: 0.0,
             loot_m2: 0.0,
+            single_fight_objective: OptimizationObjective::Balanced,
             loot_profile_resolved: false,
             loot_profile: None,
             unsupported_health: None,
@@ -1165,7 +1190,8 @@ impl CandidateTrialAccumulator {
             return executed;
         }
 
-        if shared.compute_loot_per_hull && !self.loot_profile_resolved {
+        if shared.single_fight_objective.is_loot() && !self.loot_profile_resolved {
+            self.single_fight_objective = shared.single_fight_objective;
             self.loot_profile = Some(resolve_crew_loot_profile_for_objective(
                 shared,
                 &self.candidate,
@@ -1206,7 +1232,17 @@ impl CandidateTrialAccumulator {
                 self.r1_kills += 1;
             }
             if let Some(scores) = trial_scores.as_deref_mut() {
-                scores.push(blended_score(if clean_win { 1.0 } else { 0.0 }, hull_draw));
+                if let (OptimizationObjective::LootPerKill, Some(profile)) =
+                    (self.single_fight_objective, &self.loot_profile)
+                {
+                    scores.push(if clean_win {
+                        profile.primary_loot_for_kills(1) / profile.primary_base_per_kill
+                    } else {
+                        0.0
+                    });
+                } else {
+                    scores.push(blended_score(if clean_win { 1.0 } else { 0.0 }, hull_draw));
+                }
             }
         }
         self.trials_done = target_trials;
@@ -1306,6 +1342,7 @@ impl CandidateTrialAccumulator {
                 avg_defender_hull_remaining_ci_high,
                 chain: Some(summary),
                 loot_per_hull: None,
+                loot_per_kill: None,
                 expected_hull_damage: None,
             };
         }
@@ -1329,20 +1366,7 @@ impl CandidateTrialAccumulator {
             )
         };
 
-        let loot_per_hull = self.loot_profile.as_ref().map(|lp| {
-            evaluate_loot_per_hull(
-                lp,
-                n_done,
-                win_rate,
-                win_rate_ci_low,
-                win_rate_ci_high,
-                avg_hull_remaining,
-                avg_hull_remaining_ci_low,
-                avg_hull_remaining_ci_high,
-            )
-        });
-
-        SimulationResult {
+        let mut result = SimulationResult {
             candidate: self.candidate.clone(),
             unsupported_crew_health_effects: self.unsupported_health,
             trials_run: n_done,
@@ -1365,9 +1389,14 @@ impl CandidateTrialAccumulator {
             avg_defender_hull_remaining_ci_low,
             avg_defender_hull_remaining_ci_high,
             chain: None,
-            loot_per_hull,
+            loot_per_hull: None,
+            loot_per_kill: None,
             expected_hull_damage: None,
+        };
+        if let Some(profile) = &self.loot_profile {
+            result.attach_loot(self.single_fight_objective, profile);
         }
+        result
     }
 }
 
@@ -2347,6 +2376,95 @@ mod tests {
     use super::super::scenario::build_shared_scenario_data_from_registry;
     use super::*;
     use crate::combat::OpponentFactionTag;
+
+    #[test]
+    fn loot_per_kill_without_catalog_drops_reports_relative_units() {
+        let registry = DataRegistry::load().unwrap();
+        let shared = build_shared_scenario_data_from_registry(
+            &registry,
+            "enterprise_nx_01",
+            "3294438884",
+            Some(12),
+            Some(60),
+            Some("demo"),
+            Default::default(),
+            DefenderOpponent::Hostile,
+            None,
+            None,
+        );
+        let candidate = CrewCandidate {
+            captain: "Kang".into(),
+            bridge: vec!["Five Of Eleven (T5)".into(), "Spock".into()],
+            below_decks: vec![],
+        };
+        let profile = resolve_crew_loot_profile_for_objective(&shared, &candidate);
+        let payout = profile.per_kill_summary(0.75, 0.65, 0.85);
+        assert_eq!(payout.resource_name, None);
+        assert_eq!(payout.resource_id, None);
+        assert_eq!(payout.cargo_capacity, None);
+        assert_eq!(payout.loot_per_kill, 2.);
+        assert_eq!(payout.expected_loot_per_attempt, 1.5);
+    }
+
+    #[test]
+    fn loot_per_kill_matches_across_racing_and_full_evaluation_for_armada_and_patrol() {
+        let registry = DataRegistry::load().unwrap();
+        let candidate = CrewCandidate {
+            captain: "Kang".into(),
+            bridge: vec!["FCM Data (T5)".into(), "Spock".into()],
+            below_decks: vec![],
+        };
+        for (target, multiplier) in [("3798667077", 2.5), ("1284290168", 1.)] {
+            let mut shared = build_shared_scenario_data_from_registry(
+                &registry,
+                "enterprise_nx_01",
+                target,
+                Some(12),
+                Some(60),
+                Some("demo"),
+                Default::default(),
+                DefenderOpponent::Hostile,
+                None,
+                None,
+            );
+            shared.single_fight_objective = OptimizationObjective::LootPerKill;
+            let full = run_candidate_monte_carlo(
+                &shared,
+                &candidate,
+                42,
+                16,
+                None,
+                None,
+                None,
+                SeedPanelPolicy::CommonScenario,
+            );
+            let mut acc = CandidateTrialAccumulator::new(candidate.clone());
+            acc.advance_to(&shared, 42, 4, None);
+            acc.advance_to(&shared, 42, 16, None);
+            let raced = acc.to_simulation_result(None);
+            assert_eq!(
+                serde_json::to_value(&full.loot_per_kill).unwrap(),
+                serde_json::to_value(&raced.loot_per_kill).unwrap()
+            );
+            assert!(full.loot_per_hull.is_none());
+            let payout = full.loot_per_kill.unwrap();
+            assert_eq!(payout.loot_multiplier, multiplier);
+            assert!(payout.resource_id.is_some());
+            if target == "3798667077" {
+                assert_eq!(payout.resource_id, Some(4_035_386_241));
+                assert_eq!(payout.base_drop_per_kill, 32.5);
+                assert_eq!(payout.loot_per_kill, 81.25);
+                assert_eq!(acc.loot_profile.unwrap().other_base_per_kill, 0.);
+            }
+            assert_eq!(
+                payout.expected_loot_per_attempt,
+                payout.loot_per_kill * full.win_rate
+            );
+            if target == "1284290168" {
+                assert!(payout.expected_loot_per_attempt > 0.);
+            }
+        }
+    }
 
     #[test]
     fn duplicate_crews_with_different_budgets_complete_their_own_trials() {

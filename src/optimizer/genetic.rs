@@ -101,7 +101,7 @@ fn build_shared_for_genetic(
             ),
         }
     };
-    shared.compute_loot_per_hull = config.objective == OptimizationObjective::LootPerHull;
+    shared.single_fight_objective = config.objective;
     shared
 }
 
@@ -686,7 +686,7 @@ fn run_genetic_optimizer_with_shared_result(
     // every Monte Carlo chunk would re-load officers/profile/forbidden-tech/research from disk.
     let shared = build_shared_for_genetic(ship, hostile, config, registry);
 
-    let loot_objective_active = config.objective == OptimizationObjective::LootPerHull
+    let loot_objective_active = config.objective.is_loot()
         || config.chain_grind.as_ref().is_some_and(|c| {
             c.secondary == crate::optimizer::chain::ChainSecondaryObjective::MaxExpectedLoot
         });

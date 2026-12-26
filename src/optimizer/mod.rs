@@ -29,7 +29,7 @@ pub mod sensitivity_sobol;
 pub mod tiered;
 
 pub use chain::{ChainGrindParams, ChainSecondaryObjective, ChainSimulationSummary};
-pub use loot::{ChainLootSummary, LootPerHullSummary};
+pub use loot::{ChainLootSummary, LootPerHullSummary, LootPerKillSummary};
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -1317,7 +1317,7 @@ fn optimize_scenario_exhaustive_with_registry(
         scenario.pvp.clone(),
         scenario.effective_engagement_override(),
     );
-    shared_ex.compute_loot_per_hull = scenario.objective == OptimizationObjective::LootPerHull;
+    shared_ex.single_fight_objective = scenario.objective;
     let keep = resolved_analytical_prefilter_keep(scenario, candidates.len());
     let (candidates, _) = analytical_prefilter_unless_chain(
         &shared_ex,
@@ -1418,7 +1418,7 @@ fn optimize_scenario_exhaustive(scenario: &OptimizationScenario<'_>) -> Vec<Rank
         scenario.player_defender_officer_crew.clone(),
         scenario.effective_engagement_override(),
     );
-    shared.compute_loot_per_hull = scenario.objective == OptimizationObjective::LootPerHull;
+    shared.single_fight_objective = scenario.objective;
     let keep = resolved_analytical_prefilter_keep(scenario, candidates.len());
     let (candidates, _) = analytical_prefilter_unless_chain(
         &shared,
@@ -1556,7 +1556,7 @@ where
                 scenario.player_defender_officer_crew.clone(),
                 scenario.effective_engagement_override(),
             );
-            shared.compute_loot_per_hull = scenario.objective == OptimizationObjective::LootPerHull;
+            shared.single_fight_objective = scenario.objective;
             let keep = resolved_analytical_prefilter_keep(scenario, candidates.len());
             let (candidates, _) = analytical_prefilter_unless_chain(
                 &shared,
@@ -1697,7 +1697,7 @@ fn run_local_refinement_pass(
         scenario.pvp.clone(),
         scenario.effective_engagement_override(),
     );
-    shared.compute_loot_per_hull = scenario.objective == OptimizationObjective::LootPerHull;
+    shared.single_fight_objective = scenario.objective;
     let elig_tags = scenario.eligibility_enemy_types();
     let Some(raw_pools) = build_officer_pools_from_registry_for_tags(
         registry,
@@ -1709,7 +1709,7 @@ fn run_local_refinement_pass(
     ) else {
         return LocalRefinementPassReport::default();
     };
-    let loot_objective_active = scenario.objective == OptimizationObjective::LootPerHull
+    let loot_objective_active = scenario.objective.is_loot()
         || scenario.chain_grind.as_ref().is_some_and(|c| {
             c.secondary == crate::optimizer::chain::ChainSecondaryObjective::MaxExpectedLoot
         });
@@ -2053,8 +2053,7 @@ where
                 scenario.pvp.clone(),
                 scenario.effective_engagement_override(),
             );
-            shared_ex.compute_loot_per_hull =
-                scenario.objective == OptimizationObjective::LootPerHull;
+            shared_ex.single_fight_objective = scenario.objective;
             let keep = resolved_analytical_prefilter_keep(scenario, candidates.len());
             let (candidates, analytical_prefilter) = analytical_prefilter_unless_chain(
                 &shared_ex,

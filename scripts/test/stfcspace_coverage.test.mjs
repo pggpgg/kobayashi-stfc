@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { buildRefreshPrBody } from "../lib/refresh_triage.mjs";
-import { coverageGates, currentFetches, detailCoverage, scrapeCoverage } from "../lib/stfcspace_coverage.mjs";
+import { changedBuffScopes, coverageGates, currentFetches, detailCoverage, scrapeCoverage } from "../lib/stfcspace_coverage.mjs";
 
 const root = path.resolve(import.meta.dirname, "../..");
 
@@ -80,6 +80,30 @@ test("refresh triage distinguishes missing catalog rows, stale fetches and names
   tech.fetch.stale_cache_used = 0;
   tech.details.invalid = [1];
   assert.match(coverageGates(coverage)[0].summary, /invalid/);
+});
+
+test("refresh triage flags changes to existing targeting text once per full description", () => {
+  const changes = [];
+  for (const [source, key, short, ids] of [
+    ["officer_buffs", "officer_ability_desc", "officer_ability_short_desc", [96001, 96002, 96003, 96005, 96007]],
+    ["forbidden_tech", "forbidden_tech_buff_name", "forbidden_tech_short_desc", [96314, 96315, 96316]],
+  ]) {
+    const rows = text => ids.flatMap(id => [{ id, key, text }, { id, key: short, text }]);
+    const old = rows("Bonus against FKR Hostiles.");
+    const current = rows("Bonus against FKR Hostiles, and FKR Squadrons.");
+    current.push({ id: 99999, key, text: "New against Squadrons" });
+    assert.deepEqual(changedBuffScopes(source, old, rows("<b>Bonus</b> against  FKR hostiles")), []);
+    assert.deepEqual(changedBuffScopes(source, current, current), []);
+    const found = changedBuffScopes(source, old, current);
+    assert.deepEqual(found.map(r => r.id), ids);
+    changes.push(...found);
+  }
+  const coverage = { domains: [], translationOnly: {}, buffScopes: { commit: "abc", changes } };
+  const result = buildRefreshPrBody({ coverage });
+  assert.equal(result.needsTriage, true);
+  assert.match(result.markdown, /8 changed descriptions/);
+  for (const { id } of changes) assert.equal(result.markdown.split(String(id)).length, 2);
+  assert.deepEqual(coverageGates({ ...coverage, buffScopes: { changes: [] } }), []);
 });
 
 test("the installed snapshot joins source IDs and excludes native-only supplements", async () => {

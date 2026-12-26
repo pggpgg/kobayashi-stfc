@@ -38,6 +38,7 @@ export const RUNG_CLEAR_CI_LOW_THRESHOLD: Record<LoopGoalId, number> = {
   hull_remaining: 0.7,
   kills_per_hull: 0.6,
   farming_loot: 0.6,
+  loot_per_kill: 0.7,
   smallest_ship: SMALLEST_SHIP_MIN_WIN_CI_LOW,
 };
 

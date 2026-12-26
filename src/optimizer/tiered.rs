@@ -582,7 +582,7 @@ where
         pvp,
         engagement_override,
     );
-    shared.compute_loot_per_hull = objective == OptimizationObjective::LootPerHull;
+    shared.single_fight_objective = objective;
 
     let scout_cap = scout_sims.max(1);
 
@@ -1125,6 +1125,7 @@ mod workload_tests {
             },
             chain: None,
             loot_per_hull: None,
+            loot_per_kill: None,
             expected_hull_damage: None,
         }
     }

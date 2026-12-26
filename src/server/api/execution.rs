@@ -403,6 +403,9 @@ pub struct CrewRecommendation {
     /// Single-fight effective loot per trip/hull summary when `objective == loot_per_hull`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub loot_per_hull: Option<crate::optimizer::LootPerHullSummary>,
+    /// Reward on a win and expected payout per attempt for the loot_per_kill objective.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loot_per_kill: Option<crate::optimizer::LootPerKillSummary>,
     /// Closed-form expected hull damage when ranked by linear eval (no Monte Carlo).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expected_hull_damage: Option<f64>,
@@ -511,6 +514,7 @@ fn crew_recommendation_from_ranked(
         avg_defender_hull_remaining_ci_high: r.avg_defender_hull_remaining_ci_high,
         chain: r.chain.clone(),
         loot_per_hull: r.loot_per_hull.clone(),
+        loot_per_kill: r.loot_per_kill.clone(),
         expected_hull_damage: r.expected_hull_damage,
         refinement,
         // Filled by [`apply_pareto_highlights`] once the whole result set exists: a row's tags
@@ -1339,6 +1343,7 @@ fn ranked_crew_to_simulation_result(r: RankedCrewResult) -> SimulationResult {
         avg_defender_hull_remaining_ci_high: r.avg_defender_hull_remaining_ci_high,
         chain: r.chain.clone(),
         loot_per_hull: r.loot_per_hull.clone(),
+        loot_per_kill: r.loot_per_kill.clone(),
         expected_hull_damage: r.expected_hull_damage,
     }
 }

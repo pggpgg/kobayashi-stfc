@@ -293,6 +293,23 @@ struct SummaryHostileRow {
     resources: Vec<SummaryHostileDrop>,
 }
 
+// Resource_FactionPoint_* IDs from summary-ressource.json. Reputation shares the
+// drop table with cargo, but must neither displace loot nor fill the hold.
+const FACTION_POINT_IDS: &[u64] = &[
+    970_475_396,
+    156_323_681,
+    4_135_751_670,
+    598_150_761,
+    850_817_193,
+    3_598_417_202,
+    1_148_260_134,
+    129_835_460,
+];
+
+pub(crate) fn is_faction_point_resource(id: u64) -> bool {
+    FACTION_POINT_IDS.contains(&id)
+}
+
 /// Select the primary farming resource name from positive drops: prefers specialty loop currencies
 /// over basic resources (Parsteel/Tritanium/Dilithium), breaking ties by mean drop quantity desc.
 pub fn select_primary_resource_name(
@@ -301,7 +318,7 @@ pub fn select_primary_resource_name(
 ) -> Option<String> {
     let mut best: Option<(bool, f64, u64, String)> = None;
     for &(resource_id, mean_qty) in drops {
-        if !mean_qty.is_finite() || mean_qty <= 0.0 {
+        if !mean_qty.is_finite() || mean_qty <= 0.0 || is_faction_point_resource(resource_id) {
             continue;
         }
         let name = resource_names
@@ -358,8 +375,8 @@ pub fn load_hostile_catalog_meta(
                 (mean > 0.0).then_some((d.resource_id, mean))
             })
             .collect();
-        let has_loot = !positive_drops.is_empty();
         let primary_resource_name = select_primary_resource_name(&positive_drops, resource_names);
+        let has_loot = primary_resource_name.is_some();
         out.insert(
             row.id.to_string(),
             HostileCatalogMeta {
@@ -408,6 +425,36 @@ mod tests {
             strip_stfc_color_tags("Koitera <color=#FF8080>&#128128; </color>"),
             "Koitera"
         );
+    }
+
+    #[test]
+    fn faction_points_are_not_cargo_or_squadron_credits() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let rows: Vec<ResourceSummaryRow> =
+            serde_json::from_str(&std::fs::read_to_string(root.join(SUMMARY_RESOURCES)).unwrap())
+                .unwrap();
+        let ids: std::collections::BTreeSet<_> = rows
+            .iter()
+            .filter(|r| {
+                r.resource_id
+                    .as_deref()
+                    .is_some_and(|s| s.starts_with("Resource_FactionPoint_"))
+            })
+            .map(|r| r.id)
+            .collect();
+        assert_eq!(ids, FACTION_POINT_IDS.iter().copied().collect());
+        let resources = load_resource_display_names(root);
+        assert_eq!(
+            select_primary_resource_name(&[(970_475_396, 1.)], &resources),
+            None
+        );
+        let meta = load_hostile_catalog_meta(root, &HashMap::new(), &resources);
+        for id in ["3798667077", "892763923", "2085197091"] {
+            assert_eq!(
+                meta[id].primary_resource_name.as_deref(),
+                Some("Uncommon Squadron Credits")
+            );
+        }
     }
 
     #[test]
