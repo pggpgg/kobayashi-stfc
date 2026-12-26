@@ -13,6 +13,7 @@
 import { formatMarkdownReport } from "./check_stfcspace_summary_drift.mjs";
 import { formatPipelineReportMarkdown } from "./pipeline_dag.mjs";
 import { formatManifestDiffMarkdown } from "./pipeline_manifest.mjs";
+import { coverageGates, formatCoverage } from "./stfcspace_coverage.mjs";
 
 /**
  * Known upstream coverage-baseline test targets whose failure indicates new
@@ -93,6 +94,7 @@ export function collectTriageItems(inputs) {
  *   manifestDiffs?: Array<any> | null,
  *   coverageGateResults?: Array<{ id: string, title: string, ok: boolean, summary?: string, remediation?: string }>,
  *   fetchModeSummary?: string,
+ *   coverage?: Awaited<ReturnType<typeof import("./stfcspace_coverage.mjs").scrapeCoverage>> | null,
  * }} opts
  */
 export function buildRefreshPrBody(opts) {
@@ -104,13 +106,14 @@ export function buildRefreshPrBody(opts) {
     validationReport = null,
     manifestDiffs = null,
     coverageGateResults = [],
+    coverage = null,
     fetchModeSummary = "Concurrent v2 Node fetcher (`--concurrency 6`, ETag conditional cache, drift-targeted refresh)",
   } = opts;
 
   const triage = collectTriageItems({
     pipelineReport,
     validationReport,
-    coverageGateResults,
+    coverageGateResults: coverage ? [...coverageGateResults, ...coverageGates(coverage)] : coverageGateResults,
   });
 
   const lines = [];
@@ -154,6 +157,8 @@ export function buildRefreshPrBody(opts) {
     );
     lines.push("");
   }
+
+  if (coverage) lines.push(formatCoverage(coverage), "");
 
   if (pipelineReport) {
     lines.push(formatPipelineReportMarkdown(pipelineReport));

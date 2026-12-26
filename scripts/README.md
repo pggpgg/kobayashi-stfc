@@ -104,6 +104,25 @@ A **weekly** GitHub Action ([`.github/workflows/data-refresh.yml`](../.github/wo
 6. **Hard gate:** `cargo nextest run --profile ci` (core combat/schema tests) + `cargo run --bin validate_data` must pass or PR publication is blocked.
 7. **Soft triage gate:** upstream coverage-baseline checks (`building_opaque_buff_baseline`, `hostile_ability_catalog_parity`, `validate_stfcspace_mapping.mjs`) are classified by `scripts/generate_refresh_triage.mjs`. When new upstream content introduces unmodeled buffs/abilities, the workflow opens a **Draft `[Needs Triage]` PR** with an actionable checklist, drift table, pipeline timings, and manifest digest diff instead of failing silently in Actions logs.
 
+Run the [offline scrape report](report_stfcspace_coverage.mjs) after a refresh.
+
+```bash
+node scripts/report_stfcspace_coverage.mjs --strict --json-out target/scrape_coverage.json
+```
+
+The report compares unique summary IDs with readable, ID-matched detail files and
+the ship registry, hostile index, research catalog, canonical officers, building index
+and Forbidden/Chaos Tech catalog. Buildings use summaries directly. Research imports
+only mapped combat nodes. A catalog match does not establish complete ability support.
+The JSON includes all unmatched IDs and translation-only names. The Markdown output
+shows samples. Use `--markdown-out PATH` to save it.
+
+The refresh workflow supplies `--catalog-fetch` with the catalog fetcher's JSON log
+to include detail fetch counts from that run in the PR and Actions summary.
+Missing or invalid details, stale fallbacks and missing catalog IDs outside the research
+subset trigger draft triage and a nonzero exit with `--strict`. Extra cache files and
+translation-only names are informational. The refresh artifact includes `scrape_coverage.json`.
+
 **One open refresh at a time:** each run opens its own `automated/data-refresh-<run_id>` branch, so a run that produces a PR also comments on and closes any older still-open refresh PR (and deletes its branch). An older refresh is strictly superseded — same pipeline, older upstream snapshot — and leaving it open is misleading: its `Upstream summary drift` check compares *that* branch against live upstream, so it stays red purely for being stale, which reads as the refresh failing. A run that changes nothing closes nothing, since the existing PR is then still the valid pending refresh.
 
 **CI drift gate:** every CI run includes job `upstream_drift` ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)), which reports when live data.stfc.space ship/hostile/research summaries diverge from committed caches. Drift blocks main and `automated/data-refresh-*` PRs; it is diagnostic on unrelated feature PRs while a dedicated refresh can be reviewed. Remediation: merge the weekly bot PR or refresh locally.

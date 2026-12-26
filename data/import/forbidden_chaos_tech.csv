@@ -182,3 +182,8 @@ Silicon-based Parasites,chaos,12,2509318364,weapon_damage,12,add
 [PRO] Infusion Modulator,forbidden,12,2933035524,infusion_capacitors,15000,add
 [PRO] Infusion Modulator,forbidden,12,2933035524,weapon_damage,70,add
 [PRO] Infusion Modulator,forbidden,12,2933035524,crit_damage,4,add
+Protomorphosis T-Cell - Stage I,forbidden,6,3441389908,weapon_damage,5,add
+[PRO] Klingon Mind Scanner,forbidden,12,3902065675,infusion_capacitors,25000,add
+[PRO] Klingon Mind Scanner,forbidden,12,3902065675,weapon_damage,80,add
+[PRO] Klingon Mind Scanner,forbidden,12,3902065675,crit_chance,0.5,add
+[PRO] Klingon Mind Scanner,forbidden,12,3902065675,crit_damage,5,add

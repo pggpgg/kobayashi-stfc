@@ -30,7 +30,7 @@ export const MAX_RETRIES = 3;
 export const RETRY_DELAY_MS = 1000;
 export const JSON_INDENT = 2;
 
-async function readCachedDetailIfUsable(cachePath, id) {
+export async function readCachedDetailIfUsable(cachePath, id) {
   try {
     const detail = JSON.parse(await fs.readFile(cachePath, "utf8"));
     if (detail === null || typeof detail !== "object" || Array.isArray(detail)) {

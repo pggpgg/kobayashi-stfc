@@ -7,7 +7,98 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
+use kobayashi::data::forbidden_chaos::{
+    squadron_tech_buffs, ForbiddenChaosRecord, ForbiddenTechRankCurve,
+};
 use serde::Deserialize;
+
+#[derive(Deserialize)]
+struct TechDetail {
+    id: i64,
+    tier_max: u32,
+    tiers: Vec<TechTier>,
+    buffs: Vec<TierBuffs>,
+}
+
+#[derive(Deserialize)]
+struct TechTier {
+    max_level: usize,
+}
+
+#[derive(Deserialize)]
+struct TierBuffs {
+    tier: u32,
+    buffs: Vec<TechBuff>,
+}
+
+#[derive(Deserialize)]
+struct TechBuff {
+    id: u64,
+    values: Vec<TechValue>,
+}
+
+#[derive(Deserialize)]
+struct TechValue {
+    value: f64,
+    chance: f64,
+}
+
+/// Rebuild reviewed curves even when no previous catalog exists. The upstream
+/// arrays are padded to 99 ranks. Only ship the actual levels for each item.
+fn import_squadron_curves(
+    root: &Path,
+    item: &mut ForbiddenChaosRecord,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let fid = item.fid.unwrap_or_default();
+    let bindings = squadron_tech_buffs(fid);
+    if bindings.is_empty() {
+        return Ok(());
+    }
+    let path = root.join(format!(
+        "data/upstream/data-stfc-space/forbidden_tech/{fid}.json"
+    ));
+    let detail: TechDetail = serde_json::from_str(&fs::read_to_string(path)?)?;
+    if detail.id != fid
+        || Some(detail.tier_max) != item.tier
+        || item.bonuses.len() != bindings.len()
+    {
+        return Err(format!("Unexpected Forbidden Tech detail or CSV bindings for {fid}").into());
+    }
+    let levels = detail
+        .tiers
+        .last()
+        .ok_or("Missing Forbidden Tech tiers")?
+        .max_level;
+    for &(stat, buff_id, minimum_tier) in bindings {
+        let bonus = item
+            .bonuses
+            .iter_mut()
+            .find(|b| b.stat == stat)
+            .ok_or_else(|| format!("Missing CSV stat {stat} for {fid}"))?;
+        let buff = detail
+            .buffs
+            .iter()
+            .filter(|group| group.tier == minimum_tier)
+            .flat_map(|group| &group.buffs)
+            .find(|b| b.id == buff_id)
+            .ok_or_else(|| format!("Missing tier {minimum_tier} buff {buff_id} for {fid}"))?;
+        let ranks = buff
+            .values
+            .get(..levels)
+            .ok_or_else(|| format!("Short curve for buff {buff_id}"))?;
+        if ranks.last().map(|v| v.value) != Some(bonus.value)
+            || ranks.iter().any(|v| v.chance != 1.0 || v.value < 0.0)
+        {
+            return Err(format!("Review changed values for {fid} buff {buff_id}").into());
+        }
+        bonus.rank_curve = Some(ForbiddenTechRankCurve {
+            buff_id,
+            minimum_tier,
+            values: ranks.iter().map(|v| v.value).collect(),
+        });
+    }
+    Ok(())
+}
 
 #[derive(Debug, Deserialize)]
 struct UpstreamForbiddenTechSummaryEntry {
@@ -252,6 +343,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .and_then(kobayashi::data::forbidden_chaos::load_forbidden_chaos)
     {
         for item in &mut items {
+            if !squadron_tech_buffs(item.fid.unwrap_or_default()).is_empty() {
+                continue;
+            }
             let Some(old) = previous
                 .items
                 .iter()
@@ -271,6 +365,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
         }
+    }
+    for item in &mut items {
+        import_squadron_curves(Path::new(&manifest_dir), item)?;
     }
     let list = kobayashi::data::forbidden_chaos::ForbiddenChaosList {
         source: Some("community_spreadsheet".to_string()),

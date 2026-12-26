@@ -40,6 +40,7 @@ async function main() {
   const validateJsonPath = getArg(argv, "--validate-json");
   const beforeManifestPath = getArg(argv, "--before-manifest");
   const gatesJsonPath = getArg(argv, "--gates-json");
+  const coveragePath = getArg(argv, "--coverage-json");
   const prBodyOut = getArg(argv, "--pr-body-out");
   const metaOut = getArg(argv, "--meta-out");
   const workflowName = getArg(argv, "--workflow-name") ?? process.env.GITHUB_WORKFLOW ?? "Data refresh (stfc.space)";
@@ -52,6 +53,7 @@ async function main() {
   const validationReport = readOptionalJson(validateJsonPath);
   const beforeManifest = readOptionalJson(beforeManifestPath);
   const coverageGateResults = readOptionalJson(gatesJsonPath) ?? [];
+  const coverage = coveragePath ? JSON.parse(fs.readFileSync(coveragePath, "utf8")) : null;
 
   let manifestDiffs = null;
   if (beforeManifest) {
@@ -67,6 +69,7 @@ async function main() {
     validationReport,
     manifestDiffs,
     coverageGateResults,
+    coverage,
     ...(fetchModeSummary ? { fetchModeSummary } : {}),
   });
 
