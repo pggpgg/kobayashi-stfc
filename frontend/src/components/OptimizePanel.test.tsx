@@ -425,11 +425,18 @@ it("lets players select a single-fight objective independently of the search met
     name: "Optimization objective",
   });
   expect((select as HTMLSelectElement).value).toBe("balanced");
-  expect(within(select).getAllByRole("option")).toHaveLength(6);
+  expect(within(select).getAllByRole("option")).toHaveLength(7);
+  fireEvent.change(select, { target: { value: "loot_per_kill" } });
+  expect(onChange).toHaveBeenCalledWith({ objective: "loot_per_kill" });
   fireEvent.change(select, { target: { value: "round_one" } });
   expect(onChange).toHaveBeenCalledWith({ objective: "round_one" });
   fireEvent.change(select, { target: { value: "loot_per_hull" } });
   expect(onChange).toHaveBeenCalledWith({ objective: "loot_per_hull" });
+});
+
+it("explains how lost attempts affect the loot goal", () => {
+  renderPanel({ objective: "loot_per_kill" });
+  expect(screen.getByText(/expected loot per attempt/i)).toBeTruthy();
 });
 
 it("explains the loot_per_hull objective when selected", () => {

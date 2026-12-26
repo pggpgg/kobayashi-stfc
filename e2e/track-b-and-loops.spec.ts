@@ -202,6 +202,36 @@ test.describe("Track B & Loops E2E flows", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test("limited-token loot goes from a Solo Squadron rung to Workspace and back", async ({ page }) => {
+    await page.goto("/loops");
+    const selectGoal = async () => {
+      await page.getByRole("button", { name: /Polaron Solo Squadrons/ }).click();
+      await page.getByLabel("Rank crews by").selectOption("loot_per_kill");
+    };
+    await selectGoal();
+    const rung = page.getByRole("article").filter({ hasText: "3798667077" });
+    await rung.getByRole("button", { name: "Optimize", exact: true }).click();
+    await expect(page.getByLabel("Optimization objective")).toHaveValue("loot_per_kill");
+    await page.locator("summary").filter({ hasText: "Search scope" }).click();
+    await page.getByLabel("Max crews (optional)").fill("12");
+    const started = page.waitForRequest(
+      (request) => request.method() === "POST" &&
+        new URL(request.url()).pathname === "/api/optimize/start",
+    );
+    await page.getByRole("button", { name: "Run optimization" }).click();
+    const body = (await started).postDataJSON();
+    expect(body.objective).toBe("loot_per_kill");
+    expect(body.hostile).toBe("3798667077");
+    expect(body.chain).toBeUndefined();
+    await expect(page.getByText("Uncommon Squadron Credits / attempt")).toBeVisible({
+      timeout: OPTIMIZE_DONE_MS,
+    });
+    await expect(page.getByText("Uncommon Squadron Credits / kill")).toBeVisible();
+    await page.getByRole("link", { name: "Loops workspace" }).click();
+    await selectGoal();
+    await expect(rung.getByText(/Uncommon Squadron Credits \/ attempt/)).toBeVisible();
+  });
+
   test("loops workspace exposes farming loot goal and disambiguated Xindi ladders", async ({
     page,
   }) => {

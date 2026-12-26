@@ -74,6 +74,42 @@ describe("loops workspace persistence", () => {
     shipLevel: 25,
   };
 
+  it("saves the best return per attempt and checks clearance with win rate", () => {
+    const row = (captain: string, win: number, loot: number) =>
+      recommendation({
+        captain,
+        win_rate: win,
+        loot_per_kill: {
+          resource_name: "Credits",
+          base_drop_per_kill: 100,
+          loot_multiplier: loot / 100,
+          loot_per_kill: loot,
+          expected_loot_per_attempt: win * loot,
+          expected_loot_per_attempt_ci_low: (win - 0.1) * loot,
+          expected_loot_per_attempt_ci_high: Math.min(1, win + 0.1) * loot,
+          cargo_capped: false,
+        },
+      });
+    const recommendations = [
+      row("Reliable", 1, 100),
+      row("Risky", 0.5, 300),
+      row("Winner", 0.8, 200),
+    ];
+    saveLoopOptimizationResult({
+      ...run,
+      context: { ...context, goalId: "loot_per_kill" },
+      recommendations,
+    });
+    const best = getLoopBestRecord("p1", "actian", "apex-49", "loot_per_kill");
+    expect(best?.crew.captain).toBe("Winner");
+    expect(best?.lootPerKill?.expected_loot_per_attempt).toBe(160);
+    expect(
+      chooseLoopFinalists("loot_per_kill", recommendations)[0].captain,
+    ).toBe("Winner");
+    if (!best) throw new Error("missing saved payout");
+    expect(primaryMetricForGoal("loot_per_kill", best).value).toBe(0.8);
+  });
+
   it("keeps hull-first and win-first results separate on the same rung", () => {
     const recommendations = [
       recommendation({ captain: "Pike", win_rate: 1, avg_hull_remaining: 0.5 }),

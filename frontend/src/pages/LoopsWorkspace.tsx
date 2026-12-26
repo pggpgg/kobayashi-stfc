@@ -35,6 +35,7 @@ import {
   resetLoopLadder,
   savePendingLoopRun,
 } from "../lib/loopsWorkspaceStorage";
+import { payoutAmount, payoutDetails } from "../lib/lootPerKill";
 import { useLoopClimb } from "../lib/useLoopClimb";
 
 const SELECTED_LOOP_KEY = "kobayashi_loops_selected";
@@ -99,6 +100,7 @@ function formatCompactLoot(value: number): string {
 }
 
 function BestCrewSummary({ record }: { record: LoopBestRecord }) {
+  const payout = record.lootPerKill;
   const isChain = record.chainSuccessRate != null;
   const hasFarmingLoot =
     isChain &&
@@ -168,6 +170,14 @@ function BestCrewSummary({ record }: { record: LoopBestRecord }) {
           </>
         ) : (
           <>
+            {payout && (
+              <span title={payoutDetails(payout)}>
+                {payoutAmount(payout, payout.expected_loot_per_attempt)}{" "}
+                {payout.resource_name ?? "base loot"} / attempt ·{" "}
+                {payoutAmount(payout, payout.loot_per_kill)} / kill
+                {payout.cargo_capped ? " (cargo full)" : ""}
+              </span>
+            )}
             {record.goalId === "damage_dealt" && (
               <span title="Mean defender hull removed per solo fight">
                 {((1 - record.averageDefenderHullRemaining) * 100).toFixed(1)}%

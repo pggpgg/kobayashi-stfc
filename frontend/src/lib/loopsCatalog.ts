@@ -11,6 +11,7 @@ export type LoopGoalId =
   | "hull_remaining"
   | "kills_per_hull"
   | "farming_loot"
+  | "loot_per_kill"
   | "smallest_ship";
 
 /** Minimum lower 95% win-rate bound for both ranking and clearing a cheap hull. */
@@ -64,6 +65,14 @@ export const LOOP_GOALS: readonly LoopGoal[] = [
     shortLabel: "Grind",
     description:
       "Runs chain-grind simulation for consecutive kills with hull carrying over, maximizing chain completion rate and ending hull remaining.",
+  },
+  {
+    id: "loot_per_kill",
+    objective: "loot_per_kill",
+    label: "Max loot per kill",
+    shortLabel: "Loot per kill",
+    description:
+      "Make limited armada tokens count. Rank crews by win chance × loot on a kill, including officer bonuses and cargo limits. A loss or stall earns zero. Ladder clearance uses win rate.",
   },
   {
     id: "farming_loot",
@@ -370,6 +379,7 @@ const ALL_GOALS: readonly LoopGoalId[] = [
   "hull_remaining",
   "kills_per_hull",
   "farming_loot",
+  "loot_per_kill",
   "smallest_ship",
 ];
 
@@ -877,6 +887,7 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
       "Bring your highest damage-contribution ship (Burning and Infusion bypass Inertial Diverters & Shield Sweep; no FKR-only restriction)",
     goals: [
       "damage_dealt",
+      "loot_per_kill",
       "no_hits",
       "hull_remaining",
       "one_round",

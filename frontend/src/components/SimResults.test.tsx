@@ -1087,6 +1087,43 @@ describe("SimResults", () => {
     ).toBeTruthy();
   });
 
+  it("distinguishes the win payout from the token-weighted return", () => {
+    const row = crewRec({
+      captain: "Geordi La Forge",
+      bridge: ["FCM Data"],
+      below_decks: [],
+      win_rate: 0.8,
+      stall_rate: 0,
+      loss_rate: 0.2,
+      avg_hull_remaining: 0.1,
+    });
+    row.loot_per_kill = {
+      resource_name: "Credits",
+      base_drop_per_kill: 100,
+      loot_multiplier: 2,
+      loot_per_kill: 200,
+      expected_loot_per_attempt: 160,
+      expected_loot_per_attempt_ci_low: 140,
+      expected_loot_per_attempt_ci_high: 180,
+      cargo_capped: false,
+      loot_sources: ["FCM Data (+50% loot)"],
+    };
+    render(
+      <SimResults
+        {...baseProps}
+        recommendations={[row]}
+        optimizeObjective="loot_per_kill"
+      />,
+    );
+    expect(screen.getByText("Credits / attempt")).toBeTruthy();
+    expect(screen.getByText("Credits / kill")).toBeTruthy();
+    expect(screen.getByText("160").title).toContain("140–180");
+    expect(
+      screen.getByText("200", { selector: '[data-label="Credits / kill"]' })
+        .title,
+    ).toContain("FCM Data");
+  });
+
   it("renders single-fight loot per hull column and tooltip when loot_per_hull is present", () => {
     const recs: CrewRecommendation[] = [
       {
