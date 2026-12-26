@@ -194,6 +194,10 @@ const POLARON_PROTOTYPE_VARIANTS: LoopHostileVariant[] = [
   ),
 ];
 
+const POLARON_SOLO_PATTERNS = [
+  /^(federation|klingon|romulan) polaron solo squadron\b/i,
+];
+
 const POLARON_ARMADA_PATTERNS: readonly RegExp[] = [
   /^(federation|klingon|romulan) polaron war (open )?stronghold/i,
 ];
@@ -811,6 +815,48 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
     shipPolicy: "open",
     specialtyShipIds: [],
     goals: ALL_GOALS,
+  },
+  {
+    id: "polaron-solo-squadrons",
+    name: "Polaron Solo Squadrons",
+    summary:
+      "Compare one ship’s damage against Federation, Klingon, and Romulan Solo Squadrons at levels 51–79. The climb continues even if that ship cannot defeat a Squadron alone.",
+    progression: "Uncommon Squadron Credits and Polaron Squadron Command",
+    research:
+      "Inertial Diverters block standard damage. Build Infusion Capacitors and Polaron Mitigation. Leave Dajash Tolra, Chang, and Toli off the ship to avoid destruction on the first enemy hit.",
+    engagement: "solo_armada",
+    minOps: 51,
+    hostilePatterns: POLARON_SOLO_PATTERNS,
+    farmingHostileTag: "polaron_solo_squadron",
+    hostileVariants: [
+      {
+        id: "all",
+        label: "All Polaron Solo Squadrons",
+        hostilePatterns: POLARON_SOLO_PATTERNS,
+      },
+      {
+        id: "fed",
+        label: "Federation",
+        hostilePatterns: [/^federation polaron solo squadron\b/i],
+      },
+      {
+        id: "klingon",
+        label: "Klingon",
+        hostilePatterns: [/^klingon polaron solo squadron\b/i],
+      },
+      {
+        id: "romulan",
+        label: "Romulan",
+        hostilePatterns: [/^romulan polaron solo squadron\b/i],
+      },
+    ],
+    shipPolicy: "open",
+    specialtyShipIds: [],
+    specialtyShipLabel:
+      "Use a Federation, Klingon, or Romulan ship or the U.S.S. Vengeance for Squadron tech bonuses.",
+    goals: ALL_GOALS,
+    defaultGoalId: "damage_dealt",
+    climbContinuesOnContested: true,
   },
   {
     id: "polaron-armadas",

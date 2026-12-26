@@ -448,6 +448,54 @@ describe("loops catalog liveness against the installed hostile catalog", () => {
     }
   });
 
+  it("climbs the 51 spawned Polaron Solo Squadrons together or by faction", () => {
+    const loop = findLoop("polaron-solo-squadrons");
+    expect(loop.engagement).toBe("solo_armada");
+    expect(loop.defaultGoalId).toBe("damage_dealt");
+    expect(loop.climbContinuesOnContested).toBe(true);
+    expect(defaultLoopVariantId(loop)).toBe("all");
+    const all = resolveLoopHostilesForVariant(installedHostiles, loop, "all");
+    expect(all).toHaveLength(51);
+    const ids = new Set<string>();
+    for (const [variant, faction] of [
+      ["fed", "Federation"],
+      ["klingon", "Klingon"],
+      ["romulan", "Romulan"],
+    ] as const) {
+      const ladder = resolveLoopHostilesAscendingForVariant(
+        installedHostiles,
+        loop,
+        variant,
+      );
+      expect(ladder.map((row) => row.level)).toEqual([
+        51, 53, 55, 57, 59, 61, 63, 65, 67, 69, 70, 71, 72, 73, 75, 77, 79,
+      ]);
+      for (const row of ladder) {
+        expect(hostileLabel(row)).toBe(`${faction} Polaron Solo Squadron`);
+        expect(row.inferred_enemy_type).toBe("solo_armadas");
+        expect(row.has_loot).toBe(true);
+        expect(row.system_names?.length).toBeGreaterThan(0);
+        ids.add(row.id);
+      }
+    }
+    expect(ids).toEqual(new Set(all.map((row) => row.id)));
+    expect(hostileMatchesLoop({ ...all[0], hostile_tags: [] }, loop)).toBe(
+      false,
+    );
+    expect(hostileMatchesLoop({ ...all[0], has_loot: false }, loop)).toBe(
+      false,
+    );
+    expect(hostileMatchesLoop({ ...all[0], system_names: [] }, loop)).toBe(
+      false,
+    );
+    expect(
+      hostileMatchesLoop(
+        { ...all[0], display_name: "Federation Polaron Raid Squadron" },
+        loop,
+      ),
+    ).toBe(false);
+  });
+
   it("keeps Polaron armadas (Strongholds) separate from Polaron Prototypes and resolves all 6 targets", () => {
     const armadas = findLoop("polaron-armadas");
     const prototypes = findLoop("polaron-prototypes");

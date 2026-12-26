@@ -124,6 +124,26 @@ vi.mock("../lib/api", async (importOriginal) => {
         has_loot: true,
       },
       {
+        id: "3798667077",
+        hostile_name: "Federation Polaron Solo Squadron",
+        level: 51,
+        ship_class: "survey",
+        hostile_tags: ["polaron_solo_squadron"],
+        inferred_enemy_type: "solo_armadas",
+        system_names: ["Lancis ∃"],
+        has_loot: true,
+      },
+      {
+        id: "892763923",
+        hostile_name: "Klingon Polaron Solo Squadron",
+        level: 51,
+        ship_class: "survey",
+        hostile_tags: ["polaron_solo_squadron"],
+        inferred_enemy_type: "solo_armadas",
+        system_names: ["K'Tarath ∃"],
+        has_loot: true,
+      },
+      {
         id: "25478842",
         hostile_name: "Federation Polaron War Stronghold ∃",
         level: 51,
@@ -274,6 +294,7 @@ describe("LoopsWorkspace", () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    vi.mocked(optimizeStart).mockClear();
   });
 
   it("renders a high-to-low ladder and hands a rung to the optimizer", async () => {
@@ -849,7 +870,6 @@ describe("LoopsWorkspace", () => {
   });
 
   it("targets one Aggregation hostile at a time from the Target hostile drop-down", async () => {
-    vi.mocked(optimizeStart).mockClear();
     render(
       <MemoryRouter initialEntries={["/loops"]}>
         <ProfileProvider>
@@ -922,6 +942,37 @@ describe("LoopsWorkspace", () => {
     expect(
       await screen.findByText("handoff:aggregation:agg-pawn-int"),
     ).toBeTruthy();
+  });
+
+  it("starts a Polaron Solo Squadron climb against the selected faction", async () => {
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <LoopsWorkspace />
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Polaron Solo Squadrons" }),
+    );
+    await screen.findByText("Federation Polaron Solo Squadron");
+    expect(
+      screen.queryByText("Federation Polaron War Stronghold ∃"),
+    ).toBeNull();
+    expect(screen.queryByText("Klingon Polaron Prototype ∃")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Target hostile"), {
+      target: { value: "klingon" },
+    });
+    expect(screen.queryByText("Federation Polaron Solo Squadron")).toBeNull();
+    expect(screen.getByText("Klingon Polaron Solo Squadron")).toBeTruthy();
+    const climb = screen.getByRole("button", { name: "Climb this loop" });
+    await waitFor(() => expect(climb.hasAttribute("disabled")).toBe(false));
+    fireEvent.click(climb);
+    await waitFor(() => expect(optimizeStart).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(optimizeStart).mock.calls[0][0]).toMatchObject({
+      hostile: "892763923",
+      objective: "damage_dealt",
+    });
   });
 
   it("keeps Polaron armadas separate from Polaron Prototypes, defaults to damage_dealt, and climbs past contested rungs", async () => {
