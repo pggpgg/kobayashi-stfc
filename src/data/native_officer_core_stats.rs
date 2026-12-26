@@ -85,9 +85,16 @@ struct OfficerSpec {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct UpstreamByteBindings {
+pub(crate) struct UpstreamByteBindings {
     lf_sha256: String,
     crlf_sha256: String,
+}
+
+impl UpstreamByteBindings {
+    pub(crate) fn matches(&self, raw: &[u8]) -> bool {
+        let digest = format!("{:x}", Sha256::digest(raw));
+        digest == self.lf_sha256 || digest == self.crlf_sha256
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -251,10 +258,7 @@ pub(crate) fn upstream_source_matches_native_snapshot(
         .officers
         .get(&source_officer_id)
         .and_then(|officer| officer.upstream_byte_bindings.as_ref())
-        .is_some_and(|binding| {
-            let digest = format!("{:x}", Sha256::digest(raw_upstream_file));
-            digest == binding.lf_sha256 || digest == binding.crlf_sha256
-        })
+        .is_some_and(|binding| binding.matches(raw_upstream_file))
 }
 
 /// Look up an exact native source ID and level. Unknown IDs, unavailable native

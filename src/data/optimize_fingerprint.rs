@@ -295,7 +295,9 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   and Bane of the Enemy (`435761413`) destroys a ship with Dajash Tolra, Chang or Toli on board
 ///   on the first landed hostile weapon shot. Canary am covers the on-hit kill; the catalog and
 ///   engagement changes are resolved before the engine, so the canaries cannot see them.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 59;
+/// * 59 → 60: Planetfall Squadron officers. The canary exercises a Solo Squadron
+///   tag gate, but source-bound captain synergy resolves before the fight.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 60;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -903,6 +905,44 @@ fn canary_fight_summaries() -> Vec<String> {
     summaries.push(format!(
         "ac_infusion_inertial_diverters:dhull={:.6};dshield={:.6};",
         inf_res.defender_hull_remaining, inf_res.defender_shield_remaining
+    ));
+
+    // Solo Squadron Infusion Spike scales the flat pool. Raid-only effects stay off.
+    let mut squadron_crew = inf_crew.clone();
+    let mut raid_only = squadron_crew.seats[1].clone();
+    let tag_gate = |tag: &str| {
+        crate::combat::effect_spec_compile::compile_condition(
+            &crate::data::combat_effect_spec::AbilityConditionSpec::DefenderHostileTag {
+                tag: tag.to_owned(),
+            },
+        )
+        .expect("known squadron tag")
+    };
+    squadron_crew.seats[1].ability.effect = AbilityEffect::InfusionCapacitorSpike(1.5);
+    squadron_crew.seats[1].ability.condition = Some(tag_gate("polaron_solo_squadron"));
+    raid_only.ability.condition = Some(tag_gate("polaron_raid_squadron"));
+    squadron_crew.seats.push(raid_only);
+    let mut squadron_cfg = canary_config(1, 103);
+    squadron_cfg.engagement_enemy_types = crate::combat::EnemyType::SoloArmadas.into();
+    squadron_cfg.defender_hostile_tag_mask =
+        crate::combat::hostile_tags::polaron_squadron_tag(Some(97_100))
+            .and_then(crate::combat::hostile_tags::hostile_tag_mask_for_slug)
+            .expect("Federation Polaron Solo Squadron");
+    let squadron = crate::combat::simulate_combat_with_defender_faction_and_defender_crew(
+        &inf_att,
+        &inf_def,
+        &squadron_cfg,
+        &squadron_crew,
+        crate::combat::OpponentFactionTag::Federation,
+        crate::combat::ShipType::Armada,
+        crate::combat::ShipType::Explorer,
+        true,
+        false,
+        &inf_def_crew,
+    );
+    summaries.push(format!(
+        "an_solo_squadron_spike:dhull={:.6};dshield={:.6};",
+        squadron.defender_hull_remaining, squadron.defender_shield_remaining
     ));
 
     let mut sweep_floor_att = inf_att.clone();
@@ -3589,7 +3629,10 @@ mod tests {
     #[test]
     fn canary_fights_are_not_degenerate() {
         let summaries = canary_fight_summaries();
-        assert_eq!(summaries.len(), 49);
+        assert_eq!(summaries.len(), 50);
+        assert!(summaries
+            .iter()
+            .any(|s| s == "an_solo_squadron_spike:dhull=8750.000000;dshield=5000.000000;"));
         assert!(
             summaries
                 .iter()

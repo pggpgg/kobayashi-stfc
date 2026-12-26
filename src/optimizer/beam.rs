@@ -2012,6 +2012,40 @@ mod tests {
     }
 
     #[test]
+    fn planetfall_squadron_officers_reach_the_solo_armada_search() {
+        let registry = DataRegistry::load().expect("registry loads");
+        let profile = Some(crate::optimizer::crew_generator::NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS);
+        let shared = build_shared_scenario_data_from_registry(
+            &registry,
+            "uss_enterprise_d",
+            "3798667077",
+            Some(12),
+            Some(60),
+            profile,
+            SupportBuffScenarioRequest::default(),
+            DefenderOpponent::Hostile,
+            None,
+            None,
+        );
+        let params = BeamSearchParams {
+            target_count: 64,
+            below_decks_slots: 7,
+            below_decks_pool_mode: BelowDecksPoolMode::Strict,
+            enemy_type: EnemyType::SoloArmadas,
+            profile_id: profile,
+            constraints: None,
+        };
+        let (crews, seats) = propose_diversity_beam_crews_with_seats(&registry, &shared, &params);
+        assert!(crews.iter().any(|c| c.captain == "Planetfall Una"));
+        let partners = &seats.captain_synergy_partners["planetfall una"];
+        for officer in ["Planetfall M'Benga", "Planetfall Ush'Yn"] {
+            assert!(partners.iter().any(|p| p == officer), "{partners:?}");
+            assert!(seats.bridge.iter().any(|p| p == officer));
+        }
+        assert!(seats.below_decks.iter().any(|p| p == "Planetfall Ush'Yn"));
+    }
+
+    #[test]
     fn diversity_beam_ranks_planetfall_infusion_and_polaron_officers_vs_polaron_prototype() {
         use crate::optimizer::crew_generator::NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS;
         use crate::optimizer::monte_carlo::scenario::{

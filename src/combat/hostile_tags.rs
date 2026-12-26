@@ -24,6 +24,20 @@ pub const HOSTILE_TAG_MASK_AUGMENT_EXILE: u32 = 1 << 8;
 /// Academy Training/Combat Drones and Repair Drones (Academy Space + Duo Wave Defense);
 /// Starfleet Academy Remote Campus Critical Mitigation gate.
 pub const HOSTILE_TAG_MASK_ACADEMY: u32 = 1 << 9;
+pub const HOSTILE_TAG_MASK_POLARON_SOLO_SQUADRON: u32 = 1 << 10;
+pub const HOSTILE_TAG_MASK_POLARON_RAID_SQUADRON: u32 = 1 << 11;
+
+/// The ship_name rows in translations-ships.json distinguish these targets from
+/// other FKR Armadas. Only the named Raid triples are known, not the intervening IDs.
+pub fn polaron_squadron_tag(loca_id: Option<u64>) -> Option<&'static str> {
+    match loca_id? {
+        97_100..=97_102 => Some("polaron_solo_squadron"),
+        97_200..=97_202 | 97_210..=97_212 | 97_220..=97_222 | 97_300..=97_302 => {
+            Some("polaron_raid_squadron")
+        }
+        _ => None,
+    }
+}
 
 /// Native faction ids are a stable gate even when a legacy normalized row has no tags.
 pub fn mask_from_native_faction(faction_id: i64) -> u32 {
@@ -50,6 +64,8 @@ pub fn hostile_tag_mask_for_slug(slug: &str) -> Option<u32> {
         "xindi_aquatic" => Some(HOSTILE_TAG_MASK_XINDI_AQUATIC),
         "augment_exile" => Some(HOSTILE_TAG_MASK_AUGMENT_EXILE),
         "academy_hostile" | "academy" => Some(HOSTILE_TAG_MASK_ACADEMY),
+        "polaron_solo_squadron" => Some(HOSTILE_TAG_MASK_POLARON_SOLO_SQUADRON),
+        "polaron_raid_squadron" => Some(HOSTILE_TAG_MASK_POLARON_RAID_SQUADRON),
         _ => None,
     }
 }

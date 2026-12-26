@@ -63,7 +63,8 @@ pub fn build_officer_model(
 ) -> BuildResult {
     let raw = fs::read_to_string(canonical_path)?;
     let parsed: CanonicalFile = serde_json::from_str(&raw)?;
-    let upstream_stats_by_officer = load_upstream_officer_stats(officer_data_dir)?;
+    let upstream_stats_by_officer =
+        load_upstream_officer_stats(officer_data_dir, &parsed.officers)?;
 
     let mut name_ctx = if skip_names {
         NameResolveContext {
@@ -129,6 +130,9 @@ struct CanonicalOfficer {
     _slot: Option<String>,
     #[serde(default)]
     source_officer_id: Option<String>,
+    /// Reviewed stfc.space detail for synergy only, independent of native CoreStats.
+    #[serde(default)]
+    synergy_source: Option<crate::data::native_officer_core_stats::UpstreamByteBindings>,
     #[serde(default)]
     abilities: Vec<CanonicalAbility>,
 }
@@ -286,7 +290,17 @@ fn load_name_resolve_context(
 
 fn load_upstream_officer_stats(
     officer_data_dir: &Path,
+    officers: &[CanonicalOfficer],
 ) -> Result<HashMap<u64, UpstreamOfficerStats>, Box<dyn std::error::Error + Send + Sync>> {
+    let synergy_sources: HashMap<_, _> = officers
+        .iter()
+        .filter_map(|o| {
+            Some((
+                parse_numeric_id(o.source_officer_id.as_deref()?)?,
+                o.synergy_source.as_ref()?,
+            ))
+        })
+        .collect();
     let mut out: HashMap<u64, UpstreamOfficerStats> = HashMap::new();
     if !officer_data_dir.is_dir() {
         eprintln!(
@@ -342,6 +356,12 @@ fn load_upstream_officer_stats(
             crate::data::native_officer_core_stats::upstream_source_matches_native_snapshot(
                 id, &raw,
             );
+        // Officers newer than the native snapshot can have separately reviewed
+        // group/class and captain samples. Never use this to substitute base stats.
+        let synergy_source_matches = native_source_matches
+            || synergy_sources
+                .get(&id)
+                .is_some_and(|binding| binding.matches(&raw));
         let parsed: UpstreamOfficer = match serde_json::from_slice(&raw) {
             Ok(parsed) => parsed,
             Err(error) => {
@@ -391,7 +411,7 @@ fn load_upstream_officer_stats(
                     synergy: parsed
                         .synergy_id
                         .zip(parsed.class)
-                        .filter(|_| native_source_matches)
+                        .filter(|_| synergy_source_matches)
                         .map(|(group_id, officer_class)| UpstreamOfficerSynergy {
                             identity: crate::data::synergy::OfficerSynergyIdentity {
                                 group_id,
@@ -531,7 +551,18 @@ fn convert_officer(o: CanonicalOfficer, ctx: &NameResolveContext) -> (LcarsOffic
     let captain_ability = if !captain_abs.is_empty() {
         let effects: Vec<LcarsEffect> = captain_abs
             .iter()
-            .filter_map(|a| convert_ability_to_effect(a, &o.name))
+            .filter_map(|a| {
+                if o.synergy_source.is_some() {
+                    // The two synergy increments are never rank values, even if
+                    // the source changed or is missing. Keep only the base then.
+                    let mut base = a.clone();
+                    base.value_by_rank.truncate(1);
+                    base.chance_by_rank.truncate(1);
+                    convert_ability_to_effect(&base, &o.name)
+                } else {
+                    convert_ability_to_effect(a, &o.name)
+                }
+            })
             .collect();
         let (name, ok) = ability_block_name("Captain", &captain_abs, summary, ctx, &o.name);
         if ok {
@@ -2315,6 +2346,46 @@ fn scaling_from_ranks(
 mod build_model_tests {
     use super::*;
     use crate::lcars::LcarsFile;
+
+    #[test]
+    fn changed_squadron_source_keeps_upstream_stats_and_only_the_base_captain_value() {
+        let dir = std::env::temp_dir().join(format!("officer-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        let filename = "246324659.json";
+        let mut raw = fs::read(Path::new(DEFAULT_OFFICER_DATA_DIR).join(filename)).unwrap();
+        // Valid JSON, different bytes. Do not assume a reviewed class or synergy curve.
+        raw.push(b' ');
+        fs::write(dir.join(filename), raw).unwrap();
+        let officers = crate::lcars::index_lcars_officers_by_id(
+            build_officer_model(
+                Path::new(DEFAULT_INPUT),
+                Path::new(DEFAULT_SUMMARY),
+                Path::new(DEFAULT_TRANSLATIONS),
+                &dir,
+                true,
+            )
+            .unwrap(),
+        );
+        fs::remove_file(dir.join(filename)).unwrap();
+        fs::remove_dir(dir).unwrap();
+        let una = "planetfall-una-ef6aea";
+        assert!(officers[una].native_synergy.is_none());
+        assert_eq!(officers[una].stats_at_level(1).unwrap().attack, 168.0);
+        let buffs = crate::lcars::resolve_crew_to_buff_set(
+            una,
+            &[],
+            &[],
+            &officers,
+            &crate::lcars::ResolveOptions {
+                tier: Some(5),
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            buffs.crew.seats[0].ability.effect,
+            crate::combat::AbilityEffect::PolaronMitigation(200_000.0)
+        );
+    }
 
     #[test]
     fn native_captain_synergy_requires_upstream_captain_identity_and_complete_values() {

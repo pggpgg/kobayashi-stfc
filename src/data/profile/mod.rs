@@ -1891,6 +1891,9 @@ fn eval_static_condition(
         }
         C::DefenderIsPlayerShip => Some(ctx.defender_is_player_ship),
         C::DefenderIsNpcHostile => Some(!ctx.defender_is_player_ship),
+        // This officer-stat context has no hostile record. Combat seats evaluate
+        // the tag against the defender's actual mask in the combat context.
+        C::DefenderHostileTag { .. } => None,
         C::EngagementIncludes { enemy_type } => Some(
             ctx.engagement_types
                 .iter()

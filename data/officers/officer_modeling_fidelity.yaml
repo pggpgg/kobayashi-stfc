@@ -107,6 +107,11 @@ planetfall-ortegas-408465: "No captain (Chain of Command). Bridge Exploit Target
 planetfall-scotty-5a60c7: "No captain (Chain of Command). Bridge Infusion Capacitor Amplification (+10%..+100% Infusion Capacitor Spike on FKR/Vengeance vs FKR Hostiles) and BD Infusion Optimization (+2,500..+25,000 Infusion Capacitors on FKR/Vengeance vs Solo Outposts and Outpost Retaliation Attackers) are both modeled."
 planetfall-uhura-f1ba9e: "Copious Capacitors adds 750 to 2,000 Infusion Capacitors on an FKR ship or Vengeance against an FKR hostile in battle type 2, 5 or 6. Uhura contributes group 55 science synergy from the bridge. Now We're Talking! increases Polaron Ion loot only. She has no captain maneuver."
 
+# 2026-12-24 stfc.space officer details and translations-officer_buffs, group 55.
+planetfall-una-ef6aea: "Illyrian Adaptivity grants 200,000 Polaron Mitigation plus 100,000 or 400,000 per eligible Planetfall bridge officer against FKR Solo Squadrons. Infusion Ferocity adds 35,000 to 200,000 Infusion Capacitors against FKR Solo and Raid Squadrons. Both require an FKR ship or the U.S.S. Vengeance."
+planetfall-ush-yn-b4d172: "Mitigating Circumstances adds 10,000 to 40,000 Infusion Capacitors on the bridge. Strength Through Endurance adds 250,000 to 1,500,000 Polaron Mitigation below decks. Both require an FKR ship or the U.S.S. Vengeance against FKR Solo or Raid Squadrons. No captain maneuver."
+planetfall-m-benga-31eae2: "Infusion Dissection grants +10% to +150% Infusion Capacitor Spike against FKR Solo Squadrons. Below decks, Recuperative Polaron increases existing Polaron Mitigation by 50% to 200% against FKR Raid Squadrons only. The full description (97032) is more specific than the short text. Both require an FKR ship or the U.S.S. Vengeance. No captain maneuver."
+
 # QA #413 quick wins — seat alignment and single-axis ArmorPiercing quarantine.
 fcm-data-3b9e4d: "Captain Plexurus of Borg (1610205778) is in its verified captain seat (+ShotsPerAttack for 2 rounds vs Group Armadas); bridge Through Space and Time (ArmadaLoot) is economy → :non_combat."
 azetbur-7eff22: "Captain kinetic-hit Hull Breach gate remains unmodeled; bridge EnemyTakesHit ArmorPiercing MultiplyAdd (3301945997) is modeled as cumulative post-volley single-axis Armor Piercing pool addition."

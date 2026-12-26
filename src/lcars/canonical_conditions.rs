@@ -33,6 +33,12 @@ fn lcars_defender_ship_type_is(slug: &str) -> LcarsCondition {
     c
 }
 
+fn lcars_hostile_tag(tag: &str) -> LcarsCondition {
+    let mut c = lcars_cond_base("defender_hostile_tag");
+    c.tag = Some(tag.to_string());
+    c
+}
+
 /// LCARS `not` with exactly one child (see [`crate::lcars::lcars_condition_to_spec`]).
 pub(super) fn lcars_not(inner: LcarsCondition) -> LcarsCondition {
     LcarsCondition {
@@ -200,6 +206,14 @@ pub fn map_canonical_condition_token(token: &str) -> Option<LcarsCondition> {
             let mut rom = lcars_cond_base("defender_faction_is");
             rom.faction = Some("romulan".to_string());
             return Some(lcars_or(vec![fed, klg, rom]));
+        }
+        "EnemyPolaronSoloSquadron" => return Some(lcars_hostile_tag("polaron_solo_squadron")),
+        "EnemyPolaronRaidSquadron" => return Some(lcars_hostile_tag("polaron_raid_squadron")),
+        "EnemyPolaronSquadron" => {
+            return Some(lcars_or(vec![
+                lcars_hostile_tag("polaron_solo_squadron"),
+                lcars_hostile_tag("polaron_raid_squadron"),
+            ]));
         }
         // Solo Outposts and Outpost Retaliation Attackers (inert on default red hostiles).
         "EnemyOutpostOrRetaliator" => {

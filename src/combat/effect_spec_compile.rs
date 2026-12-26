@@ -37,6 +37,7 @@ pub enum EffectSpecCompileError {
     MissingScalarValue,
     UnsupportedValueShape,
     UnknownFactionSlug(String),
+    UnknownHostileTag(String),
     UnknownShipTypeSlug(String),
     UnknownEngagementSlug(String),
     UnknownGameContextSlug(String),
@@ -66,6 +67,7 @@ impl std::fmt::Display for EffectSpecCompileError {
                 write!(f, "by_rank / table values require LCARS resolution path")
             }
             Self::UnknownFactionSlug(s) => write!(f, "unknown defender faction slug '{s}'"),
+            Self::UnknownHostileTag(s) => write!(f, "unknown hostile tag '{s}'"),
             Self::UnknownShipTypeSlug(s) => write!(f, "unknown ship class slug '{s}'"),
             Self::UnknownEngagementSlug(s) => write!(f, "unknown engagement enemy_type slug '{s}'"),
             Self::UnknownGameContextSlug(s) => write!(f, "unknown combat game_context slug '{s}'"),
@@ -143,6 +145,11 @@ pub fn compile_condition(
         }
         AbilityConditionSpec::AttackerShipIdIs { ship_id } => {
             Ok(AbilityCondition::AttackerShipIdIs(ship_id.clone()))
+        }
+        AbilityConditionSpec::DefenderHostileTag { tag } => {
+            let required_mask = crate::combat::hostile_tags::hostile_tag_mask_for_slug(tag)
+                .ok_or_else(|| EffectSpecCompileError::UnknownHostileTag(tag.clone()))?;
+            Ok(AbilityCondition::DefenderHostileTagsAllPresent { required_mask })
         }
         AbilityConditionSpec::DefenderFactionIs { faction } => {
             let tag = OpponentFactionTag::from_data_slug(faction)

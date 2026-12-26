@@ -422,6 +422,10 @@ fn mechanic_support_for_canonical_modifier_or_stat(key: &str) -> Option<Mechanic
     match key {
         // `generate_lcars` `map_modifier` combat stats (beyond the generic [`mechanic_support_for_key`] set).
         "all_damage"
+        | "infusion_capacitors"
+        | "infusion_capacitor_spike"
+        | "polaron_mitigation"
+        | "polaron_mitigation_multiplier"
         | "officer_stat_attack"
         | "officer_stat_defense"
         | "ship_armor"

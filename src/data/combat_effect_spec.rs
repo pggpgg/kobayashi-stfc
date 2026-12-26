@@ -397,6 +397,9 @@ pub enum AbilityConditionSpec {
     DefenderFactionIs {
         faction: String,
     },
+    DefenderHostileTag {
+        tag: String,
+    },
     /// Player hull owner faction gate (research `attacker_faction` / `attacker_factions`).
     AttackerOwnerFactionIs {
         faction: String,
