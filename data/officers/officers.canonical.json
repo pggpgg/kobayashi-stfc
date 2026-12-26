@@ -20807,7 +20807,7 @@
             "SelfFkrOrVengeance",
             "EnemyHostile",
             "EnemyFkr",
-            "CombatBattleType"
+            "CombatBattleTypeOrPolaronSquadron"
           ],
           "description": "Defensive Focus: increases existing Polaron Mitigation from other sources on FKR ships or the U.S.S. Vengeance against FKR Hostiles. Base 20%, with an additional 10% or 40% per eligible bridge officer according to captain synergy.",
           "modifier": "PolaronMitigationMultiplier",
@@ -20835,7 +20835,7 @@
             "SelfFkrOrVengeance",
             "EnemyHostile",
             "EnemyFkr",
-            "CombatBattleType"
+            "CombatBattleTypeOrPolaronSquadron"
           ],
           "description": "Destructive Capacity: increases your Infusion Capacitors by X on FKR ships or the U.S.S. Vengeance against FKR Hostiles.",
           "modifier": "InfusionCapacitors",
@@ -20885,7 +20885,7 @@
             "SelfFkrOrVengeance",
             "EnemyHostile",
             "EnemyFkr",
-            "CombatBattleType"
+            "CombatBattleTypeOrPolaronSquadron"
           ],
           "description": "Exploit Target: increases your Polaron Mitigation by X on FKR ships or the U.S.S. Vengeance against FKR Hostiles.",
           "modifier": "PolaronMitigation",
@@ -20964,7 +20964,7 @@
             "SelfFkrOrVengeance",
             "EnemyHostile",
             "EnemyFkr",
-            "CombatBattleType"
+            "CombatBattleTypeOrPolaronSquadron"
           ],
           "description": "Infusion Capacitor Amplification: increases your Infusion Capacitor Spike by X on FKR ships or the U.S.S. Vengeance against FKR Hostiles.",
           "modifier": "InfusionCapacitorSpike",
@@ -21042,7 +21042,7 @@
             "SelfFkrOrVengeance",
             "EnemyHostile",
             "EnemyFkr",
-            "CombatBattleType"
+            "CombatBattleTypeOrPolaronSquadron"
           ],
           "description": "Copious Capacitors: increases your Infusion Capacitors by X on FKR ships or the U.S.S. Vengeance against FKR Hostiles.",
           "modifier": "InfusionCapacitors",

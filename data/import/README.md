@@ -67,12 +67,20 @@ The simulator applies the damage fraction to the weapon pool before Inertial Div
 standard damage. This permits Infusion to use the increased base. The damage modifier alone
 does not bypass Diverters.
 
+The same snapshot extends three existing [PRO] Infusion Modulator bonuses
+(translations 96314–96316) to FKR Squadrons. Preserve battle types 2, 5 and 6 for
+ordinary FKR hostiles. For other encounters require a Polaron Solo or Raid
+Squadron tag. Officer descriptions 96001, 96002, 96003, 96005 and 96007 use
+the same target change. Only Solo targets have playable records in this snapshot.
+
 The [localized descriptions](../upstream/data-stfc-space/translations-forbidden_tech.json)
 conflict with the numeric data. T-Cell text says 10–100% and Scanner text lists tiers 2, 5
 and 7 for the last three bonuses. The model uses the detail tier groups and raw fractions,
 consistent with the Scanner's 500–8,000% damage range. These are source-based assumptions
 pending combat-log verification. The snapshot contains only translations for T-Cell Stages II
-and III and the Raid targets.
+and III and the Raid targets. The T-Cell credit bonus also disagrees between
+the description (0.5–25%) and buff 741810887 (raw 0.75–5). Loot estimates
+exclude this bonus pending evidence of its units and stacking.
 
 The LF-normalized SHA-256 digests are
 `fd72854657afd99b170e234674f6f1be17fe73c52fd2a35d2dcc86635b05d51a` for T-Cell and

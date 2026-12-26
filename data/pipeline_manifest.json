@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "combined_sha256": "700db0127d8b41c3e1d89fb22e32cd70327432cb1e4a64e58cee90224764eabe",
+  "combined_sha256": "20a5776eb6834853232cdcf920186e90408369ea3c298f4a41a92c5b75e775d4",
   "upstream": {
     "details_forbidden_tech": {
       "path": "data/upstream/data-stfc-space/forbidden_tech",
@@ -153,7 +153,7 @@
     "officers_canonical": {
       "path": "data/officers/officers.canonical.json",
       "present": true,
-      "sha256": "95ca062ccddce449af62badda2cf606e937f95f477ffae5842bc507a4e20e4b1",
+      "sha256": "c1f1dbe13054457ce442a80bb6b0e19083b8d5ab986d7445ddefc5b3c5f3690b",
       "records": 300,
       "data_version": "m86-04763f1697f5+vger-ilia"
     },
