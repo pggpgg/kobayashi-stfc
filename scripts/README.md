@@ -117,6 +117,13 @@ only mapped combat nodes. A catalog match does not establish complete ability su
 The JSON includes all unmatched IDs and translation-only names. The Markdown output
 shows samples. Use `--markdown-out PATH` to save it.
 
+Use `--compare-ref HEAD` before committing a refresh to compare full officer and
+Forbidden Tech buff descriptions with the previous catalog. The workflow uses this
+option. For a committed refresh, specify its parent. Changed descriptions that
+mention targets or ships trigger draft review and fail `--strict`. The report
+lists each localization ID once per source and includes both texts in JSON.
+Review these candidates manually. A wording change can be a terminology update.
+
 The refresh workflow supplies `--catalog-fetch` with the catalog fetcher's JSON log
 to include detail fetch counts from that run in the PR and Actions summary.
 Missing or invalid details, stale fallbacks and missing catalog IDs outside the research

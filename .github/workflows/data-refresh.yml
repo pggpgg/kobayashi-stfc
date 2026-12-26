@@ -163,6 +163,7 @@ jobs:
       - name: Compare summary IDs, usable details and normalized catalogs
         run: |
           node scripts/report_stfcspace_coverage.mjs \
+            --compare-ref HEAD \
             --catalog-fetch /tmp/catalog_fetch.json \
             --json-out /tmp/scrape_coverage.json
 

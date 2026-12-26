@@ -1,6 +1,7 @@
 /** Offline ID joins. A cache file, a catalog row and a simulated ability are different claims. */
 import fs from "node:fs/promises";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { EXTENDED_DOMAINS } from "./check_stfcspace_summary_drift.mjs";
 import { readCachedDetailIfUsable } from "./stfcspace_detail_fetch.mjs";
 import { runConcurrentPool } from "./stfcspace_http.mjs";
@@ -75,7 +76,49 @@ export async function currentFetches(data, catalog) {
   return logs;
 }
 
-export async function scrapeCoverage(root, catalog = null) {
+// Compare the full descriptions. Short translations often repeat the same change.
+const buffDescriptions = {
+  officer_buffs: "officer_ability_desc",
+  forbidden_tech: "forbidden_tech_buff_name",
+};
+
+function wording(text) {
+  return text.replace(/<[^>]+>|\{[^}]+\}/g, "").toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+/** Candidate eligibility changes only. Translations alone cannot establish combat rules. */
+export function changedBuffScopes(source, before, after) {
+  const descriptions = (rows) => new Map(rows
+    .filter(r => r.key === buffDescriptions[source] && Number.isSafeInteger(r.id) && typeof r.text === "string")
+    .map(r => [r.id, r.text]));
+  const prior = descriptions(before);
+  const changes = [];
+  for (const [id, text] of descriptions(after)) {
+    if (!prior.has(id)) continue;
+    const old = wording(prior.get(id));
+    const current = wording(text);
+    if (old === current) continue;
+    // Capture target and ship clauses, including qualifiers such as "except" or "only".
+    if (!/\b(against|fighting|installed on|while on|ships?|hostiles?|targets?|squadrons?|armadas?|invading entities|pve|pvp|fkr)\b/.test(old + " " + current)) continue;
+    changes.push({ source, id, before: prior.get(id), after: text });
+  }
+  return changes.sort((a, b) => a.id - b.id);
+}
+
+async function compareBuffScopes(root, ref) {
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+  const commit = git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").trim();
+  const changes = [];
+  for (const source of Object.keys(buffDescriptions)) {
+    const file = `data/${upstream}/translations-${source}.json`;
+    const prior = JSON.parse(git("show", commit + ":" + file));
+    changes.push(...changedBuffScopes(source, prior, await read(path.join(root, file))));
+  }
+  return { commit, changes };
+}
+
+export async function scrapeCoverage(root, catalog = null, compareRef = null) {
   const data = path.join(root, "data");
   const base = path.join(data, upstream);
   const fetches = await currentFetches(data, catalog);
@@ -114,11 +157,12 @@ export async function scrapeCoverage(root, catalog = null) {
     translationOnly[source] = [...names].filter(([id]) => !used.has(id))
       .map(([loca_id, name]) => ({ loca_id, name })).sort((a, b) => b.loca_id - a.loca_id);
   }
-  return { schema_version: 1, domains, translationOnly };
+  const buffScopes = compareRef ? await compareBuffScopes(root, compareRef) : null;
+  return { schema_version: 1, domains, translationOnly, buffScopes };
 }
 
 export function coverageGates(report) {
-  return report.domains.flatMap(({ name, details, absent, subset, fetch }) => {
+  const gates = report.domains.flatMap(({ name, details, absent, subset, fetch }) => {
     const gaps = [];
     if (details?.missing.length) gaps.push(`${details.missing.length} missing details`);
     if (details?.invalid.length) gaps.push(`${details.invalid.length} invalid details`);
@@ -136,6 +180,14 @@ export function coverageGates(report) {
       id: `scrape_${name}`, title: `${name} coverage`, ok: false, summary: gaps.join(", "), remediation,
     }];
   });
+  if (report.buffScopes?.changes.length) {
+    gates.push({
+      id: "buff_scope_review", title: "Review existing buff descriptions", ok: false,
+      summary: `${report.buffScopes.changes.length} changed descriptions mention targets or ships`,
+      remediation: "Compare the before and after text in scrape_coverage.json with the modeled conditions. Confirm eligibility before changing combat behavior.",
+    });
+  }
+  return gates;
 }
 
 function sample(rows, render = String) {
@@ -164,6 +216,15 @@ export function formatCoverage(report) {
   }
   lines.push("", "Counts use distinct summary IDs. Catalog matches do not verify ability behavior. Research includes only mapped combat nodes.");
   if (notes.length) lines.push("", ...notes);
+  if (report.buffScopes) {
+    const { commit, changes } = report.buffScopes;
+    lines.push("", "### Existing buffs with possible eligibility changes", "",
+      `Compared with \`${commit.slice(0, 12)}\`. Found ${changes.length} descriptions to review. The JSON includes both versions.`);
+    for (const source of Object.keys(buffDescriptions)) {
+      const ids = changes.filter(r => r.source === source).map(r => r.id);
+      if (ids.length) lines.push(`- ${source} — ${ids.slice(0, 25).join(", ")}${ids.length > 25 ? " …" : ""}`);
+    }
+  }
   const runs = report.domains.filter((d) => d.fetch);
   if (runs.length) {
     lines.push("", "| Detail fetch | Updated | Unchanged | Skipped | Stale fallback | Uncovered |", "| --- | ---: | ---: | ---: | ---: | ---: |");
