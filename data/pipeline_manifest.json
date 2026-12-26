@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "combined_sha256": "bda4bb667503f968ce70b69cb45f9f13c836619840ce64f1b5a77978fdbcd973",
+  "combined_sha256": "be8ddf95a1401dc23adcf53ac44094702d71910443c916d58fdd9d9a49fd9605",
   "upstream": {
     "details_forbidden_tech": {
       "path": "data/upstream/data-stfc-space/forbidden_tech",
@@ -135,7 +135,7 @@
       "path": "data/hostiles",
       "present": true,
       "file_count": 6498,
-      "sha256": "b7adf0dc6b72631de09fb44affe024333ac35bbe8bf72ff14faf3510bc0d5d39",
+      "sha256": "36878c17622a1e4affbf79d23c9c54754abc8f2ac9fbefcaf4445a21d20b1361",
       "data_version": "stfcspace-hostiles-2026-12-24+native-vger-gorn-l62-2026-11-10"
     },
     "hull_id_registry": {
@@ -153,8 +153,8 @@
     "officers_canonical": {
       "path": "data/officers/officers.canonical.json",
       "present": true,
-      "sha256": "db85666883e1bbd8ab4d5dc549c9e5a845dcc7f4971be6d3465184ce77151339",
-      "records": 297,
+      "sha256": "95ca062ccddce449af62badda2cf606e937f95f477ffae5842bc507a4e20e4b1",
+      "records": 300,
       "data_version": "m86-04763f1697f5+vger-ilia"
     },
     "research_catalog": {

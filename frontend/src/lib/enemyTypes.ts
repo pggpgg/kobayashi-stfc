@@ -97,6 +97,8 @@ const HOSTILE_TAG_LABELS: Readonly<Record<string, string>> = {
   texas_class: "Texas-class",
   xindi_aquatic: "Xindi-Aquatic",
   vger_gorn_hunter: "V'Ger Gorn Hunter",
+  polaron_solo_squadron: "Polaron Solo Squadron",
+  polaron_raid_squadron: "Polaron Raid Squadron",
 };
 
 export function hostileTagLabel(tag: string): string {

@@ -1344,7 +1344,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97101,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "klingon"
+      "faction_tag": "klingon",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "84378506",
@@ -3241,7 +3244,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97100,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "federation"
+      "faction_tag": "federation",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "200596317",
@@ -5253,7 +5259,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97100,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "federation"
+      "faction_tag": "federation",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "320710612",
@@ -6862,7 +6871,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97100,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "federation"
+      "faction_tag": "federation",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "427164523",
@@ -7001,7 +7013,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97100,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "federation"
+      "faction_tag": "federation",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "438953081",
@@ -7616,7 +7631,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97101,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "klingon"
+      "faction_tag": "klingon",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "479716379",
@@ -8074,7 +8092,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97101,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "klingon"
+      "faction_tag": "klingon",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "507031868",
@@ -9487,7 +9508,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97102,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "romulan"
+      "faction_tag": "romulan",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "591072579",
@@ -12286,7 +12310,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97102,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "romulan"
+      "faction_tag": "romulan",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "778730330",
@@ -12437,7 +12464,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97102,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "romulan"
+      "faction_tag": "romulan",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "787235230",
@@ -14492,7 +14522,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97101,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "klingon"
+      "faction_tag": "klingon",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "893688319",
@@ -14577,7 +14610,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97102,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "romulan"
+      "faction_tag": "romulan",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "898331759",
@@ -14760,7 +14796,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97101,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "klingon"
+      "faction_tag": "klingon",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "917316615",
@@ -15939,7 +15978,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97101,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "klingon"
+      "faction_tag": "klingon",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "979968375",
@@ -17563,7 +17605,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97101,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "klingon"
+      "faction_tag": "klingon",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "1072466025",
@@ -18373,7 +18418,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97100,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "federation"
+      "faction_tag": "federation",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "1117012705",
@@ -21191,7 +21239,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97100,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "federation"
+      "faction_tag": "federation",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "1295883935",
@@ -21309,7 +21360,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97102,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "romulan"
+      "faction_tag": "romulan",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "1303425562",
@@ -21341,7 +21395,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97101,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "klingon"
+      "faction_tag": "klingon",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "1306108099",
@@ -23515,7 +23572,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97101,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "klingon"
+      "faction_tag": "klingon",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "1431646358",
@@ -23845,7 +23905,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97101,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "klingon"
+      "faction_tag": "klingon",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "1454014641",
@@ -26040,7 +26103,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97102,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "romulan"
+      "faction_tag": "romulan",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "1595143838",
@@ -27492,7 +27558,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97101,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "klingon"
+      "faction_tag": "klingon",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "1667939836",
@@ -28679,7 +28748,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97101,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "klingon"
+      "faction_tag": "klingon",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "1744873150",
@@ -28744,7 +28816,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97100,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "federation"
+      "faction_tag": "federation",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "1749613835",
@@ -33358,7 +33433,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97102,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "romulan"
+      "faction_tag": "romulan",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "2019128616",
@@ -33598,7 +33676,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97100,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "federation"
+      "faction_tag": "federation",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "2034641055",
@@ -34449,7 +34530,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97102,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "romulan"
+      "faction_tag": "romulan",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "2085593068",
@@ -34693,7 +34777,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97102,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "romulan"
+      "faction_tag": "romulan",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "2101245886",
@@ -34836,7 +34923,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97102,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "romulan"
+      "faction_tag": "romulan",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "2112319502",
@@ -39379,7 +39469,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97100,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "federation"
+      "faction_tag": "federation",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "2386288524",
@@ -39662,7 +39755,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97102,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "romulan"
+      "faction_tag": "romulan",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "2404715383",
@@ -39882,7 +39978,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97101,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "klingon"
+      "faction_tag": "klingon",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "2422877550",
@@ -42113,7 +42212,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97102,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "romulan"
+      "faction_tag": "romulan",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "2551685767",
@@ -46278,7 +46380,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97100,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "federation"
+      "faction_tag": "federation",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "2803153249",
@@ -49025,7 +49130,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97101,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "klingon"
+      "faction_tag": "klingon",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "2963924919",
@@ -49548,7 +49656,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97101,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "klingon"
+      "faction_tag": "klingon",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "2997560381",
@@ -51283,7 +51394,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97101,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "klingon"
+      "faction_tag": "klingon",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "3092869516",
@@ -51906,7 +52020,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97102,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "romulan"
+      "faction_tag": "romulan",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "3133171010",
@@ -52861,7 +52978,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97102,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "romulan"
+      "faction_tag": "romulan",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "3183685215",
@@ -53060,7 +53180,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97101,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "klingon"
+      "faction_tag": "klingon",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "3197653352",
@@ -53684,7 +53807,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97100,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "federation"
+      "faction_tag": "federation",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "3232201809",
@@ -54561,7 +54687,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97100,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "federation"
+      "faction_tag": "federation",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "3292059899",
@@ -56988,7 +57117,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97100,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "federation"
+      "faction_tag": "federation",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "3445633140",
@@ -59278,7 +59410,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97102,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "romulan"
+      "faction_tag": "romulan",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "3581470617",
@@ -62954,7 +63089,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97100,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "federation"
+      "faction_tag": "federation",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "3798970112",
@@ -64309,7 +64447,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97102,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "romulan"
+      "faction_tag": "romulan",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "3890077196",
@@ -65638,7 +65779,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97100,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "federation"
+      "faction_tag": "federation",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "3962674824",
@@ -66565,7 +66709,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97102,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "romulan"
+      "faction_tag": "romulan",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "4012224568",
@@ -68246,7 +68393,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97100,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "federation"
+      "faction_tag": "federation",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "4124198801",
@@ -68345,7 +68495,10 @@
       "upstream_ship_type": 1,
       "loca_id": 97100,
       "inferred_enemy_type": "solo_armadas",
-      "faction_tag": "federation"
+      "faction_tag": "federation",
+      "hostile_tags": [
+        "polaron_solo_squadron"
+      ]
     },
     {
       "id": "4129171693",

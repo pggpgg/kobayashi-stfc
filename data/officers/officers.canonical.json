@@ -21086,6 +21086,254 @@
           ]
         }
       ]
+    },
+    {
+      "id": "planetfall-una-ef6aea",
+      "name": "Planetfall Una",
+      "faction": "Federation",
+      "group": "PLANETFALL",
+      "rarity": "epic",
+      "slot": "unknown",
+      "source_officer_id": "246324659",
+      "scaling": {
+        "rank_chance_model": "ability.chance_by_rank",
+        "rank_value_model": "ability.value_by_rank",
+        "tier_model": "unknown"
+      },
+      "source": {
+        "sheet": "data.stfc.space/officers",
+        "workbook": "2026-12-24"
+      },
+      "synergy_source": {
+        "lf_sha256": "90ffec2540d945f9861a1968f94f69da24e670e5931a0cd09457c7cd8c43659f",
+        "crlf_sha256": "cf4a5c0fbf69bdcf8f3e93530454417b8fdbbf25e781df86f32a3c7571529e42"
+      },
+      "abilities": [
+        {
+          "ability_id": "900852704",
+          "attributes": "",
+          "chance_by_rank": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "conditions": [
+            "SelfFkrOrVengeance",
+            "EnemyHostile",
+            "EnemyFkr",
+            "EnemyPolaronSoloSquadron"
+          ],
+          "description": "Illyrian Adaptivity increases base Polaron Mitigation by 200,000 on FKR ships or the U.S.S. Vengeance against FKR Solo Squadrons. Each eligible Planetfall bridge officer adds 100,000 or 400,000 according to captain synergy.",
+          "modifier": "PolaronMitigation",
+          "operation": "Add",
+          "slot": "captain",
+          "target": "SelfShip",
+          "trigger": "CombatStart",
+          "value_by_rank": [
+            200000.0,
+            100000.0,
+            400000.0
+          ]
+        },
+        {
+          "ability_id": "1700723228",
+          "attributes": "",
+          "chance_by_rank": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "conditions": [
+            "SelfFkrOrVengeance",
+            "EnemyHostile",
+            "EnemyFkr",
+            "EnemyPolaronSquadron"
+          ],
+          "description": "Infusion Ferocity increases base Infusion Capacitors by X on FKR ships or the U.S.S. Vengeance against all FKR Squadrons.",
+          "modifier": "InfusionCapacitors",
+          "operation": "Add",
+          "slot": "officer",
+          "target": "SelfShip",
+          "trigger": "CombatStart",
+          "value_by_rank": [
+            35000.0,
+            45000.0,
+            80000.0,
+            130000.0,
+            200000.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "planetfall-ush-yn-b4d172",
+      "name": "Planetfall Ush'Yn",
+      "faction": "Independent",
+      "group": "PLANETFALL",
+      "rarity": "rare",
+      "slot": "unknown",
+      "source_officer_id": "513776384",
+      "scaling": {
+        "rank_chance_model": "ability.chance_by_rank",
+        "rank_value_model": "ability.value_by_rank",
+        "tier_model": "unknown"
+      },
+      "source": {
+        "sheet": "data.stfc.space/officers",
+        "workbook": "2026-12-24"
+      },
+      "synergy_source": {
+        "lf_sha256": "ceaaf687038eeb561090b914a2dced3d6b881b9855f6a639a5f483203d102c4e",
+        "crlf_sha256": "14e2c769e0028b1e95ed9af18fe2b478f774850e63818bd3cb5c26c04f6f7a74"
+      },
+      "abilities": [
+        {
+          "ability_id": "2310472175",
+          "attributes": "",
+          "chance_by_rank": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "conditions": [
+            "SelfFkrOrVengeance",
+            "EnemyHostile",
+            "EnemyFkr",
+            "EnemyPolaronSquadron"
+          ],
+          "description": "Mitigating Circumstances increases base Infusion Capacitors by X on FKR ships or the U.S.S. Vengeance against all FKR Squadrons.",
+          "modifier": "InfusionCapacitors",
+          "operation": "Add",
+          "slot": "officer",
+          "target": "SelfShip",
+          "trigger": "CombatStart",
+          "value_by_rank": [
+            10000.0,
+            12500.0,
+            18500.0,
+            28000.0,
+            40000.0
+          ]
+        },
+        {
+          "ability_id": "2770030129",
+          "attributes": "",
+          "chance_by_rank": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "conditions": [
+            "SelfFkrOrVengeance",
+            "EnemyHostile",
+            "EnemyFkr",
+            "EnemyPolaronSquadron"
+          ],
+          "description": "Strength Through Endurance increases base Polaron Mitigation by X on FKR ships or the U.S.S. Vengeance against all FKR Squadrons.",
+          "modifier": "PolaronMitigation",
+          "operation": "Add",
+          "slot": "below_decks",
+          "target": "SelfShip",
+          "trigger": "CombatStart",
+          "value_by_rank": [
+            250000.0,
+            470000.0,
+            770000.0,
+            1120000.0,
+            1500000.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "planetfall-m-benga-31eae2",
+      "name": "Planetfall M'Benga",
+      "faction": "Federation",
+      "group": "PLANETFALL",
+      "rarity": "rare",
+      "slot": "unknown",
+      "source_officer_id": "2178159671",
+      "scaling": {
+        "rank_chance_model": "ability.chance_by_rank",
+        "rank_value_model": "ability.value_by_rank",
+        "tier_model": "unknown"
+      },
+      "source": {
+        "sheet": "data.stfc.space/officers",
+        "workbook": "2026-12-24"
+      },
+      "synergy_source": {
+        "lf_sha256": "509dd5212561e70654f47b03d0d946b222e85e2f88586b4bebbea0a5d7543774",
+        "crlf_sha256": "1d00245f2679e9e4a3935a7212ae9b866b9fe5d11406098641dfe8da7525ee38"
+      },
+      "abilities": [
+        {
+          "ability_id": "2169633626",
+          "attributes": "",
+          "chance_by_rank": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "conditions": [
+            "SelfFkrOrVengeance",
+            "EnemyHostile",
+            "EnemyFkr",
+            "EnemyPolaronSoloSquadron"
+          ],
+          "description": "Infusion Dissection increases Infusion Capacitor Spike by X on FKR ships or the U.S.S. Vengeance against FKR Solo Squadrons.",
+          "modifier": "InfusionCapacitorSpike",
+          "operation": "Add",
+          "slot": "officer",
+          "target": "SelfShip",
+          "trigger": "CombatStart",
+          "value_by_rank": [
+            0.1,
+            0.3,
+            0.6,
+            1.0,
+            1.5
+          ]
+        },
+        {
+          "ability_id": "218381062",
+          "attributes": "",
+          "chance_by_rank": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "conditions": [
+            "SelfFkrOrVengeance",
+            "EnemyHostile",
+            "EnemyFkr",
+            "EnemyPolaronRaidSquadron"
+          ],
+          "description": "Recuperative Polaron increases existing Polaron Mitigation by X on FKR ships or the U.S.S. Vengeance against FKR Raid Squadrons.",
+          "modifier": "PolaronMitigationMultiplier",
+          "operation": "Add",
+          "slot": "below_decks",
+          "target": "SelfShip",
+          "trigger": "CombatStart",
+          "value_by_rank": [
+            0.5,
+            0.75,
+            1.1,
+            1.5,
+            2.0
+          ]
+        }
+      ]
     }
   ],
   "schema_version": 1,

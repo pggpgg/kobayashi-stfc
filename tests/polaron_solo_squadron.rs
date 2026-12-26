@@ -23,7 +23,11 @@ use kobayashi::data::loader::resolve_hostile;
 use kobayashi::data::officer_eligibility::{
     derive_combat_battle_type_id, infer_base_hostile_enemy_type,
 };
-use kobayashi::lcars::{build_officer_model_default, index_lcars_officers_by_id};
+use kobayashi::lcars::{
+    build_officer_model_default, index_lcars_officers_by_id, resolve_crew_to_buff_set,
+    LcarsOfficer, ResolveOptions,
+};
+use std::collections::HashMap;
 
 /// Level 51 Federation / Klingon / Romulan Polaron Solo Squadron.
 const SQUADRONS: [(&str, OpponentFactionTag); 3] = [
@@ -180,6 +184,12 @@ fn every_solo_squadron_is_a_solo_armada_target() {
             entry.level
         );
         assert!(matches!(entry.loca_id, Some(97_100..=97_102)));
+        let record = squadron(&entry.id);
+        assert_eq!(entry.hostile_tags, record.effective_hostile_tags());
+        assert_eq!(
+            record.hostile_tag_mask(),
+            kobayashi::combat::hostile_tags::HOSTILE_TAG_MASK_POLARON_SOLO_SQUADRON
+        );
     }
 
     for (id, faction) in SQUADRONS {
@@ -454,4 +464,228 @@ fn solo_armada_battle_type_reaches_the_scenario() {
         ),
         Some(8)
     );
+}
+
+const UNA: &str = "planetfall-una-ef6aea";
+const USH_YN: &str = "planetfall-ush-yn-b4d172";
+const MBENGA: &str = "planetfall-m-benga-31eae2";
+
+fn planetfall(
+    officers: &HashMap<String, LcarsOfficer>,
+    rank: u8,
+    captain: &str,
+    bridge: &[&str],
+    below: &[&str],
+) -> CrewConfiguration {
+    let ids = |list: &[&str]| list.iter().map(|id| id.to_string()).collect::<Vec<_>>();
+    resolve_crew_to_buff_set(
+        captain,
+        &ids(bridge),
+        &ids(below),
+        officers,
+        &ResolveOptions {
+            tier: Some(rank),
+            ..Default::default()
+        },
+    )
+    .crew
+}
+
+#[test]
+fn planetfall_registry_names_and_synergy_match_the_import() {
+    let officers = index_lcars_officers_by_id(build_officer_model_default().unwrap());
+    let registry: HashMap<String, String> =
+        serde_json::from_str(include_str!("../data/officers/id_registry.json")).unwrap();
+    for (source_id, id, name, class, bridge, below) in [
+        (
+            "246324659",
+            UNA,
+            "Planetfall Una",
+            1,
+            "Infusion Ferocity",
+            None,
+        ),
+        (
+            "513776384",
+            USH_YN,
+            "Planetfall Ush'Yn",
+            3,
+            "Mitigating Circumstances",
+            Some("Strength Through Endurance"),
+        ),
+        (
+            "2178159671",
+            MBENGA,
+            "Planetfall M'Benga",
+            2,
+            "Infusion Dissection",
+            Some("Recuperative Polaron"),
+        ),
+    ] {
+        assert_eq!(registry[source_id], id);
+        let o = &officers[id];
+        assert_eq!(o.name, name);
+        assert_eq!(o.bridge_ability.as_ref().unwrap().name, bridge);
+        assert_eq!(
+            o.below_decks_ability.as_ref().map(|a| a.name.as_str()),
+            below
+        );
+        assert_eq!(
+            o.captain_ability.as_ref().map(|a| a.name.as_str()),
+            (id == UNA).then_some("Illyrian Adaptivity")
+        );
+        let identity = o.native_synergy.as_ref().unwrap().identity;
+        assert_eq!((identity.group_id, identity.officer_class), (55, class));
+        assert_eq!(o.max_level_by_rank, [5, 10, 15, 20, 30]);
+    }
+}
+
+#[test]
+fn una_uses_synergy_instead_of_rank_and_all_five_rank_curves_resolve() {
+    let officers = index_lcars_officers_by_id(build_officer_model_default().unwrap());
+    for (i, (una, ush_yn, spike, flat, multiplier)) in [
+        (35_000., 10_000., 0.1, 250_000., 0.5),
+        (45_000., 12_500., 0.3, 470_000., 0.75),
+        (80_000., 18_500., 0.6, 770_000., 1.1),
+        (130_000., 28_000., 1.0, 1_120_000., 1.5),
+        (200_000., 40_000., 1.5, 1_500_000., 2.0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let rank = (i + 1) as u8;
+        let bridge = planetfall(&officers, rank, UNA, &[USH_YN, MBENGA], &[]);
+        let below = planetfall(&officers, rank, UNA, &[], &[USH_YN, MBENGA]);
+        let effects = |crew: &CrewConfiguration| {
+            crew.seats
+                .iter()
+                .map(|s| {
+                    assert_eq!(s.ability.timing, TimingWindow::CombatBegin);
+                    assert!(s.ability.condition.is_some());
+                    s.ability.effect
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            effects(&bridge),
+            [
+                AbilityEffect::PolaronMitigation(1_000_000.),
+                AbilityEffect::InfusionCapacitors(una),
+                AbilityEffect::InfusionCapacitors(ush_yn),
+                AbilityEffect::InfusionCapacitorSpike(spike),
+            ]
+        );
+        assert_eq!(
+            effects(&below),
+            [
+                AbilityEffect::PolaronMitigation(200_000.),
+                AbilityEffect::InfusionCapacitors(una),
+                AbilityEffect::PolaronMitigation(flat),
+                AbilityEffect::PolaronMitigationMultiplier(multiplier),
+            ]
+        );
+    }
+    let same_class = planetfall(&officers, 5, UNA, &["planetfall-kirk-0def07"], &[]);
+    assert_eq!(
+        same_class.seats[0].ability.effect,
+        AbilityEffect::PolaronMitigation(300_000.)
+    );
+}
+
+#[test]
+fn squadron_officers_require_an_eligible_ship_and_the_specific_npc_family() {
+    use OpponentFactionTag::{Borg, Federation, Klingon, Romulan, Unknown};
+    let officers = index_lcars_officers_by_id(build_officer_model_default().unwrap());
+    let bridge = planetfall(&officers, 5, UNA, &[USH_YN, MBENGA], &[]);
+    let below = planetfall(&officers, 5, UNA, &[], &[USH_YN, MBENGA]);
+    let mut target = squadron(SQUADRONS[0].0);
+    let defense = defender_crew(&target);
+    let defender = mock_defender(polaron_weapon(21_000.0, 1, 1));
+    // Hold the enemy weapon and defenses fixed to isolate the officer gates.
+    let run = |crew, ship, owner, faction, npc, target: &HostileRecord| {
+        let cfg = SimulationConfig {
+            rounds: 1,
+            attacker_owner_faction: owner,
+            defender_hostile_tag_mask: target.hostile_tag_mask(),
+            engagement_enemy_types: target.engagement_enemy_types_for_combat(),
+            ..Default::default()
+        };
+        let result = simulate_combat_with_defender_faction_and_defender_crew(
+            &combatant(ship),
+            &defender,
+            &cfg,
+            crew,
+            faction,
+            ShipType::Armada,
+            ShipType::Explorer,
+            npc,
+            !npc,
+            &defense,
+        );
+        (
+            100_000. - result.defender_hull_remaining,
+            1_000_000. - result.attacker_hull_remaining,
+        )
+    };
+    for (id, faction) in SQUADRONS {
+        let solo = squadron(id);
+        for (ship, owner) in [
+            ("uss_enterprise", Federation),
+            ("d4", Klingon),
+            ("augur", Romulan),
+            ("uss_vengeance", Unknown),
+        ] {
+            // (200k + 40k) x 2.5 Infusion, 1M Polaron Mitigation.
+            assert_eq!(
+                run(&bridge, ship, owner, faction, true, &solo),
+                (60_000., 1_000.)
+            );
+        }
+    }
+    let attack =
+        |crew, h: &HostileRecord| run(crew, "uss_enterprise", Federation, Federation, true, h);
+    // M'Benga's below-deck multiplier is Raid-only. Una + Ush'Yn give 1.7M flat on Solo.
+    assert_eq!(attack(&below, &target), (20_000., 600.));
+    let inactive = (0., 21_000.);
+    assert_eq!(
+        run(&bridge, "borg_cube", Borg, Federation, true, &target),
+        inactive
+    );
+    assert_eq!(
+        run(&bridge, "uss_enterprise", Federation, Borg, true, &target),
+        inactive
+    );
+    assert_eq!(
+        run(
+            &bridge,
+            "uss_enterprise",
+            Federation,
+            Federation,
+            false,
+            &target
+        ),
+        inactive
+    );
+    assert_eq!(attack(&bridge, &squadron(POLARON_PROTOTYPE)), inactive);
+    // FKR faction and a Solo Armada engagement alone do not identify a Squadron.
+    target.loca_id = Some(47_050);
+    assert_eq!(attack(&bridge, &target), inactive);
+    assert_eq!(attack(&below, &target), inactive);
+
+    // The scrape has Raid translations but no Raid records. Use those exact ship_name
+    // IDs with a synthetic target, including gaps that must not enable any effect.
+    target.engagement_enemy_types = Some(EnemyType::GroupArmadas.into());
+    for base in [97_200, 97_210, 97_220, 97_300] {
+        for offset in 0..3 {
+            target.loca_id = Some(base + offset);
+            assert_eq!(attack(&bridge, &target), (24_000., 21_000.));
+            let (outgoing, incoming) = attack(&below, &target);
+            assert_eq!(outgoing, 20_000.);
+            // Ush'Yn's 1.5M x 3 with M'Benga, no Una captain bonus.
+            assert!((incoming - 21_000. / 91.).abs() < 1e-6);
+        }
+        target.loca_id = Some(base + 3);
+        assert_eq!(attack(&bridge, &target), inactive);
+        assert_eq!(attack(&below, &target), inactive);
+    }
 }

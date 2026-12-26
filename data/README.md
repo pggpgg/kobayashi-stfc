@@ -90,6 +90,15 @@ the original bytes without normalizing them. Changed/unbound files and
 unavailable native IDs or levels retain their existing upstream values;
 hand-authored LCARS stats bypass this boundary. Upstream JSON remains unchanged.
 
+Planetfall Una, Ush'Yn and M'Benga arrived in the 2026-12-24 stfc.space
+refresh after the native snapshot. They use upstream level stats. The
+`synergy_source` hashes in the canonical officer catalog bind the reviewed
+detail files for captain synergy only. Use `upstreamSourceByteBindings` in
+`scripts/extract_native_officer_core_stats.mjs` after reviewing a new file.
+If a binding fails, the officer contributes no synergy and Una retains only
+her base captain value. The first three captain samples represent base,
+same-class and different-class values. Bridge and below-decks samples use rank.
+
 Regenerate from the reviewed cache and current upstream officer directory:
 
 ```sh

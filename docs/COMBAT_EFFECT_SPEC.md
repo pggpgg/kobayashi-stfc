@@ -213,6 +213,7 @@ type AbilityConditionSpec =
   | { type: "defender_ship_type_is"; shipType: "battleship" | "explorer" | "interceptor" | "survey" | "armada" }
   | { type: "attacker_ship_type_is"; shipType: "battleship" | "explorer" | "interceptor" | "survey" | "armada" }
   | { type: "defender_faction_is"; faction: string }
+  | { type: "defender_hostile_tag"; tag: string }
   | { type: "defender_hull_faction_id_is"; factionId: number }
   | { type: "round_range"; min: number; max: number }
   | { type: "stat_below"; stat: string; thresholdPct: number }

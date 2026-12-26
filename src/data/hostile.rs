@@ -341,10 +341,15 @@ impl HostileRecord {
         )
     }
 
-    /// Effective hostile sub-family tag slugs (persisted `hostile_tags` plus faction-derived
+    /// Effective hostile sub-family tag slugs (persisted `hostile_tags` plus ship- and faction-derived
     /// native tags such as `texas_class` and `xindi_aquatic`), deduplicated in stable order.
     pub fn effective_hostile_tags(&self) -> Vec<String> {
         let mut tags = self.hostile_tags.clone();
+        if let Some(tag) = crate::combat::hostile_tags::polaron_squadron_tag(self.loca_id) {
+            if !tags.iter().any(|t| t == tag) {
+                tags.push(tag.to_string());
+            }
+        }
         if let Some(fid) = self.faction.as_ref().map(|f| f.id) {
             let mask = crate::combat::hostile_tags::mask_from_native_faction(fid);
             if mask & crate::combat::hostile_tags::HOSTILE_TAG_MASK_TEXAS_CLASS != 0
@@ -374,6 +379,9 @@ impl HostileRecord {
     /// Bitmask for [`crate::combat::SimulationConfig::defender_hostile_tag_mask`] / [`crate::combat::CombatContext::defender_hostile_tag_mask`].
     pub fn hostile_tag_mask(&self) -> u32 {
         crate::combat::hostile_tags::mask_from_slugs(&self.hostile_tags)
+            | crate::combat::hostile_tags::polaron_squadron_tag(self.loca_id)
+                .and_then(crate::combat::hostile_tags::hostile_tag_mask_for_slug)
+                .unwrap_or(0)
             | self.faction.as_ref().map_or(0, |faction| {
                 crate::combat::hostile_tags::mask_from_native_faction(faction.id)
             })

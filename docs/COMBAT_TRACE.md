@@ -115,6 +115,20 @@ at launch. Group 17 of the 2026-12-01 static snapshot supplies the ability
 records. The snapshot digest is recorded in the [native officer catalog](../data/native_officer_core_stats.json).
 [Scopely's Planetfall crew guide](https://startrekfleetcommand.com/news/outbreak-battlelines-the-planetfall-crew/).
 
+The December 24 stfc.space export adds three Planetfall officers. On an FKR
+ship or the U.S.S. Vengeance against an FKR Solo Squadron, rank 5 Una as
+captain with Ush'Yn and M'Benga on the bridge produces 240,000 flat Infusion
+Capacitors. M'Benga's 150% spike brings the total to 600,000. Una's captain
+maneuver gives 200,000 Polaron Mitigation plus 400,000 for each distinct
+non-command Planetfall class in this crew. These are modeled values before
+other buffs. See the [combat tests](../tests/polaron_solo_squadron.rs).
+
+Ush'Yn below decks adds flat Polaron Mitigation against Solo and Raid
+Squadrons. M'Benga below decks scales existing mitigation on Raid Squadrons
+only, following the full description of ability translation `97032`. Its short
+description says FKR Hostiles. The export contains Raid Squadron names but
+no Raid combat records, so the Raid checks use synthetic targets.
+
 ## Stack resolution (crew buffs)
 
 Static and timed effects are composed in [`src/combat/stacking.rs`](../src/combat/stacking.rs) (base → modifier → flat → multiply → cap). Per-round, [`EffectAccumulator`](../src/combat/effect_accumulator.rs) maps LCARS stats into keys such as:

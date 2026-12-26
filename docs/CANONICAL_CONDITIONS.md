@@ -6,7 +6,7 @@ See [DESIGN.md](DESIGN.md) §3.4 for LCARS condition types, `[map_canonical_cond
 
 ## Triage (frequency × feasibility)
 
-There are **60** distinct non-empty canonical tokens; `cargo run --bin report_unknown_mappings` should show **0** still-unmapped for the officer LCARS pipeline (each token resolves via `map_canonical_condition_token` and/or `generate_lcars` attribute merge). The table below is the **token-only** gap list: tokens that intentionally have **no** entry in `map_canonical_condition_token` because `generate_lcars` builds their LCARS from ability `attributes` instead.
+Run `cargo run --bin report_unknown_mappings` to count the canonical tokens. All officer conditions should resolve through `map_canonical_condition_token` or the LCARS attribute merge. The table lists tokens that use ability `attributes`.
 
 | Token                                                                                                                               | Count         | Bucket   | Note                                                                                                                                                                   |
 | ----------------------------------------------------------------------------------------------------------------------------------- | ------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -36,6 +36,7 @@ Tokens with no runtime predicate remain mapped to LCARS `literal_true` / `litera
 ### Engagement / armada / tactical helpers
 
 - **`SelfAtSoloArmada`** → LCARS `engagement_includes` (`solo_armadas`).
+- **`EnemyPolaronSoloSquadron`** and **`EnemyPolaronRaidSquadron`** match the corresponding `defender_hostile_tag` from the [ship translation IDs](../src/combat/hostile_tags.rs). **`EnemyPolaronSquadron`** accepts either tag. The Planetfall abilities also require `EnemyHostile`, `EnemyFkr` and `SelfFkrOrVengeance`. An engagement override alone cannot turn another Armada into a Squadron.
 - **`SelfAtWaveDefenseChallenge`** → LCARS `engagement_includes` (`waves`), enabled via additive `wave_defense: true` or `enemy_type: "waves"`.
 - **`SelfAtAssault2`** → LCARS `engagement_includes` (`assaults`).
 - **`EnemySentinel`** / **`TargetNotPlayerStation`** → LCARS `engagement_includes` (`pvp_station`) / `not(engagement_includes: pvp_station)`.

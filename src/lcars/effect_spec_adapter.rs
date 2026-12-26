@@ -330,6 +330,9 @@ pub fn lcars_condition_to_spec(c: &LcarsCondition) -> Result<AbilityConditionSpe
                 "attacker_weapon_scope condition requires `weapon_scope` of kinetic|energy, got {other:?}"
             )),
         },
+        "defender_hostile_tag" => Ok(AbilityConditionSpec::DefenderHostileTag {
+            tag: c.tag.clone().ok_or("defender_hostile_tag requires a tag")?,
+        }),
         "defender_faction_is"
         | "defender_faction"
         | "opponent_faction_is"
