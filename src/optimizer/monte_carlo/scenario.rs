@@ -46,9 +46,10 @@ use crate::data::profile::{
     ship_class_gated_torpedo_family_hostile_accuracy_sum_for_resolved_ship,
     ship_class_gated_torpedo_family_hostile_shield_mitigation_sum_for_resolved_ship,
     ship_class_gated_torpedo_family_hull_hp_bonus_sum_for_resolved_ship,
-    silicon_based_parasites_chaos_tech_seats, take_static_health_pool_bonus,
-    take_static_weapon_damage_pool_bonus, temporal_conduit_chaos_tech_seats, PlayerProfile,
-    SupportBuffResearchGateState, USS_VOYAGER_SHIP_ID,
+    silicon_based_parasites_chaos_tech_seats, squadron_forbidden_tech_seats,
+    take_static_health_pool_bonus, take_static_weapon_damage_pool_bonus,
+    temporal_conduit_chaos_tech_seats, PlayerProfile, SupportBuffResearchGateState,
+    USS_VOYAGER_SHIP_ID,
 };
 use crate::data::profile_index::{
     self, profile_path, BUFFS_IMPORTED, BUILDINGS_IMPORTED, FORBIDDEN_TECH_IMPORTED, PROFILE_JSON,
@@ -3196,6 +3197,11 @@ fn build_shared_scenario_data_standalone_for_profile(
                 &effective_fids,
                 catalog,
             ));
+            forbidden_tech_derived_seats.extend(squadron_forbidden_tech_seats(
+                &ft_entries,
+                &effective_fids,
+                catalog,
+            ));
             forbidden_tech_derived_seats.extend(ship_class_gated_torpedo_family_derived_seats(
                 &ft_entries,
                 &effective_fids,
@@ -4099,6 +4105,11 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
                 catalog,
             ));
             forbidden_tech_derived_seats.extend(infusion_modulator_forbidden_tech_seats(
+                &ft_entries,
+                &effective_fids,
+                catalog,
+            ));
+            forbidden_tech_derived_seats.extend(squadron_forbidden_tech_seats(
                 &ft_entries,
                 &effective_fids,
                 catalog,

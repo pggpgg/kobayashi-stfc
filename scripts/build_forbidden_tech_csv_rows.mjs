@@ -3,7 +3,8 @@
  * data/upstream/data-stfc-space/forbidden_tech/{id}.json and prints CSV rows
  * for data/import/forbidden_chaos_tech.csv (stdout).
  *
- * Uses values[45] when present (level-46-style calibration; same as build_chaos_tech_csv_rows.mjs).
+ * Preserves fully ranked catalog entries. Otherwise uses values[45] when present
+ * (level-46-style calibration; same as build_chaos_tech_csv_rows.mjs).
  * Skips economy / proc lines without a clear combat stat mirror.
  *
  * Usage:
@@ -40,27 +41,31 @@ function main() {
     "data/upstream/data-stfc-space/translations-forbidden_tech.json"
   );
 
-  let catalogFids = new Set();
-  if (missingOnly) {
-    try {
-      const catalog = loadJson("data/forbidden_chaos_tech.json");
-      catalogFids = new Set(catalog.items.map((x) => x.fid).filter((f) => f != null));
-    } catch {
-      catalogFids = new Set();
-    }
-  }
+  const catalogPath = "data/forbidden_chaos_tech.json";
+  const catalog = fs.existsSync(path.join(ROOT, catalogPath)) ? loadJson(catalogPath).items : [];
+  const byFid = new Map(catalog.map((row) => [row.fid, row]));
 
   const forbidden = summary.filter((e) => e.tech_type === 0);
   const rows = [];
 
   for (const s of forbidden) {
-    if (missingOnly && catalogFids.has(s.id)) continue;
+    const known = byFid.get(s.id);
+    if (missingOnly && known) continue;
 
     const nameRow = translations.find(
       (e) => e.id === s.loca_id && e.key?.endsWith("forbidden_tech_name")
     );
     const name = nameRow?.text?.replace(/"/g, '""') ?? `fid_${s.id}`;
     const tier = s.tier_max ?? 12;
+
+    // The generic percentage heuristic would divide the Squadron weapon pool
+    // by 100 and drop the Scanner's flat capacitor and critical chance rows.
+    if (known?.bonuses.length && known.bonuses.every((b) => b.rank_curve)) {
+      for (const b of known.bonuses) {
+        rows.push(`${name},forbidden,${tier},${s.id},${b.stat},${fmtNum(b.value)},${b.operator}`);
+      }
+      continue;
+    }
 
     const detailPath = path.join(
       ROOT,

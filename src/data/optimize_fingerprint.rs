@@ -297,7 +297,9 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   engagement changes are resolved before the engine, so the canaries cannot see them.
 /// * 59 → 60: Planetfall Squadron officers. The canary exercises a Solo Squadron
 ///   tag gate, but source-bound captain synergy resolves before the fight.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 60;
+/// * 60 → 61: Squadron Forbidden Tech. The canary covers the damage pool, but
+///   equipment selection and tier/level resolution happen before combat.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 61;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -943,6 +945,42 @@ fn canary_fight_summaries() -> Vec<String> {
     summaries.push(format!(
         "an_solo_squadron_spike:dhull={:.6};dshield={:.6};",
         squadron.defender_hull_remaining, squadron.defender_shield_remaining
+    ));
+
+    // A ship's weapon pool feeds Infusion even when Diverters negate the standard leg.
+    let tech_crew = CrewConfiguration {
+        seats: [
+            AbilityEffect::InfusionCapacitors(3_000.0),
+            AbilityEffect::AttackMultiplier(1.2),
+        ]
+        .into_iter()
+        .map(|effect| {
+            let mut seat = canary_seat(
+                CrewSeat::Ship,
+                AbilityClass::ShipAbility,
+                TimingWindow::CombatBegin,
+                effect,
+            );
+            seat.ability.condition = Some(tag_gate("polaron_solo_squadron"));
+            seat
+        })
+        .collect(),
+    };
+    let tech = crate::combat::simulate_combat_with_defender_faction_and_defender_crew(
+        &inf_att,
+        &inf_def,
+        &squadron_cfg,
+        &tech_crew,
+        crate::combat::OpponentFactionTag::Federation,
+        crate::combat::ShipType::Armada,
+        crate::combat::ShipType::Explorer,
+        true,
+        false,
+        &inf_def_crew,
+    );
+    summaries.push(format!(
+        "ao_squadron_tech_infusion:dhull={:.6};dshield={:.6};",
+        tech.defender_hull_remaining, tech.defender_shield_remaining
     ));
 
     let mut sweep_floor_att = inf_att.clone();
@@ -3629,7 +3667,10 @@ mod tests {
     #[test]
     fn canary_fights_are_not_degenerate() {
         let summaries = canary_fight_summaries();
-        assert_eq!(summaries.len(), 50);
+        assert_eq!(summaries.len(), 51);
+        assert!(summaries
+            .iter()
+            .any(|s| s == "ao_squadron_tech_infusion:dhull=9934.000000;dshield=5000.000000;"));
         assert!(summaries
             .iter()
             .any(|s| s == "an_solo_squadron_spike:dhull=8750.000000;dshield=5000.000000;"));

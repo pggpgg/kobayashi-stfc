@@ -7,7 +7,9 @@ use crate::combat::{
     Ability, AbilityClass, AbilityCondition, AbilityEffect, CrewSeat, CrewSeatContext, EnemyType,
     OpponentFactionTag, ShipType, TimingWindow, EPSILON, NO_EXPLICIT_CONTRIBUTION_BATCH,
 };
-use crate::data::forbidden_chaos::ForbiddenChaosList;
+use crate::data::forbidden_chaos::{
+    squadron_tech_buffs, ForbiddenChaosList, KLINGON_MIND_SCANNER_FID, PROTOMORPHOSIS_T_CELL_FID,
+};
 use crate::data::import::ForbiddenTechEntry;
 use crate::data::ship::ShipRecord;
 
@@ -116,6 +118,7 @@ pub(crate) fn skips_entire_flat_merge(fid: i64) -> bool {
         || fid == TEMPORAL_CONDUIT_FID
         || fid == SILICON_BASED_PARASITES_CHAOS_TECH_FID
         || fid == INFUSION_MODULATOR_FORBIDDEN_TECH_FID
+        || !squadron_tech_buffs(fid).is_empty()
         || fid == ENARAN_EXECUTION_POST_CHAOS_TECH_FID
 }
 
@@ -145,6 +148,13 @@ pub fn forbidden_tech_bonus_combat_route(
     fid: i64,
     stat: &str,
 ) -> Option<ForbiddenTechBonusCombatRoute> {
+    let bindings = squadron_tech_buffs(fid);
+    if !bindings.is_empty() {
+        return bindings
+            .iter()
+            .any(|&(key, _, _)| key == stat)
+            .then_some(ForbiddenTechBonusCombatRoute::TimedSeat);
+    }
     if fid == TEMPORAL_CONDUIT_FID {
         return match stat {
             "apex_barrier" | "hull_breach_chance" => Some(ForbiddenTechBonusCombatRoute::TimedSeat),
@@ -681,6 +691,94 @@ fn fkr_or_vengeance_condition() -> AbilityCondition {
     ])
 }
 
+fn fkr_defender_condition() -> AbilityCondition {
+    AbilityCondition::Or(vec![
+        AbilityCondition::DefenderFactionIs(OpponentFactionTag::Federation),
+        AbilityCondition::DefenderFactionIs(OpponentFactionTag::Klingon),
+        AbilityCondition::DefenderFactionIs(OpponentFactionTag::Romulan),
+    ])
+}
+
+/// Stage I targets Solo Squadrons. The Scanner also targets the known Raid families.
+/// Both use base weapon damage before Inertial Diverters suppress the standard leg.
+pub fn squadron_forbidden_tech_seats(
+    imported: &[ForbiddenTechEntry],
+    effective_fids: &[i64],
+    catalog: &ForbiddenChaosList,
+) -> Vec<CrewSeatContext> {
+    use crate::combat::hostile_tags::{
+        HOSTILE_TAG_MASK_POLARON_RAID_SQUADRON, HOSTILE_TAG_MASK_POLARON_SOLO_SQUADRON,
+    };
+    let mut seats = Vec::new();
+    for fid in [PROTOMORPHOSIS_T_CELL_FID, KLINGON_MIND_SCANNER_FID] {
+        if !effective_fids.contains(&fid) {
+            continue;
+        }
+        let Some(record) = catalog.items.iter().find(|r| r.fid == Some(fid)) else {
+            continue;
+        };
+        let equipped = imported.iter().rev().find(|row| row.fid == fid);
+        let solo = AbilityCondition::DefenderHostileTagsAllPresent {
+            required_mask: HOSTILE_TAG_MASK_POLARON_SOLO_SQUADRON,
+        };
+        let family = if fid == KLINGON_MIND_SCANNER_FID {
+            AbilityCondition::Or(vec![
+                solo,
+                AbilityCondition::DefenderHostileTagsAllPresent {
+                    required_mask: HOSTILE_TAG_MASK_POLARON_RAID_SQUADRON,
+                },
+            ])
+        } else {
+            solo
+        };
+        let gate = AbilityCondition::And(vec![
+            fkr_or_vengeance_condition(),
+            AbilityCondition::DefenderIsNpcHostile,
+            fkr_defender_condition(),
+            family,
+        ]);
+        for &(stat, buff_id, tier) in squadron_tech_buffs(fid) {
+            let Some(bonus) = record.bonuses.iter().find(|b| {
+                b.stat == stat
+                    && b.rank_curve
+                        .as_ref()
+                        .is_some_and(|curve| curve.buff_id == buff_id && curve.minimum_tier == tier)
+            }) else {
+                continue;
+            };
+            let value =
+                forbidden_tech_bonus_value_for_imported_entry(bonus, record, equipped, false);
+            if value <= 0.0 {
+                continue;
+            }
+            let (label, effect) = match stat {
+                "infusion_capacitors" => (
+                    "Infusion Capacitors",
+                    AbilityEffect::InfusionCapacitors(value),
+                ),
+                "weapon_damage" => ("Standard Damage", AbilityEffect::AttackMultiplier(value)),
+                "crit_chance" => ("Critical Chance", AbilityEffect::CritChanceBonus(value)),
+                "crit_damage" => ("Critical Damage", AbilityEffect::BaseCritDamageBonus(value)),
+                _ => continue,
+            };
+            seats.push(CrewSeatContext::legacy(
+                CrewSeat::Ship,
+                Ability {
+                    name: format!("{}: {label}", record.name),
+                    class: AbilityClass::ShipAbility,
+                    timing: TimingWindow::CombatBegin,
+                    boostable: false,
+                    effect,
+                    condition: Some(gate.clone()),
+                    weapon_scope: Default::default(),
+                },
+                false,
+            ));
+        }
+    }
+    seats
+}
+
 /// Silicon-based Parasites (Update 96 chaos tech): Weapon Damage vs Solo Outposts and Outpost
 /// Retaliation Attackers while installed on an FKR ship or the U.S.S. Vengeance.
 /// Uses exact upstream rank curves; credits/medals economy buffs stay out of combat.
@@ -770,11 +868,7 @@ pub fn infusion_modulator_forbidden_tech_seats(
         fkr_or_vengeance_condition(),
         AbilityCondition::DefenderIsNpcHostile,
         AbilityCondition::CombatBattleTypeAny(vec![2, 5, 6]),
-        AbilityCondition::Or(vec![
-            AbilityCondition::DefenderFactionIs(OpponentFactionTag::Federation),
-            AbilityCondition::DefenderFactionIs(OpponentFactionTag::Klingon),
-            AbilityCondition::DefenderFactionIs(OpponentFactionTag::Romulan),
-        ]),
+        fkr_defender_condition(),
     ]);
     record
         .bonuses

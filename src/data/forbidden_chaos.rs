@@ -27,7 +27,7 @@ pub struct BonusEntry {
     pub value: f64,
     #[serde(default)]
     pub operator: String,
-    /// Client-verified snapshots indexed by level - 1. Tier only unlocks the buff.
+    /// Per-level snapshots indexed by level - 1. Tier only unlocks the buff.
     /// When present, this supersedes the legacy optional linear scaling heuristic.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rank_curve: Option<ForbiddenTechRankCurve>,
@@ -50,6 +50,25 @@ pub struct ForbiddenChaosList {
 }
 
 pub const DEFAULT_FORBIDDEN_CHAOS_PATH: &str = "data/forbidden_chaos_tech.json";
+
+pub const PROTOMORPHOSIS_T_CELL_FID: i64 = 3_441_389_908;
+pub const KLINGON_MIND_SCANNER_FID: i64 = 3_902_065_675;
+
+/// Reviewed (stat, buff id, unlock tier) bindings shared by the importer and combat.
+/// The detail tier groups and level arrays take precedence over the item description.
+/// T-Cell's other buff (741810887) only awards Uncommon Squadron Credits.
+pub fn squadron_tech_buffs(fid: i64) -> &'static [(&'static str, u64, u32)] {
+    match fid {
+        PROTOMORPHOSIS_T_CELL_FID => &[("weapon_damage", 4_198_970_184, 1)],
+        KLINGON_MIND_SCANNER_FID => &[
+            ("infusion_capacitors", 1_875_788_592, 1),
+            ("weapon_damage", 4_150_904_694, 3),
+            ("crit_chance", 3_365_506_752, 6),
+            ("crit_damage", 2_770_896_657, 8),
+        ],
+        _ => &[],
+    }
+}
 
 pub fn load_forbidden_chaos(path: &str) -> Option<ForbiddenChaosList> {
     let data = fs::read_to_string(path).ok()?;

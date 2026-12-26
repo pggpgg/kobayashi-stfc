@@ -15,13 +15,21 @@ use kobayashi::combat::{
     DefenderStats, EnemyType, OpponentFactionTag, ShipType, SimulationConfig, SimulationResult,
     TimingWindow, TraceMode, WeaponStats, WeaponType,
 };
+use kobayashi::data::forbidden_chaos::{
+    load_forbidden_chaos, DEFAULT_FORBIDDEN_CHAOS_PATH, KLINGON_MIND_SCANNER_FID as SCANNER,
+    PROTOMORPHOSIS_T_CELL_FID as T_CELL,
+};
 use kobayashi::data::hostile::{load_hostile_index, HostileRecord, DEFAULT_HOSTILES_INDEX_PATH};
 use kobayashi::data::hostile_ability_resolve::{
     hostile_abilities_to_defender_crew, hostile_ability_catalog_for_default_path,
 };
+use kobayashi::data::import::ForbiddenTechEntry;
 use kobayashi::data::loader::resolve_hostile;
 use kobayashi::data::officer_eligibility::{
     derive_combat_battle_type_id, infer_base_hostile_enemy_type,
+};
+use kobayashi::data::profile::{
+    merge_tech_fids_into_profile_with_level_tier, squadron_forbidden_tech_seats, PlayerProfile,
 };
 use kobayashi::lcars::{
     build_officer_model_default, index_lcars_officers_by_id, resolve_crew_to_buff_set,
@@ -164,6 +172,121 @@ fn event_count(result: &SimulationResult, event_type: &str) -> usize {
         .iter()
         .filter(|event| event.event_type == event_type)
         .count()
+}
+
+#[test]
+fn squadron_tech_uses_the_equipped_rank_without_flat_or_economy_bonuses() {
+    use AbilityEffect::{
+        AttackMultiplier, BaseCritDamageBonus, CritChanceBonus, InfusionCapacitors,
+    };
+    let catalog = load_forbidden_chaos(DEFAULT_FORBIDDEN_CHAOS_PATH).unwrap();
+    let effects = |fid, tier, level| {
+        let imported = [ForbiddenTechEntry {
+            fid,
+            tier,
+            level,
+            shard_count: 0,
+        }];
+        let mut profile = PlayerProfile::default();
+        merge_tech_fids_into_profile_with_level_tier(
+            &mut profile,
+            &[fid],
+            &imported,
+            &catalog,
+            true,
+        );
+        assert!(profile.bonuses.is_empty());
+        assert!(squadron_forbidden_tech_seats(&imported, &[], &catalog).is_empty());
+        assert!(squadron_forbidden_tech_seats(&[], &[fid], &catalog).is_empty());
+        squadron_forbidden_tech_seats(&imported, &[fid], &catalog)
+            .into_iter()
+            .map(|s| s.ability.effect)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(effects(T_CELL, 1, 1), [AttackMultiplier(1.2)]);
+    assert_eq!(effects(T_CELL, 6, 30), [AttackMultiplier(5.0)]);
+    assert!(effects(T_CELL, 6, 31).is_empty());
+    assert_eq!(effects(SCANNER, 1, 1), [InfusionCapacitors(3000.)]);
+    assert_eq!(effects(SCANNER, 2, 11), [InfusionCapacitors(3980.)]);
+    assert_eq!(effects(SCANNER, 3, 10), [InfusionCapacitors(3820.)]);
+    assert_eq!(
+        effects(SCANNER, 3, 11),
+        [InfusionCapacitors(3980.), AttackMultiplier(5.)]
+    );
+    assert_eq!(effects(SCANNER, 5, 25).len(), 2);
+    assert_eq!(effects(SCANNER, 6, 25)[2], CritChanceBonus(0.02));
+    assert_eq!(effects(SCANNER, 7, 36).len(), 3);
+    assert_eq!(effects(SCANNER, 8, 36)[3], BaseCritDamageBonus(0.5));
+    assert_eq!(
+        effects(SCANNER, 12, 60),
+        [
+            InfusionCapacitors(25000.),
+            AttackMultiplier(80.),
+            CritChanceBonus(0.5),
+            BaseCritDamageBonus(5.),
+        ]
+    );
+    assert!(effects(SCANNER, 12, 0).is_empty());
+    assert!(effects(SCANNER, 12, 61).is_empty());
+}
+
+#[test]
+fn squadron_tech_respects_ship_target_and_inertial_diverters() {
+    use OpponentFactionTag::{Borg, Federation, Klingon, Romulan, Unknown};
+    let catalog = load_forbidden_chaos(DEFAULT_FORBIDDEN_CHAOS_PATH).unwrap();
+    let defense = defender_crew(&squadron(SQUADRONS[0].0));
+    let defender = mock_defender(polaron_weapon(100., 1, 1));
+    let run = |fid, ship, owner, faction, npc, loca_id| {
+        let imported = [ForbiddenTechEntry {
+            fid,
+            tier: 1,
+            level: 1,
+            shard_count: 0,
+        }];
+        let mut seats = squadron_forbidden_tech_seats(&imported, &[fid], &catalog);
+        // A fixed existing pool makes the T-Cell weapon modifier observable through Diverters.
+        seats.push(ship_seat(AbilityEffect::InfusionCapacitors(10_000.)));
+        let mut target = squadron(SQUADRONS[0].0);
+        target.loca_id = Some(loca_id);
+        let cfg = SimulationConfig {
+            rounds: 1,
+            attacker_owner_faction: owner,
+            defender_hostile_tag_mask: target.hostile_tag_mask(),
+            engagement_enemy_types: target.engagement_enemy_types_for_combat(),
+            ..Default::default()
+        };
+        let result = simulate_combat_with_defender_faction_and_defender_crew(
+            &combatant(ship),
+            &defender,
+            &cfg,
+            &CrewConfiguration { seats },
+            faction,
+            ShipType::Armada,
+            ShipType::Explorer,
+            npc,
+            !npc,
+            &defense,
+        );
+        defender.hull_health - result.defender_hull_remaining
+    };
+    for (fid, expected) in [(T_CELL, 2200.), (SCANNER, 1300.)] {
+        for (ship, owner) in [
+            ("d4", Klingon),
+            ("augur", Romulan),
+            ("uss_enterprise", Federation),
+            ("uss_vengeance", Unknown),
+        ] {
+            assert_eq!(run(fid, ship, owner, Federation, true, 97_100), expected);
+        }
+        assert_eq!(run(fid, "borg_cube", Borg, Federation, true, 97_100), 1000.);
+        assert_eq!(run(fid, "d4", Klingon, Borg, true, 97_100), 1000.);
+        assert_eq!(run(fid, "d4", Klingon, Federation, false, 97_100), 1000.);
+        assert_eq!(run(fid, "d4", Klingon, Federation, true, 97_205), 1000.);
+        assert_eq!(
+            run(fid, "d4", Klingon, Federation, true, 97_200),
+            if fid == SCANNER { expected } else { 1000. }
+        );
+    }
 }
 
 #[test]

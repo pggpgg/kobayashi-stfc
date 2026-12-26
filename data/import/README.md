@@ -48,9 +48,39 @@ Multiple rows with the same name are merged into one record with multiple bonuse
 
 **Forbidden tech (`tech_type: forbidden`):** [`../../scripts/build_forbidden_tech_csv_rows.mjs`](../../scripts/build_forbidden_tech_csv_rows.mjs) reads cached `data/upstream/data-stfc-space/forbidden_tech/{id}.json` (same shared heuristics; use `--missing-only` to append only fids not yet in `data/forbidden_chaos_tech.json`). **Coverage audit:** [`../../scripts/report_forbidden_chaos_fid_coverage.mjs`](../../scripts/report_forbidden_chaos_fid_coverage.mjs) lists summary ids missing from the catalog; add `--strict` to exit non-zero when any upstream summary row is absent (optional CI gate).
 
-**Forbidden tech scaling env (see also `src/data/profile.rs`):**
+### Squadron Forbidden Tech
 
-- `KOBAYASHI_FT_LEVEL_TIER_SCALING=1` — scale catalog bonuses by synced forbidden-tech tier/level (opt-in; formula is approximate).
+The 2026-12-24 stfc.space snapshot supplies two items. The CSV records their final values.
+`cargo run --locked --bin import_forbidden_chaos` rebuilds the reviewed curves from the cached
+details at each import. The curves use the first 30 or 60 levels, without the repeated padding.
+Check [the buff bindings](../../src/data/forbidden_chaos.rs) and
+[the target conditions](../../src/data/profile/forbidden_tech_special.rs) when the source changes.
+
+| Item and source | Combat scope | Detail values and unlock tiers |
+| --- | --- | --- |
+| [Protomorphosis T-Cell - Stage I](../upstream/data-stfc-space/forbidden_tech/3441389908.json) | Polaron Solo Squadrons | T1 base damage +1.2 to +5.0. Uncommon Squadron Credits are outside combat. |
+| [[PRO] Klingon Mind Scanner](../upstream/data-stfc-space/forbidden_tech/3902065675.json) | Polaron Solo and Raid Squadrons | T1 flat Infusion Capacitors 3,000–25,000, T3 damage +5 to +80, T6 critical chance +0.02 to +0.50, T8 base critical damage +0.5 to +5. |
+
+Both require an equipped item and a Federation, Klingon, or Romulan ship or the U.S.S. Vengeance.
+The target must be an NPC of one of those three factions with the appropriate Squadron tag.
+The simulator applies the damage fraction to the weapon pool before Inertial Diverters remove
+standard damage. This permits Infusion to use the increased base. The damage modifier alone
+does not bypass Diverters.
+
+The [localized descriptions](../upstream/data-stfc-space/translations-forbidden_tech.json)
+conflict with the numeric data. T-Cell text says 10–100% and Scanner text lists tiers 2, 5
+and 7 for the last three bonuses. The model uses the detail tier groups and raw fractions,
+consistent with the Scanner's 500–8,000% damage range. These are source-based assumptions
+pending combat-log verification. The snapshot contains only translations for T-Cell Stages II
+and III and the Raid targets.
+
+The LF-normalized SHA-256 digests are
+`fd72854657afd99b170e234674f6f1be17fe73c52fd2a35d2dcc86635b05d51a` for T-Cell and
+`690912c5596215ce4966dd1ae333958283bfa896f3f6413760a14c99c76cec13` for the Scanner.
+
+### Forbidden tech scaling
+
+- `KOBAYASHI_FT_LEVEL_TIER_SCALING=1` enables approximate scaling for legacy bonuses. Reviewed curves always use the synced tier and level.
 
 ## Syndicate reputation
 
