@@ -76,6 +76,12 @@
   color: var(--accent);
   border-color: var(--line);
 }
+.results-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.85rem;
+}
 .results-table td {
   border-bottom: 1px solid var(--border);
 }
@@ -96,7 +102,51 @@
   color: var(--success);
 }
 .rank-scroll {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: auto;
+  max-height: clamp(24rem, 66vh, 56rem);
+  background: var(--surface);
   scrollbar-color: var(--line) var(--input);
+}
+.rank-scroll:not([data-cards="true"]) .results-table td.rank-officers {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rank-scroll:not([data-cards="true"]) .results-table td[data-label="Captain"],
+.rank-scroll:not([data-cards="true"]) .results-table td[data-label="Bridge"] {
+  max-width: 18rem;
+}
+.rank-scroll:not([data-cards="true"])
+  .results-table
+  td[data-label="Below Deck"] {
+  max-width: clamp(14rem, 24cqi, 24rem);
+}
+@container results (width >= 1500px) {
+  .rank-scroll:not([data-cards="true"]) .results-table td[data-label="Captain"],
+  .rank-scroll:not([data-cards="true"]) .results-table td[data-label="Bridge"] {
+    max-width: none;
+  }
+  .rank-scroll:not([data-cards="true"])
+    .results-table
+    td[data-label="Below Deck"] {
+    max-width: clamp(20rem, 26cqi, 34rem);
+  }
+}
+@container results (width >= 2100px) {
+  .rank-scroll:not([data-cards="true"])
+    .results-table
+    td[data-label="Below Deck"] {
+    max-width: clamp(28rem, 30cqi, 44rem);
+  }
+}
+@container results (width >= 2500px) {
+  .rank-scroll:not([data-cards="true"])
+    .results-table
+    td[data-label="Below Deck"] {
+    max-width: none;
+  }
 }
 .rank-scroll[data-cards="true"] :is(table, thead, tbody) {
   display: block;

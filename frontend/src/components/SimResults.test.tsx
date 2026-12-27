@@ -543,6 +543,31 @@ describe("SimResults", () => {
     expect(screen.getByText("Seven, Neelix, Chakotay")).toBeTruthy();
   });
 
+  it("renders full long below-decks lists in table cells so wide viewports do not middle-truncate names", () => {
+    const belowDecks = [
+      "Black Ops Chapel",
+      "Dezoc",
+      "Odo",
+      "PIC Hugh",
+      "Beckett Mariner",
+      "SNW Pelia",
+      "SNW Hemmer",
+    ];
+    const recs: CrewRecommendation[] = [
+      crewRec({
+        captain: "Harcourt Fenton Mudd",
+        bridge: ["Chen", "Mara"],
+        below_decks: belowDecks,
+        win_rate: 0.99,
+        stall_rate: 0,
+        loss_rate: 0.01,
+        avg_hull_remaining: 0.94,
+      }),
+    ];
+    render(<SimResults {...baseProps} recommendations={recs} />);
+    expect(screen.getByText(belowDecks.join(", "))).toBeTruthy();
+  });
+
   it("renders method provenance when optimize rows include it", () => {
     const recs: CrewRecommendation[] = [
       {

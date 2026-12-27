@@ -49,7 +49,7 @@
   position: absolute;
   top: 50%;
   right: 1%;
-  width: 31%;
+  width: min(31%, 15rem);
   max-height: 96%;
   color: var(--ink);
   transform: translateY(-50%);
@@ -61,7 +61,7 @@
 
 .match-fields {
   position: relative;
-  width: 70%;
+  width: calc(100% - min(30%, 15rem));
   display: grid;
   gap: 0.6rem;
   grid-template-columns: minmax(0, 1fr);
