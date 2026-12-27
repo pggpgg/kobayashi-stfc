@@ -10,6 +10,7 @@ import {
   hostileLabel,
   hostileMatchesLoop,
   LOOP_CATALOG,
+  loopGoal,
   resolveLoopHostiles,
   resolveLoopHostilesAscending,
   resolveLoopHostilesAscendingForVariant,
@@ -174,6 +175,11 @@ describe("loops catalog", () => {
       secondary: "max_expected_loot",
     });
     expect(chainGrindForLoopGoal("one_round")).toBeUndefined();
+    expect(chainGrindForLoopGoal("loot_per_hull")).toBeUndefined();
+    expect(loopGoal("loot_per_hull").objective).toBe("loot_per_hull");
+    expect(
+      LOOP_CATALOG.every((loop) => loop.goals.includes("loot_per_hull")),
+    ).toBe(true);
   });
 
   it("orders the climb ladder lowest level first", () => {

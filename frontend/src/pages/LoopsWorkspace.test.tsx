@@ -1145,4 +1145,95 @@ describe("LoopsWorkspace", () => {
     expect(names).toEqual(expected);
     expect(names[0]).toBe("Academy drones");
   });
+
+  it("sends loot_per_hull without a chain and renders the saved loot-per-hull summary", async () => {
+    vi.mocked(optimizeStart).mockResolvedValueOnce({ job_id: "lph-job-1" });
+    vi.mocked(getOptimizeStatus).mockResolvedValueOnce({
+      status: "done",
+      progress: 100,
+      result: {
+        status: "ok",
+        scenario: {
+          ship: "enterprise_nx_01",
+          hostile: "3919830203",
+          sims: 1000,
+          seed: 1,
+          objective: "loot_per_hull",
+        },
+        recommendations: [
+          {
+            captain: "Five of Eleven",
+            bridge: ["Khan", "Georgiou"],
+            below_decks: ["The Doctor"],
+            trials_run: 1000,
+            win_rate: 0.96,
+            win_rate_ci_low: 0.94,
+            win_rate_ci_high: 0.98,
+            stall_rate: 0,
+            stall_rate_ci_low: 0,
+            stall_rate_ci_high: 0,
+            loss_rate: 0.04,
+            loss_rate_ci_low: 0.02,
+            loss_rate_ci_high: 0.06,
+            r1_kill_rate: 0.25,
+            r1_kill_rate_ci_low: 0.22,
+            r1_kill_rate_ci_high: 0.28,
+            avg_hull_remaining: 0.92,
+            avg_hull_remaining_ci_low: 0.9,
+            avg_hull_remaining_ci_high: 0.94,
+            avg_defender_hull_remaining: 0.02,
+            avg_defender_hull_remaining_ci_low: 0.01,
+            avg_defender_hull_remaining_ci_high: 0.03,
+            loot_per_hull: {
+              resource_id: 103783761,
+              resource_name: "Tech Module",
+              expected_loot_per_hull: 18_500_000,
+              expected_loot_per_hull_ci_low: 17_200_000,
+              expected_loot_per_hull_ci_high: 19_400_000,
+              normalized_score: 0.925,
+              normalized_score_ci_low: 0.86,
+              normalized_score_ci_high: 0.97,
+              expected_kills_per_hull: 12.0,
+              base_drop_per_kill: 1_000_000,
+              loot_multiplier: 2.0,
+              cargo_capacity: 20_000_000,
+              cargo_capped: true,
+              loot_sources: ["Five of Eleven (+100% loot)"],
+            },
+          },
+        ],
+      },
+    } as unknown as OptimizeStatusResponse);
+
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <LoopsWorkspace />
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Xindi-Aquatic" }));
+    await screen.findByText("Xindi-Aquatic Cruiser");
+    fireEvent.change(screen.getByLabelText("Rank crews by"), {
+      target: { value: "loot_per_hull" },
+    });
+
+    const climbButton = screen.getByRole("button", { name: "Climb this loop" });
+    await waitFor(() =>
+      expect(climbButton.hasAttribute("disabled")).toBe(false),
+    );
+    fireEvent.click(climbButton);
+
+    await screen.findByText("Last climb: 1 cleared of 1 attempted");
+    expect(optimizeStart).toHaveBeenCalledTimes(1);
+    const request = vi.mocked(optimizeStart).mock.calls[0][0];
+    expect(request.objective).toBe("loot_per_hull");
+    expect(request.chain).toBeUndefined();
+
+    expect(
+      screen.getByText(/18\.50M Tech Module \/ hull \(cargo full\)/),
+    ).toBeTruthy();
+    expect(screen.getByTitle(/Est\. kills \/ hull: 12\.00/)).toBeTruthy();
+  });
 });

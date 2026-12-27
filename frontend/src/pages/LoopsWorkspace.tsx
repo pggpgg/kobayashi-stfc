@@ -35,6 +35,11 @@ import {
   resetLoopLadder,
   savePendingLoopRun,
 } from "../lib/loopsWorkspaceStorage";
+import {
+  formatCompactLoot,
+  formatLootPerHullTooltip,
+  formatLootPerHullValue,
+} from "../lib/lootPerHull";
 import { payoutAmount, payoutDetails } from "../lib/lootPerKill";
 import { useLoopClimb } from "../lib/useLoopClimb";
 
@@ -91,16 +96,9 @@ function policyLabel(policy: "required" | "recommended" | "open"): string {
   }
 }
 
-function formatCompactLoot(value: number): string {
-  if (!Number.isFinite(value)) return "—";
-  if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(2)}B`;
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M`;
-  if (value >= 10_000) return `${(value / 1_000).toFixed(1)}k`;
-  return Math.round(value).toLocaleString();
-}
-
 function BestCrewSummary({ record }: { record: LoopBestRecord }) {
   const payout = record.lootPerKill;
+  const lootPerHull = record.lootPerHull;
   const isChain = record.chainSuccessRate != null;
   const hasFarmingLoot =
     isChain &&
@@ -176,6 +174,13 @@ function BestCrewSummary({ record }: { record: LoopBestRecord }) {
                 {payout.resource_name ?? "base loot"} / attempt ·{" "}
                 {payoutAmount(payout, payout.loot_per_kill)} / kill
                 {payout.cargo_capped ? " (cargo full)" : ""}
+              </span>
+            )}
+            {lootPerHull && (
+              <span title={formatLootPerHullTooltip(lootPerHull)}>
+                {formatLootPerHullValue(lootPerHull)}{" "}
+                {lootPerHull.resource_name ?? "base loot"} / hull
+                {lootPerHull.cargo_capped ? " (cargo full)" : ""}
               </span>
             )}
             {record.goalId === "damage_dealt" && (
