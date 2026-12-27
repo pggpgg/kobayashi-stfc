@@ -52,12 +52,8 @@ pub struct GeneticRunStats {
 
 /// Build the shared scenario data used by every Monte Carlo call inside the GA loop.
 ///
-/// Priority order:
-///   1. Use the caller-provided `registry` (production path — server keeps a single registry
-///      per process and reuses it across all requests, avoiding repeated officer YAML parses).
-///   2. Otherwise call [`DataRegistry::load`] (CLI / bench first iteration).
-///   3. If that fails (missing data dirs in unit tests), fall back to the standalone builder
-///      which loads everything from disk but cannot apply `ship_tier` / `ship_level`.
+/// Callers resolve the registry once per search. If no catalog is available,
+/// the standalone builder cannot apply ship tier or level.
 fn build_shared_for_genetic(
     ship: &str,
     hostile: &str,
@@ -89,17 +85,14 @@ fn build_shared_for_genetic(
     let mut shared = if let Some(reg) = registry {
         from_registry(reg)
     } else {
-        match DataRegistry::load() {
-            Ok(loaded) => from_registry(&loaded),
-            Err(_) => build_shared_scenario_data_standalone_with_context(
-                ship,
-                hostile,
-                support_request,
-                config.defender_opponent,
-                None,
-                config.engagement_override,
-            ),
-        }
+        build_shared_scenario_data_standalone_with_context(
+            ship,
+            hostile,
+            support_request,
+            config.defender_opponent,
+            None,
+            config.engagement_override,
+        )
     };
     shared.single_fight_objective = config.objective;
     shared
@@ -166,7 +159,7 @@ pub struct GeneticConfig {
 
     /// Pre-built crew candidates to seed the initial population.
     /// When non-empty, these replace random initialization; remaining slots filled randomly.
-    /// When empty, pure random init (current behavior).
+    /// Loot searches fill some remaining slots with loot-focused proposals.
     pub seed_population: Vec<CrewCandidate>,
 
     /// When true, mutation rate starts low and increases on stagnation.
@@ -684,21 +677,45 @@ fn run_genetic_optimizer_with_shared_result(
     let bd_slots = config.below_decks_slots;
     // Build scenario data once and reuse across every generation and chunk. Without this hoist
     // every Monte Carlo chunk would re-load officers/profile/forbidden-tech/research from disk.
-    let shared = build_shared_for_genetic(ship, hostile, config, registry);
-
     let loot_objective_active = config.objective.is_loot()
         || config.chain_grind.as_ref().is_some_and(|c| {
             c.secondary == crate::optimizer::chain::ChainSecondaryObjective::MaxExpectedLoot
         });
+    let loaded = if registry.is_none() {
+        DataRegistry::load().ok()
+    } else {
+        None
+    };
+    let scenario_registry = registry.or(loaded.as_deref());
+    let shared = build_shared_for_genetic(ship, hostile, config, scenario_registry);
+
+    // Loot proposals need the same roster, encounter eligibility and native
+    // synergy partners as Portfolio. Keep legacy non-loot sampling unchanged.
+    let registry = if loot_objective_active {
+        scenario_registry
+    } else {
+        registry
+    };
     let pools = match registry {
-        Some(reg) => build_officer_pools_with_constraints_from_registry(
-            reg,
-            config.below_decks_pool_mode,
-            config.pvp_mode,
-            bd_slots,
-            config.roster_profile_id.as_deref(),
-            None,
-        )
+        Some(reg) => (if loot_objective_active {
+            super::crew_generator::build_officer_pools_from_registry_for_tags(
+                reg,
+                config.below_decks_pool_mode,
+                Some(&shared.engagement_enemy_types.0),
+                config.roster_profile_id.as_deref(),
+                bd_slots,
+                config.constraints.as_ref(),
+            )
+        } else {
+            build_officer_pools_with_constraints_from_registry(
+                reg,
+                config.below_decks_pool_mode,
+                config.pvp_mode,
+                bd_slots,
+                config.roster_profile_id.as_deref(),
+                None,
+            )
+        })
         .map(|p| {
             crate::optimizer::crew_generator::filter_officer_pools_for_scenario(
                 reg,
@@ -722,10 +739,40 @@ fn run_genetic_optimizer_with_shared_result(
         None => return (Vec::new(), false, stats, None),
     };
 
+    // User seeds keep precedence. New proposals replace random slots without
+    // changing the population size, mutation schedule or evaluation budget.
+    let mut seeds = config.seed_population.clone();
+    if let Some(reg) = registry.filter(|_| loot_objective_active) {
+        use super::beam::{self, BeamMode, BeamSearchParams};
+        let remaining = config.population_size.saturating_sub(seeds.len());
+        let (proposals, _) = beam::propose_diversity_beam_crews_from_pools_with_seats(
+            reg,
+            &shared,
+            &pools,
+            BeamMode::LootSeeds,
+            &BeamSearchParams {
+                target_count: beam::loot_seed_count(remaining),
+                below_decks_slots: bd_slots,
+                below_decks_pool_mode: config.below_decks_pool_mode,
+                enemy_type: config
+                    .engagement_override
+                    .enemy_type
+                    .unwrap_or(crate::combat::EnemyType::RedMovingSpace),
+                profile_id: config.roster_profile_id.as_deref(),
+                constraints: config.constraints.as_ref(),
+            },
+        );
+        let mut seen: HashSet<_> = seeds.iter().map(crew_candidate_stable_hash).collect();
+        seeds.extend(
+            proposals
+                .into_iter()
+                .filter(|c| seen.insert(crew_candidate_stable_hash(c))),
+        );
+    }
     let mut population = init_population_seeded(
         &pools,
         config.population_size,
-        &config.seed_population,
+        &seeds,
         seed,
         bd_slots,
         config.constraints.as_ref(),

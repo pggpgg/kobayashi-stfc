@@ -1183,6 +1183,45 @@ pub fn optimize_scenario(scenario: &OptimizationScenario<'_>) -> Vec<RankedCrewR
     }
 }
 
+/// Retain explicit warm starts first. Replace a share of the surviving
+/// enumerated crews after damage pruning, before exploration and scouting.
+fn include_tiered_loot_crews(
+    registry: &DataRegistry,
+    scenario: &OptimizationScenario<'_>,
+    shared: &SharedScenarioData,
+    candidates: Vec<CrewCandidate>,
+) -> Vec<CrewCandidate> {
+    if !scenario.optimizes_loot() || candidates.is_empty() {
+        return candidates;
+    }
+    let warm: HashSet<_> = scenario
+        .warm_start
+        .iter()
+        .map(crew_candidate_stable_hash)
+        .collect();
+    let (mut priority, rest): (Vec<_>, Vec<_>) = candidates
+        .into_iter()
+        .partition(|c| warm.contains(&crew_candidate_stable_hash(c)));
+    let budget = priority.len() + rest.len();
+    let (seeds, _) = beam::propose_diversity_beam_crews_with_seats(
+        registry,
+        shared,
+        beam::BeamMode::LootSeeds,
+        &beam::BeamSearchParams {
+            target_count: beam::loot_seed_count(rest.len()),
+            below_decks_slots: scenario.below_decks_slots,
+            below_decks_pool_mode: scenario.below_decks_pool_mode,
+            enemy_type: scenario.enemy_type,
+            profile_id: scenario.profile_id,
+            constraints: scenario.constraints.as_ref(),
+        },
+    );
+    priority.extend(apply_crew_constraints(seeds, scenario, Some(registry)));
+    let mut crews = prepend_warm_start_dedupe(&priority, rest);
+    crews.truncate(budget);
+    crews
+}
+
 /// Tiered path with registry: generate candidates, then scouting → top K → full MC.
 fn optimize_scenario_tiered_with_registry(
     registry: &DataRegistry,
@@ -1222,6 +1261,7 @@ fn optimize_scenario_tiered_with_registry(
         &scenario.prior_reference_crews,
         scenario.enable_learned_pair_prior,
     );
+    let candidates = include_tiered_loot_crews(registry, scenario, &shared_tiered, candidates);
     let (candidates, _random_exploration_hashes) =
         inject_random_exploration(registry, scenario, candidates);
     let n_tiered = candidates.len();
@@ -1939,6 +1979,7 @@ where
                     "optimize_static_gate_pruned"
                 );
             }
+            let candidates = include_tiered_loot_crews(registry, scenario, &shared, candidates);
             let (candidates, random_exploration_hashes) =
                 inject_random_exploration(registry, scenario, candidates);
             let n_tiered = candidates.len();
@@ -2330,7 +2371,8 @@ where
             }
         }
         OptimizerStrategy::Genetic => {
-            let mut ranked = optimize_scenario_genetic(
+            let mut ranked = optimize_scenario_genetic_inner(
+                scenario.optimizes_loot().then_some(registry),
                 scenario,
                 |gen, max_gen, _| {
                     on_progress(OptimizeProgressTick {
@@ -3275,6 +3317,43 @@ mod tests {
             expensive < baseline,
             "expensive_sims_keep={expensive} baseline_keep={baseline}"
         );
+    }
+
+    #[test]
+    fn tiered_loot_proposals_preserve_budget_and_warm_start() {
+        let registry = DataRegistry::load().unwrap();
+        let crew = |captain: &str| CrewCandidate {
+            captain: captain.into(),
+            bridge: vec!["Spock".into(), "Bones".into()],
+            below_decks: vec!["Hugh".into(), "Suder".into(), "Neelix".into()],
+        };
+        let scenario = OptimizationScenario {
+            ship: "uss_reliant",
+            hostile: "565037258",
+            objective: super::OptimizationObjective::LootPerKill,
+            profile_id: Some(crate::data::profile_index::DEMO_PROFILE_ID),
+            strategy: OptimizerStrategy::Tiered,
+            below_decks_slots: 3,
+            warm_start: vec![crew("Kang")],
+            ..Default::default()
+        };
+        let shared = build_shared_scenario_data_from_registry(
+            &registry,
+            scenario.ship,
+            scenario.hostile,
+            Some(8),
+            Some(40),
+            scenario.profile_id,
+            Default::default(),
+            DefenderOpponent::Hostile,
+            None,
+            None,
+        );
+        let candidates = vec![crew("Kang"), crew("Kirk")];
+        let seeded = super::include_tiered_loot_crews(&registry, &scenario, &shared, candidates);
+        assert_eq!(seeded.len(), 2);
+        assert_eq!(seeded[0].captain, "Kang");
+        assert_eq!(seeded[1].captain, "Ent-E Picard");
     }
 
     #[test]
