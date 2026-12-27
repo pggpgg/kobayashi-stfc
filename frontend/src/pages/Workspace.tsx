@@ -312,10 +312,11 @@ export default function Workspace() {
       )}
       <div
         className="workspace-body"
+        data-strategy-collapsed={ws.rightPanelCollapsed}
         hidden={mode === "guided" && guidedStep !== 1 && guidedStep !== 3}
       >
-        <section id="crew-section" tabIndex={-1} className="workspace-primary">
-          {(mode !== "guided" || guidedStep === 1) && (
+        {(mode !== "guided" || guidedStep === 1) && (
+          <section id="crew-section" tabIndex={-1} className="workspace-crew">
             <CrewBuilder
               guided={mode === "guided"}
               belowDecksSlots={belowDeckSlotCount(
@@ -332,38 +333,8 @@ export default function Workspace() {
               waveDefense={ws.waveDefense}
               eligibility={ws.eligibility}
             />
-          )}
-          {(mode !== "guided" || guidedStep === 3) && (
-            <div id="guided-results" tabIndex={-1}>
-              <SimResults
-                simResult={ws.simResult}
-                simRequest={ws.simRequest}
-                optimizeRequest={ws.optimizeRequest}
-                resolvedContext={ws.resolvedContext}
-                recommendations={ws.recommendations}
-                warnings={ws.resultWarnings}
-                unresolvedOfficers={ws.unresolvedOfficers}
-                loadingSim={ws.loadingSim}
-                loadingOptimize={ws.loadingOptimize}
-                optimizeProgress={ws.optimizeProgress}
-                optimizeSubmittedAt={ws.optimizeSubmittedAt}
-                onCancelOptimize={
-                  mode === "guided" ? undefined : ws.handleCancelOptimize
-                }
-                optimizeCrewsDone={ws.optimizeCrewsDone}
-                optimizeTotalCrews={ws.optimizeTotalCrews}
-                optimizePhase={ws.optimizePhase}
-                optimizeEtaSeconds={ws.optimizeEtaSeconds}
-                optimizeThroughput={ws.optimizeThroughput}
-                optimizePreview={ws.optimizePreview}
-                optimizeObjective={ws.lastOptimizeObjective}
-                optimizeEffectiveStrategy={ws.lastOptimizeEffectiveStrategy}
-                compareWorkspace={compareWorkspace}
-                onLoadCrew={handleLoadCrewFromResults}
-              />
-            </div>
-          )}
-        </section>
+          </section>
+        )}
         {mode !== "guided" && (
           <OptimizePanel
             collapsed={ws.rightPanelCollapsed}
@@ -385,6 +356,36 @@ export default function Workspace() {
               staleCacheRefusedReason: ws.staleCacheRefusedReason,
             }}
           />
+        )}
+        {(mode !== "guided" || guidedStep === 3) && (
+          <div id="guided-results" tabIndex={-1} className="workspace-results">
+            <SimResults
+              simResult={ws.simResult}
+              simRequest={ws.simRequest}
+              optimizeRequest={ws.optimizeRequest}
+              resolvedContext={ws.resolvedContext}
+              recommendations={ws.recommendations}
+              warnings={ws.resultWarnings}
+              unresolvedOfficers={ws.unresolvedOfficers}
+              loadingSim={ws.loadingSim}
+              loadingOptimize={ws.loadingOptimize}
+              optimizeProgress={ws.optimizeProgress}
+              optimizeSubmittedAt={ws.optimizeSubmittedAt}
+              onCancelOptimize={
+                mode === "guided" ? undefined : ws.handleCancelOptimize
+              }
+              optimizeCrewsDone={ws.optimizeCrewsDone}
+              optimizeTotalCrews={ws.optimizeTotalCrews}
+              optimizePhase={ws.optimizePhase}
+              optimizeEtaSeconds={ws.optimizeEtaSeconds}
+              optimizeThroughput={ws.optimizeThroughput}
+              optimizePreview={ws.optimizePreview}
+              optimizeObjective={ws.lastOptimizeObjective}
+              optimizeEffectiveStrategy={ws.lastOptimizeEffectiveStrategy}
+              compareWorkspace={compareWorkspace}
+              onLoadCrew={handleLoadCrewFromResults}
+            />
+          </div>
         )}
       </div>
     </div>

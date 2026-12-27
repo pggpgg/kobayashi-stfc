@@ -1,8 +1,8 @@
 .optimize-panel {
-  flex: none;
-  width: clamp(18.75rem, 26%, 23rem);
+  width: 100%;
   max-width: 100%;
   min-width: 0;
+  container: strategy / inline-size;
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -44,9 +44,27 @@
 .strategy-fields:not([hidden]) {
   display: flex;
   flex-direction: column;
-  gap: 0.95rem;
+  gap: 0.85rem;
   padding: var(--card-pad);
   border-top: 1px solid var(--border);
+}
+.strategy-core {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem 1rem;
+  align-items: start;
+}
+.strategy-group {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.strategy-sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.55rem;
+  align-items: start;
 }
 .strategy-fields input[type="checkbox"] {
   flex: none;
@@ -68,12 +86,13 @@
 }
 
 .opt-section {
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
 }
 .opt-section > summary {
   list-style: none;
-  padding: 0.65rem 0.7rem;
+  padding: 0.6rem 0.7rem;
   border-radius: inherit;
 }
 .opt-section > summary:hover {
@@ -96,9 +115,55 @@
 .opt-section > div {
   padding: 0 0.65rem 0.75rem;
 }
-@container workspace (width >= 980px) {
+@container strategy (width >= 450px) {
+  .strategy-core {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .strategy-options-group {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.65rem 1.25rem;
+  }
+  .strategy-options-group > div {
+    flex: 1 1 13rem;
+    min-width: 0;
+  }
+  .strategy-options-group > label {
+    flex: 0 1 auto;
+    min-height: 2.35rem;
+  }
+  .strategy-sections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .strategy-sections .opt-section[open] {
+    grid-column: 1 / -1;
+  }
+}
+@container strategy (width >= 660px) {
+  .strategy-core {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .strategy-options-group {
+    grid-column: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+  .strategy-options-group > div,
+  .strategy-options-group > label {
+    flex: none;
+    min-height: 0;
+  }
+  .strategy-sections {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container workspace (width >= 1120px) {
   .optimize-panel[data-collapsed="true"] {
     width: auto;
+    align-self: stretch;
   }
   .optimize-panel[data-collapsed="true"] .strategy-heading {
     flex-direction: column-reverse;
@@ -109,7 +174,7 @@
     font-size: 1rem;
   }
 }
-@container workspace (width < 980px) {
+@container workspace (width < 1120px) {
   .optimize-panel {
     width: 100%;
   }

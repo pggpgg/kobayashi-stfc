@@ -17,7 +17,7 @@ import ProgressSection, {
 } from "./optimize/ProgressSection";
 import SearchScopeSection from "./optimize/SearchScopeSection";
 import StarterCrewsSection from "./optimize/StarterCrewsSection";
-import StrategySection from "./optimize/StrategySection";
+import StrategySection, { TrialsSection } from "./optimize/StrategySection";
 import "./OptimizePanel.css";
 
 const rankingHelp: Record<OptimizerSettings["objective"], string> = {
@@ -89,24 +89,29 @@ export default memo(function OptimizePanel({
         </button>
       </div>
       <div className="strategy-fields" hidden={collapsed}>
-        <StrategySection
-          settings={settings}
-          onChange={onChange}
-          rankingHelp={rankText(settings)}
-        />
-        <StarterCrewsSection
-          settings={settings}
-          onChange={onChange}
-          availableSeeds={availableSeeds}
-        />
-        <ChainSection settings={settings} onChange={onChange} />
-        <DiversitySection settings={settings} onChange={onChange} />
-        <ConstraintsSection
-          settings={settings}
-          onChange={onChange}
-          officerOptions={officerOptions}
-        />
-        <SearchScopeSection settings={settings} onChange={onChange} />
+        <div className="strategy-core">
+          <StrategySection
+            settings={settings}
+            onChange={onChange}
+            rankingHelp={rankText(settings)}
+          />
+        </div>
+        <div className="strategy-sections">
+          <TrialsSection settings={settings} onChange={onChange} />
+          <StarterCrewsSection
+            settings={settings}
+            onChange={onChange}
+            availableSeeds={availableSeeds}
+          />
+          <ChainSection settings={settings} onChange={onChange} />
+          <DiversitySection settings={settings} onChange={onChange} />
+          <ConstraintsSection
+            settings={settings}
+            onChange={onChange}
+            officerOptions={officerOptions}
+          />
+          <SearchScopeSection settings={settings} onChange={onChange} />
+        </div>
         <ProgressSection {...progress} />
       </div>
     </aside>

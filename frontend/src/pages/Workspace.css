@@ -1,7 +1,5 @@
 .workspace {
   width: 100%;
-  max-width: 1820px;
-  margin-inline: auto;
   padding: var(--gutter);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -10,30 +8,39 @@
 }
 
 .workspace .workspace-body:not([hidden]) {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(26rem, 1fr);
   align-items: start;
   gap: var(--gutter);
   min-width: 0;
 }
 
-.workspace-primary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--gutter);
-  flex: 1;
+.workspace .workspace-body[data-strategy-collapsed="true"]:not([hidden]) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.workspace-crew,
+.workspace-results {
   min-width: 0;
+}
+
+.workspace-results,
+.workspace-crew:only-child {
+  grid-column: 1 / -1;
 }
 
 .workspace-jumps {
   display: none;
 }
+
+@container workspace (width < 1120px) {
+  .workspace .workspace-body:not([hidden]),
+  .workspace .workspace-body[data-strategy-collapsed="true"]:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @container workspace (width < 980px) {
-  .workspace .workspace-body {
-    flex-direction: column;
-  }
-  .workspace-primary {
-    width: 100%;
-  }
   .workspace-jumps {
     display: flex;
     align-items: center;

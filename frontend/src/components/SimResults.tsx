@@ -66,7 +66,6 @@ const EMPTY_SELECTED_ROWS: ReadonlySet<number> = new Set();
 
 const TABLE_CELL_PAD = "var(--space-6) var(--space-8)";
 const TABLE_NUM_PAD = "var(--space-6) var(--space-5)";
-const CREW_CELL_MAX_CH = 72;
 
 /** Sticky header cell shared by every results-table column. */
 const thBase: CSSProperties = {
@@ -116,10 +115,6 @@ const styles = {
   },
   tdCrew: {
     padding: TABLE_CELL_PAD,
-    whiteSpace: "nowrap",
-    maxWidth: 560,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
   },
   tdMethod: {
     padding: TABLE_CELL_PAD,
@@ -161,14 +156,6 @@ function formatCrewCell(value: string | string[] | null | undefined): string {
   if (value == null) return "";
   if (Array.isArray(value)) return value.filter(Boolean).join(", ");
   return String(value);
-}
-
-function truncateMiddle(s: string, max: number): string {
-  const t = s.trim();
-  if (t.length <= max) return t;
-  const left = Math.max(1, Math.floor((max - 1) * 0.6));
-  const right = Math.max(1, max - 1 - left);
-  return `${t.slice(0, left)}…${t.slice(t.length - right)}`;
 }
 
 /** Percent point estimate with 95% CI in parentheses (Wilson/normal per server notes). */
@@ -1521,23 +1508,8 @@ export default memo(function SimResults({
             aria-labelledby={tableCaptionId}
             className="rank-scroll"
             data-cards={cards}
-            style={{
-              border: "1px solid var(--border)",
-              borderRadius: 6,
-              overflow: "auto",
-              maxHeight: "62vh",
-              background: "var(--surface)",
-            }}
           >
-            <table
-              className="results-table"
-              style={{
-                width: "100%",
-                borderCollapse: "separate",
-                borderSpacing: 0,
-                fontSize: "0.9rem",
-              }}
-            >
+            <table className="results-table">
               <caption id={tableCaptionId} className="sr-only">
                 Optimization results
               </caption>
@@ -1747,7 +1719,6 @@ export default memo(function SimResults({
                         ] as const
                       ).map((c) => {
                         const full = formatCrewCell(c.value);
-                        const shown = truncateMiddle(full, CREW_CELL_MAX_CH);
                         return (
                           <td
                             key={c.label}
@@ -1774,7 +1745,7 @@ export default memo(function SimResults({
                                 <UserRoundPlus size={16} />
                               </button>
                             )}
-                            {cards ? full : shown}
+                            {full}
                           </td>
                         );
                       })}
