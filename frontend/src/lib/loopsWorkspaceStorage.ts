@@ -82,6 +82,7 @@ interface LoopMetrics {
   averageDefenderHullRemainingCiLow: number;
   averageDefenderHullRemainingCiHigh: number;
   lootPerKill?: CrewRecommendation["loot_per_kill"];
+  lootPerHull?: CrewRecommendation["loot_per_hull"];
   chainSuccessRate?: number;
   chainSuccessRateCiLow?: number;
   chainSuccessRateCiHigh?: number;
@@ -337,8 +338,9 @@ function invert(metric: MetricCi): MetricCi {
 /**
  * The rate used for ladder clearance, with its interval.
  *
- * For token-limited fights, clearance measures wins. Payout in resource units
- * determines the best crew and has its own confidence interval.
+ * For single-fight loot goals (`loot_per_kill`, `loot_per_hull`), clearance
+ * measures wins. Payout in resource units determines the best crew and has its
+ * own confidence interval.
  */
 export function primaryMetricForGoal(
   goalId: LoopGoalId,
@@ -376,6 +378,7 @@ export function primaryMetricForGoal(
       );
     case "no_hits":
     case "loot_per_kill":
+    case "loot_per_hull":
     case "smallest_ship":
       return ci(record.winRate, record.winRateCiLow, record.winRateCiHigh);
   }
@@ -399,7 +402,13 @@ export function isGenuineImprovement(
           row.lootPerKill.expected_loot_per_attempt_ci_low,
           row.lootPerKill.expected_loot_per_attempt_ci_high,
         )
-      : primaryMetricForGoal(row.goalId, row);
+      : row.goalId === "loot_per_hull" && row.lootPerHull
+        ? ci(
+            row.lootPerHull.expected_loot_per_hull,
+            row.lootPerHull.expected_loot_per_hull_ci_low,
+            row.lootPerHull.expected_loot_per_hull_ci_high,
+          )
+        : primaryMetricForGoal(row.goalId, row);
   const c = interval(candidate);
   const i = interval(incumbent);
   const candidateTrials = candidate.trialsRun ?? candidate.simsPerCrew;
@@ -417,6 +426,7 @@ function recommendationMetrics(
   return {
     winRate: recommendation.win_rate,
     lootPerKill: recommendation.loot_per_kill,
+    lootPerHull: recommendation.loot_per_hull,
     winRateCiLow: recommendation.win_rate_ci_low,
     winRateCiHigh: recommendation.win_rate_ci_high,
     roundOneKillRate: recommendation.r1_kill_rate,
@@ -491,6 +501,13 @@ function score(
         record.averageHullRemaining,
         record.roundOneKillRate,
       ];
+    case "loot_per_hull":
+      return [
+        record.lootPerHull?.expected_loot_per_hull ?? 0,
+        record.winRate,
+        record.averageHullRemaining,
+        record.roundOneKillRate,
+      ];
     case "kills_per_hull":
       return [
         primary,
@@ -548,6 +565,7 @@ export function chooseLoopRecommendation(
   let bestScore: readonly number[] | null = null;
   for (const candidate of recommendations) {
     if (goalId === "loot_per_kill" && !candidate.loot_per_kill) continue;
+    if (goalId === "loot_per_hull" && !candidate.loot_per_hull) continue;
     const key = score(goalId, recommendationMetrics(candidate));
     if (!bestScore || compareKeys(key, bestScore) < 0) {
       best = candidate;
@@ -584,7 +602,11 @@ export function chooseLoopFinalists(
   limit = MAX_LOOP_FINALISTS,
 ): LoopCrewSnapshot[] {
   const ranked = recommendations
-    .filter((r) => goalId !== "loot_per_kill" || r.loot_per_kill)
+    .filter(
+      (r) =>
+        (goalId !== "loot_per_kill" || r.loot_per_kill) &&
+        (goalId !== "loot_per_hull" || r.loot_per_hull),
+    )
     .map((recommendation) => ({
       recommendation,
       key: score(goalId, recommendationMetrics(recommendation)),

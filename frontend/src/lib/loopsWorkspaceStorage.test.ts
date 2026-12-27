@@ -110,6 +110,86 @@ describe("loops workspace persistence", () => {
     expect(primaryMetricForGoal("loot_per_kill", best).value).toBe(0.8);
   });
 
+  it("saves the best loot per hull, checks clearance with win rate, and respects its CI on overlaps", () => {
+    const row = (
+      captain: string,
+      win: number,
+      lootPerHull: number,
+      ciLow: number,
+      ciHigh: number,
+      trialsRun = 10_000,
+    ) =>
+      recommendation({
+        captain,
+        win_rate: win,
+        trials_run: trialsRun,
+        loot_per_hull: {
+          resource_id: 103783761,
+          resource_name: "Tech Module",
+          expected_loot_per_hull: lootPerHull,
+          expected_loot_per_hull_ci_low: ciLow,
+          expected_loot_per_hull_ci_high: ciHigh,
+          normalized_score: lootPerHull / 20_000_000,
+          normalized_score_ci_low: ciLow / 20_000_000,
+          normalized_score_ci_high: ciHigh / 20_000_000,
+          expected_kills_per_hull: 5,
+          base_drop_per_kill: 1_000_000,
+          loot_multiplier: 3,
+          cargo_capacity: 20_000_000,
+          cargo_capped: false,
+          loot_sources: ["Five of Eleven (+100% loot)"],
+        },
+      });
+    const recommendations = [
+      recommendation({ captain: "MissingSummary", win_rate: 1 }),
+      row("LowerLoot", 1, 10_000_000, 9_500_000, 10_500_000),
+      row("BestLootPerHull", 0.9, 15_000_000, 14_000_000, 16_000_000),
+    ];
+    const saved = saveLoopOptimizationResult({
+      ...run,
+      context: { ...context, goalId: "loot_per_hull" },
+      recommendations,
+    });
+    expect(saved.saved).toBe(true);
+    const best = getLoopBestRecord("p1", "actian", "apex-49", "loot_per_hull");
+    expect(best?.crew.captain).toBe("BestLootPerHull");
+    expect(best?.lootPerHull?.expected_loot_per_hull).toBe(15_000_000);
+    expect(
+      chooseLoopFinalists("loot_per_hull", recommendations).map(
+        (crew) => crew.captain,
+      ),
+    ).toEqual(["BestLootPerHull", "LowerLoot"]);
+    if (!best) throw new Error("missing saved loot_per_hull record");
+    expect(primaryMetricForGoal("loot_per_hull", best).value).toBe(0.9);
+
+    // Overlapping CI with far fewer trials cannot displace the deeper incumbent.
+    const noisyChallenger = saveLoopOptimizationResult({
+      ...run,
+      context: { ...context, goalId: "loot_per_hull" },
+      recommendations: [
+        row("NoisyLead", 0.9, 15_500_000, 13_000_000, 18_000_000, 500),
+      ],
+    });
+    expect(noisyChallenger).toMatchObject({
+      saved: false,
+      reason: "not_improved",
+    });
+
+    // Matching trial depth can displace on a higher expected loot per hull.
+    const confirmedLead = saveLoopOptimizationResult({
+      ...run,
+      context: { ...context, goalId: "loot_per_hull" },
+      recommendations: [
+        row("ConfirmedLead", 0.9, 15_500_000, 14_500_000, 16_500_000, 10_000),
+      ],
+    });
+    expect(confirmedLead.saved).toBe(true);
+    expect(
+      getLoopBestRecord("p1", "actian", "apex-49", "loot_per_hull")?.crew
+        .captain,
+    ).toBe("ConfirmedLead");
+  });
+
   it("keeps hull-first and win-first results separate on the same rung", () => {
     const recommendations = [
       recommendation({ captain: "Pike", win_rate: 1, avg_hull_remaining: 0.5 }),

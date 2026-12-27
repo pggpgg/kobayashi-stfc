@@ -141,6 +141,8 @@ describe("runLoopClimb", () => {
     ["damage_dealt", "damage_dealt"],
     ["hull_remaining", "hull_remaining"],
     ["no_hits", "win_rate"],
+    ["loot_per_hull", "loot_per_hull"],
+    ["loot_per_kill", "loot_per_kill"],
     ["smallest_ship", "win_rate"],
     ["kills_per_hull", undefined],
     ["farming_loot", undefined],

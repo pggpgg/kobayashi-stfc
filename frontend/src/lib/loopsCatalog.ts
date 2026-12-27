@@ -10,6 +10,7 @@ export type LoopGoalId =
   | "no_hits"
   | "hull_remaining"
   | "kills_per_hull"
+  | "loot_per_hull"
   | "farming_loot"
   | "loot_per_kill"
   | "smallest_ship";
@@ -65,6 +66,14 @@ export const LOOP_GOALS: readonly LoopGoal[] = [
     shortLabel: "Grind",
     description:
       "Runs chain-grind simulation for consecutive kills with hull carrying over, maximizing chain completion rate and ending hull remaining.",
+  },
+  {
+    id: "loot_per_hull",
+    objective: "loot_per_hull",
+    label: "Maximize loot per hull",
+    shortLabel: "Loot per hull",
+    description:
+      "Maximize effective loot per trip (win chance × loot per kill over hull lost, smoothly capped by cargo hold) at single-fight speed. Ladder clearance uses win rate.",
   },
   {
     id: "loot_per_kill",
@@ -378,6 +387,7 @@ const ALL_GOALS: readonly LoopGoalId[] = [
   "no_hits",
   "hull_remaining",
   "kills_per_hull",
+  "loot_per_hull",
   "farming_loot",
   "loot_per_kill",
   "smallest_ship",
@@ -888,6 +898,7 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
     goals: [
       "damage_dealt",
       "loot_per_kill",
+      "loot_per_hull",
       "no_hits",
       "hull_remaining",
       "one_round",
