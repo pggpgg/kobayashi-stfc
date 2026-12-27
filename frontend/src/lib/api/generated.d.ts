@@ -4048,7 +4048,7 @@ export interface components {
             base_drop_per_kill: number;
             /**
              * Format: double
-             * @description Effective ship cargo hold capacity after officer `CargoCapacity` bonuses (`None` when ship cargo data is unavailable, in which case drops are uncapped).
+             * @description Effective hold after tier, account and officer cargo bonuses (`None` when ship cargo data is unavailable, in which case drops are uncapped).
              */
             cargo_capacity?: number | null;
             /** @description True when uncapped `kills_target` drops exceed `cargo_capacity`. */
@@ -4070,10 +4070,10 @@ export interface components {
             expected_loot_mean: number;
             /**
              * Format: double
-             * @description Effective multiplicative loot factor (`1.0 + sum_applicable_officer_loot_bonuses`).
+             * @description One plus the sum of applicable officer, ship and research loot bonuses.
              */
             loot_multiplier: number;
-            /** @description Human-readable summary of officer loot/cargo bonuses applied to this crew. */
+            /** @description Sources of the loot and cargo bonuses for this crew. */
             loot_sources?: string[];
             /**
              * Format: uint64
@@ -4168,7 +4168,7 @@ export interface components {
             base_drop_per_kill: number;
             /**
              * Format: double
-             * @description Effective ship cargo hold capacity after officer `CargoCapacity` bonuses (`None` when unavailable).
+             * @description Effective hold after tier, account and officer cargo bonuses (`None` when unavailable).
              */
             cargo_capacity?: number;
             /** @description True when uncapped expected loot per hull meets or exceeds effective primary cargo capacity. */
@@ -4195,10 +4195,10 @@ export interface components {
             expected_loot_per_hull_ci_low: number;
             /**
              * Format: double
-             * @description Effective multiplicative loot factor (`1.0 + sum_applicable_officer_loot_bonuses`).
+             * @description One plus the sum of applicable officer, ship and research loot bonuses.
              */
             loot_multiplier: number;
-            /** @description Human-readable summary of officer loot/cargo bonuses applied to this crew. */
+            /** @description Sources of the loot and cargo bonuses for this crew. */
             loot_sources?: string[];
             /**
              * Format: double
@@ -4221,7 +4221,10 @@ export interface components {
         LootPerKillSummary: {
             /** Format: double */
             base_drop_per_kill: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Effective hold after tier, account and officer cargo bonuses (`None` when unavailable).
+             */
             cargo_capacity?: number;
             cargo_capped: boolean;
             /**
@@ -4233,13 +4236,17 @@ export interface components {
             expected_loot_per_attempt_ci_high: number;
             /** Format: double */
             expected_loot_per_attempt_ci_low: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description One plus the sum of applicable officer, ship and research loot bonuses.
+             */
             loot_multiplier: number;
             /**
              * Format: double
              * @description Expected primary resource on one successful kill after the cargo limit.
              */
             loot_per_kill: number;
+            /** @description Sources of the loot and cargo bonuses for this crew. */
             loot_sources?: string[];
             /** Format: uint64 */
             resource_id?: number;

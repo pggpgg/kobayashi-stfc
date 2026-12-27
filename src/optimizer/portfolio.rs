@@ -482,7 +482,7 @@ where
             registry,
             &shared,
             pools,
-            loot_objective_active,
+            super::beam::BeamMode::portfolio(loot_objective_active),
             &BeamSearchParams {
                 target_count: beam_target,
                 below_decks_slots: scenario.below_decks_slots,
@@ -1056,35 +1056,75 @@ mod tests {
             } else {
                 scenario.objective = OptimizationObjective::LootPerKill;
             }
-            let out =
-                run_portfolio_with_registry_with_progress(&registry, &scenario, |_| true, || true);
-            let best = out.ranked.first().unwrap();
-            assert_eq!(best.captain, "Ent-E Picard");
-            assert!(
-                best.bridge.iter().any(|n| n == "Five Of Eleven"),
-                "{:?}",
-                best.bridge
-            );
-            assert!(best.below_decks.iter().any(|n| n == "The Doctor"));
-            if chain {
-                assert!(best.bridge.iter().any(|n| n == "Ent-E Data"));
+            for strategy in [
+                OptimizerStrategy::Portfolio,
+                OptimizerStrategy::Tiered,
+                OptimizerStrategy::Genetic,
+            ] {
+                scenario.strategy = strategy;
+                let ranked = if strategy == OptimizerStrategy::Genetic {
+                    // Verify discovery in the first population without a full evolutionary run.
+                    use crate::optimizer::genetic::{run_genetic_optimizer_ranked, GeneticConfig};
+                    let config = GeneticConfig {
+                        population_size: 24,
+                        generations: 1,
+                        sims_per_eval: 4,
+                        ship_tier: scenario.ship_tier,
+                        ship_level: scenario.ship_level,
+                        objective: scenario.objective,
+                        chain_grind: scenario.chain_grind.clone(),
+                        below_decks_slots: scenario.below_decks_slots,
+                        roster_profile_id: Some(DEMO_PROFILE_ID.into()),
+                        constraints: scenario.constraints.clone(),
+                        ..Default::default()
+                    };
+                    run_genetic_optimizer_ranked(
+                        scenario.ship,
+                        scenario.hostile,
+                        &config,
+                        scenario.seed,
+                        scenario.simulation_count,
+                        Some(&registry),
+                        |_, _, _| true,
+                        || true,
+                    )
+                } else {
+                    crate::optimizer::optimize_scenario_with_progress_with_registry(
+                        &registry,
+                        &scenario,
+                        |_| true,
+                        || true,
+                    )
+                    .ranked
+                };
+                let best = ranked.first().unwrap();
+                assert_eq!(best.captain, "Ent-E Picard", "{strategy:?}, chain={chain}");
+                assert!(
+                    best.bridge.iter().any(|n| n == "Five Of Eleven"),
+                    "{:?}",
+                    best.bridge
+                );
+                assert!(best.below_decks.iter().any(|n| n == "The Doctor"));
+                if chain {
+                    assert!(best.bridge.iter().any(|n| n == "Ent-E Data"));
+                }
+                let sources = if chain {
+                    &best
+                        .chain
+                        .as_ref()
+                        .unwrap()
+                        .loot
+                        .as_ref()
+                        .unwrap()
+                        .loot_sources
+                } else {
+                    &best.loot_per_kill.as_ref().unwrap().loot_sources
+                };
+                assert!(
+                    sources.iter().any(|s| s == "Ent-E Picard (+100% loot)"),
+                    "{sources:?}"
+                );
             }
-            let sources = if chain {
-                &best
-                    .chain
-                    .as_ref()
-                    .unwrap()
-                    .loot
-                    .as_ref()
-                    .unwrap()
-                    .loot_sources
-            } else {
-                &best.loot_per_kill.as_ref().unwrap().loot_sources
-            };
-            assert!(
-                sources.iter().any(|s| s == "Ent-E Picard (+100% loot)"),
-                "{sources:?}"
-            );
         }
     }
 

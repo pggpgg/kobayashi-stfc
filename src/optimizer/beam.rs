@@ -909,12 +909,35 @@ pub(crate) struct RankedOfficerSeats {
     pub captain_synergy_partners: HashMap<String, Vec<String>>,
 }
 
+/// Portfolio interleaves all six beams. Other search strategies can reserve
+/// one beam's share of their existing budget for loot proposals alone.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum BeamMode {
+    Combat,
+    Loot,
+    LootSeeds,
+}
+
+impl BeamMode {
+    pub(super) fn portfolio(loot: bool) -> Self {
+        if loot {
+            Self::Loot
+        } else {
+            Self::Combat
+        }
+    }
+}
+
+pub(super) fn loot_seed_count(budget: usize) -> usize {
+    budget.div_ceil(NUM_BEAMS)
+}
+
 /// Propose legal, constraint-compliant, tactically diverse crews using slot-by-slot beam search
 /// over the full legal officer pools, also returning scenario-ranked per-seat officer lists.
-#[cfg(test)]
-pub(crate) fn propose_diversity_beam_crews_with_seats(
+pub(super) fn propose_diversity_beam_crews_with_seats(
     registry: &DataRegistry,
     shared: &SharedScenarioData,
+    mode: BeamMode,
     params: &BeamSearchParams<'_>,
 ) -> (Vec<CrewCandidate>, RankedOfficerSeats) {
     if params.target_count == 0 {
@@ -940,23 +963,17 @@ pub(crate) fn propose_diversity_beam_crews_with_seats(
         pools,
         params.below_decks_pool_mode,
         params.below_decks_slots,
-        shared.single_fight_objective.is_loot(),
+        mode != BeamMode::Combat,
         params.constraints,
     );
-    propose_diversity_beam_crews_from_pools_with_seats(
-        registry,
-        shared,
-        &pools,
-        shared.single_fight_objective.is_loot(),
-        params,
-    )
+    propose_diversity_beam_crews_from_pools_with_seats(registry, shared, &pools, mode, params)
 }
 
-pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
+pub(super) fn propose_diversity_beam_crews_from_pools_with_seats(
     registry: &DataRegistry,
     shared: &SharedScenarioData,
     pools: &OfficerPools,
-    loot_active: bool,
+    mode: BeamMode,
     params: &BeamSearchParams<'_>,
 ) -> (Vec<CrewCandidate>, RankedOfficerSeats) {
     if params.target_count == 0 || pools.captains.is_empty() {
@@ -966,7 +983,7 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
         return (Vec::new(), RankedOfficerSeats::default());
     }
 
-    let profiles = seat_profiles(registry, shared, pools, loot_active);
+    let profiles = seat_profiles(registry, shared, pools, mode != BeamMode::Combat);
     let (captain_profiles, bridge_profiles, below_profiles) =
         (&profiles.captains, &profiles.bridge, &profiles.below_decks);
 
@@ -988,7 +1005,12 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
         })
         .unwrap_or_default();
 
-    let per_beam_target = (params.target_count / NUM_BEAMS).max(8);
+    let per_beam_target = if mode == BeamMode::LootSeeds {
+        params.target_count
+    } else {
+        params.target_count / NUM_BEAMS
+    }
+    .max(8);
     let cap_width = (per_beam_target / 2)
         .clamp(10, 32)
         .min(captain_profiles.len());
@@ -1059,6 +1081,9 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
     let mut beam_outputs: [Vec<CrewCandidate>; NUM_BEAMS] = Default::default();
 
     for beam in 0..NUM_BEAMS {
+        if mode == BeamMode::LootSeeds && beam != BEAM_SUSTAIN_CHAIN {
+            continue;
+        }
         // Step 1: Select beam captains.
         let mut cap_order: Vec<usize> = (0..captain_profiles.len()).collect();
         cap_order.sort_by(|&a, &b| {
@@ -1430,6 +1455,9 @@ pub(crate) fn propose_diversity_beam_crews_from_pools_with_seats(
         }
     }
 
+    if mode == BeamMode::LootSeeds {
+        return (out, RankedOfficerSeats::default());
+    }
     let ranked_seats = ranked_seats_from_profiles(&profiles, &bridge_by_synergy_group);
 
     (out, ranked_seats)
@@ -1872,8 +1900,12 @@ mod tests {
             profile_id: Some(DEMO_PROFILE_ID),
             constraints: None,
         };
-        let c1 = propose_diversity_beam_crews_with_seats(&registry, &shared, &params).0;
-        let c2 = propose_diversity_beam_crews_with_seats(&registry, &shared, &params).0;
+        let c1 =
+            propose_diversity_beam_crews_with_seats(&registry, &shared, BeamMode::Combat, &params)
+                .0;
+        let c2 =
+            propose_diversity_beam_crews_with_seats(&registry, &shared, BeamMode::Combat, &params)
+                .0;
         assert_eq!(c1.len(), c2.len());
         assert!(
             c1.len() >= 48,
@@ -1931,7 +1963,9 @@ mod tests {
             profile_id: Some(DEMO_PROFILE_ID),
             constraints: Some(&constraints),
         };
-        let crews = propose_diversity_beam_crews_with_seats(&registry, &shared, &params).0;
+        let crews =
+            propose_diversity_beam_crews_with_seats(&registry, &shared, BeamMode::Combat, &params)
+                .0;
         assert!(!crews.is_empty());
         for c in &crews {
             assert_eq!(normalize_officer_name(&c.captain), "kirk");
@@ -2004,7 +2038,7 @@ mod tests {
             constraints: Some(&constraints),
         };
         let (crews, ranked_seats) =
-            propose_diversity_beam_crews_with_seats(&registry, &shared, &params);
+            propose_diversity_beam_crews_with_seats(&registry, &shared, BeamMode::Combat, &params);
         let snw_partners = ranked_seats
             .captain_synergy_partners
             .get("snw pike")
@@ -2077,7 +2111,8 @@ mod tests {
             profile_id: profile,
             constraints: None,
         };
-        let (crews, seats) = propose_diversity_beam_crews_with_seats(&registry, &shared, &params);
+        let (crews, seats) =
+            propose_diversity_beam_crews_with_seats(&registry, &shared, BeamMode::Combat, &params);
         assert!(crews.iter().any(|c| c.captain == "Planetfall Una"));
         let partners = &seats.captain_synergy_partners["planetfall una"];
         for officer in ["Planetfall M'Benga", "Planetfall Ush'Yn"] {
@@ -2118,7 +2153,7 @@ mod tests {
             constraints: None,
         };
         let (crews, ranked_seats) =
-            propose_diversity_beam_crews_with_seats(&registry, &shared, &params);
+            propose_diversity_beam_crews_with_seats(&registry, &shared, BeamMode::Combat, &params);
         let top_cap_norms: Vec<String> = ranked_seats
             .captains
             .iter()
@@ -2182,7 +2217,7 @@ mod tests {
             constraints: None,
         };
         let (crews, ranked_seats) =
-            propose_diversity_beam_crews_with_seats(&registry, &shared, &params);
+            propose_diversity_beam_crews_with_seats(&registry, &shared, BeamMode::Combat, &params);
         let top_br_norms: Vec<String> = ranked_seats
             .bridge
             .iter()

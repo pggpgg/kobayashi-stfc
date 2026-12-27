@@ -112,18 +112,18 @@ fn chain_request_parser_accepts_max_expected_loot_and_min_hull_damage() {
 fn xindi_farming_loot_prefers_loot_bonus_until_cargo_hold_is_full() {
     let registry = DataRegistry::load().expect("DataRegistry::load");
 
-    // Verify NX-01 T12 cargo capacity comes from upstream Cargo.max_resources (4,240,000).
+    // NX-01 T12 has a 4,240,000 bay and 110,000 cumulative tier cargo.
     let nx01_t12_cargo = registry
         .resolve_ship_cargo_capacity("enterprise_nx_01", Some(12), Some(60), &[])
         .expect("NX-01 T12 cargo capacity");
     assert!(
-        (nx01_t12_cargo - 4_240_000.0).abs() < 1.0,
-        "expected NX-01 T12 cargo 4,240,000, got {nx01_t12_cargo}"
+        (nx01_t12_cargo - 4_350_000.0).abs() < 1.0,
+        "expected NX-01 T12 cargo 4,350,000, got {nx01_t12_cargo}"
     );
 
     // Two equally survivable crews (both 100% P(N-kill)) against Xindi-Aquatic Cruiser L42
     // (`1284290168`, Tech Module 2,250..2,363 + Xindi Scraps 40..42), where NX-01 T12 easily
-    // survives 4 consecutive kills and cargo hold (4.24M) is far from full.
+    // survives 4 consecutive kills and cargo hold (4.35M) is far from full.
     let archer_crew = CrewCandidate {
         captain: "Jonathan Archer".into(),
         bridge: vec!["Spock".into(), "Bones".into()],
@@ -237,15 +237,10 @@ fn xindi_farming_loot_prefers_loot_bonus_until_cargo_hold_is_full() {
         assert!(row.avg_hull_remaining > 0.0 && row.avg_hull_remaining <= 1.0);
     }
 
-    // 3. Cargo hold full vs expanded via `CargoCapacity` officer (`Ent-E Data (T5)` = +70% cargo):
-    //    Use `uss_enterprise_d` T12 L60 (cargo 235,000) vs `1306807635` (Xindi-Aquatic Scout L34,
-    //    hull 59,000, drops 5,000..10,000 -> mean 7,500/kill):
-    //    - At kills_target = 35: base drops = 262,500 > 235,000 cargo hold!
-    //      So BOTH Kang (1x -> 262.5k uncapped) and Ent-E Picard (+60% CombatPveRewards ->
-    //      420k uncapped) survive cleanly, completely fill the 235,000 cargo hold
-    //      (`cargo_capped == true`), and tie on capped payout at 235,000.
-    //    - Adding `Ent-E Data (T5)` below decks expands cargo hold to 399,500 (+70%), unlocking
-    //      Ent-E Picard's loot bonus up to 399,500 (+70% higher payout) and ranking strictly #1!
+    // 3. Enterprise-D T12 has 235k bay + 132k tier cargo. The demo profile
+    // adds 50% Treasury, 50% Haul Capacity, 8% Hidden Cache and 12% Federation.
+    // 115 Scouts at 7,500 each fill that hold even for Kang. Picard's 1.6x
+    // also fills the expanded hold when Data adds 70% of the ship base.
     let picard_crew = CrewCandidate {
         captain: "Ent-E Picard".into(),
         bridge: vec!["Spock".into(), "Bones".into()],
@@ -268,7 +263,7 @@ fn xindi_farming_loot_prefers_loot_bonus_until_cargo_hold_is_full() {
         Some(DEMO_PROFILE_ID),
         SupportBuffScenarioRequest::default(),
         Some(ChainGrindParams {
-            kills_target: 35,
+            kills_target: 115,
             secondary: ChainSecondaryObjective::MaxExpectedLoot,
         }),
         DefenderOpponent::Hostile,
@@ -297,7 +292,7 @@ fn xindi_farming_loot_prefers_loot_bonus_until_cargo_hold_is_full() {
         (capped_results[0].win_rate - 1.0).abs() < 1e-9
             && (capped_results[1].win_rate - 1.0).abs() < 1e-9
             && (capped_results[2].win_rate - 1.0).abs() < 1e-9,
-        "all three Enterprise-D crews should cleanly survive 35 Scout kills: {:?}",
+        "all three Enterprise-D crews should cleanly survive 115 Scout kills: {:?}",
         capped_results
             .iter()
             .map(|r| r.win_rate)
@@ -305,11 +300,11 @@ fn xindi_farming_loot_prefers_loot_bonus_until_cargo_hold_is_full() {
     );
     assert!(
         kang_capped.cargo_capped,
-        "Kang should fill 235,000 hold in 35 kills"
+        "Kang should fill 807,400 hold in 115 kills"
     );
     assert!(
         picard_capped.cargo_capped,
-        "Ent-E Picard should fill 235,000 hold in 35 kills"
+        "Ent-E Picard should fill 807,400 hold in 115 kills"
     );
     assert!(
         (picard_capped.loot_multiplier - 1.6).abs() < 1e-6,
@@ -317,20 +312,20 @@ fn xindi_farming_loot_prefers_loot_bonus_until_cargo_hold_is_full() {
         picard_capped.loot_multiplier
     );
     assert!(
-        (picard_capped.expected_loot_mean - 235_000.0).abs() < 1.0
-            && (kang_capped.expected_loot_mean - 235_000.0).abs() < 1.0,
-        "once hold is full for both crews, capped payout must tie at 235,000: picard={}, kang={}",
+        (picard_capped.expected_loot_mean - 807_400.0).abs() < 1.0
+            && (kang_capped.expected_loot_mean - 807_400.0).abs() < 1.0,
+        "once hold is full for both crews, capped payout must tie at 807,400: picard={}, kang={}",
         picard_capped.expected_loot_mean,
         kang_capped.expected_loot_mean
     );
     assert!(
-        (picard_cargo.cargo_capacity.expect("cargo cap") - 235_000.0 * 1.7).abs() < 1.0,
+        (picard_cargo.cargo_capacity.expect("cargo cap") - 1_064_300.0).abs() < 1.0,
         "Ent-E Data (T5) below decks must expand cargo capacity by +70%: {:?}",
         picard_cargo.cargo_capacity
     );
     assert!(
-        (picard_cargo.expected_loot_mean - 235_000.0 * 1.7).abs() < 1.0,
-        "cargo capacity officer must lift capped farming payout to 399,500: {} vs {}",
+        (picard_cargo.expected_loot_mean - 1_064_300.0).abs() < 1.0,
+        "cargo capacity officer must lift capped farming payout to 1,064,300: {} vs {}",
         picard_cargo.expected_loot_mean,
         picard_capped.expected_loot_mean
     );
@@ -351,10 +346,10 @@ fn xindi_farming_loot_prefers_loot_bonus_until_cargo_hold_is_full() {
     better_hull_low_loot.avg_hull_remaining = 0.92;
     worse_hull_high_loot.avg_hull_remaining = 0.70;
     if let Some(ref mut c) = better_hull_low_loot.chain {
-        c.secondary_mean_given_primary = 235_000.0;
+        c.secondary_mean_given_primary = 807_400.0;
     }
     if let Some(ref mut c) = worse_hull_high_loot.chain {
-        c.secondary_mean_given_primary = 235_000.0;
+        c.secondary_mean_given_primary = 807_400.0;
     }
     better_hull_low_loot.captain = "BetterHull".into();
     worse_hull_high_loot.captain = "WastedLoot".into();

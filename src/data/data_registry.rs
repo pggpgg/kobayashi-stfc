@@ -265,7 +265,7 @@ impl DataRegistry {
         &self.hostile_catalog_meta
     }
 
-    /// Resolve a player ship's base cargo capacity (`Cargo.max_resources`) at `tier` (defaulting to
+    /// Resolve a player ship's base cargo capacity (installed bay plus flat tier bonuses) at `tier` (defaulting to
     /// tier 1), honoring synced Cargo Bay component upgrades when present.
     pub fn resolve_ship_cargo_capacity(
         &self,

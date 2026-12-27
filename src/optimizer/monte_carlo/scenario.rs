@@ -1056,8 +1056,8 @@ pub(crate) struct SharedScenarioData {
     /// Incoming shield mitigation on the **attacker** from counter-fire (defender profile research).
     pub defender_incoming_shield_mitigation_bonus: f64,
     pub defender_incoming_shield_mitigation_bonus_rounds: u32,
-    /// Base ship cargo hold capacity (`Cargo.max_resources`) before officer `CargoCapacity` bonuses.
-    pub ship_cargo_capacity: Option<f64>,
+    /// Installed bay, flat tier additions and applicable profile cargo bonuses.
+    pub cargo_hold: Option<crate::data::cargo::CargoHold>,
     pub splicer_bonuses: crate::optimizer::loot::SplicerBonuses,
     /// Upstream resource id → English display name for farming loot summaries.
     pub resource_names: std::sync::Arc<HashMap<u64, String>>,
@@ -3246,7 +3246,7 @@ fn build_shared_scenario_data_standalone_for_profile(
         ),
         DefenderOpponent::Player => (BuildingDefenderOpponent::PlayerShip, None),
     };
-    merge_scenario_building_bonuses(
+    let buildings = merge_scenario_building_bonuses(
         &mut profile,
         pid,
         ship_rec.as_ref(),
@@ -3526,6 +3526,14 @@ fn build_shared_scenario_data_standalone_for_profile(
         .as_ref()
         .and_then(|s| standalone_ship_cargo_capacity_cached(asset_root, &s.id));
 
+    let cargo_hold = crate::data::cargo::CargoHold::resolve(
+        ship_cargo_capacity,
+        ship_rec.as_ref(),
+        &buildings,
+        &imported_research,
+        &imported_buffs,
+        now,
+    );
     let splicer_bonuses = crate::optimizer::loot::SplicerBonuses::resolve(
         hostile_rec.as_ref(),
         ship_rec.as_ref(),
@@ -3589,7 +3597,7 @@ fn build_shared_scenario_data_standalone_for_profile(
         defender_profile: None,
         defender_incoming_shield_mitigation_bonus: 0.0,
         defender_incoming_shield_mitigation_bonus_rounds: 0,
-        ship_cargo_capacity,
+        cargo_hold,
         resource_names,
         single_fight_objective: Default::default(),
     }
@@ -3694,7 +3702,7 @@ fn merge_scenario_building_bonuses(
     ship: Option<&ShipRecord>,
     defender_opponent: BuildingDefenderOpponent,
     defender_ship_type: Option<ShipType>,
-) {
+) -> Vec<import::BuildingEntry> {
     let imported_buffs =
         import::load_imported_buffs(&profile_path(pid, BUFFS_IMPORTED).to_string_lossy())
             .unwrap_or_default();
@@ -3744,7 +3752,8 @@ fn merge_scenario_building_bonuses(
         data_dir,
         &context,
         native.as_ref(),
-    )
+    );
+    buildings
 }
 
 /// Resolve source membership and ranks once per scenario, outside crew search.
@@ -4153,7 +4162,7 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
         ),
         DefenderOpponent::Player => (BuildingDefenderOpponent::PlayerShip, None),
     };
-    merge_scenario_building_bonuses(
+    let buildings = merge_scenario_building_bonuses(
         &mut profile,
         &pid,
         ship_rec.as_ref(),
@@ -4512,6 +4521,14 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
         registry.resolve_ship_cargo_capacity(ship, ship_tier, ship_level, &imported_ships);
     let resource_names = registry.resource_names_arc();
 
+    let cargo_hold = crate::data::cargo::CargoHold::resolve(
+        ship_cargo_capacity,
+        ship_rec.as_ref(),
+        &buildings,
+        &imported_research,
+        &imported_buffs,
+        now,
+    );
     let splicer_bonuses = crate::optimizer::loot::SplicerBonuses::resolve(
         hostile_rec.as_ref(),
         ship_rec.as_ref(),
@@ -4575,7 +4592,7 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
         defender_profile,
         defender_incoming_shield_mitigation_bonus,
         defender_incoming_shield_mitigation_bonus_rounds,
-        ship_cargo_capacity,
+        cargo_hold,
         resource_names,
         single_fight_objective: Default::default(),
     }
@@ -6061,7 +6078,7 @@ mod tests {
             defender_profile: None,
             defender_incoming_shield_mitigation_bonus: 0.0,
             defender_incoming_shield_mitigation_bonus_rounds: 0,
-            ship_cargo_capacity: None,
+            cargo_hold: None,
             splicer_bonuses: Default::default(),
             resource_names: std::sync::Arc::new(HashMap::new()),
             single_fight_objective: Default::default(),
