@@ -433,9 +433,9 @@ fn patched_components_for_ids(
     (matched > 0).then_some(patched)
 }
 
-/// Extract base cargo hold capacity (`Cargo.max_resources`) for a given ship tier from raw
-/// `data.stfc.space` ship JSON, optionally applying synced component overrides. Returns `None`
-/// when no positive Cargo component is present.
+/// Add cumulative flat tier cargo to the installed Cargo component. A synced
+/// bay replacement affects only the component, never the attained ship tier.
+/// Returns `None` when no positive Cargo component is present.
 pub fn ship_cargo_capacity_from_raw(
     raw_ship: &Value,
     tier: u32,
@@ -462,7 +462,18 @@ pub fn ship_cargo_capacity_from_raw(
             .and_then(Value::as_f64)
             .filter(|v| v.is_finite() && *v > 0.0)
         {
-            return Some(max_res);
+            let flat: f64 = raw_ship
+                .get("tiers")?
+                .as_array()?
+                .iter()
+                .filter(|row| {
+                    row["tier"]
+                        .as_u64()
+                        .is_some_and(|t| (1..=u64::from(tier)).contains(&t))
+                })
+                .filter_map(|row| row["buffs"]["cargo"].as_f64())
+                .sum();
+            return Some(max_res + flat);
         }
     }
     None

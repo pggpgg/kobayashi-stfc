@@ -1,10 +1,9 @@
 //! Farming loot & cargo capacity evaluation for chain-grind (`max_expected_loot`) and
 //! single-fight (`loot_per_hull` and `loot_per_kill`) objectives.
 //!
-//! Combines upstream hostile resource drops (`HostileRecord::resources`), applicable canonical
-//! officer loot & cargo bonuses, ship and research rewards, and ship cargo capacity
-//! (`Cargo.max_resources`) so Loops, chain-grind, and single-fight optimization can balance
-//! combat survival, loot multipliers, and cargo hold limits.
+//! Combines hostile drops with applicable officer, ship and research rewards.
+//! Cargo capacity includes the installed bay, flat tier additions and eligible
+//! account and officer bonuses.
 
 mod splicers;
 pub(crate) use splicers::SplicerBonuses;
@@ -41,7 +40,7 @@ pub struct ChainLootSummary {
     pub base_drop_per_kill: f64,
     /// One plus the sum of applicable officer, ship and research loot bonuses.
     pub loot_multiplier: f64,
-    /// Effective ship cargo hold capacity after officer `CargoCapacity` bonuses (`None` when ship
+    /// Effective hold after tier, account and officer cargo bonuses (`None` when ship
     /// cargo data is unavailable, in which case drops are uncapped).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cargo_capacity: Option<f64>,
@@ -90,7 +89,7 @@ pub struct LootPerHullSummary {
     pub base_drop_per_kill: f64,
     /// One plus the sum of applicable officer, ship and research loot bonuses.
     pub loot_multiplier: f64,
-    /// Effective ship cargo hold capacity after officer `CargoCapacity` bonuses (`None` when unavailable).
+    /// Effective hold after tier, account and officer cargo bonuses (`None` when unavailable).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cargo_capacity: Option<f64>,
     /// True when uncapped expected loot per hull meets or exceeds effective primary cargo capacity.
@@ -109,6 +108,7 @@ pub struct LootPerKillSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resource_name: Option<String>,
     pub base_drop_per_kill: f64,
+    /// One plus the sum of applicable officer, ship and research loot bonuses.
     pub loot_multiplier: f64,
     /// Expected primary resource on one successful kill after the cargo limit.
     pub loot_per_kill: f64,
@@ -116,9 +116,11 @@ pub struct LootPerKillSummary {
     pub expected_loot_per_attempt: f64,
     pub expected_loot_per_attempt_ci_low: f64,
     pub expected_loot_per_attempt_ci_high: f64,
+    /// Effective hold after tier, account and officer cargo bonuses (`None` when unavailable).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cargo_capacity: Option<f64>,
     pub cargo_capped: bool,
+    /// Sources of the loot and cargo bonuses for this crew.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub loot_sources: Vec<String>,
 }
@@ -571,11 +573,16 @@ pub(crate) fn resolve_crew_loot_profile(
         eval_officer(bd, tier, &["below_decks"], false);
     }
 
-    let base_cargo_capacity = shared
-        .ship_cargo_capacity
-        .filter(|&c| c.is_finite() && c > 0.0);
-    let effective_cargo_capacity =
-        base_cargo_capacity.map(|base| base * (1.0 + cargo_bonus.max(0.0)));
+    let base_cargo_capacity = shared.cargo_hold.map(|hold| hold.capacity(0.0));
+    let effective_cargo_capacity = shared.cargo_hold.map(|hold| {
+        if hold.account_bonus > 0.0 {
+            loot_sources.push(format!(
+                "Account (+{:.2}% cargo)",
+                100.0 * hold.account_bonus
+            ));
+        }
+        hold.capacity(cargo_bonus.max(0.0))
+    });
 
     Some(CrewLootProfile {
         resource_id,

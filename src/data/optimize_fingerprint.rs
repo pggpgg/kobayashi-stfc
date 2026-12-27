@@ -303,7 +303,9 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   checks the alternative gate, but equipment and officer selection precede it.
 /// * 62 → 63: Loot estimates use native captain synergy and ship/research
 ///   Splicer rewards. Post-fight payouts are outside the combat canaries.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 63;
+/// * 63 → 64: Cargo includes flat ship tier bonuses and account modifiers.
+///   Combat canaries do not measure post-fight cargo limits.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 64;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -3020,6 +3022,10 @@ fn compute_data_catalog_fingerprint(
         stable_text_hash(include_str!("../../data/native_officer_core_stats.json"))
     ));
 
+    canonical.push_str(&format!(
+        "cargo={:016x};",
+        crate::data::cargo::catalog_digest()
+    ));
     // Post-combat Splicer curves are absent from the normalized combat catalogs.
     canonical.push_str(&format!(
         "splicer_rewards={:016x},{:016x};",
@@ -3395,8 +3401,23 @@ fn push_ship_record_digest(
     let no_imported: &[ShipEntry] = &[];
     match registry
         .resolve_ship_with_tier_level_and_imported_components(ship, tier, level, no_imported)
-        .and_then(|record| serde_json::to_string(&record).ok())
-    {
+        .and_then(|record| {
+            // The normalized record omits cargo. Include all possible bay
+            // upgrades, since a sync can equip one from a different tier.
+            // The profile segment already covers which bay is installed.
+            let mut hulls: Vec<_> = registry
+                .hull_id_registry()
+                .iter()
+                .filter_map(|(&id, ship)| (ship == &record.id).then_some(id))
+                .collect();
+            hulls.sort_unstable();
+            for id in hulls {
+                let path = Path::new(crate::data::ship::DEFAULT_UPSTREAM_SHIPS_DIR)
+                    .join(format!("{id}.json"));
+                out.push_str(&format!("{label}_raw_{id}={:016x};", file_digest(&path)));
+            }
+            serde_json::to_string(&record).ok()
+        }) {
         Some(json) => out.push_str(&format!("{label}={:016x};", stable_text_hash(&json))),
         // Same reasoning as the unresolved hostile above: keep distinct unresolved ships distinct.
         None => out.push_str(&format!(
