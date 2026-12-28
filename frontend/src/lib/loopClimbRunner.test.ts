@@ -3,6 +3,7 @@ import type { LoopClimbPlan } from "./loopClimbRunner";
 import { listLoopRecords, resetLoopLadder } from "./loopsWorkspaceStorage";
 
 const optimizeStart = vi.fn();
+const fetchDataVersion = vi.fn();
 const getOptimizeStatus = vi.fn();
 const cancelOptimizeJob = vi.fn();
 
@@ -10,6 +11,7 @@ vi.mock("./api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./api")>();
   return {
     ...actual,
+    fetchDataVersion: (...args: unknown[]) => fetchDataVersion(...args),
     optimizeStart: (...args: unknown[]) => optimizeStart(...args),
     getOptimizeStatus: (...args: unknown[]) => getOptimizeStatus(...args),
     cancelOptimizeJob: (...args: unknown[]) => cancelOptimizeJob(...args),
@@ -57,7 +59,14 @@ function doneStatus(overrides: Record<string, unknown> = {}) {
     progress: 100,
     result: {
       status: "ok",
-      scenario: { ship: "mantis", hostile: "t1", sims: 100, seed: 1 },
+      scenario: {
+        ship: "mantis",
+        hostile: "t1",
+        sims: 100,
+        seed: 1,
+        optimize_reuse_fingerprint:
+          "1:1111111111111111:2222222222222222:3333333333333333:4444444444444444",
+      },
       recommendations: [recommendation()],
     },
     ...overrides,
@@ -103,9 +112,107 @@ describe("runLoopClimb", () => {
     localStorage.clear();
     sessionStorage.clear();
     optimizeStart.mockReset();
+    fetchDataVersion.mockReset();
     getOptimizeStatus.mockReset();
     cancelOptimizeJob.mockReset();
     cancelOptimizeJob.mockResolvedValue(undefined);
+  });
+
+  it.each([
+    ["unchanged", "1:1111111111111111:2222222222222222:3333333333333333", "t2"],
+    [
+      "changed engine",
+      "1:5555555555555555:2222222222222222:3333333333333333",
+      "t1",
+    ],
+    ["unknown", undefined, "t1"],
+  ])("checks the frontier before resuming with %s inputs", async (_, current, target) => {
+    fetchDataVersion.mockResolvedValue({ optimize_input_fingerprint: current });
+    optimizeStart.mockResolvedValue({ job_id: "job" });
+    getOptimizeStatus.mockResolvedValue(doneStatus());
+    const initial = {
+      ...plan(),
+      cursor: 1,
+      inputFingerprint: "1:1111111111111111:2222222222222222:3333333333333333",
+    };
+    await runLoopClimb(initial, { onPlan: () => {} }, () => false, deps);
+    expect(fetchDataVersion).toHaveBeenCalledWith("p1");
+    expect(optimizeStart.mock.calls[0][0].hostile).toBe(target);
+  });
+
+  it("cannot clear a rung with an unidentified run", async () => {
+    optimizeStart.mockResolvedValue({ job_id: "job" });
+    getOptimizeStatus.mockResolvedValue(
+      doneStatus({ result: { recommendations: [recommendation()] } }),
+    );
+    const result = await runLoopClimb(
+      plan(),
+      { onPlan: () => {} },
+      () => false,
+      deps,
+    );
+    expect(result.results.map((r) => r.outcome)).toEqual(["interrupted"]);
+    expect(listLoopRecords("p1")).toHaveLength(0);
+  });
+
+  it("stops a climb that would mix results from different profiles or catalogs", async () => {
+    optimizeStart.mockResolvedValue({ job_id: "job" });
+    const changed = doneStatus();
+    changed.result.scenario.optimize_reuse_fingerprint =
+      changed.result.scenario.optimize_reuse_fingerprint.replace(/2/g, "5");
+    getOptimizeStatus
+      .mockResolvedValueOnce(doneStatus())
+      .mockResolvedValue(changed);
+    const result = await runLoopClimb(
+      plan(),
+      { onPlan: () => {} },
+      () => false,
+      deps,
+    );
+    expect(result.results.map((r) => r.outcome)).toEqual([
+      "cleared",
+      "interrupted",
+    ]);
+  });
+
+  it("retests an old winner and stops when the new profile cannot clear the first rung", async () => {
+    const first = plan();
+    first.settings.stopCondition = { type: "first_failure" };
+    optimizeStart.mockResolvedValue({ job_id: "job" });
+    const { result } = doneStatus();
+    getOptimizeStatus.mockResolvedValueOnce(doneStatus()).mockResolvedValue(
+      doneStatus({
+        result: {
+          ...result,
+          scenario: {
+            ...result.scenario,
+            optimize_reuse_fingerprint:
+              "1:1111111111111111:2222222222222222:5555555555555555:4444444444444444",
+          },
+          recommendations: [
+            recommendation({
+              win_rate: 0.55,
+              win_rate_ci_low: 0.52,
+              win_rate_ci_high: 0.58,
+            }),
+          ],
+        },
+      }),
+    );
+    const callbacks = { onPlan: () => {} };
+    await runLoopClimb(
+      { ...first, rungs: first.rungs.slice(0, 1) },
+      callbacks,
+      () => false,
+      deps,
+    );
+    const rerun = await runLoopClimb(first, callbacks, () => false, deps);
+    expect(rerun.results.map((r) => r.outcome)).toEqual(["contested"]);
+    expect(rerun.results[0].record?.winRate).toBe(0.55);
+    expect(optimizeStart.mock.calls[1][0].warm_start_crews[0].captain).toBe(
+      "Khan",
+    );
+    expect(listLoopRecords("p1")).toHaveLength(2);
   });
 
   it("records the actual trials and effective strategy for an automatic climb", async () => {
@@ -261,7 +368,7 @@ describe("runLoopClimb", () => {
       doneStatus({
         result: {
           status: "ok",
-          scenario: { ship: "mantis", hostile: "t2", sims: 100, seed: 1 },
+          scenario: { ...doneStatus().result.scenario, hostile: "t2" },
           // Well below the no_hits bar, so the rung is contested, not cleared.
           recommendations: [
             recommendation({
@@ -325,7 +432,7 @@ describe("runLoopClimb", () => {
       doneStatus({
         result: {
           status: "ok",
-          scenario: { ship: "mantis", hostile: "t", sims: 100, seed: 1 },
+          scenario: { ...doneStatus().result.scenario, hostile: "t" },
           recommendations: [
             recommendation({
               win_rate: 0.2,
@@ -354,10 +461,9 @@ describe("runLoopClimb", () => {
         result: {
           status: "ok",
           scenario: {
+            ...doneStatus().result.scenario,
             ship: "uss_enterprise_d",
             hostile: "t",
-            sims: 100,
-            seed: 1,
           },
           recommendations: [
             recommendation({

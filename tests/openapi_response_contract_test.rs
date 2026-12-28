@@ -179,6 +179,19 @@ async fn read_only_get_json_matches_openapi_schemas() {
 
     let data_version = get_json_200("/api/data/version").await;
     assert_valid(&spec, "DataVersionResponse", &data_version);
+    assert!(data_version.get("optimize_input_fingerprint").is_none());
+    let scoped = get_json_200("/api/data/version?profile=demo").await;
+    assert_valid(&spec, "DataVersionResponse", &scoped);
+    let fingerprint = kobayashi::data::optimize_fingerprint::compute_reuse_fingerprint(
+        &DataRegistry::load().unwrap(),
+        Some(DEMO_PROFILE_ID),
+        &Default::default(),
+    )
+    .encode();
+    assert_eq!(
+        scoped["optimize_input_fingerprint"],
+        fingerprint.rsplit_once(':').unwrap().0
+    );
 
     let officers = get_json_200("/api/officers").await;
     assert_valid(&spec, "OfficersListResponse", &officers);

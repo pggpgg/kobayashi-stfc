@@ -663,6 +663,8 @@ describe("useWorkspace", () => {
           ship: "mantis",
           hostile: "2918121098",
           effective_strategy: "exhaustive",
+          optimize_reuse_fingerprint:
+            "1:1111111111111111:2222222222222222:3333333333333333:4444444444444444",
           objective: "round_one",
           sims: 10_000,
         },
@@ -688,6 +690,8 @@ describe("useWorkspace", () => {
         getLoopBestRecord("p1", "actian", "2918121098", "one_round"),
       ).toMatchObject({
         roundOneKillRate: 0.72,
+        inputFingerprint:
+          "1:1111111111111111:2222222222222222:3333333333333333",
         trialsRun: 750,
         simsPerCrew: 10_000,
         strategy: "exhaustive",

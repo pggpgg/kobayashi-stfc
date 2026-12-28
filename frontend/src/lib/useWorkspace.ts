@@ -923,6 +923,7 @@ export function useWorkspace() {
           shipTier,
           shipLevel,
           recommendations: completedRecommendations,
+          reuseFingerprint: status.result.scenario.optimize_reuse_fingerprint,
           simsPerCrew: status.result.scenario.sims,
           strategy: status.result.scenario.effective_strategy,
           maxCandidates: submittedCap,

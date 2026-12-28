@@ -771,9 +771,24 @@ async fn handle_eligibility(State(state): State<AppState>) -> impl IntoResponse 
     }
 }
 
-async fn handle_data_version(State(state): State<AppState>) -> impl IntoResponse {
-    match api::data_version_payload(state.registry.as_ref()) {
-        Ok(body) => ok_json(body).into_response(),
+async fn handle_data_version(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<HashMap<String, String>>,
+) -> impl IntoResponse {
+    let profile_id = profile_id_from_request(&headers, &params);
+    // The first catalog digest and engine canaries, and the profile file reads, are blocking.
+    match tokio::task::spawn_blocking(move || {
+        api::data_version_payload(state.registry.as_ref(), profile_id.as_deref())
+    })
+    .await
+    {
+        Ok(Ok(body)) => (
+            [(header::CACHE_CONTROL, "private, no-store")],
+            ok_json(body),
+        )
+            .into_response(),
+        Ok(Err(e)) => error_json(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()).into_response(),
         Err(e) => error_json(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()).into_response(),
     }
 }

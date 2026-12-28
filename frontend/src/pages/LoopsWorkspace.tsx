@@ -4,6 +4,7 @@ import { LoopHeadroomPanel } from "../components/LoopHeadroomPanel";
 import { RungStatusBadge } from "../components/RungStatusBadge";
 import { useProfile } from "../contexts/ProfileContext";
 import {
+  fetchDataVersion,
   fetchHostiles,
   fetchShips,
   formatApiError,
@@ -96,7 +97,13 @@ function policyLabel(policy: "required" | "recommended" | "open"): string {
   }
 }
 
-function BestCrewSummary({ record }: { record: LoopBestRecord }) {
+function BestCrewSummary({
+  record,
+  historical,
+}: {
+  record: LoopBestRecord;
+  historical: boolean;
+}) {
   const payout = record.lootPerKill;
   const lootPerHull = record.lootPerHull;
   const isChain = record.chainSuccessRate != null;
@@ -112,7 +119,15 @@ function BestCrewSummary({ record }: { record: LoopBestRecord }) {
       : null);
   return (
     <div className="loop-best">
-      <div className="loop-best__heading">Saved best</div>
+      <div className="loop-best__heading">
+        {historical ? "Previous result" : "Saved best"}
+      </div>
+      {historical && (
+        <small>
+          Re-optimize to check this crew against the current profile, game data
+          and simulator.
+        </small>
+      )}
       <div className="loop-best__crew">
         {record.crew.captain}
         {record.crew.bridge.length > 0
@@ -328,11 +343,23 @@ export default function LoopsWorkspace() {
   const [ships, setShips] = useState<ShipListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadedProfileId, setLoadedProfileId] = useState<string | null>(null);
+  const [inputs, setInputs] = useState<{
+    profileId: string;
+    fingerprint: string | null;
+  } | null>(null);
+  const inputFingerprint =
+    inputs?.profileId === activeProfileId ? inputs.fingerprint : null;
+  const [checking, setChecking] = useState(false);
   const climbReady =
-    activeProfileId !== null && loadedProfileId === activeProfileId && !loading;
+    activeProfileId !== null &&
+    loadedProfileId === activeProfileId &&
+    !loading &&
+    !checking &&
+    inputs?.profileId === activeProfileId;
   const [error, setError] = useState<string | null>(null);
   const [recordsRevision, setRecordsRevision] = useState(0);
   const [resetNotice, setResetNotice] = useState<string | null>(null);
+  const climb = useLoopClimb(activeProfileId);
 
   const selectedLoop =
     LOOP_CATALOG.find((loop) => loop.id === selectedLoopId) ?? LOOP_CATALOG[0];
@@ -403,7 +430,22 @@ export default function LoopsWorkspace() {
   }, [selectedLoop, ships, goalId, selectedShipId]);
 
   useEffect(() => {
-    const refresh = () => setRecordsRevision((revision) => revision + 1);
+    if (!activeProfileId || climb.isClimbing) return;
+    let checkId = 0;
+    const refresh = () => {
+      setRecordsRevision((revision) => revision + 1);
+      const id = ++checkId;
+      setChecking(true);
+      fetchDataVersion(activeProfileId)
+        .then((data) => data.optimize_input_fingerprint ?? null)
+        .catch(() => null)
+        .then((fingerprint) => {
+          if (id !== checkId) return;
+          setInputs({ profileId: activeProfileId, fingerprint });
+          setChecking(false);
+        });
+    };
+    refresh();
     const refreshStorage = (event: StorageEvent) => {
       if (
         event.key === loopWorkspaceStorageKey(activeProfileId) ||
@@ -415,10 +457,11 @@ export default function LoopsWorkspace() {
     window.addEventListener("focus", refresh);
     window.addEventListener("storage", refreshStorage);
     return () => {
+      checkId++;
       window.removeEventListener("focus", refresh);
       window.removeEventListener("storage", refreshStorage);
     };
-  }, [activeProfileId]);
+  }, [activeProfileId, climb.isClimbing]);
 
   const loopHostiles = useMemo(
     () =>
@@ -462,14 +505,23 @@ export default function LoopsWorkspace() {
     const bestByTargetId = new Map(
       ascending.map((hostile) => [
         hostile.id,
-        getLoopBestRecord(activeProfileId, selectedLoop.id, hostile.id, goalId),
+        getLoopBestRecord(
+          activeProfileId,
+          selectedLoop.id,
+          hostile.id,
+          goalId,
+          inputFingerprint,
+        ),
       ]),
     );
     return loopFrontier(
       ascending.map((hostile) => hostile.id),
       bestByTargetId,
       goalId,
-      { continueOnContested: selectedLoop.climbContinuesOnContested },
+      {
+        continueOnContested: selectedLoop.climbContinuesOnContested,
+        inputFingerprint,
+      },
     );
   }, [
     hostiles,
@@ -478,6 +530,7 @@ export default function LoopsWorkspace() {
     activeProfileId,
     goalId,
     recordsRevision,
+    inputFingerprint,
   ]);
   const visibleTargetIds = useMemo(
     () => new Set(loopHostiles.map((hostile) => hostile.id)),
@@ -492,7 +545,6 @@ export default function LoopsWorkspace() {
       .map((record) => record.targetId),
   );
 
-  const climb = useLoopClimb(activeProfileId);
   const ladderRevision = getLoopLadderRevision(
     activeProfileId,
     selectedLoop.id,
@@ -546,7 +598,7 @@ export default function LoopsWorkspace() {
   };
 
   const startClimb = () => {
-    if (!climbReady) return;
+    if (!climbReady || !activeProfileId) return;
     const shipId = selectedShipId;
     if (!shipId) {
       setError("Choose a ship before climbing this loop.");
@@ -560,6 +612,7 @@ export default function LoopsWorkspace() {
     if (ascending.length === 0) return;
     const ship = ships.find((candidate) => candidate.id === shipId);
     climb.start({
+      inputFingerprint,
       loopId: selectedLoop.id,
       loopName: selectedLoop.name,
       goalId,
@@ -657,12 +710,14 @@ export default function LoopsWorkspace() {
       selectedLoop.id,
       hostile.id,
       goalId,
+      undefined,
+      inputFingerprint,
     );
     const neighbors = headroomWindow(ascendingHostiles, hostile.id);
     if (!candidates || !neighbors) return null;
     return (
       <LoopHeadroomPanel
-        key={`${candidates.best.id}|${hostile.id}`}
+        key={`${candidates.best.id}|${hostile.id}|${inputFingerprint}`}
         profileId={activeProfileId}
         goalId={goalId}
         record={candidates.best}
@@ -832,6 +887,15 @@ export default function LoopsWorkspace() {
           )}
 
           {resetNotice && <p role="status">{resetNotice}</p>}
+          {inputs?.profileId === activeProfileId &&
+            !checking &&
+            !inputFingerprint &&
+            loopRecords.length > 0 && (
+              <p role="status">
+                Could not verify saved results. Climbing will start from the
+                first level.
+              </p>
+            )}
 
           <div className="ladder-heading">
             <div>
@@ -891,6 +955,7 @@ export default function LoopsWorkspace() {
                         selectedLoop.id,
                         hostile.id,
                         goalId,
+                        inputFingerprint,
                       );
                       return (
                         <article className="ladder-target" key={hostile.id}>
@@ -959,7 +1024,13 @@ export default function LoopsWorkspace() {
                           </div>
                           {best ? (
                             <>
-                              <BestCrewSummary record={best} />
+                              <BestCrewSummary
+                                record={best}
+                                historical={
+                                  frontier.statuses.get(hostile.id)?.status ===
+                                  "stale"
+                                }
+                              />
                               {renderHeadroom(hostile)}
                             </>
                           ) : (

@@ -22,6 +22,12 @@ const PRESENTATION: Record<
     background: "rgba(232,149,46,0.12)",
     border: "var(--warning, #e8952e)",
   },
+  stale: {
+    label: "Recheck",
+    color: "var(--warning, #e8952e)",
+    background: "rgba(232,149,46,0.12)",
+    border: "var(--warning, #e8952e)",
+  },
   untried: {
     label: "· untried",
     color: "var(--text-muted, #8aa6b3)",
@@ -39,6 +45,8 @@ const PRESENTATION: Record<
 function describe(info: RungStatusInfo): string {
   const pct = (value: number) => `${(value * 100).toFixed(1)}%`;
   switch (info.status) {
+    case "stale":
+      return "Re-optimize this crew to check clearance with current inputs";
     case "cleared":
       return info.metric
         ? `Cleared — ${pct(info.metric.value)} (95% CI ${pct(info.metric.ciLow)}–${pct(info.metric.ciHigh)}) for the selected goal`

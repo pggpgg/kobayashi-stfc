@@ -230,6 +230,25 @@ test.describe("Track B & Loops E2E flows", () => {
     await page.getByRole("link", { name: "Loops workspace" }).click();
     await selectGoal();
     await expect(rung.getByText(/Uncommon Squadron Credits \/ attempt/)).toBeVisible();
+    await expect(rung.getByText("Saved best")).toBeVisible();
+
+    // Simulate a catalog update without modifying the server's fixture profile.
+    await page.route("**/api/data/version", async (route) => {
+      const response = await route.fetch();
+      const version = await response.json();
+      const fingerprint = version.optimize_input_fingerprint;
+      if (fingerprint) {
+        const parts = fingerprint.split(":");
+        parts[2] = parts[2] === "0000000000000000" ? "1111111111111111" : "0000000000000000";
+        version.optimize_input_fingerprint = parts.join(":");
+      }
+      await route.fulfill({ response, json: version });
+    });
+    await page.reload();
+    await selectGoal();
+    await expect(rung.getByText("Recheck", { exact: true })).toBeVisible();
+    await expect(rung.getByText("Previous result")).toBeVisible();
+    await expect(rung.getByRole("button", { name: "Re-optimize" })).toBeVisible();
   });
 
   test("loops workspace exposes farming loot goal and disambiguated Xindi ladders", async ({
