@@ -118,6 +118,8 @@ export interface LoopBestRecord extends LoopMetrics {
   simsPerCrew?: number;
   strategy?: string;
   maxCandidates?: number | null;
+  /** Schema, engine, catalog and profile from the run. Missing on historical records. */
+  inputFingerprint?: string;
   /** Catalog versions in force when this record was measured (cf. PresetProvenance). */
   hostileDataVersion?: string | null;
   shipDataVersion?: string | null;
@@ -557,6 +559,30 @@ function compareScore(a: LoopBestRecord, b: LoopBestRecord): number {
   return compareGoal(a, b) || b.recordedAt.localeCompare(a.recordedAt);
 }
 
+/** Ships and support buffs may compete on one ladder. The matchup-specific
+ * segment is deliberately excluded, unlike the optimizer's numerical cache. */
+export function loopInputFingerprint(run?: string | null): string | undefined {
+  return run?.match(/^(\d+(?::[a-f0-9]{16}){3}):[a-f0-9]{16}$/)?.[1];
+}
+
+function sameInputs(a: LoopBestRecord, b: LoopBestRecord): boolean {
+  if (a.inputFingerprint || b.inputFingerprint) {
+    return a.inputFingerprint === b.inputFingerprint;
+  }
+  return (
+    a.hostileDataVersion === b.hostileDataVersion &&
+    a.shipDataVersion === b.shipDataVersion
+  );
+}
+
+/** Prefer a verified score, falling back to the last saved group for crew seeds only. */
+function preferredRecords(records: LoopBestRecord[], current?: string | null) {
+  const anchor =
+    (current && records.find((r) => r.inputFingerprint === current)) ||
+    records[0];
+  return records.filter((r) => sameInputs(r, anchor)).sort(compareScore);
+}
+
 export function chooseLoopRecommendation(
   goalId: LoopGoalId,
   recommendations: readonly CrewRecommendation[],
@@ -636,11 +662,12 @@ export function getLoopBestRecord(
   loopId: string,
   targetId: string,
   goalId: LoopGoalId,
+  current?: string | null,
 ): LoopBestRecord | null {
   const records =
     readWorkspace(profileId).records[recordKey(loopId, targetId, goalId)];
   if (!records?.length) return null;
-  return [...records].sort(compareScore)[0] ?? null;
+  return preferredRecords(records, current)[0] ?? null;
 }
 
 export interface LoopHeadroomCandidates {
@@ -664,13 +691,13 @@ export function getLoopHeadroomCrews(
   targetId: string,
   goalId: LoopGoalId,
   limit = MAX_LOOP_FINALISTS,
+  current?: string | null,
 ): LoopHeadroomCandidates | null {
   const records =
     readWorkspace(profileId).records[recordKey(loopId, targetId, goalId)];
   if (!records?.length) return null;
-  const ranked = [...records].sort(compareScore);
-  const best = ranked[0];
-  const sameShip = ranked.filter(
+  const best = preferredRecords(records, current)[0];
+  const sameShip = records.filter(
     (record) =>
       record.shipId === best.shipId &&
       record.shipTier === best.shipTier &&
@@ -736,6 +763,7 @@ export function saveLoopOptimizationResult(args: {
   simsPerCrew?: number;
   strategy?: string;
   maxCandidates?: number | null;
+  reuseFingerprint?: string;
   hostileDataVersion?: string | null;
   shipDataVersion?: string | null;
   /** Support buffs / engagement the run used, for the nearby-level test. */
@@ -815,6 +843,7 @@ export function saveLoopOptimizationResult(args: {
     simsPerCrew: args.simsPerCrew,
     strategy: args.strategy,
     maxCandidates: args.maxCandidates ?? null,
+    inputFingerprint: loopInputFingerprint(args.reuseFingerprint),
     hostileDataVersion: args.hostileDataVersion ?? null,
     shipDataVersion: args.shipDataVersion ?? null,
     finalists: chooseLoopFinalists(args.context.goalId, args.recommendations),
@@ -824,7 +853,9 @@ export function saveLoopOptimizationResult(args: {
     recordedAt: new Date().toISOString(),
   };
 
-  const incumbent = [...previous].sort(compareScore)[0] ?? null;
+  // Never let an obsolete high score veto a lower measurement after a refresh.
+  const comparable = previous.filter((r) => sameInputs(record, r));
+  const incumbent = comparable.sort(compareScore)[0] ?? null;
   if (!isGenuineImprovement(record, incumbent)) {
     return {
       saved: false,
@@ -833,7 +864,11 @@ export function saveLoopOptimizationResult(args: {
       reason: "not_improved",
     };
   }
-  const ranked = [record, ...previous].sort(compareScore);
+  const ranked = [
+    record,
+    ...comparable,
+    ...previous.filter((r) => !sameInputs(record, r)),
+  ];
 
   const deduped = ranked.filter((candidate, index, all) => {
     const signature = JSON.stringify([
@@ -845,6 +880,7 @@ export function saveLoopOptimizationResult(args: {
     return (
       all.findIndex(
         (other) =>
+          sameInputs(candidate, other) &&
           JSON.stringify([
             other.shipId,
             other.shipTier,

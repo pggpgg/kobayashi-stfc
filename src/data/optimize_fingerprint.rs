@@ -342,12 +342,24 @@ pub struct ReuseFingerprint {
 }
 
 impl ReuseFingerprint {
+    /// The shared inputs for every matchup in one profile's ladder.
+    pub fn input_prefix(registry: &DataRegistry, profile_id: &str) -> String {
+        Self::encode_inputs(
+            OPTIMIZE_REUSE_FINGERPRINT_SCHEMA,
+            engine_fingerprint(),
+            data_catalog_fingerprint(registry),
+            profile_inputs_fingerprint(Some(profile_id)),
+        )
+    }
+
+    fn encode_inputs(schema: u32, engine: u64, data: u64, profile: u64) -> String {
+        format!("{schema}:{engine:016x}:{data:016x}:{profile:016x}")
+    }
+
     /// Compact, stable text form persisted on history entries and observation rows.
     pub fn encode(&self) -> String {
-        format!(
-            "{}:{:016x}:{:016x}:{:016x}:{:016x}",
-            self.schema, self.engine, self.data, self.profile, self.scenario
-        )
+        let inputs = Self::encode_inputs(self.schema, self.engine, self.data, self.profile);
+        format!("{inputs}:{:016x}", self.scenario)
     }
 
     pub fn decode(encoded: &str) -> Option<Self> {
@@ -3080,7 +3092,11 @@ fn compute_data_catalog_fingerprint(
         ))
     ));
 
-    // Hostile ability catalog: loaded lazily outside the registry, and a data refresh changes it.
+    // The ladder cannot resolve every ship and hostile on page load. The
+    // generated digests also catch corrections between dated index refreshes.
+    if let Ok(bytes) = std::fs::read("data/pipeline_manifest.json") {
+        push_matchup_catalog_digests(&mut canonical, &bytes);
+    }
     canonical.push_str(&format!(
         "hostile_abilities={:016x};",
         file_digest(Path::new(
@@ -3091,6 +3107,17 @@ fn compute_data_catalog_fingerprint(
     canonical.push_str(&format!("hull_ids={};", registry.hull_id_registry().len()));
 
     stable_text_hash(&canonical)
+}
+
+fn push_matchup_catalog_digests(canonical: &mut String, bytes: &[u8]) {
+    let Ok(manifest) = serde_json::from_slice::<serde_json::Value>(bytes) else {
+        return;
+    };
+    for name in ["ships_extended", "hostiles"] {
+        if let Some(digest) = manifest["normalized"][name]["sha256"].as_str() {
+            canonical.push_str(&format!("{name}_digest={digest};"));
+        }
+    }
 }
 
 /// Officer-catalog digest alone, for `GET /api/data/version`.
@@ -3446,6 +3473,26 @@ fn push_buff_ids(out: &mut String, label: &str, ids: Option<&[String]>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ladder_inputs_track_record_corrections_between_index_refreshes() {
+        let inputs = |ships: &str, hostiles: &str, upstream: &str| {
+            let manifest = serde_json::json!({
+                "combined_sha256": upstream,
+                "normalized": {
+                    "ships_extended": {"sha256": ships},
+                    "hostiles": {"sha256": hostiles}
+                }
+            });
+            let mut canonical = String::new();
+            push_matchup_catalog_digests(&mut canonical, manifest.to_string().as_bytes());
+            canonical
+        };
+        let current = inputs("a", "b", "c");
+        assert_ne!(current, inputs("d", "b", "c"));
+        assert_ne!(current, inputs("a", "d", "c"));
+        assert_eq!(current, inputs("a", "b", "d"));
+    }
     use std::time::{SystemTime, UNIX_EPOCH};
 
     #[test]

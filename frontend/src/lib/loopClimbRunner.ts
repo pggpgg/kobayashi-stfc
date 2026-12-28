@@ -1,5 +1,6 @@
 import {
   cancelOptimizeJob,
+  fetchDataVersion,
   formatApiError,
   getOptimizeStatus,
   type OptimizerStrategyType,
@@ -13,6 +14,7 @@ import {
   getLoopLadderRevision,
   type LoopBestRecord,
   type LoopRunContext,
+  loopInputFingerprint,
   saveLoopOptimizationResult,
 } from "./loopsWorkspaceStorage";
 import { buildWorkspaceOptimizeStartBody } from "./workspaceRequests";
@@ -65,6 +67,8 @@ export interface LoopClimbRung {
 
 export interface LoopClimbPlan {
   version: number;
+  /** Shared inputs used to decide which levels we can skip. */
+  inputFingerprint?: string | null;
   profileId: string | null;
   loopId: string;
   ladderRevision?: number;
@@ -172,14 +176,14 @@ function stopAfter(
   outcome: LoopClimbRungOutcome,
   targetId: string,
 ): boolean {
+  if (outcome === "interrupted") return true;
   switch (plan.settings.stopCondition.type) {
     case "first_failure":
       return outcome !== "cleared";
     case "reach_target":
       return plan.settings.stopCondition.targetId === targetId;
     case "full_ladder":
-      // Still stop on conditions that mean we cannot trust continuing.
-      return outcome === "interrupted";
+      return false;
   }
 }
 
@@ -212,6 +216,17 @@ export async function runLoopClimb(
     callbacks.onPlan(plan);
   };
 
+  // A sync or buff expiry can invalidate the frontier while the page stays open.
+  if (plan.cursor > 0 && !shouldStop()) {
+    const current = await fetchDataVersion(plan.profileId)
+      .then((data) => data.optimize_input_fingerprint)
+      .catch(() => undefined);
+    if (!current || current !== plan.inputFingerprint) {
+      plan = { ...plan, cursor: 0, inputFingerprint: current };
+      publish();
+    }
+  }
+
   while (plan.status === "running" && plan.cursor < plan.rungs.length) {
     if (shouldStop()) {
       plan = { ...plan, status: "cancelled", activeJobId: null };
@@ -231,6 +246,7 @@ export async function runLoopClimb(
             plan.loopId,
             plan.rungs[plan.cursor - 1].targetId,
             plan.goalId,
+            plan.inputFingerprint,
           )
         : null,
       getLoopBestRecord(
@@ -238,6 +254,7 @@ export async function runLoopClimb(
         plan.loopId,
         rung.targetId,
         plan.goalId,
+        plan.inputFingerprint,
       ),
     ]
       .filter((record): record is LoopBestRecord => record != null)
@@ -301,6 +318,9 @@ export async function runLoopClimb(
       deps,
     );
     plan = { ...plan, activeJobId: null, results: [...plan.results, result] };
+    if (plan.cursor === 0 && result.record) {
+      plan.inputFingerprint = result.record.inputFingerprint;
+    }
 
     if (result.outcome === "interrupted" && shouldStop()) {
       plan = { ...plan, status: "cancelled" };
@@ -409,6 +429,17 @@ async function awaitRung(
       };
     }
 
+    const fingerprint = status.result.scenario?.optimize_reuse_fingerprint;
+    if (!loopInputFingerprint(fingerprint)) {
+      return {
+        ...base,
+        outcome: "interrupted",
+        record: null,
+        error:
+          "The optimizer did not identify the inputs for this run. Recheck the level before continuing.",
+      };
+    }
+
     const context: LoopRunContext = {
       loopId: plan.loopId,
       ladderRevision: plan.ladderRevision,
@@ -428,6 +459,7 @@ async function awaitRung(
       shipTier: plan.shipTier,
       shipLevel: plan.shipLevel,
       recommendations,
+      reuseFingerprint: fingerprint,
       simsPerCrew: status.result.scenario?.sims ?? plan.settings.simsPerCrew,
       strategy:
         status.result.scenario?.effective_strategy ??
@@ -448,16 +480,29 @@ async function awaitRung(
       return { ...base, outcome: "interrupted", record: null };
     }
 
-    // Judge the rung on whatever now stands as its best — a run that failed to
-    // improve on an already-cleared rung is still a cleared rung.
-    const best =
-      saved.record ??
-      getLoopBestRecord(
-        plan.profileId,
-        plan.loopId,
-        rung.targetId,
-        plan.goalId,
-      );
+    // Only a measurement from this run's inputs can justify continuing.
+    const best = saved.record;
+    if (!best) {
+      return {
+        ...base,
+        outcome: "error",
+        record: null,
+        error: "No result matched this ladder goal.",
+      };
+    }
+    if (
+      plan.cursor > 0 &&
+      plan.inputFingerprint &&
+      best.inputFingerprint !== plan.inputFingerprint
+    ) {
+      return {
+        ...base,
+        outcome: "interrupted",
+        record: best,
+        error:
+          "Inputs changed during the climb. Start again to recheck earlier levels.",
+      };
+    }
     const status_ = rungStatus(plan.goalId, best, true);
     return {
       ...base,
@@ -469,6 +514,7 @@ async function awaitRung(
 
 /** Build a fresh plan. `rungs` must be ascending by level. */
 export function createLoopClimbPlan(args: {
+  inputFingerprint?: string | null;
   profileId: string | null;
   loopId: string;
   loopName: string;
@@ -485,6 +531,7 @@ export function createLoopClimbPlan(args: {
 }): LoopClimbPlan {
   return {
     version: PLAN_VERSION,
+    inputFingerprint: args.inputFingerprint,
     profileId: args.profileId,
     loopId: args.loopId,
     ladderRevision: getLoopLadderRevision(args.profileId, args.loopId),

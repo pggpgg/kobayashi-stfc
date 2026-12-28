@@ -465,8 +465,13 @@ export async function fetchHostiles(): Promise<HostileListItem[]> {
   return [...list].sort(compareHostiles);
 }
 
-export async function fetchDataVersion(): Promise<DataVersionResponse> {
-  const res = await fetch(`${API_BASE}/api/data/version`);
+export async function fetchDataVersion(
+  profileId?: string | null,
+): Promise<DataVersionResponse> {
+  const res = await fetch(`${API_BASE}/api/data/version`, {
+    headers: profileHeaders(profileId),
+    cache: "no-store",
+  });
   await checkOk(res);
   return res.json();
 }

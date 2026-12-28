@@ -467,8 +467,13 @@ export interface paths {
         /** Data / mechanics version summary */
         get: {
             parameters: {
-                query?: never;
-                header?: never;
+                query?: {
+                    /** @description Profile id (alternative to X-Profile-Id) */
+                    profile?: components["parameters"]["QueryProfile"];
+                };
+                header?: {
+                    "X-Profile-Id"?: components["parameters"]["HeaderProfileId"];
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -2504,6 +2509,8 @@ export interface components {
             summary: string;
         };
         DataVersionResponse: {
+            /** @description Present for an explicit profile. Matches the schema, engine, data and profile segments of optimize_reuse_fingerprint across matchups. */
+            optimize_input_fingerprint?: string;
             officer_version?: string | null;
             hostile_version?: string | null;
             ship_version?: string | null;

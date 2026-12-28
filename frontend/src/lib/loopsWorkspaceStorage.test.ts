@@ -11,6 +11,7 @@ import {
   type LoopRunContext,
   listLoopRecords,
   loadPendingLoopRun,
+  loopInputFingerprint,
   primaryMetricForGoal,
   resetLoopLadder,
   saveLoopOptimizationResult,
@@ -73,6 +74,47 @@ describe("loops workspace persistence", () => {
     shipTier: 5,
     shipLevel: 25,
   };
+
+  it("keeps historical crews without letting their loot scores win a refreshed ladder", () => {
+    const v1 = "1:1111111111111111:2222222222222222:3333333333333333";
+    const v2 = v1.replace(/2/g, "5");
+    const save = (captain: string, payout: number, inputs?: string) =>
+      saveLoopOptimizationResult({
+        ...run,
+        context: { ...context, goalId: "loot_per_hull" },
+        reuseFingerprint: inputs && `${inputs}:4444444444444444`,
+        recommendations: [
+          recommendation({
+            captain,
+            loot_per_hull: {
+              expected_loot_per_hull: payout,
+              expected_loot_per_hull_ci_low: payout - 1,
+              expected_loot_per_hull_ci_high: payout + 1,
+              normalized_score: 1,
+              normalized_score_ci_low: 0.9,
+              normalized_score_ci_high: 1.1,
+              expected_kills_per_hull: 1,
+              base_drop_per_kill: 1,
+              loot_multiplier: 1,
+              cargo_capped: false,
+            },
+          }),
+        ],
+      });
+    expect(save("Legacy", 3000).saved).toBe(true);
+    expect(save("Former", 2400, v1).saved).toBe(true);
+    expect(save("Current", 1200, v2).saved).toBe(true);
+    expect(save("Worse", 1000, v2).reason).toBe("not_improved");
+    const key = ["p1", "actian", "apex-49", "loot_per_hull"] as const;
+    expect(getLoopBestRecord(...key)?.crew.captain).toBe("Current");
+    expect(getLoopBestRecord(...key, v1)?.crew.captain).toBe("Former");
+    expect(getLoopHeadroomCrews(...key)?.crews.map((c) => c.captain)).toEqual([
+      "Current",
+      "Former",
+      "Legacy",
+    ]);
+    expect(loopInputFingerprint("1:bad:hashes:here:unknown")).toBeUndefined();
+  });
 
   it("saves the best return per attempt and checks clearance with win rate", () => {
     const row = (captain: string, win: number, loot: number) =>

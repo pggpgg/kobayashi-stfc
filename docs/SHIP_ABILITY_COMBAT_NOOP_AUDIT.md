@@ -2,6 +2,12 @@
 
 This is the authoritative inventory of upstream ship abilities that are modeled, intentionally ignored, or still candidates for combat support.
 
+**The Vindicator, Unfettered Revenge (`1465044910`).** The old mapping
+reported activation on ordinary incoming hull damage. The source requires
+an Armada attack and a five-round stack per volley. Normalization now
+reports that effect as unsupported. The raw level curve remains intact.
+See the [reproduction and remaining evidence gaps](QA_COMBAT_2026_12_28.md#the-vindicator).
+
 The dated counts below describe the catalog at the time of each audit. Omicron
 now uses the component-base weapon damage family. Its interaction with legacy
 officer/profile pools remains an approximation.

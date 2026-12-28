@@ -8,6 +8,11 @@ use kobayashi::data::loader::resolve_ship_with_tier_level;
 use kobayashi::data::ship_ability_resolve::ship_abilities_to_crew_seat_contexts;
 
 #[test]
+fn vindicator_does_not_trigger_unfettered_revenge_on_non_armada_hits() {
+    assert_no_named_weapon_stacks("the_vindicator", "1465044910");
+}
+
+#[test]
 fn krencha_does_not_trigger_disintegrate_on_incoming_damage() {
     assert_no_named_weapon_stacks("krencha", "394860549");
 }
