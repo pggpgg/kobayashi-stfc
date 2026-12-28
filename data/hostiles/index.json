@@ -1,5 +1,5 @@
 {
-  "data_version": "stfcspace-hostiles-2026-12-24+native-vger-gorn-l62-2026-11-10",
+  "data_version": "stfcspace-hostiles-2026-12-28+native-vger-gorn-l62-2026-11-10",
   "source_note": "data.stfc.space hostile detail (cached under data/upstream/data-stfc-space/hostiles) Includes reviewed native-static L62 V'ger Gorn Hunter supplement; no data.stfc.space detail record is claimed.",
   "hostiles": [
     {
