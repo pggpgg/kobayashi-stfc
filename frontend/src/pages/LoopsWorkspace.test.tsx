@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProfileProvider } from "../contexts/ProfileContext";
 import {
   compareHeadroom,
+  fetchDataVersion,
   fetchProfiles,
   getOptimizeStatus,
   type OptimizeStatusResponse,
@@ -16,6 +17,7 @@ vi.mock("../lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lib/api")>();
   return {
     ...actual,
+    fetchDataVersion: vi.fn(),
     fetchProfiles: vi.fn().mockResolvedValue({
       profiles: [{ id: "p1", name: "Main", sync_token: "token" }],
       default_id: "p1",
@@ -240,6 +242,9 @@ function WorkspaceStateProbe() {
   );
 }
 
+const inputs = "1:1111111111111111:2222222222222222:3333333333333333";
+const runFingerprint = `${inputs}:4444444444444444`;
+
 function seedActianRecordWithFinalists() {
   const crew = (captain: string) => ({
     captain,
@@ -254,6 +259,7 @@ function seedActianRecordWithFinalists() {
         "actian|actian-49|kills_per_hull": [
           {
             id: "best",
+            inputFingerprint: inputs,
             loopId: "actian",
             targetId: "actian-49",
             targetName: "Actian Apex",
@@ -295,6 +301,35 @@ describe("LoopsWorkspace", () => {
     localStorage.clear();
     sessionStorage.clear();
     vi.mocked(optimizeStart).mockClear();
+    vi.mocked(fetchDataVersion)
+      .mockReset()
+      .mockResolvedValue({ mechanics: [], optimize_input_fingerprint: inputs });
+  });
+
+  it("keeps a previous crew but withdraws clearance when the catalog changes on focus", async () => {
+    seedActianRecordWithFinalists();
+    render(
+      <MemoryRouter>
+        <ProfileProvider>
+          <LoopsWorkspace />
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Actian.*1 saved/ }),
+    );
+    await screen.findByText("Saved best");
+    expect(screen.getByText(/1 cleared ·/)).toBeTruthy();
+    expect(fetchDataVersion).toHaveBeenCalledWith("p1");
+    vi.mocked(fetchDataVersion).mockResolvedValue({
+      mechanics: [],
+      optimize_input_fingerprint: inputs.replace(/2/g, "5"),
+    });
+    fireEvent.focus(window);
+    await screen.findByText("Previous result");
+    expect(screen.getByText("Recheck")).toBeTruthy();
+    expect(screen.getByText(/0 cleared ·/)).toBeTruthy();
+    expect(screen.getByText(/Five of Eleven ·/)).toBeTruthy();
   });
 
   it("renders a high-to-low ladder and hands a rung to the optimizer", async () => {
@@ -451,16 +486,17 @@ describe("LoopsWorkspace", () => {
 
       await screen.findByRole("button", { name: /Actian.*1 saved/ });
       fireEvent.click(screen.getByRole("button", { name: /Actian.*1 saved/ }));
-      await screen.findByText("Saved best");
+      await screen.findByText("Previous result");
+      expect(screen.getByText("0 cleared · 1 / 2 recorded")).toBeTruthy();
       const reset = screen.getByRole("button", { name: "Reset ladder" });
       fireEvent.click(reset);
       expect(confirm).toHaveBeenCalledWith(
         expect.stringContaining("Reset the Actian ladder"),
       );
-      expect(screen.getByText("Saved best")).toBeTruthy();
+      expect(screen.getByText("Previous result")).toBeTruthy();
 
       fireEvent.click(reset);
-      expect(screen.queryByText("Saved best")).toBeNull();
+      expect(screen.queryByText("Previous result")).toBeNull();
       expect(screen.getByText("Actian ladder reset.")).toBeTruthy();
       expect(screen.getByText("0 cleared · 0 / 2 recorded")).toBeTruthy();
       expect(screen.getByLabelText("Next rung to attack")).toBeTruthy();
@@ -1010,6 +1046,7 @@ describe("LoopsWorkspace", () => {
         result: {
           status: "ok",
           scenario: {
+            optimize_reuse_fingerprint: runFingerprint,
             ship: "mantis",
             hostile: "1086833165",
             sims: 1000,
@@ -1048,6 +1085,7 @@ describe("LoopsWorkspace", () => {
         result: {
           status: "ok",
           scenario: {
+            optimize_reuse_fingerprint: runFingerprint,
             ship: "mantis",
             hostile: "25478842",
             sims: 1000,
@@ -1154,6 +1192,7 @@ describe("LoopsWorkspace", () => {
       result: {
         status: "ok",
         scenario: {
+          optimize_reuse_fingerprint: runFingerprint,
           ship: "enterprise_nx_01",
           hostile: "3919830203",
           sims: 1000,

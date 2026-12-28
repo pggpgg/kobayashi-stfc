@@ -21,6 +21,7 @@ export interface LoopClimbProgress {
 }
 
 export interface StartClimbArgs {
+  inputFingerprint?: string | null;
   loopId: string;
   loopName: string;
   goalId: LoopGoalId;
@@ -100,6 +101,7 @@ export function useLoopClimb(profileId: string | null) {
         ...args.settings,
       };
       const fresh = createLoopClimbPlan({
+        inputFingerprint: args.inputFingerprint,
         profileId,
         loopId: args.loopId,
         loopName: args.loopName,

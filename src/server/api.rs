@@ -421,6 +421,8 @@ pub struct MechanicStatus {
 
 #[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct DataVersionResponse {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub optimize_input_fingerprint: Option<String>,
     pub officer_version: Option<String>,
     pub hostile_version: Option<String>,
     pub ship_version: Option<String>,
@@ -3374,7 +3376,10 @@ pub fn preset_post_payload(
     serde_json::to_string(&preset).map_err(PresetError::Serialize)
 }
 
-pub fn data_version_payload(registry: &DataRegistry) -> Result<String, serde_json::Error> {
+pub fn data_version_payload(
+    registry: &DataRegistry,
+    profile_id: Option<&str>,
+) -> Result<String, serde_json::Error> {
     let hostile_index = registry.hostile_index();
     let ship_index = registry.ship_index();
     let mechanics = vec![
@@ -3412,6 +3417,9 @@ pub fn data_version_payload(registry: &DataRegistry) -> Result<String, serde_jso
         },
     ];
     let response = DataVersionResponse {
+        optimize_input_fingerprint: profile_id.map(|id| {
+            crate::data::optimize_fingerprint::ReuseFingerprint::input_prefix(registry, id)
+        }),
         // The officer catalog carries no upstream `data_version`, so derive one from the loaded
         // LCARS model — the same digest the reuse fingerprint's `data` segment folds in.
         officer_version: Some(format!(

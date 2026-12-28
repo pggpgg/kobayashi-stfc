@@ -264,6 +264,9 @@ paths:
     get:
       tags: [catalog]
       summary: Data / mechanics version summary
+      parameters:
+        - $ref: "#/components/parameters/QueryProfile"
+        - $ref: "#/components/parameters/HeaderProfileId"
       responses:
         "200":
           content:
@@ -1527,6 +1530,11 @@ components:
       type: object
       required: [mechanics]
       properties:
+        optimize_input_fingerprint:
+          type: string
+          description: >-
+            Present for an explicit profile. Matches the schema, engine, data and
+            profile segments of optimize_reuse_fingerprint across matchups.
         officer_version:
           type: ["string", "null"]
         hostile_version:

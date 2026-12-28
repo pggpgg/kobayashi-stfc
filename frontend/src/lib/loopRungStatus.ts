@@ -10,11 +10,17 @@ import {
  *
  * - `cleared` — measured, and confidently good enough to farm.
  * - `contested` — measured, but not yet convincingly clear.
+ * - `stale` — the saved crew needs a new measurement before it can clear the rung.
  * - `untried` — reachable and never run.
  * - `locked` — the rung below is not cleared yet, so this one is likely out of
  *   reach. Advisory only; nothing stops the player running it.
  */
-export type RungStatus = "cleared" | "contested" | "untried" | "locked";
+export type RungStatus =
+  | "cleared"
+  | "contested"
+  | "untried"
+  | "locked"
+  | "stale";
 
 export interface RungStatusInfo {
   status: RungStatus;
@@ -71,6 +77,8 @@ export interface LoopFrontier {
 }
 
 export interface LoopFrontierOptions {
+  /** Null means the current inputs could not be verified. */
+  inputFingerprint?: string | null;
   /**
    * When true (e.g. group armadas evaluated solo for damage contribution), a rung
    * does not need to meet the solo-kill clearance bar before climbing onward:
@@ -105,11 +113,15 @@ export function loopFrontier(
   let clearedCount = 0;
 
   for (const [index, targetId] of climbOrderTargetIds.entries()) {
-    const info = rungStatus(
-      goalId,
-      bestByTargetId.get(targetId) ?? null,
-      continueOnContested ? true : reachable,
-    );
+    const best = bestByTargetId.get(targetId) ?? null;
+    const stale =
+      best &&
+      options?.inputFingerprint !== undefined &&
+      (!options.inputFingerprint ||
+        options.inputFingerprint !== best.inputFingerprint);
+    const info: RungStatusInfo = stale
+      ? { status: "stale", metric: null, best: null }
+      : rungStatus(goalId, best, continueOnContested || reachable);
     statuses.set(targetId, info);
     if (info.status === "cleared") {
       clearedCount += 1;
