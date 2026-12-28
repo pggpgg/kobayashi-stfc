@@ -435,9 +435,9 @@
     },
     "1465044910": {
       "timing": "receive_damage",
-      "effect_type": "attack_multiplier",
-      "value_is_percentage": true,
-      "ignore_upstream_value_is_percentage": false
+      "effect_type": "combat_noop",
+      "value_override": 0,
+      "unsupported_reason": "Unfettered Revenge requires a five-round cumulative Weapon Damage bonus per incoming Armada weapon attack, once per volley even with multiple shots."
     },
     "1492898704": {
       "timing": "combat_begin",
@@ -710,7 +710,7 @@
       "effect_type": "conqueror_borg_beam_suppression",
       "value_is_percentage": false,
       "ignore_upstream_value_is_percentage": true,
-      "value_override": 0,
+      "value_override": 0.0,
       "condition_opponent_hostile_tags": [
         "conqueror_borg"
       ]

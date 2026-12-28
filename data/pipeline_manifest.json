@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "combined_sha256": "20a5776eb6834853232cdcf920186e90408369ea3c298f4a41a92c5b75e775d4",
+  "combined_sha256": "1090750273d278b64f467fd51bd4b0dfb39dd84d921c9198f7f9badbd543b3cb",
   "upstream": {
     "details_forbidden_tech": {
       "path": "data/upstream/data-stfc-space/forbidden_tech",
@@ -166,7 +166,7 @@
     "ship_ability_catalog": {
       "path": "data/upstream/data-stfc-space/ship_ability_catalog.json",
       "present": true,
-      "sha256": "c3ebb86d3343684e123151c164c6e4fca2f3d11e68c4fbd0ccb13733b436216f",
+      "sha256": "b44eb9dc269594be984e4747a19ccc150977c8d206346135464aeb480d008764",
       "records": 2
     },
     "ship_id_registry": {
@@ -180,7 +180,7 @@
       "path": "data/ships_extended",
       "present": true,
       "file_count": 117,
-      "sha256": "217241a68f357472224c994e1a9277cbbe0f2a234317b153bae2b1c9d3f05692",
+      "sha256": "044b06c1746ec30e0e5720174ffd9f931d902d12753944c440cad77168920937",
       "data_version": "stfcspace-ships-2026-12-24"
     },
     "support_buffs": {
