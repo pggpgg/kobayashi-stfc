@@ -21,7 +21,7 @@ name: CI
 # Efficiency notes:
 # - push triggers only on main — PR branches are covered by pull_request alone.
 # - Rust caching uses Swatinem/rust-cache (main saves, PRs restore) with consolidated
-#   integration-test suites and opt-level=0 workspace / opt-level=2 deps in [profile.dev].
+#   integration-test suites and zero-test helper bins skipped during test compilation.
 # - rust_release builds only `--bin kobayashi` with thin LTO + 16 CGUs (tag releases in
 #   release.yml and benchmarks still use Cargo.toml's full fat-LTO single-CGU profile) and
 #   uploads the binary so e2e_smoke reuses it alongside frontend's dist bundle instead of

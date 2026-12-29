@@ -169,15 +169,11 @@ proptest = "1"
 serial_test = "3"
 tower = { version = "0.4", features = ["util"] }
 
-# Faster local & CI iteration: compile dependencies optimized (cached across runs) while
-# keeping workspace crates at opt-level = 0 for fast rebuilds.
+# Faster local iteration: minimal debuginfo + quick optimizations for test/profile builds.
 # `cargo test` and `cargo nextest run` both inherit from this profile.
 [profile.dev]
-opt-level = 0
+opt-level = 1
 debug = "line-tables-only"
-
-[profile.dev.package."*"]
-opt-level = 2
 
 # Release builds: enable LTO, single codegen unit, unwind on panic so background jobs can report failures.
 # Compile times are significantly longer — dev iteration should use `profile.profiling`.
