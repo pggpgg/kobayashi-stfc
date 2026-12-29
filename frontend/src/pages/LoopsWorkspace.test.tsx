@@ -24,6 +24,16 @@ vi.mock("../lib/api", async (importOriginal) => {
     }),
     fetchHostiles: vi.fn().mockResolvedValue([
       {
+        id: "52312852",
+        hostile_name: "Suliban Stealth Cruiser",
+        level: 32,
+        ship_class: "battleship",
+        hostile_tags: ["transogen_chaser"],
+        system_names: ["Epic node"],
+        has_loot: true,
+        primary_resource_name: "Transogen Manipulator",
+      },
+      {
         id: "2147122864",
         hostile_name: "Acrocanth",
         level: 40,
@@ -183,6 +193,13 @@ vi.mock("../lib/api", async (importOriginal) => {
       },
     ]),
     fetchShips: vi.fn().mockResolvedValue([
+      {
+        id: "serene_squall",
+        ship_name: "SERENE SQUALL",
+        ship_class: "survey",
+        tier: 5,
+        level: 21,
+      },
       { id: "mantis", ship_name: "MANTIS", ship_class: "battleship" },
       { id: "saladin", ship_name: "SALADIN", ship_class: "interceptor" },
       {
@@ -409,6 +426,70 @@ describe("LoopsWorkspace", () => {
     expect(handoff.getAttribute("data-ship")).toBe("uss_dauntless");
     expect(handoff.getAttribute("data-tier")).toBe("6");
     expect(handoff.getAttribute("data-level")).toBe("30");
+  });
+
+  it("keeps Epic raw material and loot separate and hands off the owned Squall", async () => {
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <Routes>
+            <Route path="/loops" element={<LoopsWorkspace />} />
+            <Route path="/" element={<WorkspaceStateProbe />} />
+          </Routes>
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Epic Transogen · Serene Squall" }),
+    );
+    await screen.findByText("Suliban Stealth Cruiser");
+    expect(
+      screen.getByLabelText<HTMLSelectElement>("Ship to test").disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByText(/Plan an exchange/));
+    expect(screen.getByText(/The Refined Rare offer is unlocked/)).toBeTruthy();
+    const resource = screen.getByLabelText<HTMLSelectElement>("Refinery input");
+    expect(resource.value).toBe("Transogen Manipulator");
+    fireEvent.change(screen.getByLabelText("In inventory"), {
+      target: { value: "7" },
+    });
+    fireEvent.change(screen.getByLabelText("Cost per exchange"), {
+      target: { value: "20" },
+    });
+    expect(screen.getByText(/Need 13 more/)).toBeTruthy();
+    expect(screen.getByText(/T5 gives 19 Refined Epic/)).toBeTruthy();
+    fireEvent.change(resource, { target: { value: "Raw Epic Transogen" } });
+    expect(screen.getByLabelText<HTMLInputElement>("In inventory").value).toBe(
+      "0",
+    );
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Cost per exchange").value,
+    ).toBe("");
+    expect(screen.getByText(/produce Refined Epic Transogen/)).toBeTruthy();
+    expect(screen.getByText(/T5 gives 25 Refined Epic/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Cost per exchange"), {
+      target: { value: "10" },
+    });
+    fireEvent.change(screen.getByLabelText("Mining rate per hour"), {
+      target: { value: "120" },
+    });
+    expect(screen.getByText(/5 min of uninterrupted mining/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("In inventory"), {
+      target: { value: "25" },
+    });
+    expect(screen.getByText(/50 total/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Preview refinery tier"), {
+      target: { value: "18" },
+    });
+    expect(screen.getByText(/T18 gives 113 Refined Epic/)).toBeTruthy();
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Cost per exchange").value,
+    ).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Optimize" }));
+    const handoff = await screen.findByText("handoff:transogen-epic:52312852");
+    expect(handoff.dataset.ship).toBe("serene_squall");
+    expect(handoff.dataset.tier).toBe("5");
+    expect(handoff.dataset.level).toBe("21");
   });
 
   it("opens the selected Gorn Hunting Pack target with the recommended Eviscerator", async () => {

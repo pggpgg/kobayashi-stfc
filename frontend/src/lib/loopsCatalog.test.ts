@@ -75,6 +75,48 @@ function findLoop(id: string) {
 }
 
 describe("loops catalog", () => {
+  it("separates spawned Transogen chasers and excludes unrelated Suliban", () => {
+    const ordinary = findLoop("transogen");
+    const epic = findLoop("transogen-epic");
+    expect(epic.shipPolicy).toBe("required");
+    expect(epic.specialtyShipIds).toEqual(["serene_squall"]);
+    expect(ordinary.shipPolicy).toBe("recommended");
+    for (const [loop, variant, levels] of [
+      [ordinary, "transport", [32, 36, 40, 42, 46, 52, 56, 62, 68]],
+      [ordinary, "runner", [46, 50, 56, 60, 62, 66, 68, 70]],
+      [
+        epic,
+        null,
+        [
+          30, 32, 36, 40, 42, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 66, 68,
+          70,
+        ],
+      ],
+    ] as const) {
+      const targets = resolveLoopHostilesAscendingForVariant(
+        installedHostiles,
+        loop,
+        variant,
+      );
+      expect(targets.map((h) => h.level)).toEqual(levels);
+      expect(
+        hostileMatchesLoop({ ...targets[0], hostile_tags: [] }, loop),
+      ).toBe(false);
+      expect(hostileMatchesLoop({ ...targets[0], has_loot: false }, loop)).toBe(
+        false,
+      );
+      expect(
+        hostileMatchesLoop({ ...targets[0], system_names: [] }, loop),
+      ).toBe(false);
+      expect(
+        hostileMatchesLoop(
+          { ...targets[0], hostile_name: "Suliban Patrol" },
+          loop,
+        ),
+      ).toBe(false);
+    }
+  });
+
   it("matches representative researched gameplay loops", () => {
     const cases = [
       ["actian", "Actian Apex"],

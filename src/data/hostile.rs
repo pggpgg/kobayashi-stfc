@@ -345,6 +345,9 @@ impl HostileRecord {
     /// native tags such as `texas_class` and `xindi_aquatic`), deduplicated in stable order.
     pub fn effective_hostile_tags(&self) -> Vec<String> {
         let mut tags = self.hostile_tags.clone();
+        if self.is_transogen_chaser() && !tags.iter().any(|t| t == "transogen_chaser") {
+            tags.push("transogen_chaser".into());
+        }
         if let Some(tag) = crate::combat::hostile_tags::polaron_squadron_tag(self.loca_id) {
             if !tags.iter().any(|t| t == tag) {
                 tags.push(tag.to_string());
@@ -374,6 +377,15 @@ impl HostileRecord {
             }
         }
         tags
+    }
+
+    /// The three revenge families use the Transogen faction. Older Suliban
+    /// targets (including Bounty Hunters) belong to other factions.
+    pub fn is_transogen_chaser(&self) -> bool {
+        self.faction.as_ref().is_some_and(|f| f.id == 3_292_196_998)
+            && self.upstream_ship_type == 2
+            && !self.is_outpost
+            && matches!(self.loca_id, Some(80_101..=80_103))
     }
 
     /// Bitmask for [`crate::combat::SimulationConfig::defender_hostile_tag_mask`] / [`crate::combat::CombatContext::defender_hostile_tag_mask`].

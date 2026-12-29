@@ -202,6 +202,47 @@ test.describe("Track B & Loops E2E flows", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test("Transogen mining defense carries the Squall through optimization and refinery planning", async ({ page }) => {
+    await page.goto("/loops");
+    await page.getByRole("button", { name: /Epic Transogen/ }).click();
+    const rung = page.getByRole("article").filter({ hasText: "3997789287" });
+    await expect(page.getByLabel("Rank crews by")).toHaveValue("farming_loot");
+    await expect(page.getByLabel("Ship to test")).toHaveValue("serene_squall");
+    await rung.getByRole("button", { name: "Optimize", exact: true }).click();
+    const support = page.locator("summary").filter({ hasText: "Support buffs" });
+    await support.click();
+    await expect(page.getByRole("checkbox", { name: /Squall Automated Defenses/ })).toBeChecked();
+    await support.click();
+    await page.locator("summary").filter({ hasText: "Search scope" }).click();
+    await page.getByLabel("Max crews (optional)").fill("12");
+    const started = page.waitForRequest(
+      (request) => request.method() === "POST" &&
+        new URL(request.url()).pathname === "/api/optimize/start",
+    );
+    await page.getByRole("button", { name: "Run optimization" }).click();
+    const body = (await started).postDataJSON();
+    expect(body).toMatchObject({
+      ship: "serene_squall", hostile: "3997789287",
+      game_context: "mining_node", attacker_is_defending: true,
+      support_buffs: ["squall_automated_defenses"],
+      chain: { enabled: true, secondary: "max_expected_loot" },
+    });
+    await expect(page.getByText("Expected Transogen Manipulator", { exact: true }).first()).toBeVisible({
+      timeout: OPTIMIZE_DONE_MS,
+    });
+    await page.getByRole("link", { name: "Loops workspace" }).click();
+    await expect(rung.getByText("Saved best")).toBeVisible();
+    await page.getByText(/Plan an exchange/).click();
+    await page.getByLabel("Cost per exchange").fill("1000");
+    await expect(page.getByRole("status").filter({ hasText: "best saved mean" }))
+      .toContainText(`per ${body.chain.kills_target}-kill attempt`);
+    await page.getByLabel("Preview refinery tier").selectOption("18");
+    await expect(page.getByText(/T18 gives 85 Refined Epic/)).toBeVisible();
+    await page.getByLabel("Refinery input").selectOption("Raw Epic Transogen");
+    await expect(page.getByText(/T18 gives 113 Refined Epic/)).toBeVisible();
+    await expect(page.getByText(/best saved mean/)).toHaveCount(0);
+  });
+
   test("limited-token loot goes from a Solo Squadron rung to Workspace and back", async ({ page }) => {
     await page.goto("/loops");
     const selectGoal = async () => {

@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   normalizeSupportBuffSelection,
+  SQUALL_DEFENSES_ID,
   SUPPORT_BUFF_OPTIONS,
   type SupportBuffId,
   type SupportBuffOption,
@@ -119,6 +120,9 @@ function sourceGroupFor(
       sourceTag: "Syndicate (TBD)",
     };
   }
+  if (option.id === SQUALL_DEFENSES_ID) {
+    return { key: "squall", label: "Serene Squall", sourceTag: "Ship ability" };
+  }
   if (option.source.startsWith("Vindicator")) {
     return {
       key: "vindicator",
@@ -152,6 +156,15 @@ function groupSupportBuffOptions(
 }
 
 function statCategoryLabels(option: SupportBuffOption): string[] {
+  if (option.id === SQUALL_DEFENSES_ID) {
+    return [
+      "Mining defense",
+      "Weapon damage",
+      "Apex Barrier",
+      "Isolytic Defense",
+      "Crit research",
+    ];
+  }
   const statCategories = option.statTargets.map(
     (target) => statLabels[target.stat] ?? target.stat,
   );

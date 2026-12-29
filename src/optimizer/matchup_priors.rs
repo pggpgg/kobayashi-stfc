@@ -515,6 +515,7 @@ mod tests {
             defender_incoming_shield_mitigation_bonus_rounds: 0,
             cargo_hold: None,
             splicer_bonuses: Default::default(),
+            black_flag_bonus: 0.0,
             resource_names: std::sync::Arc::new(std::collections::HashMap::new()),
             single_fight_objective: Default::default(),
         }

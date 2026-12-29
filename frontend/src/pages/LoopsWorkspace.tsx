@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { LoopHeadroomPanel } from "../components/LoopHeadroomPanel";
 import { RungStatusBadge } from "../components/RungStatusBadge";
+import { TransogenRefinery } from "../components/TransogenRefinery";
 import { useProfile } from "../contexts/ProfileContext";
 import {
   fetchDataVersion,
@@ -15,7 +16,9 @@ import { headroomWindow } from "../lib/loopHeadroom";
 import { loopFrontier } from "../lib/loopRungStatus";
 import {
   defaultLoopVariantId,
+  EPIC_TRANSOGEN_LOOP_ID,
   hostileLabel,
+  isTransogenLoop,
   LOOP_CATALOG,
   LOOP_GOALS,
   type LoopDefinition,
@@ -655,10 +658,9 @@ export default function LoopsWorkspace() {
     }
     const ownedShip = ships.find((candidate) => candidate.id === shipId);
     const shipTier =
-      ownedShip?.tier ?? (best?.shipId === shipId ? best.shipTier : undefined);
+      ownedShip?.tier ?? (best?.shipId === shipId ? best.shipTier : 1);
     const shipLevel =
-      ownedShip?.level ??
-      (best?.shipId === shipId ? best.shipLevel : undefined);
+      ownedShip?.level ?? (best?.shipId === shipId ? best.shipLevel : 1);
     const context: LoopRunContext = {
       loopId: selectedLoop.id,
       ladderRevision: getLoopLadderRevision(activeProfileId, selectedLoop.id),
@@ -879,6 +881,19 @@ export default function LoopsWorkspace() {
               )}
             </div>
           </div>
+
+          {isTransogenLoop(selectedLoop.id) &&
+            loadedProfileId === activeProfileId && (
+              <TransogenRefinery
+                key={`${activeProfileId}|${selectedLoop.id}|${selectedVariantId}`}
+                epic={selectedLoop.id === EPIC_TRANSOGEN_LOOP_ID}
+                ship={ships.find((ship) => ship.id === selectedShipId)}
+                hostiles={ascendingHostiles}
+                visible={visibleTargetIds}
+                records={loopRecords}
+                fingerprint={inputFingerprint}
+              />
+            )}
 
           {error && (
             <div className="loops-error" role="alert">

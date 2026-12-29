@@ -901,7 +901,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "52406666",
@@ -2812,7 +2815,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80101,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "172338667",
@@ -2844,7 +2850,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "175032914",
@@ -3650,7 +3659,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80102,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "221184407",
@@ -4094,7 +4106,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "244394106",
@@ -5171,7 +5186,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "316223155",
@@ -6693,7 +6711,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80101,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "420704393",
@@ -8680,7 +8701,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80102,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "542752509",
@@ -9230,7 +9254,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "572765152",
@@ -12701,7 +12728,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "797904723",
@@ -15103,7 +15133,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80102,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "930418233",
@@ -16785,7 +16818,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "1017904974",
@@ -18791,7 +18827,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80101,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "1137196075",
@@ -18984,7 +19023,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80101,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "1150472432",
@@ -20190,7 +20232,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "1228576139",
@@ -21021,7 +21066,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "1279195140",
@@ -22561,7 +22609,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80102,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "1377744773",
@@ -24251,7 +24302,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "1477657886",
@@ -26982,7 +27036,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "1641331027",
@@ -30734,7 +30791,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "1870742722",
@@ -33082,7 +33142,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80101,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "2000344228",
@@ -36356,7 +36419,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "2211828207",
@@ -38685,7 +38751,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "2345423626",
@@ -41643,7 +41712,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80101,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "2526606425",
@@ -44242,7 +44314,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "2661625360",
@@ -46805,7 +46880,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80101,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "2823167970",
@@ -48536,7 +48614,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80101,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "2931382348",
@@ -57011,7 +57092,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80102,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "3437840807",
@@ -59868,7 +59952,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80101,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "3607859438",
@@ -63307,7 +63394,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80102,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "3818967278",
@@ -66492,7 +66582,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "3997851259",
@@ -67992,7 +68085,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80102,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "4099917453",
@@ -68039,7 +68135,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "4101910351",
@@ -69785,7 +69884,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80103,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "4205563691",
@@ -70955,7 +71057,10 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 80102,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "red_moving_space",
+      "hostile_tags": [
+        "transogen_chaser"
+      ]
     },
     {
       "id": "4278699328",

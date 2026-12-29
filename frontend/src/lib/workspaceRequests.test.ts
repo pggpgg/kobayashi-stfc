@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { simulationBody } from "./simulationRequest";
 import { createEmptyCrew } from "./types";
 import {
   buildOptimizeConstraintsFromForm,
@@ -129,6 +130,35 @@ describe("ship-restricted support buffs in requests", () => {
     shipLevel: 50,
     supportBuffs: ["cerritos_support", "vindicator_taunt"],
   };
+
+  it("sends mining defense context only for the selected Squall ability or explicit defense", () => {
+    const args = {
+      ...base,
+      shipId: "serene_squall",
+      supportBuffs: ["squall_automated_defenses"],
+      crew,
+    };
+    const params = buildWorkspaceSimulateParams(args);
+    if (!params) throw new Error("missing simulation");
+    expect(simulationBody(params)).toMatchObject({
+      support_buffs: args.supportBuffs,
+      game_context: "mining_node",
+      attacker_is_defending: true,
+    });
+    const other = buildWorkspaceSimulateParams({
+      ...args,
+      shipId: "uss_saladin",
+    });
+    expect(other?.game_context).toBeUndefined();
+    expect(other?.support_buffs).toBeUndefined();
+    expect(
+      buildWorkspaceSimulateParams({
+        ...args,
+        miningDefense: true,
+        supportBuffs: [],
+      })?.attacker_is_defending,
+    ).toBe(true);
+  });
 
   it("drops Taunt from simulate params for other ships and keeps it for The Vindicator", () => {
     expect(

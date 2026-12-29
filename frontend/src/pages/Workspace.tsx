@@ -57,6 +57,7 @@ export default function Workspace() {
               ? { supportBuffs: applicableSupportBuffs }
               : {}),
             enemyType: ws.enemyType,
+            miningDefense: ws.miningDefense,
             waveDefense: ws.waveDefense,
             belowDecksPoolMode: ws.optimizerSettings?.belowDecksPoolMode,
           }
@@ -71,6 +72,7 @@ export default function Workspace() {
       ws.activeProfileId,
       applicableSupportBuffs,
       ws.enemyType,
+      ws.miningDefense,
       ws.waveDefense,
       ws.optimizerSettings?.belowDecksPoolMode,
     ],
@@ -141,6 +143,7 @@ export default function Workspace() {
               : undefined
           }
           shipId={ws.shipId}
+          loopShipId={ws.loopShipId}
           scenarioId={ws.scenarioId}
           onShipIdChange={ws.setShipId}
           onScenarioIdChange={ws.setScenarioId}

@@ -7,8 +7,10 @@ import type {
 } from "./api";
 import { validatedOfficerGroups } from "./optimizerGroups";
 import {
+  miningDefenseFields,
   normalizeSupportBuffSelection,
   retainSupportBuffsForShip,
+  SQUALL_DEFENSES_ID,
 } from "./supportBuffs";
 import type { CrewState } from "./types";
 
@@ -21,6 +23,7 @@ export function buildWorkspaceSimulateParams(args: {
   shipTier: number;
   shipLevel: number;
   supportBuffs?: readonly string[];
+  miningDefense?: boolean;
   enemyType?: string;
   waveDefense?: boolean;
 }): {
@@ -35,6 +38,8 @@ export function buildWorkspaceSimulateParams(args: {
   ship_tier: number;
   ship_level: number;
   support_buffs?: string[];
+  game_context?: "mining_node";
+  attacker_is_defending?: boolean;
   enemy_type?: string;
   wave_defense?: boolean;
 } | null {
@@ -56,6 +61,9 @@ export function buildWorkspaceSimulateParams(args: {
     ship_tier: args.shipTier,
     ship_level: args.shipLevel,
     ...(support_buffs.length > 0 ? { support_buffs } : {}),
+    ...miningDefenseFields(
+      args.miningDefense || support_buffs.includes(SQUALL_DEFENSES_ID),
+    ),
     ...(args.enemyType ? { enemy_type: args.enemyType } : {}),
     ...(args.waveDefense === true ? { wave_defense: true } : {}),
   };
@@ -186,6 +194,7 @@ export function buildWorkspaceOptimizeStartBody(args: {
   shipLevel: number;
   belowDecksSlots?: number;
   supportBuffs?: readonly string[];
+  miningDefense?: boolean;
   optimizeConstraints?: {
     mustIncludeComma: string;
     excludeComma: string;
@@ -276,6 +285,9 @@ export function buildWorkspaceOptimizeStartBody(args: {
         ? args.belowDecksSlots
         : undefined,
     ...(support_buffs.length > 0 ? { support_buffs } : {}),
+    ...miningDefenseFields(
+      args.miningDefense || support_buffs.includes(SQUALL_DEFENSES_ID),
+    ),
     ...(constraints ? { constraints } : {}),
     ...(args.chainGrind?.enabled
       ? {

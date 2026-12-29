@@ -13,6 +13,7 @@ main [README](../README.md) is the front page. The documents here give more deta
   loopback trust, and other protections.
 - [PVP.md](PVP.md) — How to find an attacker crew that wins against a fixed opponent ship
   in the PvP workspace.
+- [TRANSOGEN.md](TRANSOGEN.md) — Test the Serene Squall against Suliban hostiles and plan a refinery exchange.
 - [workflows.html](workflows.html) — Interactive workflow diagrams. This page shows the
   data in `workflows.json`.
 - [STYLE_STE100.md](STYLE_STE100.md) — The documentation style guide (ASD-STE100

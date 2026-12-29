@@ -109,6 +109,25 @@ describe("buildHeadroomRequest", () => {
     { captain: "Pike", bridge: ["Number One"], belowDecks: ["c"] },
   ];
 
+  it("preserves the mining role with the Squall ability on or off", () => {
+    for (const supportBuffs of [[], ["squall_automated_defenses"]]) {
+      const body = buildHeadroomRequest({
+        record: record({
+          loopId: "transogen-epic",
+          shipId: "serene_squall",
+          scenario: { supportBuffs },
+        }),
+        crews,
+        rungIds: ["52312852"],
+      });
+      expect(body).toMatchObject({
+        game_context: "mining_node",
+        attacker_is_defending: true,
+      });
+      expect(body.support_buffs ?? []).toEqual(supportBuffs);
+    }
+  });
+
   it("replays the record's ship, tier and level against the rungs", () => {
     const body = buildHeadroomRequest({
       record: record(),

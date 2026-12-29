@@ -1059,6 +1059,7 @@ pub(crate) struct SharedScenarioData {
     /// Installed bay, flat tier additions and applicable profile cargo bonuses.
     pub cargo_hold: Option<crate::data::cargo::CargoHold>,
     pub splicer_bonuses: crate::optimizer::loot::SplicerBonuses,
+    pub black_flag_bonus: f64,
     /// Upstream resource id → English display name for farming loot summaries.
     pub resource_names: std::sync::Arc<HashMap<u64, String>>,
     /// Single-fight search objective determines which loot profile and summary to compute.
@@ -3542,7 +3543,22 @@ fn build_shared_scenario_data_standalone_for_profile(
         &imported_buffs,
         now,
     );
+    crate::optimizer::transogen::apply_combat_bonuses(
+        &mut support_static_buffs,
+        ship_rec.as_ref(),
+        hostile_rec.as_ref(),
+        &combat_context,
+        &resolved_support_buffs,
+        &imported_research,
+        &imported_buffs,
+        now,
+    );
     SharedScenarioData {
+        black_flag_bonus: crate::optimizer::transogen::black_flag(
+            ship_rec.as_ref(),
+            None,
+            hostile_rec.as_ref(),
+        ),
         splicer_bonuses,
         ship: ship.to_string(),
         hostile: hostile.to_string(),
@@ -4537,7 +4553,22 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
         &imported_buffs,
         now,
     );
+    crate::optimizer::transogen::apply_combat_bonuses(
+        &mut support_static_buffs,
+        ship_rec.as_ref(),
+        hostile_rec.as_ref(),
+        &combat_context,
+        &resolved_support_buffs,
+        &imported_research,
+        &imported_buffs,
+        now,
+    );
     SharedScenarioData {
+        black_flag_bonus: crate::optimizer::transogen::black_flag(
+            ship_rec.as_ref(),
+            ship_level,
+            hostile_rec.as_ref(),
+        ),
         splicer_bonuses,
         ship: ship.to_string(),
         hostile: scenario_hostile_key,
@@ -6080,6 +6111,7 @@ mod tests {
             defender_incoming_shield_mitigation_bonus_rounds: 0,
             cargo_hold: None,
             splicer_bonuses: Default::default(),
+            black_flag_bonus: 0.0,
             resource_names: std::sync::Arc::new(HashMap::new()),
             single_fight_objective: Default::default(),
         };
