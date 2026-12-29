@@ -474,9 +474,10 @@ pub use crate::data::hostile::Q_CONTINUUM_FACTION_ID;
 ///
 /// Delegates to [`HostileRecord::inferred_base_enemy_type`] so runtime resolution and catalog
 /// normalization share a single verified precedence table (explicit `engagement_enemy_types`,
-/// Q-Continuum → `QTrial`, `is_outpost` → `OutpostArmadas`, verified Outpost Retaliators →
-/// `OutpostRetaliationAttackers`, curated Solo Armadas → `SoloArmadas`, `upstream_ship_type == 1`
-/// → `GroupArmadas`, `upstream_ship_type` in `{3, 6}` → `MissionBosses`, else `RedMovingSpace`).
+/// `is_outpost` → `OutpostArmadas`, verified Outpost Retaliators →
+/// `OutpostRetaliationAttackers`, curated Solo Armadas including Q-Continuum Borg Type 03.0–03.2 →
+/// `SoloArmadas`, remaining Q-Continuum → `QTrial`, `upstream_ship_type == 1` → `GroupArmadas`,
+/// `upstream_ship_type` in `{3, 6}` → `MissionBosses`, else `RedMovingSpace`).
 pub fn infer_base_hostile_enemy_type(hostile: Option<&HostileRecord>) -> EnemyType {
     hostile.map_or(
         EnemyType::RedMovingSpace,

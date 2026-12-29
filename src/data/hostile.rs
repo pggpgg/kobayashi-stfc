@@ -57,7 +57,8 @@ pub fn is_verified_outpost_retaliator(
 /// (`upstream_ship_type == 1`, `!is_outpost`, verified upstream `loca_id`).
 ///
 /// Explicitly excludes Outposts (`is_outpost == true`), Group/Formation Armadas
-/// (`Borg Cube` 8100..=8105, `Formation Armada` 54201/57201, `Arena Armada` 71952, etc.).
+/// (`Borg Cube` 8100..=8105, `Formation Armada` 54201/57201, `Arena Armada` 71952, etc.),
+/// and Q-Continuum Borg Polygons (`73053..=73055`).
 pub fn is_verified_solo_armada_target(
     upstream_ship_type: u32,
     is_outpost: bool,
@@ -71,6 +72,10 @@ pub fn is_verified_solo_armada_target(
             Some(47_050..=47_052)
                 // Borg Solo Armadas: Borg Sphere (50050), Borg Recon Sphere (50051), Borg Expansion Cube (51050)
                 | Some(50_050..=50_051 | 51_050)
+                // Q-Continuum Borg Type 03 Solo Armadas: Borg Type 03.0 (73050), 03.1 (73051), 03.2 (73052)
+                // Drop `Resource_SSRevenant_Single_Slot_SA_Credits` ("Borg Type 03 Solo Armada Credits").
+                // Borg Polygons (73053..=73055) remain QTrial / non-solo.
+                | Some(73_050..=73_052)
                 // Conqueror Borg Solo Armadas (Common / Uncommon / Rare)
                 | Some(88_050..=88_052)
                 // Arena Solo Armada (71952 Arena Armada stays GroupArmadas)
@@ -83,12 +88,13 @@ pub fn is_verified_solo_armada_target(
 
 /// Pure auto-inference for an NPC hostile's intrinsic base [`EnemyType`] from upstream fields.
 ///
-/// Precedence prevents dead branches where `upstream_ship_type == 1` overlaps with Q's Trials
-/// (46/97 Q-Continuum rows), Outposts (all 55 `is_outpost: true` rows), and curated Solo Armadas:
-/// 1. Q-Continuum faction (`4145760809`) → [`EnemyType::QTrial`]
-/// 2. `is_outpost == true` → [`EnemyType::OutpostArmadas`] (strictly before solo heuristics)
-/// 3. Verified Outpost Retaliation Attackers → [`EnemyType::OutpostRetaliationAttackers`]
-/// 4. Verified Curated Solo Armadas → [`EnemyType::SoloArmadas`]
+/// Precedence prevents dead branches where `upstream_ship_type == 1` overlaps with Outposts
+/// (all 55 `is_outpost: true` rows), curated Solo Armadas (including Q-Continuum Borg Type 03),
+/// and remaining Q's Trials:
+/// 1. `is_outpost == true` → [`EnemyType::OutpostArmadas`] (strictly before solo heuristics)
+/// 2. Verified Outpost Retaliation Attackers → [`EnemyType::OutpostRetaliationAttackers`]
+/// 3. Verified Curated Solo Armadas → [`EnemyType::SoloArmadas`] (includes Q-Continuum Borg Type 03.0–03.2)
+/// 4. Q-Continuum faction (`4145760809`) → [`EnemyType::QTrial`]
 /// 5. Remaining armada targets (`upstream_ship_type == 1`) → [`EnemyType::GroupArmadas`]
 /// 6. `upstream_ship_type` in `{3, 6}` (Separatist mission bosses) → [`EnemyType::MissionBosses`]
 /// 7. Default → [`EnemyType::RedMovingSpace`]
@@ -98,9 +104,6 @@ pub fn infer_hostile_engagement_enemy_type_from_fields(
     faction_id: Option<i64>,
     loca_id: Option<u64>,
 ) -> EnemyType {
-    if faction_id == Some(Q_CONTINUUM_FACTION_ID) {
-        return EnemyType::QTrial;
-    }
     if is_outpost {
         return EnemyType::OutpostArmadas;
     }
@@ -109,6 +112,9 @@ pub fn infer_hostile_engagement_enemy_type_from_fields(
     }
     if is_verified_solo_armada_target(upstream_ship_type, is_outpost, loca_id) {
         return EnemyType::SoloArmadas;
+    }
+    if faction_id == Some(Q_CONTINUUM_FACTION_ID) {
+        return EnemyType::QTrial;
     }
     if upstream_hostile_ship_type_profile(upstream_ship_type).is_armada_target {
         return EnemyType::GroupArmadas;
@@ -1004,16 +1010,19 @@ mod tests {
 
     #[test]
     fn infer_hostile_engagement_enemy_type_precedence_and_curated_families() {
-        // 1. Q-Continuum beats upstream_ship_type == 1.
-        assert_eq!(
-            infer_hostile_engagement_enemy_type_from_fields(
-                1,
-                false,
-                Some(Q_CONTINUUM_FACTION_ID),
-                Some(72_001)
-            ),
-            EnemyType::QTrial
-        );
+        // 1. Non-solo Q-Continuum targets (including Borg Polygons) beat upstream_ship_type == 1.
+        for loca in [72_001, 73_053, 73_054, 73_055] {
+            assert_eq!(
+                infer_hostile_engagement_enemy_type_from_fields(
+                    1,
+                    false,
+                    Some(Q_CONTINUUM_FACTION_ID),
+                    Some(loca)
+                ),
+                EnemyType::QTrial,
+                "q_trial loca={loca}"
+            );
+        }
         // 2. Outpost beats upstream_ship_type == 1 and any solo heuristic.
         assert_eq!(
             infer_hostile_engagement_enemy_type_from_fields(
@@ -1041,18 +1050,21 @@ mod tests {
         }
         // 4. Verified Curated Solo Armadas.
         for (fid, loca) in [
-            (1_530_685_377, 47_050), // Jem'Hadar Flagship
-            (1_530_685_377, 47_051), // Vanguard Flagship
-            (1_530_685_377, 47_052), // Dreadnought Flagship
-            (2_943_562_711, 50_050), // Borg Sphere
-            (2_943_562_711, 50_051), // Borg Recon Sphere
-            (2_943_562_711, 51_050), // Borg Expansion Cube
-            (356_485_724, 88_050),   // Conqueror Borg Solo Armada
-            (356_485_724, 88_052),   // Rare Conqueror Borg Solo Armada
-            (-1, 71_953),            // Arena Solo Armada
-            (2_064_723_306, 97_100), // Federation Polaron Solo Squadron
-            (4_153_667_145, 97_101), // Klingon Polaron Solo Squadron
-            (669_838_839, 97_102),   // Romulan Polaron Solo Squadron
+            (1_530_685_377, 47_050),          // Jem'Hadar Flagship
+            (1_530_685_377, 47_051),          // Vanguard Flagship
+            (1_530_685_377, 47_052),          // Dreadnought Flagship
+            (2_943_562_711, 50_050),          // Borg Sphere
+            (2_943_562_711, 50_051),          // Borg Recon Sphere
+            (2_943_562_711, 51_050),          // Borg Expansion Cube
+            (Q_CONTINUUM_FACTION_ID, 73_050), // Borg Type 03.0 Solo Armada
+            (Q_CONTINUUM_FACTION_ID, 73_051), // Borg Type 03.1 Solo Armada
+            (Q_CONTINUUM_FACTION_ID, 73_052), // Borg Type 03.2 Solo Armada
+            (356_485_724, 88_050),            // Conqueror Borg Solo Armada
+            (356_485_724, 88_052),            // Rare Conqueror Borg Solo Armada
+            (-1, 71_953),                     // Arena Solo Armada
+            (2_064_723_306, 97_100),          // Federation Polaron Solo Squadron
+            (4_153_667_145, 97_101),          // Klingon Polaron Solo Squadron
+            (669_838_839, 97_102),            // Romulan Polaron Solo Squadron
         ] {
             assert_eq!(
                 infer_hostile_engagement_enemy_type_from_fields(1, false, Some(fid), Some(loca)),

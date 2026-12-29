@@ -603,6 +603,78 @@ describe("loops catalog liveness against the installed hostile catalog", () => {
     ).toEqual(["1086833165", "25478842"]);
   });
 
+  it("gives SS Revenant Q Continuum solo armadas Borg Type 03.0, 03.1, and 03.2 and removes them from Borg solo armadas", () => {
+    const revenantLoop = findLoop("ss-revenant-q-continuum-solo-armadas");
+    const borgLoop = findLoop("borg-solo-armadas");
+
+    expect(revenantLoop.name).toBe("SS Revenant Q Continuum solo armadas");
+    expect(revenantLoop.engagement).toBe("solo_armada");
+    expect(revenantLoop.shipPolicy).toBe("recommended");
+    expect(revenantLoop.specialtyShipIds).toEqual(["ss_revenant"]);
+    expect(revenantLoop.defaultGoalId).toBe("no_hits");
+    expect(defaultLoopVariantId(revenantLoop)).toBe("all");
+    expect(revenantLoop.hostileVariants?.map((variant) => variant.id)).toEqual([
+      "all",
+      "borg-type-03-0",
+      "borg-type-03-1",
+      "borg-type-03-2",
+    ]);
+
+    const allType03 = resolveLoopHostilesForVariant(
+      installedHostiles,
+      revenantLoop,
+      "all",
+    );
+    expect(allType03).toHaveLength(23);
+
+    const variantSpecs = [
+      ["borg-type-03-0", "Borg Type 03.0", [42, 44, 46, 48, 50]],
+      [
+        "borg-type-03-1",
+        "Borg Type 03.1",
+        [44, 46, 48, 50, 52, 54, 56, 58, 60],
+      ],
+      [
+        "borg-type-03-2",
+        "Borg Type 03.2",
+        [54, 56, 58, 60, 62, 64, 66, 68, 70],
+      ],
+    ] as const;
+
+    const seenIds = new Set<string>();
+    for (const [variantId, expectedName, expectedLevels] of variantSpecs) {
+      const ladder = resolveLoopHostilesAscendingForVariant(
+        installedHostiles,
+        revenantLoop,
+        variantId,
+      );
+      expect(ladder.map((row) => row.level)).toEqual(expectedLevels);
+      for (const row of ladder) {
+        expect(hostileLabel(row)).toBe(expectedName);
+        expect(row.inferred_enemy_type).toBe("solo_armadas");
+        expect(row.has_loot).toBe(true);
+        expect(row.system_names?.length).toBeGreaterThan(0);
+        seenIds.add(row.id);
+      }
+    }
+    expect(seenIds).toEqual(new Set(allType03.map((row) => row.id)));
+
+    // Strictly excludes non-Type-03 targets (Polygons, Spheres, Outposts, Assimilated).
+    expect(
+      allType03.every((row) => /^Borg Type 03\.[012]$/.test(hostileLabel(row))),
+    ).toBe(true);
+
+    // Borg solo armadas keeps spheres/polygons/outposts/conquerors and excludes all Borg Type 03.
+    const borgTargets = resolveLoopHostiles(installedHostiles, borgLoop);
+    expect(borgTargets.length).toBeGreaterThan(0);
+    expect(
+      borgTargets.some((row) => /borg type 03/i.test(hostileLabel(row))),
+    ).toBe(false);
+    expect(
+      borgTargets.some((row) => /borg sphere/i.test(hostileLabel(row))),
+    ).toBe(true);
+  });
+
   it("splits Aggregation into one target per hostile and class, defaulting to the Pawn battleship", () => {
     const loop = findLoop("aggregation");
     expect(defaultLoopVariantId(loop)).toBe("pawn-battleship");

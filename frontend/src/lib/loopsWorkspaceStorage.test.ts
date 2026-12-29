@@ -492,6 +492,30 @@ describe("loops workspace persistence", () => {
     expect(listLoopRecords("p1")).toEqual([]);
   });
 
+  it("discards a pending Borg Type 03 run from the old Borg solo armadas ladder", () => {
+    const legacyContext = {
+      ...context,
+      loopId: "borg-solo-armadas",
+      targetId: "125194787",
+      targetName: "Borg Type 03.1",
+      targetLevel: 44,
+    };
+    savePendingLoopRun("p1", legacyContext);
+
+    expect(loadPendingLoopRun("p1")).toBeNull();
+    expect(
+      saveLoopOptimizationResult({
+        profileId: "p1",
+        context: legacyContext,
+        shipId: "ss_revenant",
+        shipTier: 6,
+        shipLevel: 30,
+        recommendations: [recommendation({})],
+      }),
+    ).toMatchObject({ saved: false, reason: "target_moved" });
+    expect(listLoopRecords("p1")).toEqual([]);
+  });
+
   it("reports a persistence failure as an improvement that could not be stored", () => {
     saveLoopOptimizationResult({
       profileId: "p1",
@@ -948,6 +972,66 @@ describe("schema migration", () => {
     resetLoopLadder("p1", enhancedLoopId);
     expect(listLoopRecords("p1")).toEqual([regular, unrelated]);
     expect(getLoopLadderRevision("p1", "xindi-aquatic")).toBe(0);
+  });
+
+  it("moves saved Borg Type 03 results from Borg solo armadas to SS Revenant Q Continuum solo armadas", () => {
+    const sphere = record({
+      id: "sphere",
+      loopId: "borg-solo-armadas",
+      targetId: "3479229573",
+      targetName: "Borg Sphere",
+      targetLevel: 35,
+    });
+    const type030 = record({
+      id: "type030",
+      loopId: "borg-solo-armadas",
+      targetId: "709781707",
+      targetName: "Borg Type 03.0",
+      targetLevel: 42,
+    });
+    const type031 = record({
+      id: "type031",
+      loopId: "borg-solo-armadas",
+      targetId: "125194787",
+      targetName: "Borg Type 03.1",
+      targetLevel: 44,
+    });
+    const type032 = record({
+      id: "type032",
+      loopId: "borg-solo-armadas",
+      targetId: "970413135",
+      targetName: "Borg Type 03.2",
+      targetLevel: 54,
+    });
+    const revenantLoopId = "ss-revenant-q-continuum-solo-armadas";
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        version: 2,
+        records: {
+          "borg-solo-armadas|3479229573|one_round": [sphere],
+          "borg-solo-armadas|709781707|one_round": [type030],
+          "borg-solo-armadas|125194787|one_round": [type031],
+          "borg-solo-armadas|970413135|one_round": [type032],
+        },
+      }),
+    );
+
+    expect(
+      getLoopBestRecord("p1", "borg-solo-armadas", "3479229573", "one_round"),
+    ).toEqual(sphere);
+    expect(
+      getLoopBestRecord("p1", "borg-solo-armadas", "125194787", "one_round"),
+    ).toBeNull();
+    expect(
+      getLoopBestRecord("p1", revenantLoopId, "709781707", "one_round"),
+    ).toEqual({ ...type030, loopId: revenantLoopId });
+    expect(
+      getLoopBestRecord("p1", revenantLoopId, "125194787", "one_round"),
+    ).toEqual({ ...type031, loopId: revenantLoopId });
+    expect(
+      getLoopBestRecord("p1", revenantLoopId, "970413135", "one_round"),
+    ).toEqual({ ...type032, loopId: revenantLoopId });
   });
 
   it("falls back to empty for an unrecognised schema rather than guessing", () => {

@@ -178,6 +178,50 @@ export const XINDI_AQUATIC_LOOP_ID = "xindi-aquatic";
 export const XINDI_AQUATIC_ENHANCED_LOOP_ID = "xindi-aquatic-enhanced";
 const XINDI_AQUATIC_ENHANCED_CRUISER = /xindi-aquatic enhanced cruiser/i;
 
+export const BORG_SOLO_ARMADAS_LOOP_ID = "borg-solo-armadas";
+export const SS_REVENANT_Q_CONTINUUM_LOOP_ID =
+  "ss-revenant-q-continuum-solo-armadas";
+const BORG_TYPE_03_0_PATTERN = /^borg type 03\.0$/i;
+const BORG_TYPE_03_1_PATTERN = /^borg type 03\.1$/i;
+const BORG_TYPE_03_2_PATTERN = /^borg type 03\.2$/i;
+const BORG_TYPE_03_PATTERN = /^borg type 03\.[012]$/i;
+const SS_REVENANT_BORG_TYPE_03_PATTERNS: readonly RegExp[] = [
+  BORG_TYPE_03_0_PATTERN,
+  BORG_TYPE_03_1_PATTERN,
+  BORG_TYPE_03_2_PATTERN,
+];
+
+const SS_REVENANT_BORG_TYPE_03_VARIANTS: LoopHostileVariant[] = [
+  {
+    id: "all",
+    label: "All Borg Type 03 (03.0, 03.1 & 03.2)",
+    description:
+      "Combined ladder across Borg Type 03.0 (L42–50), Borg Type 03.1 (L44–60), and Borg Type 03.2 (L54–70).",
+    hostilePatterns: SS_REVENANT_BORG_TYPE_03_PATTERNS,
+  },
+  {
+    id: "borg-type-03-0",
+    label: "Borg Type 03.0 (L42–50)",
+    description:
+      "Defense Protocol α (Cutting Beam). 1v1 solo armada dropping Borg Type 03 Solo Armada Credits across levels 42–50.",
+    hostilePatterns: [BORG_TYPE_03_0_PATTERN],
+  },
+  {
+    id: "borg-type-03-1",
+    label: "Borg Type 03.1 (L44–60)",
+    description:
+      "Defense Protocol α & β (+30,000 Apex Barrier). 1v1 solo armada dropping Borg Type 03 Solo Armada Credits across levels 44–60.",
+    hostilePatterns: [BORG_TYPE_03_1_PATTERN],
+  },
+  {
+    id: "borg-type-03-2",
+    label: "Borg Type 03.2 (L54–70)",
+    description:
+      "Defense Protocol α, β & γ (+30,000 Apex Barrier, +400% Weapon Shots). 1v1 solo armada dropping Borg Type 03 Solo Armada Credits across levels 54–70.",
+    hostilePatterns: [BORG_TYPE_03_2_PATTERN],
+  },
+];
+
 const GORN_HUNTER_VARIANTS: LoopHostileVariant[] = [
   {
     id: "acrocanth",
@@ -392,10 +436,31 @@ export function loopIdForSavedTarget(
   loopId: string,
   targetName: string,
 ): string {
-  return loopId === XINDI_AQUATIC_LOOP_ID &&
+  if (
+    loopId === XINDI_AQUATIC_LOOP_ID &&
     XINDI_AQUATIC_ENHANCED_CRUISER.test(targetName)
-    ? XINDI_AQUATIC_ENHANCED_LOOP_ID
-    : loopId;
+  ) {
+    return XINDI_AQUATIC_ENHANCED_LOOP_ID;
+  }
+  if (
+    loopId === BORG_SOLO_ARMADAS_LOOP_ID &&
+    BORG_TYPE_03_PATTERN.test(targetName)
+  ) {
+    return SS_REVENANT_Q_CONTINUUM_LOOP_ID;
+  }
+  return loopId;
+}
+
+export function movedLoopNameForSavedTarget(
+  loopId: string,
+  targetName: string,
+): string | null {
+  const destinationId = loopIdForSavedTarget(loopId, targetName);
+  if (destinationId === loopId) return null;
+  return (
+    LOOP_CATALOG.find((loop) => loop.id === destinationId)?.name ??
+    destinationId
+  );
 }
 
 const ALL_GOALS: readonly LoopGoalId[] = [
@@ -686,19 +751,37 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
     goals: ALL_GOALS,
   },
   {
-    id: "borg-solo-armadas",
+    id: BORG_SOLO_ARMADAS_LOOP_ID,
     name: "Borg solo armadas",
-    summary: "Borg spheres, polygons, types, and solo outpost targets.",
+    summary: "Borg spheres, polygons, and solo outpost targets.",
     progression: "Borg Cube and solo-armada progression",
     engagement: "solo_armada",
     hostilePatterns: [
-      /borg (sphere|polygon|type 03|solo outpost|recon sphere)/i,
+      /borg (sphere|polygon|solo outpost|recon sphere)/i,
       /conqueror borg solo armada/i,
     ],
     shipPolicy: "recommended",
     specialtyShipIds: ["borg_cube"],
     specialtyShipLabel: "Borg Cube is encouraged where its loop bonuses apply",
     goals: ALL_GOALS,
+  },
+  {
+    id: SS_REVENANT_Q_CONTINUUM_LOOP_ID,
+    name: "SS Revenant Q Continuum solo armadas",
+    summary:
+      "1v1 Q Continuum Borg Type 03.0, 03.1, and 03.2 solo armadas across levels 42–70 for the S.S. Revenant.",
+    progression:
+      "Borg Type 03 Solo Armada Credits, Continuum Refinery, and S.S. Revenant progression",
+    engagement: "solo_armada",
+    minOps: 42,
+    hostilePatterns: SS_REVENANT_BORG_TYPE_03_PATTERNS,
+    hostileVariants: SS_REVENANT_BORG_TYPE_03_VARIANTS,
+    shipPolicy: "recommended",
+    specialtyShipIds: ["ss_revenant"],
+    specialtyShipLabel:
+      "S.S. Revenant (Collective’s Bane disables the Borg Type 03 Cutting Beam)",
+    goals: ALL_GOALS,
+    defaultGoalId: "no_hits",
   },
   {
     id: "aggregation",

@@ -191,6 +191,49 @@ vi.mock("../lib/api", async (importOriginal) => {
         level: 51,
         ship_class: "interceptor",
       },
+      {
+        id: "3479229573",
+        hostile_name: "Borg Sphere",
+        level: 35,
+        ship_class: "survey",
+        inferred_enemy_type: "solo_armadas",
+        system_names: ["Megnomis"],
+        warp: 35,
+        has_loot: true,
+      },
+      {
+        id: "709781707",
+        hostile_name: "Borg Type 03.0",
+        level: 42,
+        ship_class: "survey",
+        inferred_enemy_type: "solo_armadas",
+        system_names: ["Nova Kron"],
+        warp: 105,
+        has_loot: true,
+        primary_resource_name: "Borg Type 03 Solo Armada Credits",
+      },
+      {
+        id: "125194787",
+        hostile_name: "Borg Type 03.1",
+        level: 44,
+        ship_class: "survey",
+        inferred_enemy_type: "solo_armadas",
+        system_names: ["Neco"],
+        warp: 150,
+        has_loot: true,
+        primary_resource_name: "Borg Type 03 Solo Armada Credits",
+      },
+      {
+        id: "970413135",
+        hostile_name: "Borg Type 03.2",
+        level: 54,
+        ship_class: "survey",
+        inferred_enemy_type: "solo_armadas",
+        system_names: ["Toralia"],
+        warp: 295,
+        has_loot: true,
+        primary_resource_name: "Borg Type 03 Solo Armada Credits",
+      },
     ]),
     fetchShips: vi.fn().mockResolvedValue([
       {
@@ -202,6 +245,20 @@ vi.mock("../lib/api", async (importOriginal) => {
       },
       { id: "mantis", ship_name: "MANTIS", ship_class: "battleship" },
       { id: "saladin", ship_name: "SALADIN", ship_class: "interceptor" },
+      {
+        id: "ss_revenant",
+        ship_name: "SS REVENANT",
+        ship_class: "interceptor",
+        tier: 6,
+        level: 30,
+      },
+      {
+        id: "borg_cube",
+        ship_name: "BORG CUBE",
+        ship_class: "battleship",
+        tier: 5,
+        level: 25,
+      },
       {
         id: "gorn_eviscerator",
         ship_name: "GORN EVISCERATOR",
@@ -1355,5 +1412,86 @@ describe("LoopsWorkspace", () => {
       screen.getByText(/18\.50M Tech Module \/ hull \(cargo full\)/),
     ).toBeTruthy();
     expect(screen.getByTitle(/Est\. kills \/ hull: 12\.00/)).toBeTruthy();
+  });
+
+  it("defaults SS Revenant Q Continuum solo armadas to SS Revenant, filters Borg Type 03 variants, and excludes them from Borg solo armadas", async () => {
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <Routes>
+            <Route path="/loops" element={<LoopsWorkspace />} />
+            <Route path="/" element={<WorkspaceStateProbe />} />
+          </Routes>
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "SS Revenant Q Continuum solo armadas",
+      }),
+    );
+    await screen.findByText("Borg Type 03.0");
+    expect(screen.getByText("Borg Type 03.1")).toBeTruthy();
+    expect(screen.getByText("Borg Type 03.2")).toBeTruthy();
+    expect(screen.queryByText("Borg Sphere")).toBeNull();
+    expect(screen.getByText("solo armada")).toBeTruthy();
+
+    const ship = screen.getByLabelText<HTMLSelectElement>("Ship to test");
+    expect(ship.disabled).toBe(false);
+    expect(ship.value).toBe("ss_revenant");
+    expect(
+      screen.getByLabelText<HTMLSelectElement>("Rank crews by").value,
+    ).toBe("no_hits");
+
+    const targetSelect =
+      screen.getByLabelText<HTMLSelectElement>("Target hostile");
+    expect(targetSelect.value).toBe("all");
+    expect([...targetSelect.options].map((option) => option.value)).toEqual([
+      "all",
+      "borg-type-03-0",
+      "borg-type-03-1",
+      "borg-type-03-2",
+    ]);
+
+    fireEvent.change(targetSelect, { target: { value: "borg-type-03-0" } });
+    expect(screen.getByText("Borg Type 03.0")).toBeTruthy();
+    expect(screen.queryByText("Borg Type 03.1")).toBeNull();
+    expect(screen.queryByText("Borg Type 03.2")).toBeNull();
+
+    fireEvent.change(targetSelect, { target: { value: "borg-type-03-1" } });
+    expect(screen.getByText("Borg Type 03.1")).toBeTruthy();
+    expect(screen.queryByText("Borg Type 03.0")).toBeNull();
+    expect(screen.queryByText("Borg Type 03.2")).toBeNull();
+
+    fireEvent.change(targetSelect, { target: { value: "borg-type-03-2" } });
+    expect(screen.getByText("Borg Type 03.2")).toBeTruthy();
+    expect(screen.queryByText("Borg Type 03.0")).toBeNull();
+    expect(screen.queryByText("Borg Type 03.1")).toBeNull();
+
+    // Switching to Borg solo armadas confirms Borg Type 03 targets were removed there.
+    fireEvent.click(screen.getByRole("button", { name: "Borg solo armadas" }));
+    await screen.findByText("Borg Sphere");
+    expect(screen.queryByText("Borg Type 03.0")).toBeNull();
+    expect(screen.queryByText("Borg Type 03.1")).toBeNull();
+    expect(screen.queryByText("Borg Type 03.2")).toBeNull();
+
+    // Switch back to SS Revenant loop and hand off Borg Type 03.2 with SS Revenant selected by default.
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "SS Revenant Q Continuum solo armadas",
+      }),
+    );
+    await screen.findByText("Borg Type 03.2");
+    expect(screen.getByLabelText<HTMLSelectElement>("Ship to test").value).toBe(
+      "ss_revenant",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Optimize" }));
+    const handoff = await screen.findByText(
+      "handoff:ss-revenant-q-continuum-solo-armadas:970413135",
+    );
+    expect(handoff.dataset.ship).toBe("ss_revenant");
+    expect(handoff.dataset.tier).toBe("6");
+    expect(handoff.dataset.level).toBe("30");
   });
 });

@@ -1,5 +1,6 @@
 import type { ChainSecondaryObjective, CrewRecommendation } from "./api";
 import {
+  BORG_SOLO_ARMADAS_LOOP_ID,
   type LoopGoalId,
   loopIdForSavedTarget,
   SMALLEST_SHIP_MIN_WIN_CI_LOW,
@@ -206,19 +207,23 @@ function migrateV1Record(v1: LoopBestRecordV1): LoopBestRecord {
   };
 }
 
-/** Re-key records from the former mixed ladder without changing their metrics or timestamps. */
-function moveEnhancedCruiserRecords(
+/** Re-key records from former mixed ladders without changing their metrics or timestamps. */
+function moveSplitLoopRecords(
   workspace: LoopsWorkspaceFile,
 ): LoopsWorkspaceFile {
   let records: LoopsWorkspaceFile["records"] | undefined;
   for (const [key, saved] of Object.entries(workspace.records)) {
-    if (!key.startsWith(`${XINDI_AQUATIC_LOOP_ID}|`) || !Array.isArray(saved))
+    if (
+      (!key.startsWith(`${XINDI_AQUATIC_LOOP_ID}|`) &&
+        !key.startsWith(`${BORG_SOLO_ARMADAS_LOOP_ID}|`)) ||
+      !Array.isArray(saved)
+    )
       continue;
-    const regular: LoopBestRecord[] = [];
+    const retained: LoopBestRecord[] = [];
     for (const result of saved) {
       const loopId = loopIdForSavedTarget(result.loopId, result.targetName);
       if (loopId === result.loopId) {
-        regular.push(result);
+        retained.push(result);
         continue;
       }
       records ??= { ...workspace.records };
@@ -228,8 +233,8 @@ function moveEnhancedCruiserRecords(
         records[destination] = [...existing, { ...result, loopId }];
       }
     }
-    if (records && regular.length < saved.length) {
-      if (regular.length) records[key] = regular;
+    if (records && retained.length < saved.length) {
+      if (retained.length) records[key] = retained;
       else delete records[key];
     }
   }
@@ -267,7 +272,7 @@ function readWorkspace(
             ),
           }
         : parsed;
-    const migrated = moveEnhancedCruiserRecords(upgraded);
+    const migrated = moveSplitLoopRecords(upgraded);
     if (migrated !== parsed) {
       try {
         localStorage.setItem(
