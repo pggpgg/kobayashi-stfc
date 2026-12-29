@@ -2,6 +2,12 @@
 
 This is the authoritative inventory of upstream hostile abilities that are modeled, intentionally ignored, or still candidates for combat support.
 
+**Q-Continuum Borg Defense Protocol α / β / γ (2026-12-29).** All six Defense Protocol ability ids across the 46 Q-Continuum (`faction.id == 4145760809`) Borg Type 03.0/03.1/03.2 and Borg Polygon 1.0/1.1/1.2 armadas are now modeled in `hostile_ability_catalog.json` and `scripts/generate_full_hostile_ability_catalog.py`:
+- **Defense Protocol α** (`3797564109` Borg Type 03.0, `750815541` Borg Polygon 1.0; plus the α clause on β and γ rows): `hostile_lethal_end_of_round` (`round_interval: 1`, `prevent_when_cutting_beam_suppressed: true`). Destroys non-Revenant attackers at end of round 1 if the hostile survives; suppressed by S.S. Revenant's *Collective's Bane* (`AbilityEffect::BorgCuttingBeamSuppression`), which also prevents weapon slot 2 (0-based index 1, the `2,000,000 × 4` Cutting Beam) from firing.
+- **Defense Protocol β** (`733487420` Borg Type 03.1, `208522102` Borg Polygon 1.1; plus the β clause on γ rows): adds an extra `apex_barrier` seat (`value_override: 30000.0` at `combat_begin`), matching upstream "+30,000 Apex Barrier".
+- **Defense Protocol γ** (`324656870` Borg Type 03.2, `1130321352` Borg Polygon 1.2): adds an extra `shots_bonus` seat (`value_override: 4.0` at `combat_begin`, `duration_rounds: 100`), matching upstream "+400% Weapon Shots".
+- Tests: `tests/hostiles_ships_suite/borg_defense_protocol_alpha.rs`, `tests/hostiles_ships_suite/hostile_engagement_round_limit.rs`, and `src/data/optimize_fingerprint.rs` (`aq_revenant_cutting_beam_and_defense_protocol_gamma`).
+
 **Polaron Solo Squadrons (2026-12-25).** The `stfcspace-hostiles-2026-12-24` cache adds 51 Federation, Klingon and Romulan Polaron Solo Squadrons (`loca_id` 97100 to 97102, levels 51 to 79). Each carries the same two abilities and the same three weapons: two of type `6` (Polaron) and one kinetic. The catalog now has 1,002 ids: 753 modeled, 249 `combat_noop`.
 
 - **Experimental Defense Array** (`431997058`, translation `97002`): +5,000% Isolytic Defense, Standard Damage negation, and Shield Sweep, using the effects already in place for `2343275730`. The text has none of the Prototype's Not Worthy, Thorn in My Side or Test of Power clauses, so none are emitted.

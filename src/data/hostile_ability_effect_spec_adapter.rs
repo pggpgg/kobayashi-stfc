@@ -23,7 +23,9 @@ pub fn hostile_ability_effect_type_to_modifier(effect_type: &str) -> Option<Abil
         "conqueror_borg_beam_suppression"
         | "borg_conqueror_beam_suppression"
         | "dilithium_destabilization_immunity"
-        | "m_ara_insulation" => None,
+        | "m_ara_insulation"
+        | "borg_cutting_beam_suppression"
+        | "collectives_bane" => None,
         "accuracy" | "accuracy_bonus" => None,
         _ => ship_ability_effect_type_to_modifier(effect_type),
     }
@@ -147,6 +149,7 @@ mod tests {
             crit_reduction_additive_points: false,
             crit_debuff_stacks: false,
             prevent_when_defender_assimilated: false,
+            prevent_when_cutting_beam_suppressed: false,
             weapon_index: None,
             round_cap: None,
             allowed_attacker_factions: Vec::new(),

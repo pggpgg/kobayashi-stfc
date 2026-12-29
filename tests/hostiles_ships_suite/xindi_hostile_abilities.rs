@@ -125,6 +125,7 @@ fn xindi_doomed_species_catalog_builds_crit_and_particle_beam_lethal_seats() {
                     round_interval: 1,
                     shots: 1,
                     prevent_when_defender_assimilated: false,
+                    prevent_when_cutting_beam_suppressed: false,
                 }
             )
         }),
@@ -928,6 +929,7 @@ fn no_mercy_catalog_builds_assimilated_gated_lethal_seat() {
                     round_interval: 8,
                     shots: 1,
                     prevent_when_defender_assimilated: true,
+                    prevent_when_cutting_beam_suppressed: false,
                 }
             )
         }),

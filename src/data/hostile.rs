@@ -397,6 +397,11 @@ impl HostileRecord {
             {
                 tags.push("academy_hostile".to_string());
             }
+            if mask & crate::combat::hostile_tags::HOSTILE_TAG_MASK_Q_CONTINUUM != 0
+                && !tags.iter().any(|t| t == "q_continuum")
+            {
+                tags.push("q_continuum".to_string());
+            }
         }
         tags
     }

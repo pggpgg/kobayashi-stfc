@@ -64,6 +64,8 @@ pub struct HostileAbilityCatalogEntry {
     pub crit_debuff_stacks: bool,
     #[serde(default)]
     pub prevent_when_defender_assimilated: bool,
+    #[serde(default)]
+    pub prevent_when_cutting_beam_suppressed: bool,
     /// 1-based weapon sub-round index for Denticle Blade heavy artillery gating.
     #[serde(default)]
     pub weapon_index: Option<u32>,
@@ -354,6 +356,7 @@ pub(crate) fn hostile_ability_effect_from_catalog(
                 round_interval: round_interval.or(duration_rounds).unwrap_or(1).max(1),
                 shots: shots.unwrap_or(1).max(1),
                 prevent_when_defender_assimilated: false,
+                prevent_when_cutting_beam_suppressed: false,
             })
         }
         "hostile_denticle_blade_heavy_artillery" | "denticle_blade_heavy_artillery" => {
@@ -558,6 +561,8 @@ pub(crate) fn hostile_ability_effect_from_catalog(
         | "borg_conqueror_beam_suppression"
         | "dilithium_destabilization_immunity"
         | "m_ara_insulation"
+        | "borg_cutting_beam_suppression"
+        | "collectives_bane"
         | "accuracy"
         | "accuracy_bonus" => None,
         _ => ship_ability_effect_from_catalog(effect_type, timing, value, duration_rounds),
@@ -652,10 +657,12 @@ fn push_hostile_catalog_seat(
     }
     if let AbilityEffect::HostileLethalEndOfRound {
         ref mut prevent_when_defender_assimilated,
+        ref mut prevent_when_cutting_beam_suppressed,
         ..
     } = effect
     {
         *prevent_when_defender_assimilated = entry.prevent_when_defender_assimilated;
+        *prevent_when_cutting_beam_suppressed = entry.prevent_when_cutting_beam_suppressed;
     }
     seats.push(CrewSeatContext {
         seat: CrewSeat::Ship,

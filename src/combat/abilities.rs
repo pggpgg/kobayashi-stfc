@@ -457,6 +457,10 @@ pub enum AbilityEffect {
         shots: u32,
         /// When true (No Mercy), lethal does not fire while the hostile is assimilated (100% prevent).
         prevent_when_defender_assimilated: bool,
+        /// When true (Q-Continuum Borg Defense Protocol α Cutting Beam), lethal and weapon slot 2
+        /// are suppressed when the attacker has [`AbilityEffect::BorgCuttingBeamSuppression`]
+        /// (S.S. Revenant `Collective's Bane`).
+        prevent_when_cutting_beam_suppressed: bool,
     },
     /// Xindi group armada Kemocite Weaponry: at round end, +`growth_per_stack` weapon damage
     /// (additive on counter-fire `pre_attack_multiplier`) when the hostile is not burning.
@@ -615,6 +619,10 @@ pub enum AbilityEffect {
     /// immunity to Hijacked D7 Class and DY-200-class **Dilithium Destabilization**
     /// ([`AbilityEffect::HostileLethalCombatBegin`]).
     DilithiumDestabilizationImmunity,
+    /// Marker: S.S. Revenant **Collective's Bane** (`2302150828`) vs Q-Continuum [QC] Borg Type 03
+    /// and Borg Polygon armadas — disables **Defense Protocol α**'s Cutting Beam (both the
+    /// round-end lethal hook and the 2nd weapon component slot).
+    BorgCuttingBeamSuppression,
     /// Delays conventional defender weapons for `delay_rounds` (e.g. Uhura on shield break).
     DefenderFireDelay {
         chance: f64,
@@ -2015,6 +2023,7 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
         | AbilityEffect::HostileFullRegenUnlessAttackerShip { .. }
         | AbilityEffect::ConquerorBorgBeamSuppression
         | AbilityEffect::DilithiumDestabilizationImmunity
+        | AbilityEffect::BorgCuttingBeamSuppression
         | AbilityEffect::DefenderOnHitStack { .. } => {}
     }
 }
@@ -2233,6 +2242,28 @@ pub fn hostile_lethal_end_of_round_hull_damage(
     total_attacker_hull_damage: f64,
     defender_hull_remaining: f64,
 ) -> f64 {
+    hostile_lethal_end_of_round_hull_damage_with_suppression(
+        crew,
+        ctx,
+        round_index,
+        attacker_max_hull,
+        total_attacker_hull_damage,
+        defender_hull_remaining,
+        false,
+    )
+}
+
+/// Like [`hostile_lethal_end_of_round_hull_damage`], with explicit Cutting Beam suppression from
+/// [`AbilityEffect::BorgCuttingBeamSuppression`] (S.S. Revenant `Collective's Bane`).
+pub fn hostile_lethal_end_of_round_hull_damage_with_suppression(
+    crew: &CrewConfiguration,
+    ctx: &CombatContext,
+    round_index: u32,
+    attacker_max_hull: f64,
+    total_attacker_hull_damage: f64,
+    defender_hull_remaining: f64,
+    attacker_suppresses_borg_cutting_beam: bool,
+) -> f64 {
     if defender_hull_remaining <= 0.0 {
         return 0.0;
     }
@@ -2246,6 +2277,7 @@ pub fn hostile_lethal_end_of_round_hull_damage(
             round_interval,
             shots: _,
             prevent_when_defender_assimilated,
+            prevent_when_cutting_beam_suppressed,
         } = s.ability.effect
         {
             if s.ability
@@ -2256,6 +2288,9 @@ pub fn hostile_lethal_end_of_round_hull_damage(
                 continue;
             }
             if prevent_when_defender_assimilated && ctx.defender_assimilated_active {
+                continue;
+            }
+            if prevent_when_cutting_beam_suppressed && attacker_suppresses_borg_cutting_beam {
                 continue;
             }
             let interval = round_interval.max(1);
@@ -4032,6 +4067,7 @@ mod tests {
                         round_interval: 8,
                         shots: 1,
                         prevent_when_defender_assimilated: true,
+                        prevent_when_cutting_beam_suppressed: false,
                     },
                 ),
                 None,
@@ -4123,6 +4159,7 @@ mod tests {
                         round_interval: 8,
                         shots: 1,
                         prevent_when_defender_assimilated: false,
+                        prevent_when_cutting_beam_suppressed: false,
                     },
                 ),
                 None,
@@ -4154,6 +4191,7 @@ mod tests {
                         round_interval: 8,
                         shots: 1,
                         prevent_when_defender_assimilated: false,
+                        prevent_when_cutting_beam_suppressed: false,
                     },
                 ),
                 None,

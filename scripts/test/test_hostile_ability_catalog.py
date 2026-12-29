@@ -34,5 +34,44 @@ class KrenimRoundLimitTests(unittest.TestCase):
         self.assertEqual(round_limits(CORE), ("isolytic_defense", []))
 
 
+class BorgDefenseProtocolTests(unittest.TestCase):
+    ALPHA = (
+        "<color=#309BBF>Defense Protocol α</color>\n"
+        "On the second weapon of every round the Borg Type 03 fires its "
+        "<color=#FFC926>Cutting Beam</color> dealing lethal damage to enemy ships."
+    )
+    BETA = (
+        "\n\n<color=#309BBF>Defense Protocol β</color>\n"
+        "On combat start, this Armada increases its Apex Barrier by <color=#40FF60>30,000</color>"
+    )
+    GAMMA = (
+        "\n\n<color=#309BBF>Defense Protocol γ</color>\n"
+        "On combat start, this Armada increases its Weapon Shots by <color=#40FF60>400%</color>"
+    )
+
+    def test_alpha_only(self):
+        row, _bucket = MODULE.classify_hostile_ability(3797564109, self.ALPHA)
+        self.assertEqual(row["effect_type"], "hostile_lethal_end_of_round")
+        self.assertEqual(row["round_interval"], 1)
+        self.assertTrue(row["prevent_when_cutting_beam_suppressed"])
+
+    def test_alpha_beta_and_gamma(self):
+        row_b, _ = MODULE.classify_hostile_ability(733487420, self.ALPHA + self.BETA)
+        self.assertEqual(row_b["effect_type"], "apex_barrier")
+        self.assertEqual(row_b["value_override"], 30000.0)
+        self.assertEqual(len(row_b["extra_seats"]), 1)
+        self.assertTrue(row_b["extra_seats"][0]["prevent_when_cutting_beam_suppressed"])
+
+        row_g, _ = MODULE.classify_hostile_ability(
+            324656870, self.ALPHA + self.BETA + self.GAMMA
+        )
+        self.assertEqual(row_g["effect_type"], "apex_barrier")
+        self.assertEqual(row_g["value_override"], 30000.0)
+        self.assertEqual(len(row_g["extra_seats"]), 2)
+        self.assertEqual(row_g["extra_seats"][1]["effect_type"], "shots_bonus")
+        self.assertEqual(row_g["extra_seats"][1]["value_override"], 4.0)
+        self.assertEqual(row_g["extra_seats"][1]["duration_rounds"], 100)
+
+
 if __name__ == "__main__":
     unittest.main()

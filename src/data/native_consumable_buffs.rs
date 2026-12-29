@@ -1695,6 +1695,33 @@ fn exact_bound_research_combat_seat(
                 ])),
             ))
         }
+        // Mark III (SS REVENANT) refit (rid 2820514009, loca 73502): +40,000 Apex Barrier on the
+        // S.S. Revenant against Borg Type 03 and Borg Polygon Armadas (`conds=[129, 17]`,
+        // `faction_id=4145760809` Q-Continuum). Live-verified on T10 L50 SS Revenant vs L42 Borg
+        // Type 03.0: both incoming shots recorded exact 80.0000% Apex Barrier reduction
+        // (`40,000 / (10,000 + 40,000)`).
+        2_017_706_284 => {
+            let exact = ship_id == Some("ss_revenant")
+                && spec.sha256
+                    == "f65b476ac30bd4324fe8c8d3533dfabf38702ab5368eb760b122c4d870950c7d"
+                && spec.modifier_code == 67001
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [129, 17]
+                && spec.attribute_fields == [8]
+                && spec.faction_id == 4_145_760_809
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::ApexBarrierBonus(value),
+                Some(AbilityCondition::And(vec![
+                    AbilityCondition::DefenderIsNpcHostile,
+                    AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                    AbilityCondition::DefenderHullFactionIdIs(4_145_760_809),
+                ])),
+            ))
+        }
         // Priority 1: Isolytic Defense (rid 2557535644): +Isolytic Defense vs NPC hostiles and
         // Armadas (`conds=[27]`).
         2_704_899_214 => {
@@ -4658,6 +4685,42 @@ mod tests {
                 ]),
                 AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
                 AbilityCondition::AttackerOfficerTalNotOnBridge,
+            ]))
+        );
+
+        // Mark III (SS REVENANT) compiles only for ss_revenant against NPC Q-Continuum Armadas.
+        let mk3_rows = [entry(2_017_706_284, 1, None)];
+        let mk3_other_ship = combat_start_research_and_building_seats_from_catalog_for_group(
+            res_catalog,
+            66,
+            &mk3_rows,
+            Some(4),
+            Some("uss_enterprise"),
+            0,
+        );
+        assert!(
+            mk3_other_ship.is_empty(),
+            "Mark III must not compile for non-Revenant ships"
+        );
+        let mk3_rev = combat_start_research_and_building_seats_from_catalog_for_group(
+            res_catalog,
+            66,
+            &mk3_rows,
+            Some(4),
+            Some("ss_revenant"),
+            0,
+        );
+        assert_eq!(mk3_rev.len(), 1);
+        assert!(matches!(
+            mk3_rev[0].ability.effect,
+            AbilityEffect::ApexBarrierBonus(v) if (v - 40_000.0).abs() < 1e-12
+        ));
+        assert_eq!(
+            mk3_rev[0].ability.condition,
+            Some(AbilityCondition::And(vec![
+                AbilityCondition::DefenderIsNpcHostile,
+                AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                AbilityCondition::DefenderHullFactionIdIs(4_145_760_809),
             ]))
         );
 

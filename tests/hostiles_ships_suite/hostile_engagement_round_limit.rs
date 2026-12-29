@@ -6,8 +6,9 @@
 
 use kobayashi::combat::{
     hostile_engagement_round_limit, simulate_combat_with_defender_faction_and_defender_crew,
-    AbilityEffect, Combatant, CrewConfiguration, OpponentFactionTag, ShipType, SimulationConfig,
-    TraceMode, WeaponStats,
+    Ability, AbilityClass, AbilityEffect, Combatant, CrewConfiguration, CrewSeat, CrewSeatContext,
+    OpponentFactionTag, ShipType, SimulationConfig, TimingWindow, TraceMode, WeaponStats,
+    WeaponTypeScope,
 };
 use kobayashi::data::hostile_ability_resolve::{
     hostile_abilities_to_defender_crew, hostile_ability_catalog_for_default_path,
@@ -73,17 +74,40 @@ fn empty_catalog_crew(abilities: &[serde_json::Value]) -> CrewConfiguration {
     hostile_abilities_to_defender_crew(abilities, Some(&noop), 1)
 }
 
+fn cutting_beam_suppressed_attacker_crew() -> CrewConfiguration {
+    CrewConfiguration {
+        seats: vec![CrewSeatContext {
+            officer_id: Some("ship_ability_collectives_bane".to_string()),
+            seat: CrewSeat::Ship,
+            ability: Ability {
+                name: "Collective's Bane".to_string(),
+                class: AbilityClass::ShipAbility,
+                timing: TimingWindow::CombatBegin,
+                boostable: false,
+                effect: AbilityEffect::BorgCuttingBeamSuppression,
+                condition: None,
+                weapon_scope: WeaponTypeScope::All,
+            },
+            boosted: false,
+            contribution_batch: kobayashi::combat::NO_EXPLICIT_CONTRIBUTION_BATCH,
+        }],
+    }
+}
+
 fn run(
     attacker: &Combatant,
     defender: &Combatant,
     cfg: &SimulationConfig,
     defender_crew: &CrewConfiguration,
 ) -> kobayashi::combat::SimulationResult {
+    // Borg Polygon 1.2 (1063917329) also carries Defense Protocol α, which destroys ships
+    // without S.S. Revenant's Cutting Beam suppression at the end of round 1. Suppress the
+    // Cutting Beam here so these tests exercise Q Junior's Twist's 20-round engagement limit.
     simulate_combat_with_defender_faction_and_defender_crew(
         attacker,
         defender,
         cfg,
-        &CrewConfiguration { seats: vec![] },
+        &cutting_beam_suppressed_attacker_crew(),
         OpponentFactionTag::Unknown,
         ShipType::Battleship,
         ShipType::Explorer,
@@ -93,8 +117,8 @@ fn run(
     )
 }
 
-/// Hostile 1063917329 (Q Trials Borg) carries Q Junior's Twist 755115993 — the "within 20
-/// rounds" variant — and nothing else modeled.
+/// Hostile 1063917329 (Q Trials Borg Polygon 1.2) carries Q Junior's Twist 755115993 — the
+/// "within 20 rounds" variant — alongside Defense Protocol α/β/γ (1130321352).
 #[test]
 fn q_junior_twist_resolves_a_twenty_round_engagement_limit_seat() {
     let rec = resolve_hostile("1063917329").expect("q trials borg hostile");

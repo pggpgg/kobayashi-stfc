@@ -1231,6 +1231,7 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileFullRegenUnlessAttackerShip { .. }
                 | AbilityEffect::ConquerorBorgBeamSuppression
                 | AbilityEffect::DilithiumDestabilizationImmunity
+                | AbilityEffect::BorgCuttingBeamSuppression
                 | AbilityEffect::DefenderFireDelay { .. }
                 | AbilityEffect::IncomingShotDeflection(_)
                 | AbilityEffect::RandomDefenderState { .. }
@@ -1461,6 +1462,7 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileFullRegenUnlessAttackerShip { .. }
                 | AbilityEffect::ConquerorBorgBeamSuppression
                 | AbilityEffect::DilithiumDestabilizationImmunity
+                | AbilityEffect::BorgCuttingBeamSuppression
                 | AbilityEffect::DefenderFireDelay { .. }
                 | AbilityEffect::IncomingShotDeflection(_)
                 | AbilityEffect::RandomDefenderState { .. }
@@ -1673,6 +1675,7 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileFullRegenUnlessAttackerShip { .. }
                 | AbilityEffect::ConquerorBorgBeamSuppression
                 | AbilityEffect::DilithiumDestabilizationImmunity
+                | AbilityEffect::BorgCuttingBeamSuppression
                 | AbilityEffect::DefenderFireDelay { .. }
                 | AbilityEffect::IncomingShotDeflection(_)
                 | AbilityEffect::RandomDefenderState { .. }
@@ -1866,6 +1869,7 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileFullRegenUnlessAttackerShip { .. }
                 | AbilityEffect::ConquerorBorgBeamSuppression
                 | AbilityEffect::DilithiumDestabilizationImmunity
+                | AbilityEffect::BorgCuttingBeamSuppression
                 | AbilityEffect::DefenderFireDelay { .. }
                 | AbilityEffect::IncomingShotDeflection(_)
                 | AbilityEffect::RandomDefenderState { .. }
@@ -2107,6 +2111,7 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileFullRegenUnlessAttackerShip { .. }
                 | AbilityEffect::ConquerorBorgBeamSuppression
                 | AbilityEffect::DilithiumDestabilizationImmunity
+                | AbilityEffect::BorgCuttingBeamSuppression
                 | AbilityEffect::DefenderFireDelay { .. }
                 | AbilityEffect::IncomingShotDeflection(_)
                 | AbilityEffect::RandomDefenderState { .. }
@@ -2363,6 +2368,7 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileFullRegenUnlessAttackerShip { .. }
                 | AbilityEffect::ConquerorBorgBeamSuppression
                 | AbilityEffect::DilithiumDestabilizationImmunity
+                | AbilityEffect::BorgCuttingBeamSuppression
                 | AbilityEffect::DefenderFireDelay { .. }
                 | AbilityEffect::IncomingShotDeflection(_)
                 | AbilityEffect::RandomDefenderState { .. }
@@ -2982,7 +2988,8 @@ pub(crate) fn scale_effect(effect: AbilityEffect, assimilated_active: bool) -> A
         | AbilityEffect::HostileShieldDamageRouting { .. }
         | AbilityEffect::HostileFullRegenUnlessAttackerShip { .. }
         | AbilityEffect::ConquerorBorgBeamSuppression
-        | AbilityEffect::DilithiumDestabilizationImmunity => effect,
+        | AbilityEffect::DilithiumDestabilizationImmunity
+        | AbilityEffect::BorgCuttingBeamSuppression => effect,
         AbilityEffect::DefenderFireDelay { .. } => effect,
         AbilityEffect::RandomDefenderState { .. } => effect,
         AbilityEffect::OpponentCaptainManeuverMultiplier(_)

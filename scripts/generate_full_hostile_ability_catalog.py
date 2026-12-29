@@ -82,6 +82,7 @@ def modeled(
     crit_reduction_additive_points: bool = False,
     crit_debuff_stacks: bool = False,
     prevent_when_defender_assimilated: bool = False,
+    prevent_when_cutting_beam_suppressed: bool = False,
     value_override: float | None = None,
     weapon_index: int | None = None,
     allowed_attacker_factions: list[str] | None = None,
@@ -115,6 +116,8 @@ def modeled(
         d["crit_debuff_stacks"] = True
     if prevent_when_defender_assimilated:
         d["prevent_when_defender_assimilated"] = True
+    if prevent_when_cutting_beam_suppressed:
+        d["prevent_when_cutting_beam_suppressed"] = True
     if value_override is not None:
         d["value_override"] = value_override
     if weapon_index is not None and weapon_index > 0:
@@ -398,6 +401,53 @@ def classify_hostile_ability(_loca: int, text: str) -> tuple[dict, str]:
                 ),
             ],
             _bucket="isolytic_combat",
+        )
+
+    # Q-Continuum Borg Defense Protocol α / β / γ (loca 73050, 73052, 73053, 73054, 73056, 73057):
+    # Placed before the generic `if "armada" in p:` filter because β/γ name "this armada".
+    # α: Cutting Beam on weapon slot 2 every round dealing lethal damage (suppressed by S.S. Revenant
+    # Collective's Bane). β: +N Apex Barrier at combat start. γ: +N% Weapon Shots at combat start.
+    if "cutting beam" in p and "every round" in p and "lethal damage" in p:
+        lethal_seat = modeled(
+            "round_end",
+            "hostile_lethal_end_of_round",
+            round_interval=1,
+            prevent_when_cutting_beam_suppressed=True,
+        )
+        barrier_match = re.search(
+            r"increases its apex barrier by\s+([0-9,]+(?:\.\d+)?)", p
+        )
+        shots_match = re.search(
+            r"increases its weapon shots by\s+([0-9,]+(?:\.\d+)?)%", p
+        )
+        if barrier_match:
+            barrier = float(barrier_match.group(1).replace(",", ""))
+            extras = [lethal_seat]
+            if shots_match:
+                shots_frac = float(shots_match.group(1).replace(",", "")) / 100.0
+                extras.append(
+                    modeled(
+                        "combat_begin",
+                        "shots_bonus",
+                        value_override=shots_frac,
+                        duration_rounds=100,
+                    )
+                )
+            return m(
+                "combat_begin",
+                "apex_barrier",
+                value_override=barrier,
+                round_cap=None,
+                extra_seats=extras,
+                _bucket="scheduled_lethal_combat",
+            )
+        return m(
+            "round_end",
+            "hostile_lethal_end_of_round",
+            round_interval=1,
+            prevent_when_cutting_beam_suppressed=True,
+            round_cap=None,
+            _bucket="scheduled_lethal_combat",
         )
 
     # Armada / wave defense
@@ -1120,21 +1170,7 @@ def classify_hostile_ability(_loca: int, text: str) -> tuple[dict, str]:
             _bucket="scheduled_lethal_combat",
         )
 
-    # Q Trials Borg Defense Protocol α (loca 73050/73054): the Cutting Beam fires on the
-    # hostile's SECOND weapon of every round, dealing lethal damage. round_interval 1 fires at
-    # the end of every round; hostile_lethal_end_of_round now skips a hostile destroyed in the
-    # same round, so a kill inside the round still wins instead of scoring a mutual death.
-    # Approximation: the beam resolves at round end rather than on weapon slot 2, so the
-    # attacker gets a full round of fire in before it lands — a strictly more generous read
-    # than the text, and it does not change who wins.
-    if "cutting beam" in p and "every round" in p and "lethal damage" in p:
-        return m(
-            "round_end",
-            "hostile_lethal_end_of_round",
-            round_interval=1,
-            round_cap=None,
-            _bucket="scheduled_lethal_combat",
-        )
+    # Q Trials Borg Defense Protocol α/β/γ are handled above the generic armada filter.
 
     # Victory Is Life (loca 47001): post-victory hull restore — no in-combat effect.
     if "fully restores hull health when victorious" in p:

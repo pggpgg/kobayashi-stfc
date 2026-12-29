@@ -26,6 +26,10 @@ pub const HOSTILE_TAG_MASK_AUGMENT_EXILE: u32 = 1 << 8;
 pub const HOSTILE_TAG_MASK_ACADEMY: u32 = 1 << 9;
 pub const HOSTILE_TAG_MASK_POLARON_SOLO_SQUADRON: u32 = 1 << 10;
 pub const HOSTILE_TAG_MASK_POLARON_RAID_SQUADRON: u32 = 1 << 11;
+/// Q-Continuum [QC] hostile faction (`faction.id` 4_145_760_809, `loca_id` 72000):
+/// Assimilated Q-Trial hostiles, Borg Type 03.0–03.2 Solo Armadas, and Borg Polygon 1.0–1.2
+/// Group Armadas; S.S. Revenant `Laid to Rest` and `Collective's Bane` gate.
+pub const HOSTILE_TAG_MASK_Q_CONTINUUM: u32 = 1 << 12;
 
 /// The ship_name rows in translations-ships.json distinguish these targets from
 /// other FKR Armadas. Only the named Raid triples are known, not the intervening IDs.
@@ -46,6 +50,7 @@ pub fn mask_from_native_faction(faction_id: i64) -> u32 {
         2_745_774_076 => HOSTILE_TAG_MASK_XINDI_AQUATIC,
         1_306_860_549 => HOSTILE_TAG_MASK_AUGMENT_EXILE,
         2_074_216_339 => HOSTILE_TAG_MASK_ACADEMY,
+        4_145_760_809 => HOSTILE_TAG_MASK_Q_CONTINUUM,
         _ => 0,
     }
 }
@@ -66,6 +71,7 @@ pub fn hostile_tag_mask_for_slug(slug: &str) -> Option<u32> {
         "academy_hostile" | "academy" => Some(HOSTILE_TAG_MASK_ACADEMY),
         "polaron_solo_squadron" => Some(HOSTILE_TAG_MASK_POLARON_SOLO_SQUADRON),
         "polaron_raid_squadron" => Some(HOSTILE_TAG_MASK_POLARON_RAID_SQUADRON),
+        "q_continuum" => Some(HOSTILE_TAG_MASK_Q_CONTINUUM),
         _ => None,
     }
 }
