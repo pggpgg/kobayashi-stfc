@@ -523,6 +523,7 @@ fn stat_to_officer_modifier(stat: &str) -> Option<AbilityModifierSpec> {
         "shield_hp" | "shield" | "shield_hp_additive_pool" => Some(AbilityModifierSpec::ShieldHp),
         "crit_chance" => Some(AbilityModifierSpec::CritChance),
         "hostile_crit_chance_reduction" => Some(AbilityModifierSpec::HostileCritChanceReduction),
+        "hostile_crit_damage_reduction" => Some(AbilityModifierSpec::HostileCritDamageReduction),
         "unsupported_officer_effect" => Some(AbilityModifierSpec::UnsupportedOfficerEffect),
         "crit_damage" => Some(AbilityModifierSpec::CritDamage),
         "crit_damage_flat" => Some(AbilityModifierSpec::CritDamageFlat),

@@ -35,12 +35,12 @@ fn profile(active_apex: bool) -> (SyntheticProfile, String) {
     fs::create_dir(&path).unwrap();
     let dir = SyntheticProfile { root, path };
     let research = if active_apex {
-        serde_json::json!({"research":[{"rid":2708500806_i64,"level":1}]})
+        serde_json::json!({"research":[{"rid":832680092_i64,"level":1}]})
     } else {
         serde_json::json!({"research":[]})
     };
     let buffs = if active_apex {
-        serde_json::json!({"buffs":[{"bid":11214279,"level":1}]})
+        serde_json::json!({"buffs":[{"bid":418687764,"level":1}]})
     } else {
         serde_json::json!({"buffs":[]})
     };
@@ -59,7 +59,7 @@ fn has_warning(response: &str, prefix: &str) -> bool {
         warning.as_str().is_some_and(|warning| {
             warning.starts_with(prefix)
                 && warning.contains("1 owned project(s)")
-                && warning.contains("buff 11214279 rank 1: 300")
+                && warning.contains("buff 418687764 rank 1: 500")
         })
     })
 }

@@ -5,10 +5,15 @@
 //! **not enforced** in live combat, so this test does not assert any round cap.
 
 use kobayashi::combat::abilities::{
-    AbilityClass, AbilityCondition, CombatContext, CrewSeat, CrewSeatContext,
+    AbilityClass, AbilityCondition, AbilityEffect, CombatContext, CrewSeat, CrewSeatContext,
+    TimingWindow,
 };
 use kobayashi::combat::condition::evaluate_ability_condition;
 use kobayashi::combat::types::{EnemyTypes, OpponentFactionTag, ShipType};
+use kobayashi::combat::{
+    simulate_combat_with_defender_faction_and_defender_crew, Combatant, CrewConfiguration,
+    SimulationConfig, TraceMode, WeaponStats,
+};
 use kobayashi::lcars::{build_officer_model_file_default, resolve_officer_ability, ResolveOptions};
 
 const LESLIE_ID: &str = "leslie-975ce0";
@@ -42,7 +47,7 @@ fn ctx_with(hull_pct: f64, defender_level: Option<u32>) -> CombatContext {
         defender_hull_pct: 1.0,
         defender_shield_pct: 1.0,
         attacker_hull_pct: hull_pct,
-        attacker_hull_pct_of_fight_start: None,
+        attacker_hull_pct_of_fight_start: Some(hull_pct),
         attacker_shield_pct: 1.0,
         attacker_morale_active: false,
         defender_morale_active: false,
@@ -100,12 +105,21 @@ fn leslie_captain_ability_condition_is_and_of_hull_below_and_level_cap_51() {
         matches!(
             c,
             AbilityCondition::StatBelow { stat, threshold_pct }
-                if stat == "attacker_hull_hp" && (*threshold_pct - 0.35).abs() < 1e-12
+                if stat == "attacker_hull_pct_of_fight_start" && (*threshold_pct - 0.35).abs() < 1e-12
         )
     });
     assert!(
         has_hull_below_35,
-        "Leslie CM must keep the hull<35% gate; got children: {children:?}"
+        "Leslie CM must keep the start-relative hull<35% gate; got children: {children:?}"
+    );
+    assert_eq!(contexts[0].ability.timing, TimingWindow::RoundEnd);
+    assert!(
+        matches!(
+            contexts[0].ability.effect,
+            AbilityEffect::HullRegenMaxFraction(f) if (f - 0.05).abs() < 1e-12
+        ),
+        "Leslie CM must compile to RoundEnd HullRegenMaxFraction(0.05), got {:?}",
+        contexts[0].ability.effect
     );
 }
 
@@ -169,5 +183,119 @@ fn leslie_captain_ability_still_respects_hull_gate_below_level_cap() {
     assert!(
         !evaluate_ability_condition(&condition, &ctx_healthy),
         "Leslie CM must not activate when hull is above 35%, even vs a low-level hostile"
+    );
+}
+
+#[test]
+fn leslie_captain_heals_at_round_end_when_hull_drops_below_35_pct_of_fight_start() {
+    let contexts = load_leslie_captain_contexts();
+    let crew = CrewConfiguration { seats: contexts };
+    let attacker = Combatant {
+        id: "att".to_string(),
+        attack: 10.0,
+        mitigation: 0.0,
+        pierce: 0.0,
+        crit_chance: 0.0,
+        crit_multiplier: 1.5,
+        proc_chance: 0.0,
+        proc_multiplier: 1.0,
+        end_of_round_damage: 0.0,
+        hull_health: 1_000.0,
+        shield_health: 0.0,
+        shield_mitigation: 0.0,
+        apex_barrier: 0.0,
+        apex_shred: 0.0,
+        isolytic_damage: 0.0,
+        isolytic_defense: 0.0,
+        weapons: vec![WeaponStats {
+            attack: 10.0,
+            shots: Some(1),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    // Defender deals 700 hull damage in R1 -> attacker drops to 300/1000 (30% < 35% of fight start),
+    // so Leslie heals +5% max hull (+50) at R1 end -> 350 remaining.
+    let defender = Combatant {
+        id: "def".to_string(),
+        attack: 700.0,
+        hull_health: 100_000.0,
+        shield_health: 0.0,
+        weapons: vec![WeaponStats {
+            attack: 700.0,
+            shots: Some(1),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let mut cfg_ok = SimulationConfig {
+        rounds: 1,
+        seed: 7,
+        trace_mode: TraceMode::Off,
+        defender_level: Some(51),
+        ..Default::default()
+    };
+    let res_ok = simulate_combat_with_defender_faction_and_defender_crew(
+        &attacker,
+        &defender,
+        &cfg_ok,
+        &crew,
+        OpponentFactionTag::Unknown,
+        ShipType::Battleship,
+        ShipType::Explorer,
+        true,
+        false,
+        &CrewConfiguration::default(),
+    );
+    assert!(
+        (res_ok.attacker_hull_remaining - 350.0).abs() < 1e-6,
+        "Leslie should heal +50 HHP at R1 end vs L51 (got {})",
+        res_ok.attacker_hull_remaining
+    );
+
+    // Against L52 hostile, Leslie is capped out -> stays at 300 HHP.
+    cfg_ok.defender_level = Some(52);
+    let res_capped = simulate_combat_with_defender_faction_and_defender_crew(
+        &attacker,
+        &defender,
+        &cfg_ok,
+        &crew,
+        OpponentFactionTag::Unknown,
+        ShipType::Battleship,
+        ShipType::Explorer,
+        true,
+        false,
+        &CrewConfiguration::default(),
+    );
+    assert!(
+        (res_capped.attacker_hull_remaining - 300.0).abs() < 1e-6,
+        "Leslie must stay inactive vs L52 (got {})",
+        res_capped.attacker_hull_remaining
+    );
+
+    // Pre-damaged ship starting at 500/1000 HHP taking 200 damage ends R1 at 300/500 = 60% of
+    // fight-start hull (above 35% of start, even though 30% of max hull): Leslie must NOT heal!
+    let mut cfg_predamaged = cfg_ok.clone();
+    cfg_predamaged.defender_level = Some(51);
+    cfg_predamaged.initial_attacker_hull_damage = 500.0;
+    let mut def_200 = defender.clone();
+    def_200.attack = 200.0;
+    def_200.weapons[0].attack = 200.0;
+    let res_predamaged = simulate_combat_with_defender_faction_and_defender_crew(
+        &attacker,
+        &def_200,
+        &cfg_predamaged,
+        &crew,
+        OpponentFactionTag::Unknown,
+        ShipType::Battleship,
+        ShipType::Explorer,
+        true,
+        false,
+        &CrewConfiguration::default(),
+    );
+    assert!(
+        (res_predamaged.attacker_hull_remaining - 300.0).abs() < 1e-6,
+        "Leslie must evaluate 35% against fight-start hull, not max hull (got {})",
+        res_predamaged.attacker_hull_remaining
     );
 }

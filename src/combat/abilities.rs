@@ -181,6 +181,13 @@ pub enum AbilityEffect {
     ShieldRegen(f64),
     /// Shield HP restored as `fraction × max shield HP` at the same timings as [`AbilityEffect::ShieldRegen`].
     ShieldRegenMaxFraction(f64),
+    /// Chance-gated shield HP restored as `fraction × max shield HP` on shield depletion
+    /// (e.g. Eurydice bridge `ShieldsDepleted`: 35%..75% chance to restore 5% max SHP).
+    /// Separate from [`Self::ShieldRegenMaxFraction`] so guaranteed regens consume zero RNG draws.
+    ChanceShieldRegenMaxFraction {
+        chance: f64,
+        fraction: f64,
+    },
     /// Hull HP restored as a **flat** value (reduces cumulative hull damage taken on that ship).
     /// Same timing split as [`AbilityEffect::ShieldRegen`].
     HullRegen(f64),
@@ -254,6 +261,13 @@ pub enum AbilityEffect {
     /// Native `ArmorPiercing` / `MultiplyAdd` on self ship: adds only to raw Armor Piercing in the
     /// shared native `MultVal` pool (e.g. M'Ral launch; verified 2026-11-26 Fight E).
     BaseArmorPiercingBonus(f64),
+    /// Native `ShieldPiercing` / `MultiplyAdd` (`mod=8, op=3`) on self ship: adds only to raw
+    /// Shield Piercing in the shared native `MultVal` pool (e.g. Armada Shield Piercing, 5★
+    /// Battleship Shield Piercing).
+    BaseShieldPiercingBonus(f64),
+    /// Native `Accuracy` / `MultiplyAdd` (`mod=6, op=3`) on self ship: adds only to raw Accuracy
+    /// in the shared native `MultVal` pool (e.g. Armada Accuracy, 5★ Explorer Targeting Array).
+    BaseAccuracyBonus(f64),
     /// Cumulative `ArmorPiercing` / `MultiplyAdd` fraction granted once per qualifying outbound
     /// weapon volley (`EnemyTakesHit`, e.g. Azetbur).
     OnHitBaseArmorPiercingBonus(f64),
@@ -1875,6 +1889,8 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
         | AbilityEffect::HostileAllDefensesFlatSub { amount: v, .. }
         | AbilityEffect::BasePiercingStatsBonus(v)
         | AbilityEffect::BaseArmorPiercingBonus(v)
+        | AbilityEffect::BaseShieldPiercingBonus(v)
+        | AbilityEffect::BaseAccuracyBonus(v)
         | AbilityEffect::OnHitBaseArmorPiercingBonus(v)
         | AbilityEffect::CumulativeBasePiercingStatsBonus(v)
         | AbilityEffect::BaseArmorBonus(v) => *v = scale(*v),
@@ -1938,6 +1954,7 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
         AbilityEffect::PolaronMitigationMultiplier(v) => *v = scale(*v),
         AbilityEffect::ShieldRegen(v) => *v = scale(*v),
         AbilityEffect::ShieldRegenMaxFraction(f) => *f = cap_one(*f),
+        AbilityEffect::ChanceShieldRegenMaxFraction { chance, .. } => *chance = cap_one(*chance),
         AbilityEffect::HullRegen(v) => *v = scale(*v),
         AbilityEffect::HullRegenMaxFraction(f) => *f = cap_one(*f),
         AbilityEffect::HullRegenPrevRoundFraction(f) => *f = cap_one(*f),
@@ -1987,7 +2004,7 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
             stacks: _,
         } => {
             if *additive_percentage_points {
-                *reduction = reduction.max(0.0);
+                *reduction = scale(*reduction);
             } else {
                 *reduction = cap_one(*reduction);
             }
@@ -2072,6 +2089,8 @@ pub fn scale_crew_captain_maneuver_effects(crew: &mut CrewConfiguration, multipl
             | AbilityEffect::FlatShotsBonus(v)
             | AbilityEffect::BasePiercingStatsBonus(v)
             | AbilityEffect::BaseArmorPiercingBonus(v)
+            | AbilityEffect::BaseShieldPiercingBonus(v)
+            | AbilityEffect::BaseAccuracyBonus(v)
             | AbilityEffect::OnHitBaseArmorPiercingBonus(v)
             | AbilityEffect::HostileBaseArmorPiercingReduction(v)
             | AbilityEffect::CumulativeBasePiercingStatsBonus(v) => *v *= multiplier,
@@ -2126,6 +2145,9 @@ pub fn scale_crew_captain_maneuver_effects(crew: &mut CrewConfiguration, multipl
             }
             AbilityEffect::FlatWeaponDamagePreCrit { amount, .. } => *amount *= multiplier,
             AbilityEffect::ShieldRegen(v) => *v *= multiplier,
+            AbilityEffect::ChanceShieldRegenMaxFraction { chance, .. } => {
+                *chance = (*chance * multiplier).clamp(0.0, 1.0)
+            }
             // Full factor (`1 + bonus`): scale only the bonus, else a <1 effectiveness
             // debuff would push a crit below ×1.0 (weaker than a normal hit).
             AbilityEffect::CritDamageMultiplier(c) => {
