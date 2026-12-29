@@ -124,6 +124,8 @@ export interface LoopHostileVariant {
 
 export type LoopDefinition = {
   id: string;
+  /** Optional STFC UI species/faction tag rendered in gray ahead of the loop title. */
+  speciesTag?: string;
   name: string;
   summary: string;
   progression: string;
@@ -176,11 +178,63 @@ export function loopSupportBuffs(
 
 export const XINDI_AQUATIC_LOOP_ID = "xindi-aquatic";
 export const XINDI_AQUATIC_ENHANCED_LOOP_ID = "xindi-aquatic-enhanced";
+export const XINDI_REPTILIAN_LOOP_ID = "xindi-reptilian";
 const XINDI_AQUATIC_ENHANCED_CRUISER = /xindi-aquatic enhanced cruiser/i;
+
+const XINDI_REPTILIAN_WARSHIP_PATTERN = /^xindi-reptilian warship$/i;
+const XINDI_REPTILIAN_WANTED_PATTERN = /^wanted xindi-reptilian warship$/i;
+const XINDI_REPTILIAN_SCOUT_PATTERN = /^xindi-reptilian scout$/i;
+const XINDI_REPTILIAN_PATTERNS: readonly RegExp[] = [
+  XINDI_REPTILIAN_WARSHIP_PATTERN,
+  XINDI_REPTILIAN_WANTED_PATTERN,
+  XINDI_REPTILIAN_SCOUT_PATTERN,
+];
+
+const XINDI_REPTILIAN_VARIANTS: LoopHostileVariant[] = [
+  {
+    id: "all",
+    label: "All Xindi-Reptilians (L34–62)",
+    description:
+      "Combined ladder across Xindi-Reptilian Warships (L40–62), Wanted Warships (L41, L51, L61), and Scouts (L34–35).",
+    hostilePatterns: XINDI_REPTILIAN_PATTERNS,
+  },
+  {
+    id: "warship-battleship",
+    label: "Xindi-Reptilian Warship — Battleship (L40–62)",
+    hostilePatterns: [XINDI_REPTILIAN_WARSHIP_PATTERN],
+    shipClasses: ["battleship"],
+  },
+  {
+    id: "warship-explorer",
+    label: "Xindi-Reptilian Warship — Explorer (L40–62)",
+    hostilePatterns: [XINDI_REPTILIAN_WARSHIP_PATTERN],
+    shipClasses: ["explorer"],
+  },
+  {
+    id: "warship-interceptor",
+    label: "Xindi-Reptilian Warship — Interceptor (L40–62)",
+    hostilePatterns: [XINDI_REPTILIAN_WARSHIP_PATTERN],
+    shipClasses: ["interceptor"],
+  },
+  {
+    id: "wanted",
+    label: "Wanted Xindi-Reptilian Warship — Survey (L41, L51, L61)",
+    description:
+      "High-payout Wanted Xindi-Reptilian Warships dropping Xindi Scraps.",
+    hostilePatterns: [XINDI_REPTILIAN_WANTED_PATTERN],
+    shipClasses: ["survey"],
+  },
+  {
+    id: "scout",
+    label: "Xindi-Reptilian Scout (L34–35)",
+    hostilePatterns: [XINDI_REPTILIAN_SCOUT_PATTERN],
+  },
+];
 
 export const BORG_SOLO_ARMADAS_LOOP_ID = "borg-solo-armadas";
 export const SS_REVENANT_Q_CONTINUUM_LOOP_ID =
   "ss-revenant-q-continuum-solo-armadas";
+export const QC_CONTINUUM_GROUP_ARMADAS_LOOP_ID = "qc-continuum-group-armadas";
 const BORG_TYPE_03_0_PATTERN = /^borg type 03\.0$/i;
 const BORG_TYPE_03_1_PATTERN = /^borg type 03\.1$/i;
 const BORG_TYPE_03_2_PATTERN = /^borg type 03\.2$/i;
@@ -189,6 +243,47 @@ const SS_REVENANT_BORG_TYPE_03_PATTERNS: readonly RegExp[] = [
   BORG_TYPE_03_0_PATTERN,
   BORG_TYPE_03_1_PATTERN,
   BORG_TYPE_03_2_PATTERN,
+];
+
+const BORG_POLYGON_1_0_PATTERN = /^borg polygon 1\.0$/i;
+const BORG_POLYGON_1_1_PATTERN = /^borg polygon 1\.1$/i;
+const BORG_POLYGON_1_2_PATTERN = /^borg polygon 1\.2$/i;
+const BORG_POLYGON_PATTERN = /^borg polygon 1\.[012]$/i;
+const QC_BORG_POLYGON_PATTERNS: readonly RegExp[] = [
+  BORG_POLYGON_1_0_PATTERN,
+  BORG_POLYGON_1_1_PATTERN,
+  BORG_POLYGON_1_2_PATTERN,
+];
+
+const QC_BORG_POLYGON_VARIANTS: LoopHostileVariant[] = [
+  {
+    id: "all",
+    label: "All Borg Polygon (1.0, 1.1 & 1.2)",
+    description:
+      "Combined ladder across Borg Polygon 1.0 (L42–50), Borg Polygon 1.1 (L44–60), and Borg Polygon 1.2 (L54–70).",
+    hostilePatterns: QC_BORG_POLYGON_PATTERNS,
+  },
+  {
+    id: "borg-polygon-1-0",
+    label: "Borg Polygon 1.0 (L42–50)",
+    description:
+      "Defense Protocol α (Cutting Beam) & 20-round limit. Group armada dropping Borg Polygon Group Armada Credits across levels 42–50.",
+    hostilePatterns: [BORG_POLYGON_1_0_PATTERN],
+  },
+  {
+    id: "borg-polygon-1-1",
+    label: "Borg Polygon 1.1 (L44–60)",
+    description:
+      "Defense Protocol α & β (+30,000 Apex Barrier) & 20-round limit. Group armada dropping Borg Polygon Group Armada Credits across levels 44–60.",
+    hostilePatterns: [BORG_POLYGON_1_1_PATTERN],
+  },
+  {
+    id: "borg-polygon-1-2",
+    label: "Borg Polygon 1.2 (L54–70)",
+    description:
+      "Defense Protocol α, β & γ (+30,000 Apex Barrier, +400% Weapon Shots) & 20-round limit. Group armada dropping Borg Polygon Group Armada Credits across levels 54–70.",
+    hostilePatterns: [BORG_POLYGON_1_2_PATTERN],
+  },
 ];
 
 const SS_REVENANT_BORG_TYPE_03_VARIANTS: LoopHostileVariant[] = [
@@ -442,13 +537,34 @@ export function loopIdForSavedTarget(
   ) {
     return XINDI_AQUATIC_ENHANCED_LOOP_ID;
   }
-  if (
-    loopId === BORG_SOLO_ARMADAS_LOOP_ID &&
-    BORG_TYPE_03_PATTERN.test(targetName)
-  ) {
-    return SS_REVENANT_Q_CONTINUUM_LOOP_ID;
+  if (loopId === BORG_SOLO_ARMADAS_LOOP_ID) {
+    if (BORG_TYPE_03_PATTERN.test(targetName)) {
+      return SS_REVENANT_Q_CONTINUUM_LOOP_ID;
+    }
+    if (BORG_POLYGON_PATTERN.test(targetName)) {
+      return QC_CONTINUUM_GROUP_ARMADAS_LOOP_ID;
+    }
   }
   return loopId;
+}
+
+/** Split a loop display name into its optional gray STFC species tag and remainder. */
+export function splitLoopName(
+  loop: Pick<LoopDefinition, "name" | "speciesTag">,
+): {
+  speciesTag: string | null;
+  remainder: string;
+} {
+  if (!loop.speciesTag) {
+    return { speciesTag: null, remainder: loop.name };
+  }
+  const prefix = `${loop.speciesTag} `;
+  return {
+    speciesTag: loop.speciesTag,
+    remainder: loop.name.startsWith(prefix)
+      ? loop.name.slice(loop.speciesTag.length)
+      : ` ${loop.name}`,
+  };
 }
 
 export function movedLoopNameForSavedTarget(
@@ -527,7 +643,8 @@ export const FUTURE_PATTERN_EXEMPTIONS: Record<string, readonly number[]> = {
 export const LOOP_CATALOG: readonly LoopDefinition[] = [
   {
     id: "faction-armadas",
-    name: "Faction armadas",
+    speciesTag: "FED",
+    name: "FED War Armadas",
     // Only Federation War Armadas are published upstream today; the Klingon and
     // Romulan patterns below are kept for when they appear but currently resolve
     // nothing, so the summary must not promise them.
@@ -546,7 +663,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "actian",
-    name: "Actian",
+    speciesTag: "ACT",
+    name: "ACT Venom Mantis",
     summary: "Hunt the Actian Brood and climb from Chrysalis to Apex targets.",
     progression: "Actian Venom, Syndicate XP, and SNW officer sourcing",
     engagement: "hostile",
@@ -560,7 +678,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "jem-hadar",
-    name: "Jem’Hadar & Dominion",
+    speciesTag: "DOM",
+    name: "DOM Jem’Hadar USS Defiant",
     summary: "Dominion hostiles and solo-armada progression in Dominion space.",
     progression:
       "Bajoran faction store, favors, Edicts, and Defiant progression",
@@ -577,7 +696,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "swarm",
-    name: "Swarm",
+    speciesTag: "SWM",
+    name: "SWM Swarm Franklin / Franklin-A",
     summary: "Daily and weekly Swarm hostile progression.",
     progression: "Frequency modulators and Franklin / Franklin-A upgrades",
     engagement: "hostile",
@@ -591,7 +711,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "freebooter",
-    name: "Freebooter",
+    speciesTag: "EBRG",
+    name: "EBRG Freebooters",
     summary: "Ex-Borg space hostiles across the combat triangle.",
     progression: "Ex-Borg reputation, store rewards, and efficiency research",
     engagement: "hostile",
@@ -605,7 +726,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "borg-probes",
-    name: "Borg probes",
+    speciesTag: "BRG",
+    name: "BRG Probes Vi’Dar / Talios",
     summary: "Tactical Probe hunting in Borg systems.",
     progression: "Inert nanoprobes, Borg officers, and Vi’Dar progression",
     engagement: "hostile",
@@ -619,7 +741,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "eclipse",
-    name: "Exchange convoys",
+    speciesTag: "ECP",
+    name: "ECP Exchange Convoys Stella",
     // `/eclipse/i` matched nothing in the installed catalog — Eclipse hostiles are
     // not published under that name upstream — so the loop is named for what it
     // actually resolves rather than implying Eclipse targets are listed.
@@ -636,7 +759,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "voyager",
-    name: "Voyager",
+    speciesTag: "DQ",
+    name: "DQ Hirogen & Species 8472 USS Voyager",
     summary:
       "Hirogen hunting and revealed Species 8472 targets in the Delta Quadrant.",
     progression:
@@ -653,7 +777,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "texas-class",
-    name: "Texas-class",
+    speciesTag: "DAL",
+    name: "DAL Texas-Class Monaveen",
     summary: "Texas-class hostiles and Automated Shipyard progression.",
     progression: "Queen’s Favors, Monaveen items, and Shipyard directives",
     engagement: "hostile",
@@ -668,7 +793,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "gorn-hunters",
-    name: "Gorn Eviscerator",
+    speciesTag: "GOR",
+    name: "GOR Isomatter Gorn Eviscerator",
     summary:
       "Hunt Acrocanth, Macronyx, and Pteran from Pentasto (40) to Rioha (70). All three take only Isolytic Damage.",
     progression:
@@ -697,7 +823,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: XINDI_AQUATIC_LOOP_ID,
-    name: "Xindi-Aquatic",
+    speciesTag: "Xindi-Aquatic",
+    name: "Xindi-Aquatic Enterprise NX-01",
     summary: "Regular cruisers and scouts for the NX-01.",
     progression: "NX-01 refinery, ship upgrades, and Ex-Borg extension rewards",
     engagement: "hostile",
@@ -712,7 +839,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: XINDI_AQUATIC_ENHANCED_LOOP_ID,
-    name: "Xindi-Aquatic Enhanced Cruisers",
+    speciesTag: "Xindi-Aquatic",
+    name: "Xindi-Aquatic Enhanced Cruisers Enterprise NX-01",
     summary: "Enhanced battleships for the NX-01.",
     progression: "NX-01 refinery, ship upgrades, and Ex-Borg extension rewards",
     engagement: "hostile",
@@ -721,6 +849,25 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
     shipPolicy: "required",
     specialtyShipIds: ["enterprise_nx_01"],
     specialtyShipLabel: "Enterprise NX-01",
+    goals: ALL_GOALS,
+    sourceUrl: "https://startrekfleetcommand.com/news/enterprise-nx-01/",
+  },
+  {
+    id: XINDI_REPTILIAN_LOOP_ID,
+    speciesTag: "Xindi-Reptilian",
+    name: "Xindi-Reptilian Enterprise NX-01",
+    summary:
+      "Hunt Xindi-Reptilian Warships (L40–62), Wanted Warships (L41, L51, L61), and Scouts (L34–35) across Xindi space for Xindi Scraps.",
+    progression:
+      "Xindi Scraps for the NX-01 refinery, Enterprise NX-01 upgrades, and Ex-Borg extension rewards",
+    engagement: "hostile",
+    minOps: 40,
+    hostilePatterns: XINDI_REPTILIAN_PATTERNS,
+    hostileVariants: XINDI_REPTILIAN_VARIANTS,
+    shipPolicy: "recommended",
+    specialtyShipIds: ["enterprise_nx_01"],
+    specialtyShipLabel:
+      "Enterprise NX-01 or your strongest counter-class warship",
     goals: ALL_GOALS,
     sourceUrl: "https://startrekfleetcommand.com/news/enterprise-nx-01/",
   },
@@ -740,7 +887,7 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "formation-armadas",
-    name: "Formation armadas",
+    name: "Formation Armadas",
     summary: "Formation and Rare Formation Armada targets.",
     progression: "Artifact and alliance armada rewards",
     engagement: "armada",
@@ -752,12 +899,14 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: BORG_SOLO_ARMADAS_LOOP_ID,
-    name: "Borg solo armadas",
-    summary: "Borg spheres, polygons, and solo outpost targets.",
+    speciesTag: "BRG",
+    name: "BRG Solo Armadas Borg Cube",
+    summary:
+      "Borg spheres, recon spheres, solo outposts, and Conqueror Borg solo armadas.",
     progression: "Borg Cube and solo-armada progression",
     engagement: "solo_armada",
     hostilePatterns: [
-      /borg (sphere|polygon|solo outpost|recon sphere)/i,
+      /borg (sphere|solo outpost|recon sphere)/i,
       /conqueror borg solo armada/i,
     ],
     shipPolicy: "recommended",
@@ -767,7 +916,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: SS_REVENANT_Q_CONTINUUM_LOOP_ID,
-    name: "SS Revenant Q Continuum solo armadas",
+    speciesTag: "QC",
+    name: "QC Continuum Solo Armadas SS Revenant",
     summary:
       "1v1 Q Continuum Borg Type 03.0, 03.1, and 03.2 solo armadas across levels 42–70 for the S.S. Revenant.",
     progression:
@@ -784,8 +934,29 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
     defaultGoalId: "no_hits",
   },
   {
+    id: QC_CONTINUUM_GROUP_ARMADAS_LOOP_ID,
+    speciesTag: "QC",
+    name: "QC Continuum Group Armadas SS Revenant",
+    summary:
+      "Q Continuum Borg Polygon 1.0, 1.1, and 1.2 group armadas across levels 42–70 (20-round limit). Evaluates one ship solo for damage contribution; climbing continues across contested rungs.",
+    progression:
+      "Borg Polygon Group Armada Credits, Continuum Refinery, and S.S. Revenant progression",
+    engagement: "armada",
+    minOps: 42,
+    hostilePatterns: QC_BORG_POLYGON_PATTERNS,
+    hostileVariants: QC_BORG_POLYGON_VARIANTS,
+    shipPolicy: "recommended",
+    specialtyShipIds: ["ss_revenant"],
+    specialtyShipLabel:
+      "S.S. Revenant (Collective’s Bane disables the Borg Polygon Cutting Beam)",
+    goals: ALL_GOALS,
+    defaultGoalId: "damage_dealt",
+    climbContinuesOnContested: true,
+  },
+  {
     id: "aggregation",
-    name: "Aggregation",
+    speciesTag: "AGG",
+    name: "AGG Recon Locus",
     summary: "Hyperthermic Decay hostiles and building-gated progression.",
     progression: "Recon Locus, Aggregation research, and Prototype Tech",
     engagement: "hostile",
@@ -801,7 +972,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "apex-raiders",
-    name: "Frontier Raiders",
+    speciesTag: "AR",
+    name: "AR Frontier Raiders GS-31",
     // Named "Apex Raider" here originally, which matches zero hostiles: upstream
     // calls these "Frontier Raider" / "Frontier Raider HAZ". The loop rendered an
     // empty ladder for every player until this was corrected.
@@ -818,7 +990,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "mu-rep-grind",
-    name: "MU Rep Grind",
+    speciesTag: "MU",
+    name: "MU Rep Grind USS Dauntless",
     summary:
       "Hunt Imperial Starfleet Planet Harvesters and Romulan Republic Miners in the Mirror Universe.",
     progression: "Federation, Klingon, and Romulan reputation",
@@ -848,7 +1021,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "augment-exiles",
-    name: "Augment Exiles",
+    speciesTag: "WOK",
+    name: "WOK Exiles U.S.S. Reliant",
     summary:
       "Auto-grind Hijacked D7 Class pursuit ships (or roaming Augment Exile [WOK] targets) in Exile space.",
     progression:
@@ -902,7 +1076,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: TRANSOGEN_LOOP_ID,
-    name: "Transogen · Transports & Runners",
+    speciesTag: "SULI",
+    name: "SULI Transogen Transports & Runners Serene Squall",
     summary:
       "Defend a mining node against Suliban revenge attacks. Squall climbs assume Automated Defenses is active. Shield repair and Tempest damage are excluded.",
     progression:
@@ -937,7 +1112,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: EPIC_TRANSOGEN_LOOP_ID,
-    name: "Epic Transogen · Serene Squall",
+    speciesTag: "SULI",
+    name: "SULI Epic Transogen Automated Defenses Serene Squall",
     summary:
       "Defend an Epic node against Suliban Stealth Cruisers with Automated Defenses active. Shield repair is excluded. The Squall is immune to the Tempest.",
     progression:
@@ -960,7 +1136,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "academy-drones",
-    name: "Academy drones",
+    speciesTag: "ACAD",
+    name: "ACAD Training Drones",
     summary:
       "Hunt Academy Training Drones across 20 Academy Space systems (Itraneia L61 to Yirohef L80) or Duo Wave Defense (L61–82). All drones open with Critical Training (+1,000% Crit Chance, +5,000% Crit Damage & Floor) and +1,000% Isolytic Defense.",
     progression:
@@ -981,7 +1158,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "polaron-prototypes",
-    name: "Polaron Prototypes",
+    speciesTag: "FKR",
+    name: "FKR Polaron Prototypes",
     summary:
       "Federation, Klingon, and Romulan Polaron Prototypes across levels 51–80 (Battleship, Explorer, and Interceptor targets).",
     progression:
@@ -996,7 +1174,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "polaron-solo-squadrons",
-    name: "Polaron Solo Squadrons",
+    speciesTag: "FKR",
+    name: "FKR Polaron Solo Squadrons",
     summary:
       "Compare one ship’s damage against Federation, Klingon, and Romulan Solo Squadrons at levels 51–79. The climb continues even if that ship cannot defeat a Squadron alone.",
     progression: "Uncommon Squadron Credits and Polaron Squadron Command",
@@ -1038,7 +1217,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
   },
   {
     id: "polaron-armadas",
-    name: "Polaron armadas",
+    speciesTag: "POL",
+    name: "POL War Strongholds",
     summary:
       "Federation, Klingon, and Romulan Polaron War Strongholds and Open Strongholds (10-round group armadas). Evaluates your ship solo to optimize individual damage contribution — climbing continues across rungs even when a solo kill is not possible.",
     progression:

@@ -8,6 +8,7 @@
   --line: #374962;
   --text: #eff4ff;
   --text-muted: #a0b0c8;
+  --loop-species-tag: #878d92;
   --accent: #ffba59;
   --accent-dim: #b57d3f;
   --accent-tint: #ffba5912;
@@ -460,7 +461,7 @@ textarea:focus-visible,
 
 .loops-layout {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 270px minmax(0, 1fr);
   gap: 1rem;
   align-items: start;
 }
@@ -507,6 +508,11 @@ textarea:focus-visible,
   border-color: var(--accent-dim);
   background: rgba(232, 149, 46, 0.13);
   color: var(--accent);
+}
+
+.loop-species-tag {
+  color: var(--loop-species-tag);
+  font-weight: 500;
 }
 
 .loops-main {

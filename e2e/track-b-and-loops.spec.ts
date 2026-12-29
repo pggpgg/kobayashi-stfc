@@ -309,10 +309,15 @@ test.describe("Track B & Loops E2E flows", () => {
     await expect(sidebar).toBeVisible();
 
     await sidebar
-      .getByRole("button", { name: /^Xindi-Aquatic(\s+\d+\s+saved)?$/ })
+      .getByRole("button", {
+        name: /^Xindi-Aquatic Enterprise NX-01(\s+\d+\s+saved)?$/,
+      })
       .click();
     await expect(
-      page.getByRole("heading", { level: 2, name: "Xindi-Aquatic" }),
+      page.getByRole("heading", {
+        level: 2,
+        name: "Xindi-Aquatic Enterprise NX-01",
+      }),
     ).toBeVisible();
 
     const rankSelect = page.getByLabel("Rank crews by");
@@ -323,12 +328,14 @@ test.describe("Track B & Loops E2E flows", () => {
 
     // Switch to the disambiguated Enhanced Cruisers ladder and confirm it renders cleanly.
     await sidebar
-      .getByRole("button", { name: /Xindi-Aquatic Enhanced Cruisers/ })
+      .getByRole("button", {
+        name: /Xindi-Aquatic Enhanced Cruisers Enterprise NX-01/,
+      })
       .click();
     await expect(
       page.getByRole("heading", {
         level: 2,
-        name: "Xindi-Aquatic Enhanced Cruisers",
+        name: "Xindi-Aquatic Enhanced Cruisers Enterprise NX-01",
       }),
     ).toBeVisible();
 

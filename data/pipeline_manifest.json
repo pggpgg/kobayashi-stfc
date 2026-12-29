@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "combined_sha256": "9b4f166d73e26fb5b364feb310887cd74190c49f56d575e3c87216dce6590265",
+  "combined_sha256": "93d0baf0aacf6ad34c6240796fbbe33e0547237444b3359e14cd3ee70301e971",
   "upstream": {
     "details_forbidden_tech": {
       "path": "data/upstream/data-stfc-space/forbidden_tech",
@@ -135,7 +135,7 @@
       "path": "data/hostiles",
       "present": true,
       "file_count": 6498,
-      "sha256": "bc6d5d075aaeff25ca96f8e7c81164f066a31c9e776cdbea5b6311dde41d7735",
+      "sha256": "fb86fe8344047080b133a77531260b8cceb164557e99280d9b916560db2d5f82",
       "data_version": "stfcspace-hostiles-2026-12-28+native-vger-gorn-l62-2026-11-10"
     },
     "hull_id_registry": {

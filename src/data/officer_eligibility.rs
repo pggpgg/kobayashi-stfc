@@ -476,7 +476,8 @@ pub use crate::data::hostile::Q_CONTINUUM_FACTION_ID;
 /// normalization share a single verified precedence table (explicit `engagement_enemy_types`,
 /// `is_outpost` → `OutpostArmadas`, verified Outpost Retaliators →
 /// `OutpostRetaliationAttackers`, curated Solo Armadas including Q-Continuum Borg Type 03.0–03.2 →
-/// `SoloArmadas`, remaining Q-Continuum → `QTrial`, `upstream_ship_type == 1` → `GroupArmadas`,
+/// `SoloArmadas`, curated Q-Continuum Group Armadas (Borg Polygon 1.0–1.2) → `GroupArmadas`,
+/// remaining Q-Continuum → `QTrial`, `upstream_ship_type == 1` → `GroupArmadas`,
 /// `upstream_ship_type` in `{3, 6}` → `MissionBosses`, else `RedMovingSpace`).
 pub fn infer_base_hostile_enemy_type(hostile: Option<&HostileRecord>) -> EnemyType {
     hostile.map_or(
