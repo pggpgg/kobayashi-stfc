@@ -43,7 +43,8 @@ use kobayashi::server::sensitivity_jobs::{
 
 const SHIP_ID: &str = "uss_enterprise_d";
 const NORMAL_EXPLORER_HOSTILE: &str = "3752796"; // Federation Patrol (L35, explorer)
-const QTRIAL_HOSTILE: &str = "1063917329"; // Borg Polygon 1.2 (ust=1, Q-Continuum)
+const QTRIAL_HOSTILE: &str = "271771288"; // Assimilated Coryn-class (Q-Continuum)
+const BORG_POLYGON_GROUP_ARMADA: &str = "1063917329"; // Borg Polygon 1.2 (ust=1, Q-Continuum Group Armada)
 const OUTPOST_HOSTILE: &str = "2970424496"; // Independent Solo Outpost (L51, ust=1, is_outpost=true)
 const GROUP_ARMADA_HOSTILE: &str = "103246151"; // Romulan Admiral (ust=1, !is_outpost)
 const BORG_ARMADA_HOSTILE: &str = "1051490285"; // MEGA CUBE TRACTOR BEAM (faction 2943562711)
@@ -78,11 +79,10 @@ fn replay_with_context(
 fn resolve_combat_context_fixes_qtrial_outpost_and_mission_boss_dead_branches() {
     let registry = DataRegistry::load().expect("registry");
 
-    // Q-Continuum hostile with upstream_ship_type == 1 must infer QTrial, NOT GroupArmadas.
-    let qtrial = registry
+    // Non-armada Q-Continuum hostile infers QTrial even if upstream_ship_type == 1.
+    let mut qtrial = registry
         .resolve_hostile(QTRIAL_HOSTILE)
         .expect("Q-Trial hostile");
-    assert_eq!(qtrial.upstream_ship_type, 1);
     assert_eq!(
         qtrial.faction.as_ref().map(|f| f.id),
         Some(Q_CONTINUUM_FACTION_ID)
@@ -91,6 +91,21 @@ fn resolve_combat_context_fixes_qtrial_outpost_and_mission_boss_dead_branches() 
     assert_eq!(q_ctx.primary_enemy_type, EnemyType::QTrial);
     assert_eq!(q_ctx.engagement_enemy_types.0, vec![EnemyType::QTrial]);
     assert_eq!(q_ctx.opponent_kind, OpponentKind::NpcHostile);
+
+    qtrial.upstream_ship_type = 1;
+    qtrial.engagement_enemy_types = None;
+    let q_ust1_ctx = resolve_combat_context(None, false, false, Some(&qtrial), None);
+    assert_eq!(q_ust1_ctx.primary_enemy_type, EnemyType::QTrial);
+
+    // Verified Q-Continuum Borg Polygon Group Armada infers GroupArmadas (NOT QTrial).
+    let polygon = registry
+        .resolve_hostile(BORG_POLYGON_GROUP_ARMADA)
+        .expect("Borg Polygon 1.2");
+    assert_eq!(polygon.upstream_ship_type, 1);
+    let p_ctx = resolve_combat_context(None, false, false, Some(&polygon), None);
+    assert_eq!(p_ctx.primary_enemy_type, EnemyType::GroupArmadas);
+    assert!(p_ctx.defender_is_armada_hostile);
+    assert_eq!(p_ctx.combat_defender_ship_type, Some(ShipType::Armada));
 
     // Outpost hostile with upstream_ship_type == 1 must infer OutpostArmadas, NOT GroupArmadas.
     let outpost = registry

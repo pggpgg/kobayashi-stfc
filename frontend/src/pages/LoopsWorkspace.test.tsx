@@ -234,6 +234,69 @@ vi.mock("../lib/api", async (importOriginal) => {
         has_loot: true,
         primary_resource_name: "Borg Type 03 Solo Armada Credits",
       },
+      {
+        id: "1366188504",
+        hostile_name: "Borg Polygon 1.0",
+        level: 42,
+        ship_class: "survey",
+        inferred_enemy_type: "group_armadas",
+        system_names: ["Neco"],
+        warp: 150,
+        has_loot: true,
+        primary_resource_name: "Borg Polygon Group Armada Credits",
+      },
+      {
+        id: "349605756",
+        hostile_name: "Borg Polygon 1.1",
+        level: 44,
+        ship_class: "survey",
+        inferred_enemy_type: "group_armadas",
+        system_names: ["Toralia"],
+        warp: 150,
+        has_loot: true,
+        primary_resource_name: "Borg Polygon Group Armada Credits",
+      },
+      {
+        id: "1063917329",
+        hostile_name: "Borg Polygon 1.2",
+        level: 66,
+        ship_class: "survey",
+        inferred_enemy_type: "group_armadas",
+        system_names: ["Unimatrix 12"],
+        warp: 1000,
+        has_loot: true,
+        primary_resource_name: "Borg Polygon Group Armada Credits",
+      },
+      {
+        id: "995216036",
+        hostile_name: "Xindi-Reptilian Warship",
+        level: 62,
+        ship_class: "battleship",
+        system_names: ["Duroa"],
+        warp: 1000,
+        has_loot: true,
+        primary_resource_name: "Xindi Scraps",
+      },
+      {
+        id: "331553574",
+        hostile_name: "Xindi-Reptilian Warship",
+        level: 62,
+        ship_class: "explorer",
+        system_names: ["Duroa"],
+        warp: 1000,
+        has_loot: true,
+        primary_resource_name: "Xindi Scraps",
+      },
+      {
+        id: "3163269849",
+        hostile_name: "Wanted Xindi-Reptilian Warship",
+        level: 61,
+        ship_class: "survey",
+        system_names: ["Duroa"],
+        warp: 1000,
+        has_loot: true,
+        primary_resource_name: "Xindi Scraps",
+      },
     ]),
     fetchShips: vi.fn().mockResolvedValue([
       {
@@ -390,7 +453,7 @@ describe("LoopsWorkspace", () => {
       </MemoryRouter>,
     );
     fireEvent.click(
-      await screen.findByRole("button", { name: /Actian.*1 saved/ }),
+      await screen.findByRole("button", { name: /ACT Venom Mantis.*1 saved/ }),
     );
     await screen.findByText("Saved best");
     expect(screen.getByText(/1 cleared ·/)).toBeTruthy();
@@ -418,7 +481,7 @@ describe("LoopsWorkspace", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Actian" }));
+    fireEvent.click(screen.getByRole("button", { name: "ACT Venom Mantis" }));
     await screen.findByText("Actian Apex");
     const levels = screen
       .getAllByText(/^(49|40)$/)
@@ -444,7 +507,7 @@ describe("LoopsWorkspace", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Actian" }));
+    fireEvent.click(screen.getByRole("button", { name: "ACT Venom Mantis" }));
     await screen.findByText("Actian Apex");
 
     // Nothing measured yet: the lowest rung is the one to attack, and the rung
@@ -467,7 +530,9 @@ describe("LoopsWorkspace", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "MU Rep Grind" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "MU Rep Grind USS Dauntless" }),
+    );
     const system = await screen.findByRole("link", {
       name: "Mirror P'Jem [Extract]",
     });
@@ -497,7 +562,9 @@ describe("LoopsWorkspace", () => {
       </MemoryRouter>,
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Epic Transogen · Serene Squall" }),
+      screen.getByRole("button", {
+        name: "SULI Epic Transogen Automated Defenses Serene Squall",
+      }),
     );
     await screen.findByText("Suliban Stealth Cruiser");
     expect(
@@ -560,7 +627,9 @@ describe("LoopsWorkspace", () => {
         </ProfileProvider>
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Gorn Eviscerator" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "GOR Isomatter Gorn Eviscerator" }),
+    );
     await screen.findByText("Pentasto · W70 · Volatile Isomatter");
     expect(screen.getByText("Rioha · W1495")).toBeTruthy();
     expect(screen.queryByText("Gorn Hunter")).toBeNull();
@@ -622,20 +691,22 @@ describe("LoopsWorkspace", () => {
         </MemoryRouter>,
       );
 
-      await screen.findByRole("button", { name: /Actian.*1 saved/ });
-      fireEvent.click(screen.getByRole("button", { name: /Actian.*1 saved/ }));
+      await screen.findByRole("button", { name: /ACT Venom Mantis.*1 saved/ });
+      fireEvent.click(
+        screen.getByRole("button", { name: /ACT Venom Mantis.*1 saved/ }),
+      );
       await screen.findByText("Previous result");
       expect(screen.getByText("0 cleared · 1 / 2 recorded")).toBeTruthy();
       const reset = screen.getByRole("button", { name: "Reset ladder" });
       fireEvent.click(reset);
       expect(confirm).toHaveBeenCalledWith(
-        expect.stringContaining("Reset the Actian ladder"),
+        expect.stringContaining("Reset the ACT Venom Mantis ladder"),
       );
       expect(screen.getByText("Previous result")).toBeTruthy();
 
       fireEvent.click(reset);
       expect(screen.queryByText("Previous result")).toBeNull();
-      expect(screen.getByText("Actian ladder reset.")).toBeTruthy();
+      expect(screen.getByText("ACT Venom Mantis ladder reset.")).toBeTruthy();
       expect(screen.getByText("0 cleared · 0 / 2 recorded")).toBeTruthy();
       expect(screen.getByLabelText("Next rung to attack")).toBeTruthy();
       expect((reset as HTMLButtonElement).disabled).toBe(true);
@@ -694,7 +765,7 @@ describe("LoopsWorkspace", () => {
     );
 
     fireEvent.click(
-      await screen.findByRole("button", { name: /Actian.*1 saved/ }),
+      await screen.findByRole("button", { name: /ACT Venom Mantis.*1 saved/ }),
     );
     await screen.findByText("Saved best");
     fireEvent.click(screen.getByRole("button", { name: "Test nearby levels" }));
@@ -739,7 +810,7 @@ describe("LoopsWorkspace", () => {
       </MemoryRouter>,
     );
     fireEvent.click(
-      await screen.findByRole("button", { name: /Actian.*1 saved/ }),
+      await screen.findByRole("button", { name: /ACT Venom Mantis.*1 saved/ }),
     );
     await screen.findByText("Saved best");
     const test = screen.getByRole("button", {
@@ -766,7 +837,7 @@ describe("LoopsWorkspace", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Actian" }));
+    fireEvent.click(screen.getByRole("button", { name: "ACT Venom Mantis" }));
     await screen.findByText("Actian Apex");
     expect(
       screen
@@ -786,7 +857,7 @@ describe("LoopsWorkspace", () => {
         </ProfileProvider>
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Actian" }));
+    fireEvent.click(screen.getByRole("button", { name: "ACT Venom Mantis" }));
     const climbButton = await screen.findByRole("button", {
       name: "Climb this loop",
     });
@@ -811,7 +882,7 @@ describe("LoopsWorkspace", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Actian" }));
+    fireEvent.click(screen.getByRole("button", { name: "ACT Venom Mantis" }));
     await screen.findByText("Actian Apex");
 
     const climbButton = screen.getByRole("button", { name: "Climb this loop" });
@@ -898,7 +969,9 @@ describe("LoopsWorkspace", () => {
     );
 
     fireEvent.click(
-      await screen.findByRole("button", { name: /Xindi-Aquatic.*1 saved/ }),
+      await screen.findByRole("button", {
+        name: /Xindi-Aquatic Enterprise NX-01.*1 saved/,
+      }),
     );
     await screen.findByText("Yoton · W1000 · Tech Module");
     expect(screen.getByText(/3919830203/)).toBeTruthy();
@@ -1005,7 +1078,7 @@ describe("LoopsWorkspace", () => {
     );
 
     fireEvent.click(
-      await screen.findByRole("button", { name: /Actian.*2 saved/ }),
+      await screen.findByRole("button", { name: /ACT Venom Mantis.*2 saved/ }),
     );
     await screen.findByText("SNW M'Benga · SNW James Kirk · Moreau");
     expect(
@@ -1026,7 +1099,9 @@ describe("LoopsWorkspace", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Augment Exiles" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "WOK Exiles U.S.S. Reliant" }),
+    );
     await screen.findByText("Hijacked D7 Class");
     expect(screen.queryByText("Hijacked D3 Class")).toBeNull();
 
@@ -1055,7 +1130,7 @@ describe("LoopsWorkspace", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Aggregation" }));
+    fireEvent.click(screen.getByRole("button", { name: "AGG Recon Locus" }));
     await screen.findByText("Battleship · agg-pawn-bs");
 
     const targetSelect =
@@ -1106,7 +1181,7 @@ describe("LoopsWorkspace", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Aggregation" }));
+    fireEvent.click(screen.getByRole("button", { name: "AGG Recon Locus" }));
     await screen.findByText("Interceptor · agg-pawn-int");
     expect(
       screen.getByLabelText<HTMLSelectElement>("Target hostile").value,
@@ -1127,7 +1202,7 @@ describe("LoopsWorkspace", () => {
       </MemoryRouter>,
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Polaron Solo Squadrons" }),
+      screen.getByRole("button", { name: "FKR Polaron Solo Squadrons" }),
     );
     await screen.findByText("Federation Polaron Solo Squadron");
     fireEvent.change(screen.getByLabelText("Rank crews by"), {
@@ -1151,7 +1226,7 @@ describe("LoopsWorkspace", () => {
       </MemoryRouter>,
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Polaron Solo Squadrons" }),
+      screen.getByRole("button", { name: "FKR Polaron Solo Squadrons" }),
     );
     await screen.findByText("Federation Polaron Solo Squadron");
     expect(
@@ -1268,7 +1343,9 @@ describe("LoopsWorkspace", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Polaron armadas" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "POL War Strongholds" }),
+    );
     await screen.findByText("Federation Polaron War Stronghold ∃");
     expect(
       screen.getByText("Federation Polaron War Open Stronghold ∃"),
@@ -1295,7 +1372,7 @@ describe("LoopsWorkspace", () => {
     ).toBeTruthy();
   });
 
-  it("lists loops in alphabetical order in the sidebar", async () => {
+  it("lists loops in alphabetical order and styles species prefixes in gray", async () => {
     render(
       <MemoryRouter initialEntries={["/loops"]}>
         <ProfileProvider>
@@ -1311,15 +1388,37 @@ describe("LoopsWorkspace", () => {
     });
     const loopButtons = sidebar.querySelectorAll("button.loop-picker");
     const names = Array.from(loopButtons).map(
-      (btn) => btn.querySelector("span")?.textContent ?? "",
+      (btn) => btn.querySelector(".loop-picker__name")?.textContent ?? "",
     );
 
-    expect(names.length).toBeGreaterThan(1);
+    expect(names.length).toBe(28);
     const expected = [...names].sort((a, b) =>
       a.localeCompare(b, undefined, { sensitivity: "base" }),
     );
     expect(names).toEqual(expected);
-    expect(names[0]).toBe("Academy drones");
+    expect(names[0]).toBe("ACAD Training Drones");
+
+    // Tagged loops render their species prefix in a `.loop-species-tag` span in both
+    // the sidebar button and the overview heading.
+    const acadBtn = screen.getByRole("button", {
+      name: "ACAD Training Drones",
+    });
+    expect(acadBtn.querySelector(".loop-species-tag")?.textContent).toBe(
+      "ACAD",
+    );
+    const initialHeading = screen.getByRole("heading", { level: 2 });
+    expect(initialHeading.textContent).toBe("ACAD Training Drones");
+    expect(initialHeading.querySelector(".loop-species-tag")?.textContent).toBe(
+      "ACAD",
+    );
+
+    // Untagged loops render without a `.loop-species-tag` span.
+    const silentBtn = screen.getByRole("button", { name: "Silent Enemies" });
+    expect(silentBtn.querySelector(".loop-species-tag")).toBeNull();
+    fireEvent.click(silentBtn);
+    const silentHeading = screen.getByRole("heading", { level: 2 });
+    expect(silentHeading.textContent).toBe("Silent Enemies");
+    expect(silentHeading.querySelector(".loop-species-tag")).toBeNull();
   });
 
   it("sends loot_per_hull without a chain and renders the saved loot-per-hull summary", async () => {
@@ -1390,7 +1489,9 @@ describe("LoopsWorkspace", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Xindi-Aquatic" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Xindi-Aquatic Enterprise NX-01" }),
+    );
     await screen.findByText("Xindi-Aquatic Cruiser");
     fireEvent.change(screen.getByLabelText("Rank crews by"), {
       target: { value: "loot_per_hull" },
@@ -1414,7 +1515,7 @@ describe("LoopsWorkspace", () => {
     expect(screen.getByTitle(/Est\. kills \/ hull: 12\.00/)).toBeTruthy();
   });
 
-  it("defaults SS Revenant Q Continuum solo armadas to SS Revenant, filters Borg Type 03 variants, and excludes them from Borg solo armadas", async () => {
+  it("defaults QC Continuum Solo Armadas to SS Revenant, filters Borg Type 03 variants, and excludes them from BRG Solo Armadas", async () => {
     render(
       <MemoryRouter initialEntries={["/loops"]}>
         <ProfileProvider>
@@ -1428,13 +1529,14 @@ describe("LoopsWorkspace", () => {
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: "SS Revenant Q Continuum solo armadas",
+        name: "QC Continuum Solo Armadas SS Revenant",
       }),
     );
     await screen.findByText("Borg Type 03.0");
     expect(screen.getByText("Borg Type 03.1")).toBeTruthy();
     expect(screen.getByText("Borg Type 03.2")).toBeTruthy();
     expect(screen.queryByText("Borg Sphere")).toBeNull();
+    expect(screen.queryByText("Borg Polygon 1.0")).toBeNull();
     expect(screen.getByText("solo armada")).toBeTruthy();
 
     const ship = screen.getByLabelText<HTMLSelectElement>("Ship to test");
@@ -1469,17 +1571,22 @@ describe("LoopsWorkspace", () => {
     expect(screen.queryByText("Borg Type 03.0")).toBeNull();
     expect(screen.queryByText("Borg Type 03.1")).toBeNull();
 
-    // Switching to Borg solo armadas confirms Borg Type 03 targets were removed there.
-    fireEvent.click(screen.getByRole("button", { name: "Borg solo armadas" }));
+    // Switching to BRG Solo Armadas confirms Borg Type 03 and Borg Polygon targets were removed there.
+    fireEvent.click(
+      screen.getByRole("button", { name: "BRG Solo Armadas Borg Cube" }),
+    );
     await screen.findByText("Borg Sphere");
     expect(screen.queryByText("Borg Type 03.0")).toBeNull();
     expect(screen.queryByText("Borg Type 03.1")).toBeNull();
     expect(screen.queryByText("Borg Type 03.2")).toBeNull();
+    expect(screen.queryByText("Borg Polygon 1.0")).toBeNull();
+    expect(screen.queryByText("Borg Polygon 1.1")).toBeNull();
+    expect(screen.queryByText("Borg Polygon 1.2")).toBeNull();
 
-    // Switch back to SS Revenant loop and hand off Borg Type 03.2 with SS Revenant selected by default.
+    // Switch back to QC Solo Armadas and hand off Borg Type 03.2 with SS Revenant selected by default.
     fireEvent.click(
       screen.getByRole("button", {
-        name: "SS Revenant Q Continuum solo armadas",
+        name: "QC Continuum Solo Armadas SS Revenant",
       }),
     );
     await screen.findByText("Borg Type 03.2");
@@ -1493,5 +1600,111 @@ describe("LoopsWorkspace", () => {
     expect(handoff.dataset.ship).toBe("ss_revenant");
     expect(handoff.dataset.tier).toBe("6");
     expect(handoff.dataset.level).toBe("30");
+  });
+
+  it("defaults QC Continuum Group Armadas to SS Revenant and damage_dealt and filters Borg Polygon variants", async () => {
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <Routes>
+            <Route path="/loops" element={<LoopsWorkspace />} />
+            <Route path="/" element={<WorkspaceStateProbe />} />
+          </Routes>
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "QC Continuum Group Armadas SS Revenant",
+      }),
+    );
+    await screen.findByText("Borg Polygon 1.0");
+    expect(screen.getByText("Borg Polygon 1.1")).toBeTruthy();
+    expect(screen.getByText("Borg Polygon 1.2")).toBeTruthy();
+    expect(screen.queryByText("Borg Type 03.0")).toBeNull();
+    expect(screen.queryByText("Borg Sphere")).toBeNull();
+    expect(screen.getByText("armada")).toBeTruthy();
+    expect(
+      screen
+        .getByRole("heading", { level: 2 })
+        .querySelector(".loop-species-tag")?.textContent,
+    ).toBe("QC");
+
+    const ship = screen.getByLabelText<HTMLSelectElement>("Ship to test");
+    expect(ship.disabled).toBe(false);
+    expect(ship.value).toBe("ss_revenant");
+    expect(
+      screen.getByLabelText<HTMLSelectElement>("Rank crews by").value,
+    ).toBe("damage_dealt");
+    // Group armadas do not lock rungs on non-kills.
+    expect(screen.getAllByText("· untried")).toHaveLength(3);
+    expect(screen.queryByText("🔒 locked")).toBeNull();
+
+    const targetSelect =
+      screen.getByLabelText<HTMLSelectElement>("Target hostile");
+    expect(targetSelect.value).toBe("all");
+    expect([...targetSelect.options].map((option) => option.value)).toEqual([
+      "all",
+      "borg-polygon-1-0",
+      "borg-polygon-1-1",
+      "borg-polygon-1-2",
+    ]);
+
+    fireEvent.change(targetSelect, { target: { value: "borg-polygon-1-2" } });
+    expect(screen.getByText("Borg Polygon 1.2")).toBeTruthy();
+    expect(screen.queryByText("Borg Polygon 1.0")).toBeNull();
+    expect(screen.queryByText("Borg Polygon 1.1")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Optimize" }));
+    const handoff = await screen.findByText(
+      "handoff:qc-continuum-group-armadas:1063917329",
+    );
+    expect(handoff.dataset.ship).toBe("ss_revenant");
+    expect(handoff.dataset.tier).toBe("6");
+    expect(handoff.dataset.level).toBe("30");
+  });
+
+  it("defaults Xindi-Reptilian Enterprise NX-01 to an editable NX-01 and filters by Target hostile", async () => {
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <Routes>
+            <Route path="/loops" element={<LoopsWorkspace />} />
+            <Route path="/" element={<WorkspaceStateProbe />} />
+          </Routes>
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Xindi-Reptilian Enterprise NX-01" }),
+    );
+    await screen.findByText("Battleship · 995216036");
+    expect(screen.getByText("Explorer · 331553574")).toBeTruthy();
+    expect(screen.getByText("Wanted Xindi-Reptilian Warship")).toBeTruthy();
+    expect(screen.queryByText("Xindi-Aquatic Cruiser")).toBeNull();
+    expect(
+      screen
+        .getByRole("heading", { level: 2 })
+        .querySelector(".loop-species-tag")?.textContent,
+    ).toBe("Xindi-Reptilian");
+
+    const ship = screen.getByLabelText<HTMLSelectElement>("Ship to test");
+    expect(ship.disabled).toBe(false);
+    expect(ship.value).toBe("enterprise_nx_01");
+
+    const targetSelect =
+      screen.getByLabelText<HTMLSelectElement>("Target hostile");
+    expect(targetSelect.value).toBe("all");
+    fireEvent.change(targetSelect, { target: { value: "wanted" } });
+    expect(screen.getByText("Wanted Xindi-Reptilian Warship")).toBeTruthy();
+    expect(screen.queryByText("Battleship · 995216036")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Optimize" }));
+    const handoff = await screen.findByText(
+      "handoff:xindi-reptilian:3163269849",
+    );
+    expect(handoff.dataset.ship).toBe("enterprise_nx_01");
   });
 });

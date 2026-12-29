@@ -58,8 +58,9 @@ fn hostiles_payload_exposes_inferred_mode_outpost_faction_and_tags() {
         "Conqueror Borg must not collide with Borg faction: {cb_solo}"
     );
 
-    // Q-Continuum Borg Type 03.0 / 03.1 / 03.2 are verified Solo Armadas (isolated from Borg faction),
-    // while Borg Polygons stay Q's Trial.
+    // Q-Continuum Borg Type 03.0 / 03.1 / 03.2 are verified Solo Armadas and Borg Polygon
+    // 1.0 / 1.1 / 1.2 are verified Group Armadas (both isolated from Borg faction), while
+    // Assimilated Q-Continuum hostiles stay Q's Trial.
     for id in ["709781707", "125194787", "970413135"] {
         let type03 = by_id.get(id).expect("Borg Type 03 Solo Armada");
         assert_eq!(
@@ -72,8 +73,20 @@ fn hostiles_payload_exposes_inferred_mode_outpost_faction_and_tags() {
             "Q-Continuum Borg Type 03 must not collide with Borg faction: {type03}"
         );
     }
-    let polygon = by_id.get("1063917329").expect("Borg Polygon 1.2");
-    assert_eq!(polygon["inferred_enemy_type"], "q_trial");
+    for id in ["1366188504", "349605756", "1063917329"] {
+        let polygon = by_id.get(id).expect("Borg Polygon Group Armada");
+        assert_eq!(
+            polygon["inferred_enemy_type"], "group_armadas",
+            "Borg Polygon hostile {id} must infer group_armadas"
+        );
+        assert!(polygon.get("is_outpost").is_none());
+        assert!(
+            polygon.get("faction_tag").is_none(),
+            "Q-Continuum Borg Polygon must not collide with Borg faction: {polygon}"
+        );
+    }
+    let q_trial = by_id.get("271771288").expect("Assimilated Coryn-class");
+    assert_eq!(q_trial["inferred_enemy_type"], "q_trial");
 
     let cb_sup = by_id.get("80039078").expect("Conqueror Borg Suppressor");
     assert_eq!(cb_sup["inferred_enemy_type"], "red_moving_space");

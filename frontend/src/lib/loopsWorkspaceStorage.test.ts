@@ -516,6 +516,30 @@ describe("loops workspace persistence", () => {
     expect(listLoopRecords("p1")).toEqual([]);
   });
 
+  it("discards a pending Borg Polygon run from the old Borg solo armadas ladder", () => {
+    const legacyContext = {
+      ...context,
+      loopId: "borg-solo-armadas",
+      targetId: "1063917329",
+      targetName: "Borg Polygon 1.2",
+      targetLevel: 66,
+    };
+    savePendingLoopRun("p1", legacyContext);
+
+    expect(loadPendingLoopRun("p1")).toBeNull();
+    expect(
+      saveLoopOptimizationResult({
+        profileId: "p1",
+        context: legacyContext,
+        shipId: "ss_revenant",
+        shipTier: 6,
+        shipLevel: 30,
+        recommendations: [recommendation({})],
+      }),
+    ).toMatchObject({ saved: false, reason: "target_moved" });
+    expect(listLoopRecords("p1")).toEqual([]);
+  });
+
   it("reports a persistence failure as an improvement that could not be stored", () => {
     saveLoopOptimizationResult({
       profileId: "p1",
@@ -974,7 +998,7 @@ describe("schema migration", () => {
     expect(getLoopLadderRevision("p1", "xindi-aquatic")).toBe(0);
   });
 
-  it("moves saved Borg Type 03 results from Borg solo armadas to SS Revenant Q Continuum solo armadas", () => {
+  it("moves saved Borg Type 03 and Borg Polygon results from BRG Solo Armadas to the QC Continuum loops", () => {
     const sphere = record({
       id: "sphere",
       loopId: "borg-solo-armadas",
@@ -1003,7 +1027,29 @@ describe("schema migration", () => {
       targetName: "Borg Type 03.2",
       targetLevel: 54,
     });
-    const revenantLoopId = "ss-revenant-q-continuum-solo-armadas";
+    const polygon10 = record({
+      id: "polygon10",
+      loopId: "borg-solo-armadas",
+      targetId: "1366188504",
+      targetName: "Borg Polygon 1.0",
+      targetLevel: 42,
+    });
+    const polygon11 = record({
+      id: "polygon11",
+      loopId: "borg-solo-armadas",
+      targetId: "349605756",
+      targetName: "Borg Polygon 1.1",
+      targetLevel: 44,
+    });
+    const polygon12 = record({
+      id: "polygon12",
+      loopId: "borg-solo-armadas",
+      targetId: "1063917329",
+      targetName: "Borg Polygon 1.2",
+      targetLevel: 66,
+    });
+    const soloLoopId = "ss-revenant-q-continuum-solo-armadas";
+    const groupLoopId = "qc-continuum-group-armadas";
     localStorage.setItem(
       KEY,
       JSON.stringify({
@@ -1013,6 +1059,9 @@ describe("schema migration", () => {
           "borg-solo-armadas|709781707|one_round": [type030],
           "borg-solo-armadas|125194787|one_round": [type031],
           "borg-solo-armadas|970413135|one_round": [type032],
+          "borg-solo-armadas|1366188504|one_round": [polygon10],
+          "borg-solo-armadas|349605756|one_round": [polygon11],
+          "borg-solo-armadas|1063917329|one_round": [polygon12],
         },
       }),
     );
@@ -1024,14 +1073,26 @@ describe("schema migration", () => {
       getLoopBestRecord("p1", "borg-solo-armadas", "125194787", "one_round"),
     ).toBeNull();
     expect(
-      getLoopBestRecord("p1", revenantLoopId, "709781707", "one_round"),
-    ).toEqual({ ...type030, loopId: revenantLoopId });
+      getLoopBestRecord("p1", "borg-solo-armadas", "1063917329", "one_round"),
+    ).toBeNull();
     expect(
-      getLoopBestRecord("p1", revenantLoopId, "125194787", "one_round"),
-    ).toEqual({ ...type031, loopId: revenantLoopId });
+      getLoopBestRecord("p1", soloLoopId, "709781707", "one_round"),
+    ).toEqual({ ...type030, loopId: soloLoopId });
     expect(
-      getLoopBestRecord("p1", revenantLoopId, "970413135", "one_round"),
-    ).toEqual({ ...type032, loopId: revenantLoopId });
+      getLoopBestRecord("p1", soloLoopId, "125194787", "one_round"),
+    ).toEqual({ ...type031, loopId: soloLoopId });
+    expect(
+      getLoopBestRecord("p1", soloLoopId, "970413135", "one_round"),
+    ).toEqual({ ...type032, loopId: soloLoopId });
+    expect(
+      getLoopBestRecord("p1", groupLoopId, "1366188504", "one_round"),
+    ).toEqual({ ...polygon10, loopId: groupLoopId });
+    expect(
+      getLoopBestRecord("p1", groupLoopId, "349605756", "one_round"),
+    ).toEqual({ ...polygon11, loopId: groupLoopId });
+    expect(
+      getLoopBestRecord("p1", groupLoopId, "1063917329", "one_round"),
+    ).toEqual({ ...polygon12, loopId: groupLoopId });
   });
 
   it("falls back to empty for an unrecognised schema rather than guessing", () => {

@@ -43,7 +43,7 @@ use kobayashi::server::api::{
 
 const SHIP_ID: &str = "uss_enterprise_d";
 const NORMAL_EXPLORER_HOSTILE: &str = "3752796"; // Federation Patrol (L35, explorer)
-const QTRIAL_HOSTILE: &str = "1063917329"; // Borg Polygon 1.2 (Q-Continuum)
+const QTRIAL_HOSTILE: &str = "271771288"; // Assimilated Coryn-class (Q-Continuum)
 const OUTPOST_HOSTILE: &str = "2970424496"; // Independent Solo Outpost
 const RETALIATOR_HOSTILE: &str = "1028117720"; // Galor-Class Warship (Outpost Retaliator)
 const GROUP_ARMADA_HOSTILE: &str = "103246151"; // Romulan Admiral

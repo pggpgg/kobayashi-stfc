@@ -27,6 +27,7 @@ import {
   resolveLoopHostilesAscendingForVariant,
   resolveLoopHostilesForVariant,
   resolveLoopVariant,
+  splitLoopName,
 } from "../lib/loopsCatalog";
 import {
   getLoopBestRecord,
@@ -98,6 +99,17 @@ function policyLabel(policy: "required" | "recommended" | "open"): string {
     case "open":
       return "Open ship choice";
   }
+}
+
+function LoopName({ loop }: { loop: LoopDefinition }) {
+  const { speciesTag, remainder } = splitLoopName(loop);
+  if (!speciesTag) return <>{remainder}</>;
+  return (
+    <>
+      <span className="loop-species-tag">{speciesTag}</span>
+      {remainder}
+    </>
+  );
 }
 
 function BestCrewSummary({
@@ -782,7 +794,9 @@ export default function LoopsWorkspace() {
                 onClick={() => selectLoop(loop.id)}
                 disabled={climb.isClimbing}
               >
-                <span>{loop.name}</span>
+                <span className="loop-picker__name">
+                  <LoopName loop={loop} />
+                </span>
                 {count > 0 && <small>{count} saved</small>}
               </button>
             );
@@ -797,7 +811,9 @@ export default function LoopsWorkspace() {
                 <span>{selectedLoop.engagement.replace("_", " ")}</span>
                 {selectedLoop.minOps && <span>Ops {selectedLoop.minOps}+</span>}
               </div>
-              <h2>{selectedLoop.name}</h2>
+              <h2>
+                <LoopName loop={selectedLoop} />
+              </h2>
               <p>{selectedLoop.summary}</p>
               <div className="loop-progression">
                 <strong>Feeds:</strong> {selectedLoop.progression}

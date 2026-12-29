@@ -15,6 +15,7 @@ import {
   resolveLoopHostilesAscending,
   resolveLoopHostilesAscendingForVariant,
   resolveLoopHostilesForVariant,
+  splitLoopName,
 } from "./loopsCatalog";
 
 /**
@@ -222,6 +223,28 @@ describe("loops catalog", () => {
     expect(
       LOOP_CATALOG.every((loop) => loop.goals.includes("loot_per_hull")),
     ).toBe(true);
+  });
+
+  it("applies the [Species] naming scheme and splits optional species tags cleanly", () => {
+    expect(LOOP_CATALOG).toHaveLength(28);
+    const untaggedIds = LOOP_CATALOG.filter((loop) => !loop.speciesTag).map(
+      (loop) => loop.id,
+    );
+    expect(untaggedIds.sort()).toEqual(["formation-armadas", "silent-enemies"]);
+
+    for (const loop of LOOP_CATALOG) {
+      const split = splitLoopName(loop);
+      if (loop.speciesTag) {
+        expect(loop.name.startsWith(`${loop.speciesTag} `)).toBe(true);
+        expect(split).toEqual({
+          speciesTag: loop.speciesTag,
+          remainder: loop.name.slice(loop.speciesTag.length),
+        });
+        expect(split.remainder.startsWith(" ")).toBe(true);
+      } else {
+        expect(split).toEqual({ speciesTag: null, remainder: loop.name });
+      }
+    }
   });
 
   it("orders the climb ladder lowest level first", () => {
@@ -603,11 +626,12 @@ describe("loops catalog liveness against the installed hostile catalog", () => {
     ).toEqual(["1086833165", "25478842"]);
   });
 
-  it("gives SS Revenant Q Continuum solo armadas Borg Type 03.0, 03.1, and 03.2 and removes them from Borg solo armadas", () => {
+  it("gives QC Continuum Solo Armadas Borg Type 03.0, 03.1, and 03.2 and removes them from BRG Solo Armadas", () => {
     const revenantLoop = findLoop("ss-revenant-q-continuum-solo-armadas");
     const borgLoop = findLoop("borg-solo-armadas");
 
-    expect(revenantLoop.name).toBe("SS Revenant Q Continuum solo armadas");
+    expect(revenantLoop.speciesTag).toBe("QC");
+    expect(revenantLoop.name).toBe("QC Continuum Solo Armadas SS Revenant");
     expect(revenantLoop.engagement).toBe("solo_armada");
     expect(revenantLoop.shipPolicy).toBe("recommended");
     expect(revenantLoop.specialtyShipIds).toEqual(["ss_revenant"]);
@@ -664,15 +688,191 @@ describe("loops catalog liveness against the installed hostile catalog", () => {
       allType03.every((row) => /^Borg Type 03\.[012]$/.test(hostileLabel(row))),
     ).toBe(true);
 
-    // Borg solo armadas keeps spheres/polygons/outposts/conquerors and excludes all Borg Type 03.
+    // BRG Solo Armadas keeps spheres/outposts/conquerors and excludes Borg Type 03 and Borg Polygons.
+    expect(borgLoop.speciesTag).toBe("BRG");
+    expect(borgLoop.name).toBe("BRG Solo Armadas Borg Cube");
     const borgTargets = resolveLoopHostiles(installedHostiles, borgLoop);
     expect(borgTargets.length).toBeGreaterThan(0);
     expect(
       borgTargets.some((row) => /borg type 03/i.test(hostileLabel(row))),
     ).toBe(false);
     expect(
+      borgTargets.some((row) => /borg polygon/i.test(hostileLabel(row))),
+    ).toBe(false);
+    expect(
       borgTargets.some((row) => /borg sphere/i.test(hostileLabel(row))),
     ).toBe(true);
+  });
+
+  it("gives QC Continuum Group Armadas Borg Polygon 1.0, 1.1, and 1.2 as group armadas for SS Revenant", () => {
+    const groupLoop = findLoop("qc-continuum-group-armadas");
+    const soloLoop = findLoop("ss-revenant-q-continuum-solo-armadas");
+    const borgLoop = findLoop("borg-solo-armadas");
+
+    expect(groupLoop.speciesTag).toBe("QC");
+    expect(groupLoop.name).toBe("QC Continuum Group Armadas SS Revenant");
+    expect(groupLoop.engagement).toBe("armada");
+    expect(groupLoop.minOps).toBe(42);
+    expect(groupLoop.shipPolicy).toBe("recommended");
+    expect(groupLoop.specialtyShipIds).toEqual(["ss_revenant"]);
+    expect(groupLoop.defaultGoalId).toBe("damage_dealt");
+    expect(groupLoop.climbContinuesOnContested).toBe(true);
+    expect(defaultLoopVariantId(groupLoop)).toBe("all");
+    expect(groupLoop.hostileVariants?.map((variant) => variant.id)).toEqual([
+      "all",
+      "borg-polygon-1-0",
+      "borg-polygon-1-1",
+      "borg-polygon-1-2",
+    ]);
+
+    const allPolygons = resolveLoopHostilesForVariant(
+      installedHostiles,
+      groupLoop,
+      "all",
+    );
+    expect(allPolygons).toHaveLength(23);
+
+    const variantSpecs = [
+      ["borg-polygon-1-0", "Borg Polygon 1.0", [42, 44, 46, 48, 50]],
+      [
+        "borg-polygon-1-1",
+        "Borg Polygon 1.1",
+        [44, 46, 48, 50, 52, 54, 56, 58, 60],
+      ],
+      [
+        "borg-polygon-1-2",
+        "Borg Polygon 1.2",
+        [54, 56, 58, 60, 62, 64, 66, 68, 70],
+      ],
+    ] as const;
+
+    const seenIds = new Set<string>();
+    for (const [variantId, expectedName, expectedLevels] of variantSpecs) {
+      const ladder = resolveLoopHostilesAscendingForVariant(
+        installedHostiles,
+        groupLoop,
+        variantId,
+      );
+      expect(ladder.map((row) => row.level)).toEqual(expectedLevels);
+      for (const row of ladder) {
+        expect(hostileLabel(row)).toBe(expectedName);
+        expect(row.inferred_enemy_type).toBe("group_armadas");
+        expect(row.has_loot).toBe(true);
+        expect(row.system_names?.length).toBeGreaterThan(0);
+        seenIds.add(row.id);
+      }
+    }
+    expect(seenIds).toEqual(new Set(allPolygons.map((row) => row.id)));
+    expect(
+      allPolygons.every((row) =>
+        /^Borg Polygon 1\.[012]$/.test(hostileLabel(row)),
+      ),
+    ).toBe(true);
+
+    // Strictly disjoint from solo Q Continuum and BRG Solo Armadas.
+    const soloIds = new Set(
+      resolveLoopHostiles(installedHostiles, soloLoop).map((row) => row.id),
+    );
+    const borgIds = new Set(
+      resolveLoopHostiles(installedHostiles, borgLoop).map((row) => row.id),
+    );
+    for (const id of seenIds) {
+      expect(soloIds.has(id)).toBe(false);
+      expect(borgIds.has(id)).toBe(false);
+    }
+  });
+
+  it("resolves Xindi-Reptilian Enterprise NX-01 across Warships (by class), Wanted Warships, and Scouts", () => {
+    const reptilianLoop = findLoop("xindi-reptilian");
+    const aquaticLoop = findLoop("xindi-aquatic");
+    const enhancedLoop = findLoop("xindi-aquatic-enhanced");
+
+    expect(reptilianLoop.speciesTag).toBe("Xindi-Reptilian");
+    expect(reptilianLoop.name).toBe("Xindi-Reptilian Enterprise NX-01");
+    expect(reptilianLoop.engagement).toBe("hostile");
+    expect(reptilianLoop.minOps).toBe(40);
+    expect(reptilianLoop.shipPolicy).toBe("recommended");
+    expect(reptilianLoop.specialtyShipIds).toEqual(["enterprise_nx_01"]);
+    expect(defaultLoopVariantId(reptilianLoop)).toBe("all");
+    expect(reptilianLoop.hostileVariants?.map((variant) => variant.id)).toEqual(
+      [
+        "all",
+        "warship-battleship",
+        "warship-explorer",
+        "warship-interceptor",
+        "wanted",
+        "scout",
+      ],
+    );
+
+    const allReptilians = resolveLoopHostilesForVariant(
+      installedHostiles,
+      reptilianLoop,
+      "all",
+    );
+    expect(allReptilians).toHaveLength(51);
+
+    const warshipLevels = [
+      40, 42, 44, 46, 48, 50, 51, 53, 55, 57, 59, 60, 61, 62,
+    ];
+    const seenIds = new Set<string>();
+    for (const [variantId, shipClass] of [
+      ["warship-battleship", "battleship"],
+      ["warship-explorer", "explorer"],
+      ["warship-interceptor", "interceptor"],
+    ] as const) {
+      const ladder = resolveLoopHostilesAscendingForVariant(
+        installedHostiles,
+        reptilianLoop,
+        variantId,
+      );
+      expect(ladder.map((row) => row.level)).toEqual(warshipLevels);
+      for (const row of ladder) {
+        expect(hostileLabel(row)).toBe("Xindi-Reptilian Warship");
+        expect(row.ship_class).toBe(shipClass);
+        expect(row.has_loot).toBe(true);
+        seenIds.add(row.id);
+      }
+    }
+
+    const wanted = resolveLoopHostilesAscendingForVariant(
+      installedHostiles,
+      reptilianLoop,
+      "wanted",
+    );
+    expect(wanted.map((row) => row.level)).toEqual([41, 51, 61]);
+    for (const row of wanted) {
+      expect(hostileLabel(row)).toBe("Wanted Xindi-Reptilian Warship");
+      expect(row.ship_class).toBe("survey");
+      expect(row.has_loot).toBe(true);
+      seenIds.add(row.id);
+    }
+
+    const scouts = resolveLoopHostilesAscendingForVariant(
+      installedHostiles,
+      reptilianLoop,
+      "scout",
+    );
+    expect(scouts.map((row) => row.level)).toEqual([34, 34, 34, 35, 35, 35]);
+    for (const row of scouts) {
+      expect(hostileLabel(row)).toBe("Xindi-Reptilian Scout");
+      expect(row.has_loot).toBe(true);
+      seenIds.add(row.id);
+    }
+
+    expect(seenIds).toEqual(new Set(allReptilians.map((row) => row.id)));
+
+    const aquaticIds = new Set([
+      ...resolveLoopHostiles(installedHostiles, aquaticLoop).map(
+        (row) => row.id,
+      ),
+      ...resolveLoopHostiles(installedHostiles, enhancedLoop).map(
+        (row) => row.id,
+      ),
+    ]);
+    for (const id of seenIds) {
+      expect(aquaticIds.has(id)).toBe(false);
+    }
   });
 
   it("splits Aggregation into one target per hostile and class, defaulting to the Pawn battleship", () => {
