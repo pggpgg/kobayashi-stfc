@@ -1514,9 +1514,14 @@ fn compile_officer_combat_spec_impl(
         | AbilityModifierSpec::CrewScaledAccuracy
         | AbilityModifierSpec::CrewScaledShieldRepair
         | AbilityModifierSpec::CrewScaledWeaponDamage
-        | AbilityModifierSpec::CrewScaledEnemyShieldDrain => {
+        | AbilityModifierSpec::CrewScaledEnemyShieldDrain
+        | AbilityModifierSpec::CrewScaledEnemyAllDefensesSub => {
             use crate::combat::abilities::{CrewStatAxis, CrewStatScaledTarget};
-            let valid_target = if spec.modifier == AbilityModifierSpec::CrewScaledEnemyShieldDrain {
+            let valid_target = if matches!(
+                spec.modifier,
+                AbilityModifierSpec::CrewScaledEnemyShieldDrain
+                    | AbilityModifierSpec::CrewScaledEnemyAllDefensesSub
+            ) {
                 spec.target == AbilityTargetSpec::DefenderOpponent
             } else {
                 matches!(
@@ -1568,7 +1573,10 @@ fn compile_officer_combat_spec_impl(
                 .clamp(0.0, 1.0);
             let on_hit = timing == TimingWindow::AttackPhase && spec.officer.post_weapon_grant;
             let allowed_timing = match spec.modifier {
-                AbilityModifierSpec::CrewScaledShieldRepair => timing == TimingWindow::RoundStart,
+                AbilityModifierSpec::CrewScaledShieldRepair
+                | AbilityModifierSpec::CrewScaledEnemyAllDefensesSub => {
+                    timing == TimingWindow::RoundStart
+                }
                 AbilityModifierSpec::CrewScaledEnemyShieldDrain => {
                     timing == TimingWindow::RoundStart || on_hit
                 }
@@ -1607,6 +1615,9 @@ fn compile_officer_combat_spec_impl(
                 }
                 AbilityModifierSpec::CrewScaledEnemyShieldDrain => {
                     CrewStatScaledTarget::DefenderShieldDrainFlat
+                }
+                AbilityModifierSpec::CrewScaledEnemyAllDefensesSub => {
+                    CrewStatScaledTarget::DefenderAllDefensesFlatSub
                 }
                 _ => unreachable!(),
             };

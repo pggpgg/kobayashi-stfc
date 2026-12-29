@@ -2394,6 +2394,9 @@ fn resolve_crew_stat_effects(
                         CrewStatScaledTarget::DefenderShieldDrainFlat => {
                             AbilityEffect::DefenderShieldDrainFlat(amount)
                         }
+                        CrewStatScaledTarget::DefenderAllDefensesFlatSub => {
+                            AbilityEffect::HostileAllDefensesFlatSub { amount, cumulative }
+                        }
                     }
                 })
             }

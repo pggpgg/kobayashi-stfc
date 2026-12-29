@@ -212,6 +212,9 @@ pub enum AbilityModifierSpec {
     /// Unified `op 6` (`MultiplyBaseSub`) crew-stat-scaled enemy shield drain (`ShieldHPRepair`,
     /// e.g. Ent-E Troi, Vemet, Six Of Eleven captain, Michael Burnham).
     CrewScaledEnemyShieldDrain,
+    /// Unified `op 6` (`MultiplyBaseSub`) crew-stat-scaled flat reduction to enemy Armor,
+    /// Shield Deflection, and Dodge (`AllDefenses`, e.g. Toli RoundStart vs Armadas & Invading Entities).
+    CrewScaledEnemyAllDefensesSub,
     /// Research/catalog `shield_deflection`; compiles identically to [`MitigationAdditive`](AbilityModifierSpec::MitigationAdditive).
     ShieldDeflection,
     Dodge,

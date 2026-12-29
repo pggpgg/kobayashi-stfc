@@ -321,7 +321,17 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   and combat-begin +400% defender `ShotsBonus`), and Mark III refit Apex Barrier
 ///   (`2017706284`, +40k vs Q-Continuum Armadas). Canary aq covers Cutting Beam suppression
 ///   and combat-begin defender shots; ship/hostile catalog and research resolution precede it.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 68;
+/// * 68 → 69: S.S. Revenant Mark II refit (`2784440724`, `FlatShotsBonus(+10)` vs Q-Continuum
+///   Armadas, stacking after percentage `ShotsBonus`), Group 66 & Group 116 Armada Isolytic
+///   Damage (`mod=707, op=1, conds=[129]`), Armada Crit Chance (`mod=9, op=1, conds=[129]/[129,176]`),
+///   Armada Defenses (`mod=73, op=3, conds=[129]`) & Piercing (`mod=7/74, op=3, conds=[129]`),
+///   Krenim Time Weapon (`3613142172`, RoundStart Armada/InvadingEntity + state crit damage),
+///   Explorer/Interceptor/Battleship Emergency Protocol (`2329726922`/`277835639`/`997278854`)
+///   native `cond 27` (allowing Armadas) + `Combat Hull Repair vs Solo Armadas` (`2128405710`),
+///   and Toli (`toli-2d704a`, `1664195138`, cumulative RoundStart `HostileAllDefensesFlatSub`
+///   via crew Defense). Canary ar covers `FlatShotsBonus` stacking and cumulative
+///   `HostileAllDefensesFlatSub`; research/buff/LCARS resolution precedes the synthetic canaries.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 69;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -1687,6 +1697,91 @@ fn canary_fight_summaries() -> Vec<String> {
         rev_res.attacker_hull_remaining,
         rev_res.defender_hull_remaining,
         rev_res.rounds_simulated
+    ));
+
+    // (ar) FlatShotsBonus stacking after percentage ShotsBonus + cumulative RoundStart
+    // HostileAllDefensesFlatSub (S.S. Revenant Mark II + Dajash Tolra + Toli mechanics).
+    let mut ar_att = canary_combatant("canary_ar_attacker");
+    ar_att.attack = 100.0;
+    ar_att.hull_health = 10_000.0;
+    ar_att.weapons = vec![crate::combat::WeaponStats {
+        attack: 100.0,
+        shots: Some(2),
+        crit_chance: Some(0.0),
+        crit_multiplier: Some(1.0),
+        weapon_type: crate::combat::WeaponType::Kinetic,
+        ..Default::default()
+    }];
+    let mut ar_def = canary_combatant("canary_ar_defender");
+    ar_def.attack = 100.0;
+    ar_def.hull_health = 50_000.0;
+    ar_def.armor = 2_500.0;
+    ar_def.shield_deflection = 2_500.0;
+    ar_def.dodge = 2_500.0;
+    ar_def.hostile_mitigation_params = Some(crate::combat::HostileMitigationParams {
+        round_native_defense_stats: false,
+        defender_stats: crate::combat::DefenderStats {
+            armor: 2_500.0,
+            shield_deflection: 2_500.0,
+            dodge: 2_500.0,
+        },
+        weapon_pierce_defender_stats: None,
+        base_attacker_stats: crate::combat::AttackerStats {
+            armor_piercing: 1_000.0,
+            shield_piercing: 1_000.0,
+            accuracy: 1_000.0,
+        },
+        profile_piercing_fractions: None,
+        base_attacker_weapon_stats: Vec::new(),
+        ship_type: crate::combat::ShipType::Armada,
+        mystery_mitigation_factor: 0.0,
+        floor: 0.0,
+        ceiling: 1.0,
+    });
+    let ar_crew = CrewConfiguration {
+        seats: vec![
+            canary_seat(
+                CrewSeat::Ship,
+                AbilityClass::ShipAbility,
+                TimingWindow::CombatBegin,
+                AbilityEffect::FlatShotsBonus(10.0),
+            ),
+            canary_seat(
+                CrewSeat::Captain,
+                AbilityClass::CaptainManeuver,
+                TimingWindow::CombatBegin,
+                AbilityEffect::ShotsBonus {
+                    chance: 1.0,
+                    bonus_pct: 1.0,
+                    duration_rounds: 100,
+                },
+            ),
+            canary_seat(
+                CrewSeat::Bridge,
+                AbilityClass::BridgeAbility,
+                TimingWindow::RoundStart,
+                AbilityEffect::HostileAllDefensesFlatSub {
+                    amount: 500.0,
+                    cumulative: true,
+                },
+            ),
+        ],
+    };
+    let ar_res = crate::combat::simulate_combat_with_defender_faction_and_defender_crew(
+        &ar_att,
+        &ar_def,
+        &canary_config(2, 113),
+        &ar_crew,
+        crate::combat::OpponentFactionTag::Unknown,
+        crate::combat::ShipType::Armada,
+        crate::combat::ShipType::Interceptor,
+        true,
+        false,
+        &CrewConfiguration::default(),
+    );
+    summaries.push(format!(
+        "ar_flat_shots_and_hostile_all_defenses_flat_sub:dmg={:.6};dhull={:.6};rounds={};",
+        ar_res.total_damage, ar_res.defender_hull_remaining, ar_res.rounds_simulated
     ));
     summaries
 }
@@ -3898,7 +3993,10 @@ mod tests {
     #[test]
     fn canary_fights_are_not_degenerate() {
         let summaries = canary_fight_summaries();
-        assert_eq!(summaries.len(), 53);
+        assert_eq!(summaries.len(), 54);
+        assert!(summaries
+            .iter()
+            .any(|s| s.starts_with("ar_flat_shots_and_hostile_all_defenses_flat_sub:")));
         assert!(summaries.iter().any(|s| s
             == "aq_revenant_cutting_beam_and_defense_protocol_gamma:dmg=1200.000000;ahull=46000.000000;dhull=48800.000000;rounds=2;"));
         assert!(summaries

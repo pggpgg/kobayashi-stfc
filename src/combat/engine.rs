@@ -7,12 +7,13 @@ pub use crate::combat::mitigation::{
     pierce_damage_through_bonus, MITIGATION_CEILING, MITIGATION_FLOOR, PIERCE_CAP,
 };
 pub use crate::combat::types::{
-    effective_shots_for_weapon, round_half_even, AttackerStats, CombatEvent, Combatant,
-    CrewOfficerStatTotals, DefenderStats, EnemyTypes, EventSource, HostileMitigationParams,
-    OpponentFactionTag, ShipType, SimulationConfig, SimulationResult, TraceCollector, TraceMode,
-    WeaponStats, WeaponType, ASSIMILATED_EFFECTIVENESS_MULTIPLIER, BATTLESHIP_COEFFICIENTS,
-    EPSILON, EXPLORER_COEFFICIENTS, HULL_BREACH_CRIT_BONUS, INTERCEPTOR_COEFFICIENTS,
-    MAX_COMBAT_ROUNDS, MORALE_PIERCING_BONUS, SURVEY_COEFFICIENTS,
+    effective_shots_for_weapon, effective_shots_for_weapon_with_flat, round_half_even,
+    AttackerStats, CombatEvent, Combatant, CrewOfficerStatTotals, DefenderStats, EnemyTypes,
+    EventSource, HostileMitigationParams, OpponentFactionTag, ShipType, SimulationConfig,
+    SimulationResult, TraceCollector, TraceMode, WeaponStats, WeaponType,
+    ASSIMILATED_EFFECTIVENESS_MULTIPLIER, BATTLESHIP_COEFFICIENTS, EPSILON, EXPLORER_COEFFICIENTS,
+    HULL_BREACH_CRIT_BONUS, INTERCEPTOR_COEFFICIENTS, MAX_COMBAT_ROUNDS, MORALE_PIERCING_BONUS,
+    SURVEY_COEFFICIENTS,
 };
 
 use serde_json::{Map, Value};
@@ -279,8 +280,10 @@ pub struct PreCombatSetup {
     defense_phase_has_reactive_damage_taken: bool,
     defender_inbound_defense_has_reactive_damage_taken: bool,
     attacker_has_shots_bonus: bool,
+    attacker_has_flat_shots_bonus: bool,
     defender_has_combat_begin_shots_bonus: bool,
     defender_has_shots_bonus: bool,
+    defender_has_flat_shots_bonus: bool,
     defender_has_on_hit_stacks: bool,
     defender_has_combat_begin_burning: bool,
     defender_has_combat_begin_hull_breach: bool,
@@ -612,6 +615,7 @@ pub fn build_combat_setup_with_officer_stat(
                 AbilityEffect::BaseMitigationStatsBonus(_)
                     | AbilityEffect::CumulativeBaseMitigationStatsBonus(_)
                     | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                    | AbilityEffect::HostileAllDefensesFlatSub { .. }
                     | AbilityEffect::BasePiercingStatsBonus(_)
                     | AbilityEffect::BaseArmorPiercingBonus(_)
                     | AbilityEffect::CumulativeBasePiercingStatsBonus(_)
@@ -722,12 +726,20 @@ pub fn build_combat_setup_with_officer_stat(
         .iter()
         .chain(round_start_effects.iter())
         .any(|e| matches!(e.effect, AbilityEffect::ShotsBonus { .. }));
+    let attacker_has_flat_shots_bonus = combat_begin_effects
+        .iter()
+        .chain(round_start_effects.iter())
+        .any(|e| matches!(e.effect, AbilityEffect::FlatShotsBonus(_)));
     let defender_has_combat_begin_shots_bonus = defender_combat_begin_effects
         .iter()
         .any(|e| matches!(e.effect, AbilityEffect::ShotsBonus { .. }));
     let defender_has_shots_bonus = defender_round_start_effects
         .iter()
         .any(|e| matches!(e.effect, AbilityEffect::ShotsBonus { .. }));
+    let defender_has_flat_shots_bonus = defender_combat_begin_effects
+        .iter()
+        .chain(defender_round_start_effects.iter())
+        .any(|e| matches!(e.effect, AbilityEffect::FlatShotsBonus(_)));
     let defender_has_on_hit_stacks = defender_combat_begin_effects
         .iter()
         .chain(defender_round_start_effects.iter())
@@ -988,8 +1000,10 @@ pub fn build_combat_setup_with_officer_stat(
         defense_phase_has_reactive_damage_taken,
         defender_inbound_defense_has_reactive_damage_taken,
         attacker_has_shots_bonus,
+        attacker_has_flat_shots_bonus,
         defender_has_combat_begin_shots_bonus,
         defender_has_shots_bonus,
+        defender_has_flat_shots_bonus,
         defender_has_on_hit_stacks,
         defender_has_combat_begin_burning,
         defender_has_combat_begin_hull_breach,
@@ -1207,6 +1221,7 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
         attacker_cum_base_mitigation_bonus: 0.0,
         attacker_cum_base_piercing_bonus: 0.0,
         attacker_cum_base_armor_piercing_bonus: 0.0,
+        attacker_cum_hostile_all_defenses_flat_sub: 0.0,
         defender_cum_base_piercing_bonus: 0.0,
         attacker_cum_pre_all_def: DefenderStats::default(),
         attacker_cum_pre_all_pierce: AttackerStats::default(),
@@ -1741,6 +1756,7 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
             attacker_base_piercing_bonus,
             attacker_base_armor_piercing_bonus_round,
             attacker_hostile_base_defense_reduction,
+            attacker_hostile_all_defenses_flat_sub,
             attacker_pre_all_def_round,
             attacker_pre_all_pierce_round,
         ) = if setup.has_round_base_defense_or_pierce_rows {
@@ -1748,6 +1764,7 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
             let mut pre_pierce = AttackerStats::default();
             let mut base_ap_bonus = 0.0_f64;
             let mut base_ap_red = 0.0_f64;
+            let mut hostile_def_flat_sub = 0.0_f64;
             for effect in combat_begin_round_level.iter() {
                 match scale_active_effect(effect, combat_begin_assimilated_this_round) {
                     AbilityEffect::PreAllDefenseAdd {
@@ -1772,6 +1789,9 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                     }
                     AbilityEffect::BaseArmorPiercingBonus(v) => base_ap_bonus += v,
                     AbilityEffect::HostileBaseArmorPiercingReduction(v) => base_ap_red += v,
+                    AbilityEffect::HostileAllDefensesFlatSub { amount, .. } => {
+                        hostile_def_flat_sub += amount;
+                    }
                     _ => {}
                 }
             }
@@ -1785,6 +1805,13 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                     }
                     AbilityEffect::BaseArmorPiercingBonus(v) => base_ap_bonus += v,
                     AbilityEffect::HostileBaseArmorPiercingReduction(v) => base_ap_red += v,
+                    AbilityEffect::HostileAllDefensesFlatSub { amount, cumulative } => {
+                        if cumulative {
+                            st.attacker_cum_hostile_all_defenses_flat_sub += amount;
+                        } else {
+                            hostile_def_flat_sub += amount;
+                        }
+                    }
                     AbilityEffect::PreAllDefenseAdd {
                         armor,
                         shield_deflection,
@@ -1912,6 +1939,7 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                 pierce_b + st.attacker_cum_base_piercing_bonus,
                 base_ap_bonus,
                 def_red,
+                hostile_def_flat_sub + st.attacker_cum_hostile_all_defenses_flat_sub,
                 DefenderStats {
                     armor: pre_def.armor + st.attacker_cum_pre_all_def.armor,
                     shield_deflection: pre_def.shield_deflection
@@ -1928,6 +1956,7 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                 -0.0,
                 0.0,
                 -0.0,
+                0.0,
                 0.0,
                 0.0,
                 0.0,
@@ -2223,11 +2252,61 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                 .retain(|e| e.expires_round >= round_index);
         }
         let b_shots = ShotsBonusSums::from_entries(&st.shots_bonus_entries);
+        let attacker_flat_shots = if setup.attacker_has_flat_shots_bonus {
+            let mut sums = ShotsBonusSums::default();
+            for effect in combat_begin_round_level.iter() {
+                if let AbilityEffect::FlatShotsBonus(v) =
+                    scale_active_effect(effect, combat_begin_assimilated_this_round)
+                {
+                    sums.add(effect.weapon_scope, v);
+                }
+            }
+            for effect in full_round_start.iter() {
+                if let AbilityEffect::FlatShotsBonus(v) =
+                    scale_active_effect(effect, round_start_assimilated)
+                {
+                    sums.add(effect.weapon_scope, v);
+                }
+            }
+            sums
+        } else {
+            ShotsBonusSums::default()
+        };
         if !st.defender_shots_bonus_entries.is_empty() {
             st.defender_shots_bonus_entries
                 .retain(|e| e.expires_round >= round_index);
         }
         let def_b_shots = ShotsBonusSums::from_entries(&st.defender_shots_bonus_entries);
+        let def_flat_shots = if setup.defender_has_flat_shots_bonus {
+            sync_defender_ctx_dynamic(
+                defender_aux_ctx,
+                combat_ctx,
+                &st,
+                setup.defender_is_player_ship,
+            );
+            let def_assimilated = st.defender_assimilated_rounds_remaining > 0;
+            let mut sums = ShotsBonusSums::default();
+            for effect in defender_combat_begin_effects
+                .iter()
+                .chain(defender_round_start_effects.iter())
+            {
+                if effect
+                    .condition
+                    .as_ref()
+                    .is_some_and(|c| !c.evaluate(defender_aux_ctx))
+                {
+                    continue;
+                }
+                if let AbilityEffect::FlatShotsBonus(v) =
+                    scale_active_effect(effect, def_assimilated)
+                {
+                    sums.add(effect.weapon_scope, v);
+                }
+            }
+            sums
+        } else {
+            ShotsBonusSums::default()
+        };
         if !st.defender_on_hit_stack_entries.is_empty() {
             st.defender_on_hit_stack_entries
                 .retain(|e| e.expires_round >= round_index);
@@ -2697,6 +2776,7 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                         weapon_index,
                         defender_weapon_attack,
                         def_b_shots,
+                        def_flat_shots,
                         incoming_shot_deflection: setup.incoming_shot_deflection,
                         weapon_base,
                         attack_phase_assimilated,
@@ -2798,9 +2878,11 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                     * setup.outbound_final_damage_factor;
 
             let effective_shots = if attacker_weapon_fires {
-                effective_shots_for_weapon(
+                let wt = attacker.weapon_type(weapon_index);
+                effective_shots_for_weapon_with_flat(
                     attacker.weapon_base_shots(weapon_index),
-                    b_shots.for_weapon(attacker.weapon_type(weapon_index)),
+                    b_shots.for_weapon(wt),
+                    attacker_flat_shots.for_weapon(wt),
                 )
             } else {
                 0
@@ -2875,6 +2957,7 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                     attacker_flat_weapon_damage_pre_crit: attacker_flat_weapon_damage_this_round
                         .for_weapon(attacker.weapon_type(weapon_index)),
                     attacker_hostile_base_defense_reduction,
+                    attacker_hostile_all_defenses_flat_sub,
                     phase_effects: &mut phase_effects,
                     hull_breach_effects,
                     defender_inbound_defense_filtered: &defender_inbound_defense_filtered,
@@ -4710,6 +4793,7 @@ struct FireAttackerWeapon<'a> {
     attacker_pre_all_pierce_add: AttackerStats,
     attacker_flat_weapon_damage_pre_crit: f64,
     attacker_hostile_base_defense_reduction: f64,
+    attacker_hostile_all_defenses_flat_sub: f64,
     phase_effects: &'a mut EffectAccumulator,
     hull_breach_effects: &'a [ActiveAbilityEffect],
     defender_inbound_defense_filtered: &'a ActiveMask<'a>,
@@ -4775,6 +4859,7 @@ fn fire_attacker_weapon(p: FireAttackerWeapon) {
         attacker_pre_all_pierce_add,
         attacker_flat_weapon_damage_pre_crit,
         attacker_hostile_base_defense_reduction,
+        attacker_hostile_all_defenses_flat_sub,
         phase_effects,
         hull_breach_effects,
         defender_inbound_defense_filtered,
@@ -5012,12 +5097,17 @@ fn fire_attacker_weapon(p: FireAttackerWeapon) {
                 if combat_ctx.attacker_morale_active {
                     adjusted_attacker = apply_morale_piercing(adjusted_attacker);
                 }
-                let adjusted_defender = if attacker_hostile_base_defense_reduction > 0.0 {
+                let adjusted_defender = if attacker_hostile_base_defense_reduction > 0.0
+                    || attacker_hostile_all_defenses_flat_sub > 0.0
+                {
                     let def_mult = (1.0 - attacker_hostile_base_defense_reduction).max(0.0);
+                    let flat_sub = attacker_hostile_all_defenses_flat_sub.max(0.0);
                     DefenderStats {
-                        armor: params.defender_stats.armor * def_mult,
-                        shield_deflection: params.defender_stats.shield_deflection * def_mult,
-                        dodge: params.defender_stats.dodge * def_mult,
+                        armor: (params.defender_stats.armor * def_mult - flat_sub).max(0.0),
+                        shield_deflection: (params.defender_stats.shield_deflection * def_mult
+                            - flat_sub)
+                            .max(0.0),
+                        dodge: (params.defender_stats.dodge * def_mult - flat_sub).max(0.0),
                     }
                 } else {
                     params.defender_stats
@@ -5855,6 +5945,7 @@ struct FireDefenderCounter<'a> {
     weapon_index: usize,
     defender_weapon_attack: f64,
     def_b_shots: ShotsBonusSums,
+    def_flat_shots: ShotsBonusSums,
     incoming_shot_deflection: u32,
     weapon_base: f64,
     attack_phase_assimilated: bool,
@@ -5927,6 +6018,7 @@ fn fire_defender_counter(p: FireDefenderCounter) {
         weapon_index,
         defender_weapon_attack,
         def_b_shots,
+        def_flat_shots,
         incoming_shot_deflection,
         weapon_base,
         attack_phase_assimilated,
@@ -5979,9 +6071,11 @@ fn fire_defender_counter(p: FireDefenderCounter) {
     // so the two paths stay in sync. Shot count mirrors outbound: `effective_shots_for_weapon`
     // on `defender.weapon_base_shots` with defender crew `ShotsBonus`.
     let def_base_shots = defender.weapon_base_shots(weapon_index);
-    let shots_before_deflection = effective_shots_for_weapon(
+    let def_wt = defender.weapon_type(weapon_index);
+    let shots_before_deflection = effective_shots_for_weapon_with_flat(
         def_base_shots,
-        def_b_shots.for_weapon(defender.weapon_type(weapon_index)),
+        def_b_shots.for_weapon(def_wt),
+        def_flat_shots.for_weapon(def_wt),
     );
     let def_effective_shots = shots_before_deflection.saturating_sub(incoming_shot_deflection);
     if def_effective_shots < shots_before_deflection {
@@ -7696,6 +7790,7 @@ struct CombatRunState {
     attacker_cum_base_mitigation_bonus: f64,
     attacker_cum_base_piercing_bonus: f64,
     attacker_cum_base_armor_piercing_bonus: f64,
+    attacker_cum_hostile_all_defenses_flat_sub: f64,
     defender_cum_base_piercing_bonus: f64,
     /// Cumulative PRE_ALL base defense/piercing points (e.g. Cap. Tilly, Six of Eleven on-hit).
     attacker_cum_pre_all_def: DefenderStats,

@@ -1634,11 +1634,15 @@ fn crew_scaled_op5_stat_name(modifier: &str, a: &CanonicalAbility) -> Option<&'s
 }
 
 /// Verified `op 6` (`MultiplyBaseSub`) crew-stat-scaled (`officer_stat=1/2/3`) `EnemyShip`
-/// shield drains (`ShieldHPRepair`). Verified against 2026-11-26 Fight C + 1-round reset
-/// captures (Ent-E Troi: `370,176 = 8 × effective_crew_attack` flat enemy shield drain per
-/// trigger; mirrors `op 5` `ShieldHPRepair` flat addition).
+/// abilities:
+/// - `ShieldHPRepair`: flat enemy shield drain per trigger (verified against 2026-11-26 Fight C
+///   + 1-round reset captures; Ent-E Troi `370,176 = 8 × effective_crew_attack`).
+/// - `AllDefenses` (`RoundStart` only): cumulative flat reduction to opponent Armor, Shield
+///   Deflection, and Dodge (verified against 2026-12-29 T10 L50 S.S. Revenant vs L58 Borg
+///   Type 03.2 battle log; Toli rank 1 subtracts `1.0 × effective_crew_defense` per round).
 ///
-/// Enemy `AllDefenses MultiplyBaseSub` (Toli, Changeling Kira) remain unverified and quarantined.
+/// Changeling Kira (`EnemyTakesHit` `AllDefenses MultiplyBaseSub`) remains quarantined pending
+/// per-hit vs per-attack timing evidence.
 fn crew_scaled_op6_stat_name(modifier: &str, a: &CanonicalAbility) -> Option<&'static str> {
     let op = a.operation.as_deref().unwrap_or("");
     if !op.eq_ignore_ascii_case("MultiplyBaseSub") {
@@ -1657,6 +1661,7 @@ fn crew_scaled_op6_stat_name(modifier: &str, a: &CanonicalAbility) -> Option<&'s
         {
             Some("crew_scaled_enemy_shield_drain")
         }
+        "AllDefenses" if trigger == "RoundStart" => Some("crew_scaled_enemy_all_defenses_sub"),
         _ => None,
     }
 }
@@ -3369,5 +3374,62 @@ mod canonical_condition_tests {
         let inner = kids[1].conditions.as_ref().expect("not inner")[0].clone();
         assert_eq!(inner.condition_type, "defender_ship_type_is");
         assert_eq!(inner.ship_type.as_deref(), Some("armada"));
+    }
+
+    #[test]
+    fn toli_round_start_all_defenses_op6_compiles_while_changeling_kira_stays_quarantined() {
+        let model = build_officer_model_file_default().expect("default officer model");
+        let officers = &model.officers;
+
+        let toli = officers
+            .iter()
+            .find(|o| o.id == "toli-2d704a")
+            .expect("toli-2d704a");
+        let toli_oa = toli.bridge_ability.as_ref().expect("toli bridge ability");
+        assert!(
+            toli_oa
+                .effects
+                .iter()
+                .all(|e| e.stat.as_deref() != Some("unsupported_officer_effect")),
+            "Toli bridge ability must no longer be quarantined: {:?}",
+            toli_oa.effects
+        );
+        let toli_eff = toli_oa
+            .effects
+            .iter()
+            .find(|e| e.stat.as_deref() == Some("crew_scaled_enemy_all_defenses_sub"))
+            .expect("Toli must map to crew_scaled_enemy_all_defenses_sub");
+        assert_eq!(toli_eff.trigger.as_deref(), Some("on_round_start"));
+        assert_eq!(toli_eff.target.as_deref(), Some("enemy"));
+        assert!(
+            matches!(
+                toli_eff.duration,
+                Some(crate::lcars::parser::LcarsDuration::Permanent(_))
+            ),
+            "Toli cumulative RoundStart effect must have Permanent duration, got {:?}",
+            toli_eff.duration
+        );
+        let scaling = toli_eff
+            .scaling
+            .as_ref()
+            .expect("Toli must retain officer_stat_scaling");
+        assert_eq!(scaling.officer_stat, Some(OfficerStat::Defense));
+
+        let kira = officers
+            .iter()
+            .find(|o| o.id == "changeling-kira-666ebe")
+            .expect("changeling-kira-666ebe");
+        let kira_oa = kira
+            .bridge_ability
+            .as_ref()
+            .expect("changeling kira bridge ability");
+        assert!(
+            kira_oa
+                .effects
+                .iter()
+                .any(|e| e.stat.as_deref() == Some("unsupported_officer_effect")),
+            "Changeling Kira EnemyTakesHit AllDefenses MultiplyBaseSub must stay quarantined: {:?}",
+            kira_oa.effects
+        );
     }
 }

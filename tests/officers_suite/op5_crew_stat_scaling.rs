@@ -564,11 +564,22 @@ fn all_50_op5_and_op6_abilities_route_or_quarantine_explicitly() {
             Some(DamageTakenTrigger::HullDamage),
             false,
         ),
+        (
+            "toli-2d704a",
+            "bridge",
+            CrewStatScaledTarget::DefenderAllDefensesFlatSub,
+            CrewStatAxis::Defense,
+            TimingWindow::RoundStart,
+            true,
+            0,
+            None,
+            false,
+        ),
     ];
     assert_eq!(
         verified.len(),
-        47,
-        "all 47 verified op 5 / op 6 abilities accounted for"
+        48,
+        "all 48 verified op 5 / op 6 abilities accounted for"
     );
 
     for &(
@@ -646,11 +657,10 @@ fn all_50_op5_and_op6_abilities_route_or_quarantine_explicitly() {
         }
     }
 
-    // All 3 remaining unverified op 5 / op 6 abilities remain quarantined as UnsupportedOfficerEffect.
+    // All 2 remaining unverified op 5 / op 6 abilities remain quarantined as UnsupportedOfficerEffect.
     let quarantined: &[(&str, &str)] = &[
         ("honorguard-worf-8ac58c", "captain"),
         ("changeling-kira-666ebe", "bridge"),
-        ("toli-2d704a", "bridge"),
     ];
     for &(oid, seat_kind) in quarantined {
         let buff = match seat_kind {
