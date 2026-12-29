@@ -20,7 +20,8 @@ use kobayashi::optimizer::monte_carlo::{
 };
 use std::collections::{BTreeMap, HashMap};
 
-const FIGHT_EXPORT: &str = include_str!("../fight samples/uss enterprise d vs vger hurak 59.csv");
+const FIGHT_EXPORT: &str =
+    include_str!("../../fight samples/uss enterprise d vs vger hurak 59.csv");
 
 fn recorded_player_shots() -> BTreeMap<u32, usize> {
     let mut lines = FIGHT_EXPORT.lines();

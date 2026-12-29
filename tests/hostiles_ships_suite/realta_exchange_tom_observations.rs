@@ -5,7 +5,7 @@
 use serde::Deserialize;
 
 const FIXTURE: &str =
-    include_str!("fixtures/recorded_fights/realta_exchange_tom_20261023_observed.json");
+    include_str!("../fixtures/recorded_fights/realta_exchange_tom_20261023_observed.json");
 
 #[derive(Deserialize)]
 struct Fixture {

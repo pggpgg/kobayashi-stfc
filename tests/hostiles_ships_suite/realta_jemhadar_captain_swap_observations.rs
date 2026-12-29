@@ -5,19 +5,19 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 const JADZIA: &str =
-    include_str!("fixtures/recorded_fights/realta_jemhadar_jadzia_tom_20261026_observed.json");
+    include_str!("../fixtures/recorded_fights/realta_jemhadar_jadzia_tom_20261026_observed.json");
 const MIRROR: &str =
-    include_str!("fixtures/recorded_fights/realta_jemhadar_mirror_tom_20261026_observed.json");
+    include_str!("../fixtures/recorded_fights/realta_jemhadar_mirror_tom_20261026_observed.json");
 const OLD_TOM: &str =
-    include_str!("fixtures/recorded_fights/realta_jemhadar_tom_20261024_observed.json");
+    include_str!("../fixtures/recorded_fights/realta_jemhadar_tom_20261024_observed.json");
 const JADZIA_MANIFEST: &str =
-    include_str!("fixtures/recorded_fights/realta_jemhadar_jadzia_tom_20261026_replay.json");
+    include_str!("../fixtures/recorded_fights/realta_jemhadar_jadzia_tom_20261026_replay.json");
 const MIRROR_MANIFEST: &str =
-    include_str!("fixtures/recorded_fights/realta_jemhadar_mirror_tom_20261026_replay.json");
+    include_str!("../fixtures/recorded_fights/realta_jemhadar_mirror_tom_20261026_replay.json");
 const JADZIA_BYTES: &[u8] =
-    include_bytes!("fixtures/recorded_fights/realta_jemhadar_jadzia_tom_20261026_observed.json");
+    include_bytes!("../fixtures/recorded_fights/realta_jemhadar_jadzia_tom_20261026_observed.json");
 const MIRROR_BYTES: &[u8] =
-    include_bytes!("fixtures/recorded_fights/realta_jemhadar_mirror_tom_20261026_observed.json");
+    include_bytes!("../fixtures/recorded_fights/realta_jemhadar_mirror_tom_20261026_observed.json");
 
 fn value(json: &str) -> Value {
     serde_json::from_str(json).expect("public recorded-fight fixture should parse")

@@ -112,7 +112,7 @@ fn fleet_commander_temporary_weapon_bonus_requires_a_current_active_buff() {
     use kobayashi::data::profile::{apply_profile_to_attacker, OfficerStatRuntimeBonus};
 
     let catalog: ResearchCatalog =
-        serde_json::from_str(include_str!("../data/research_catalog.json")).unwrap();
+        serde_json::from_str(include_str!("../../data/research_catalog.json")).unwrap();
     let owned = [
         ResearchEntry {
             rid: 4126790711,

@@ -6,8 +6,8 @@ use kobayashi::data::data_registry::DataRegistry;
 use kobayashi::server::api::{optimize_payload, simulate_payload};
 use serde_json::Value;
 
-const EXAMPLE: &str = include_str!("../docs/examples/crew.json");
-const SEARCH: &str = include_str!("../docs/examples/search.json");
+const EXAMPLE: &str = include_str!("../../docs/examples/crew.json");
+const SEARCH: &str = include_str!("../../docs/examples/search.json");
 
 fn run(args: &[&str], input: &str) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_kobayashi"))

@@ -1,0 +1,35 @@
+// Consolidated integration test crate (33 modules) to reduce Cargo compile/link overhead.
+
+mod kras_officer_fix;
+mod lcars_drop_report;
+mod lcars_weapon_damage_operator_convention;
+mod lcars_yaml_robustness;
+mod leslie_captain_level_cap_tests;
+mod officer_addrandomstate;
+mod officer_assimilate_state;
+mod officer_attacker_self_shield_mitigation;
+mod officer_crew_health_sources;
+mod officer_critical_targeting;
+mod officer_duration_fidelity;
+mod officer_ent_e_data;
+mod officer_fidelity_push;
+mod officer_harrison;
+mod officer_idic_spocks;
+mod officer_kirk_morale_stat;
+mod officer_native_core_stats;
+mod officer_native_identity;
+mod officer_opponent_weapon_damage;
+mod officer_pike_harrison;
+mod officer_post_hit_timing;
+mod officer_raw_defense;
+mod officer_reactive_damage_taken;
+mod officer_reload_speed;
+mod officer_round_start_stat;
+mod officer_round_timing;
+mod officer_seska_once_per_weapon;
+mod officer_shield_drain;
+mod officer_source_parity;
+mod officer_stat_building_profile_test;
+mod officer_stat_calibration_anchors;
+mod officer_upstream_data_resilience;
+mod op5_crew_stat_scaling;

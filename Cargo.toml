@@ -4,6 +4,10 @@ version = "0.1.2"
 edition = "2021"
 build = "build.rs"
 
+# Zero-test helper binaries set `test = false` so `cargo test` / `cargo nextest` / `cargo llvm-cov`
+# skip compiling empty unit-test harnesses for them (normal builds and clippy still cover all bins).
+# If you add `#[test]` to a helper bin, remove `test = false` here and add `--bin <name>` to
+# `rust_integration` in `.github/workflows/ci.yml`.
 [[bin]]
 name = "normalize_data_stfc_space"
 path = "src/bin/normalize_data_stfc_space.rs"
@@ -11,62 +15,106 @@ path = "src/bin/normalize_data_stfc_space.rs"
 [[bin]]
 name = "normalize_hostiles_stfc_space"
 path = "src/bin/normalize_hostiles_stfc_space.rs"
+test = false
 
 [[bin]]
 name = "import_forbidden_chaos"
 path = "src/bin/import_forbidden_chaos.rs"
+test = false
 
 [[bin]]
 name = "import_officer_eligibility"
 path = "src/bin/import_officer_eligibility.rs"
+test = false
 
 [[bin]]
 name = "import_syndicate_reputation"
 path = "src/bin/import_syndicate_reputation.rs"
+test = false
 
 [[bin]]
 name = "syndicate_bonuses"
 path = "src/bin/syndicate_bonuses.rs"
+test = false
 
 [[bin]]
 name = "building_combat_bonuses"
 path = "src/bin/building_combat_bonuses.rs"
+test = false
 
 [[bin]]
 name = "validate_data"
 path = "src/bin/validate_data.rs"
+test = false
+
+[[bin]]
+name = "calibration_scoreboard"
+path = "src/bin/calibration_scoreboard.rs"
+test = false
 
 [[bin]]
 name = "generate_lcars"
 path = "src/bin/generate_lcars.rs"
+test = false
 
 [[bin]]
 name = "report_unknown_mappings"
 path = "src/bin/report_unknown_mappings.rs"
+test = false
+
+[[bin]]
+name = "report_building_mapping_gaps"
+path = "src/bin/report_building_mapping_gaps.rs"
+test = false
+
+[[bin]]
+name = "export_optimizer_schemas"
+path = "src/bin/export_optimizer_schemas.rs"
+test = false
 
 [[bin]]
 name = "benchmark_simulator"
 path = "src/bin/benchmark_simulator.rs"
+test = false
 
 [[bin]]
 name = "tiered_scout_budget_compare"
 path = "src/bin/tiered_scout_budget_compare.rs"
+test = false
 
 [[bin]]
 name = "optimizer_method_bench"
 path = "src/bin/optimizer_method_bench.rs"
+test = false
+
+[[bin]]
+name = "optimizer_throughput_bench"
+path = "src/bin/optimizer_throughput_bench.rs"
 
 [[bin]]
 name = "benchmark_parallel_speedup"
 path = "src/bin/benchmark_parallel_speedup.rs"
+test = false
+
+[[bin]]
+name = "early_stop_bench"
+path = "src/bin/early_stop_bench.rs"
+test = false
+
+[[bin]]
+name = "hot_path_bench"
+path = "src/bin/hot_path_bench.rs"
+test = false
 
 [[bin]]
 name = "generate_officer_scorecard"
 path = "src/bin/generate_officer_scorecard.rs"
+test = false
 
 [[bin]]
 name = "stfc_cc_cheat_sheet_report"
 path = "src/bin/stfc_cc_cheat_sheet_report.rs"
+test = false
 
 [[bench]]
 name = "simulator"

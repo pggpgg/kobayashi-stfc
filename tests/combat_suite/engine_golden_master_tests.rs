@@ -8,7 +8,7 @@
 //!
 //! Regenerate intentionally (e.g. after a deliberate engine behavior change):
 //! ```sh
-//! KOBAYASHI_BLESS=1 cargo test --test engine_golden_master_tests
+//! KOBAYASHI_BLESS=1 cargo test --test combat_suite engine_golden_master_tests
 //! ```
 //! …then review the fixture diff like any other behavior change.
 //!
@@ -510,7 +510,7 @@ fn golden_master_engine_results_match_fixture() {
     let raw = std::fs::read_to_string(&path).unwrap_or_else(|e| {
         panic!(
             "golden fixture missing at {} ({e}). Generate it from a known-good tree with:\n  \
-             KOBAYASHI_BLESS=1 cargo test --test engine_golden_master_tests",
+             KOBAYASHI_BLESS=1 cargo test --test combat_suite engine_golden_master_tests",
             path.display()
         )
     });

@@ -191,7 +191,7 @@ fn constant_ability_stays_scalar() {
 #[test]
 fn orion_corvette_enhanced_hull_adds_flat_health_at_each_level() {
     let detail: Value = serde_json::from_str(include_str!(
-        "../data/upstream/data-stfc-space/ships/34867572.json"
+        "../../data/upstream/data-stfc-space/ships/34867572.json"
     ))
     .unwrap();
     let ability = &detail["ability"][0];

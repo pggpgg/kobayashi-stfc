@@ -83,8 +83,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-release-cargo-
 
-      - name: cargo build --release
-        run: cargo build --release --locked
+      - name: cargo build --release --bin kobayashi
+        run: cargo build --release --locked --bin kobayashi
 
       - name: Criterion benchmark baseline log (linux only)
         if: matrix.slug == 'linux-x86_64'

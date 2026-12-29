@@ -13,7 +13,7 @@ use kobayashi::data::ship::{OfficerBonusBreakpoint, OfficerBonusTable, ShipRecor
 
 fn imported_orlop(rank: i64) -> PlayerProfile {
     let catalog: ResearchCatalog =
-        serde_json::from_str(include_str!("../data/research_catalog.json")).unwrap();
+        serde_json::from_str(include_str!("../../data/research_catalog.json")).unwrap();
     let mut profile = PlayerProfile::default();
     merge_research_bonuses_into_profile(
         &mut profile,
