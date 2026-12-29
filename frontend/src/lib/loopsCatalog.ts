@@ -3,6 +3,7 @@ import type {
   HostileListItem,
   OptimizationObjective,
 } from "./api";
+import { SQUALL_DEFENSES_ID, type SupportBuffId } from "./supportBuffs";
 
 export type LoopGoalId =
   | "one_round"
@@ -156,6 +157,22 @@ export type LoopDefinition = {
       hostileSystems: ReadonlyMap<string, LoopSystem>;
     }
 );
+
+export const TRANSOGEN_LOOP_ID = "transogen";
+export const EPIC_TRANSOGEN_LOOP_ID = "transogen-epic";
+
+export function isTransogenLoop(id: string) {
+  return id === TRANSOGEN_LOOP_ID || id === EPIC_TRANSOGEN_LOOP_ID;
+}
+
+export function loopSupportBuffs(
+  loopId: string,
+  shipId: string,
+): SupportBuffId[] {
+  return isTransogenLoop(loopId) && shipId === "serene_squall"
+    ? [SQUALL_DEFENSES_ID]
+    : [];
+}
 
 export const XINDI_AQUATIC_LOOP_ID = "xindi-aquatic";
 export const XINDI_AQUATIC_ENHANCED_LOOP_ID = "xindi-aquatic-enhanced";
@@ -799,6 +816,64 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
     specialtyShipLabel:
       "U.S.S. Reliant (immune to Hijacked D7 & DY-200 Dilithium Destabilization)",
     goals: ALL_GOALS,
+  },
+  {
+    id: TRANSOGEN_LOOP_ID,
+    name: "Transogen · Transports & Runners",
+    summary:
+      "Defend a mining node against Suliban revenge attacks. Squall climbs assume Automated Defenses is active. Shield repair and Tempest damage are excluded.",
+    progression:
+      "Exchange graded Canisters and Containment in the Transogen Refinery. Refine mined Common, Uncommon and Rare Transogen separately.",
+    research:
+      "The Forge improves mining. Squall Barrier and Isolytic Damage research apply against attacking chasers.",
+    engagement: "hostile",
+    minOps: 30,
+    hostilePatterns: [/^suliban transport$/i, /^suliban runner$/i],
+    farmingHostileTag: "transogen_chaser",
+    shipClasses: ["battleship"],
+    hostileVariants: [
+      {
+        id: "transport",
+        label: "Suliban Transport · G3–G6 Canisters",
+        hostilePatterns: [/^suliban transport$/i],
+      },
+      {
+        id: "runner",
+        label: "Suliban Runner · G4–G6 Containment",
+        hostilePatterns: [/^suliban runner$/i],
+      },
+    ],
+    shipPolicy: "recommended",
+    specialtyShipIds: ["serene_squall"],
+    specialtyShipLabel:
+      "Serene Squall for Tempest immunity. Other miners can defend these nodes.",
+    goals: ALL_GOALS,
+    defaultGoalId: "farming_loot",
+    sourceUrl:
+      "https://startrekfleetcommand.com/news/commanders-prepare-for-transogen-mining/",
+  },
+  {
+    id: EPIC_TRANSOGEN_LOOP_ID,
+    name: "Epic Transogen · Serene Squall",
+    summary:
+      "Defend an Epic node against Suliban Stealth Cruisers with Automated Defenses active. Shield repair is excluded. The Squall is immune to the Tempest.",
+    progression:
+      "Black Flag increases Transogen Manipulators per kill. Transogen Haul speeds up Raw Epic mining. Each has its own refinery exchange.",
+    research:
+      "Apex Barrier and Isolytic Damage against chasers, plus critical chance while Automated Defenses is active.",
+    engagement: "hostile",
+    minOps: 30,
+    hostilePatterns: [/^suliban stealth cruiser$/i],
+    farmingHostileTag: "transogen_chaser",
+    shipClasses: ["battleship"],
+    shipPolicy: "required",
+    specialtyShipIds: ["serene_squall"],
+    specialtyShipLabel:
+      "Only the Serene Squall can mine Epic Transogen, starting at tier 1.",
+    goals: ALL_GOALS,
+    defaultGoalId: "farming_loot",
+    sourceUrl:
+      "https://startrekfleetcommand.com/news/serene-squall-buffs-research-refinery/",
   },
   {
     id: "academy-drones",

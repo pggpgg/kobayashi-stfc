@@ -5,13 +5,17 @@ import type {
   HeadroomResponse,
 } from "./api";
 import { RUNG_CLEAR_CI_LOW_THRESHOLD } from "./loopRungStatus";
-import type { LoopGoalId } from "./loopsCatalog";
+import { isTransogenLoop, type LoopGoalId } from "./loopsCatalog";
 import type {
   LoopBestRecord,
   LoopCrewSnapshot,
   MetricCi,
 } from "./loopsWorkspaceStorage";
-import { retainSupportBuffsForShip } from "./supportBuffs";
+import {
+  miningDefenseFields,
+  retainSupportBuffsForShip,
+  SQUALL_DEFENSES_ID,
+} from "./supportBuffs";
 
 /**
  * Nearby-level test ("ladder headroom"): how far up the loop's ladder does each finalist still
@@ -135,6 +139,10 @@ export function buildHeadroomRequest(args: {
   );
   return {
     ship: record.shipId,
+    ...miningDefenseFields(
+      isTransogenLoop(record.loopId) ||
+        headroomSupportBuffs.includes(SQUALL_DEFENSES_ID),
+    ),
     ship_tier: record.shipTier,
     ship_level: record.shipLevel,
     hostiles: [...rungIds],

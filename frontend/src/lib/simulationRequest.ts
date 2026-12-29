@@ -9,6 +9,9 @@ const DEFENDER_SCENARIO_FIELDS = [
   "defender_crew",
   "defender_support_buffs",
   "defender_alliance_debuffs",
+  "game_context",
+  "attacker_is_defending",
+  "attacker_at_station",
 ] as const;
 
 type DefenderScenarioParams = Pick<

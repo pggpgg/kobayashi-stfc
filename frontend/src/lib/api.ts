@@ -588,6 +588,8 @@ export async function compareCrewsDistributions(
     ship_level?: number | null;
     below_decks_slots?: number | null;
     proc_sample_trials?: number;
+    game_context?: "mining_node";
+    attacker_is_defending?: boolean;
     /** Same ids as simulate/optimize (`data/support_buffs.json`). */
     support_buffs?: string[];
     enemy_type?: string;
@@ -596,6 +598,7 @@ export async function compareCrewsDistributions(
   profileId?: string | null,
 ): Promise<CompareCrewsResponse> {
   const body: Record<string, unknown> = {
+    ...defenderScenarioFields(params),
     ship: params.ship,
     hostile: params.hostile,
     crews: params.crews,

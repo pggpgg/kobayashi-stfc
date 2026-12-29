@@ -53,6 +53,7 @@ import {
   type RecommendationFilters,
   summarizePortfolioResults,
 } from "../lib/portfolioAnalytics";
+import { miningDefenseFields } from "../lib/supportBuffs";
 import { objectiveLabels } from "../lib/useOptimizerSettings";
 import SearchProgress from "./optimize/SearchProgress";
 import CounterfactualPanel, {
@@ -491,6 +492,7 @@ function formatTrialsRun(value: number | undefined): string | null {
 
 /** Scenario context for POST /api/compare/crews & POST /api/crew/counterfactual. */
 export interface CompareWorkspaceParams {
+  miningDefense?: boolean;
   ship: string;
   hostile: string;
   shipTier: number;
@@ -680,6 +682,7 @@ export default memo(function SimResults({
       compareWorkspace.belowDecksSlots,
       compareWorkspace.profileId,
       compareWorkspace.supportBuffs ?? [],
+      compareWorkspace.miningDefense === true,
       compareWorkspace.enemyType ?? "",
       compareWorkspace.waveDefense === true,
     ],
@@ -975,6 +978,7 @@ export default memo(function SimResults({
           below_decks_slots: compareWorkspace.belowDecksSlots,
           proc_sample_trials: 60,
           support_buffs: compareWorkspace.supportBuffs,
+          ...miningDefenseFields(compareWorkspace.miningDefense),
           enemy_type: compareWorkspace.enemyType || undefined,
           wave_defense: compareWorkspace.waveDefense || undefined,
         },
@@ -1056,6 +1060,7 @@ export default memo(function SimResults({
             max_substitutes_per_slot: 3,
             max_substitute_crews: 5,
             support_buffs: compareWorkspace.supportBuffs,
+            ...miningDefenseFields(compareWorkspace.miningDefense),
             enemy_type: compareWorkspace.enemyType || undefined,
             wave_defense: compareWorkspace.waveDefense || undefined,
           },

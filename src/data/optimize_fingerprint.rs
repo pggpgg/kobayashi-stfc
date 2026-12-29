@@ -305,7 +305,9 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   Splicer rewards. Post-fight payouts are outside the combat canaries.
 /// * 63 → 64: Cargo includes flat ship tier bonuses and account modifiers.
 ///   Combat canaries do not measure post-fight cargo limits.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 64;
+/// * 64 → 65: Squall mining defenses, gated research and Black Flag.
+///   The canary exercises combat stats, but cannot see research ownership or loot.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 65;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -1549,6 +1551,28 @@ fn canary_fight_summaries() -> Vec<String> {
     summaries.push(format!(
         "ak_academy_crit_mitigation_and_shred:dmg={:.6};dhull={:.6};ahull={:.6};",
         acad_res.total_damage, acad_res.defender_hull_remaining, acad_res.attacker_hull_remaining
+    ));
+    // Squall defending against an isolytic counterattack. Keep both ships
+    // alive so changes to either damage direction move the digest.
+    let mut squall = canary_combatant("serene_squall");
+    squall.attack = 1.0;
+    let mut bonuses = std::collections::HashMap::new();
+    crate::optimizer::transogen::apply_chaser_defenses(&mut bonuses);
+    let squall = crate::data::profile::apply_static_buffs_to_combatant(squall, &bonuses);
+    let mut chaser = canary_combatant("suliban_stealth_cruiser");
+    chaser.hull_health = 10_000.0;
+    chaser.attack = 100.0;
+    chaser.isolytic_damage = 15.0;
+    chaser.apex_barrier = 1250.0;
+    let res = simulate_combat(
+        &squall,
+        &chaser,
+        &canary_config(1, 109),
+        &CrewConfiguration::default(),
+    );
+    summaries.push(format!(
+        "ap_squall_defenses:dhull={:.6};ahull={:.6};",
+        res.defender_hull_remaining, res.attacker_hull_remaining
     ));
     summaries
 }
@@ -3049,6 +3073,11 @@ fn compute_data_catalog_fingerprint(
         )),
     ));
 
+    canonical.push_str(&format!(
+        "transogen={:016x};",
+        crate::optimizer::transogen::catalog_digest()
+    ));
+
     // Sort the outer HashMap by ID. The nested static bonuses are a BTreeMap,
     // so each definition's Debug form also has deterministic ordering.
     match registry.support_buffs_catalog() {
@@ -3755,7 +3784,10 @@ mod tests {
     #[test]
     fn canary_fights_are_not_degenerate() {
         let summaries = canary_fight_summaries();
-        assert_eq!(summaries.len(), 51);
+        assert_eq!(summaries.len(), 52);
+        assert!(summaries
+            .iter()
+            .any(|s| s == "ap_squall_defenses:dhull=8665.777778;ahull=902.439024;"));
         assert!(summaries
             .iter()
             .any(|s| s == "ao_squadron_tech_infusion:dhull=9934.000000;dshield=5000.000000;"));

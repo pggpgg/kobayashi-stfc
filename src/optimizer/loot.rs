@@ -499,6 +499,15 @@ pub(crate) fn resolve_crew_loot_profile(
         other_base_per_kill,
         &mut loot_sources,
     );
+    let (primary, other) = super::transogen::loot_bonuses(
+        shared.black_flag_bonus,
+        hostile,
+        resource_id,
+        other_base_per_kill,
+        &mut loot_sources,
+    );
+    primary_loot_bonus += primary;
+    other_loot_bonus += other;
 
     // Helper to evaluate one seated officer's abilities for its active slot(s).
     let mut eval_officer =

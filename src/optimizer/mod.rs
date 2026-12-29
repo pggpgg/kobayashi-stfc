@@ -27,6 +27,7 @@ pub mod sensitivity;
 pub mod sensitivity_morris;
 pub mod sensitivity_sobol;
 pub mod tiered;
+pub(crate) mod transogen;
 
 pub use chain::{ChainGrindParams, ChainSecondaryObjective, ChainSimulationSummary};
 pub use loot::{ChainLootSummary, LootPerHullSummary, LootPerKillSummary};

@@ -140,6 +140,29 @@ describe("runLoopClimb", () => {
     expect(optimizeStart.mock.calls[0][0].hostile).toBe(target);
   });
 
+  it.each([
+    ["transogen-epic", "serene_squall", ["squall_automated_defenses"]],
+    ["transogen", "serene_squall", ["squall_automated_defenses"]],
+    ["transogen", "uss_antares", undefined],
+  ] as const)("climbs %s as a mining defender with %s", async (loopId, shipId, buffs) => {
+    optimizeStart.mockResolvedValue({ job_id: "job" });
+    getOptimizeStatus.mockResolvedValue(doneStatus());
+    const initial = plan({
+      loopId,
+      shipId,
+      specialtyShipIds: ["serene_squall"],
+    });
+    await runLoopClimb(initial, { onPlan: () => {} }, () => false, deps);
+    const body = optimizeStart.mock.calls[0][0];
+    expect(body).toMatchObject({
+      game_context: "mining_node",
+      attacker_is_defending: true,
+      ship: shipId,
+    });
+    expect(body.support_buffs).toEqual(buffs);
+    expect(listLoopRecords("p1")[0].scenario?.supportBuffs).toEqual(buffs);
+  });
+
   it("cannot clear a rung with an unidentified run", async () => {
     optimizeStart.mockResolvedValue({ job_id: "job" });
     getOptimizeStatus.mockResolvedValue(

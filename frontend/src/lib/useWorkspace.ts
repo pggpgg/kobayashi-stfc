@@ -27,7 +27,7 @@ import {
   savePreset,
   simulate,
 } from "./api";
-import { loopGoal } from "./loopsCatalog";
+import { isTransogenLoop, loopGoal, loopSupportBuffs } from "./loopsCatalog";
 import {
   clearPendingLoopRun,
   type LoopRunContext,
@@ -50,6 +50,7 @@ import { simulationBody } from "./simulationRequest";
 import {
   normalizeSupportBuffSelection,
   retainSupportBuffsForShip,
+  SQUALL_DEFENSES_ID,
   type SupportBuffId,
 } from "./supportBuffs";
 import {
@@ -297,6 +298,19 @@ export function useWorkspace() {
   );
   const loopRunContextRef = useRef<LoopRunContext | null>(null);
   loopRunContextRef.current = loopRunContext;
+  const miningDefense =
+    (loopRunContext?.targetId === scenarioId &&
+      isTransogenLoop(loopRunContext.loopId)) ||
+    retainSupportBuffsForShip(selectedSupportBuffs, shipId).includes(
+      SQUALL_DEFENSES_ID,
+    );
+
+  function applyLoopDefense(run: LoopRunContext) {
+    if (!isTransogenLoop(run.loopId)) return;
+    setSelectedSupportBuffs(loopSupportBuffs(run.loopId, run.shipId));
+    setEnemyType("");
+    setWaveDefense(false);
+  }
 
   const applyLoopGoal = (goalId: LoopRunContext["goalId"]) => {
     const target = loopGoal(goalId).objective;
@@ -408,6 +422,7 @@ export function useWorkspace() {
     simsPerCrew,
     optimizerSettings,
     selectedSupportBuffs,
+    miningDefense,
   ]);
   const previousOptimizeInputRef = useRef(optimizeInputKey);
   const optimizeGenerationRef = useRef(0);
@@ -439,6 +454,7 @@ export function useWorkspace() {
         setShipLevel(loopRun.shipLevel);
       }
       setScenarioId(loopRun.targetId);
+      applyLoopDefense(loopRun);
       applyLoopGoal(loopRun.goalId);
       setWorkspaceInfo(
         `${loopRun.loopName} · Level ${loopRun.targetLevel} · ${loopRun.targetName}. Run Optimize to update this ladder rung; an improved crew will be saved automatically.`,
@@ -480,6 +496,7 @@ export function useWorkspace() {
         setShipLevel(pending.shipLevel);
       }
       setScenarioId(pending.targetId);
+      applyLoopDefense(pending);
       applyLoopGoal(pending.goalId);
     }
   }, [activeProfileId, loopRunContext]);
@@ -812,6 +829,7 @@ export function useWorkspace() {
       shipTier,
       shipLevel,
       supportBuffs: selectedSupportBuffs,
+      miningDefense,
       enemyType: enemyType || undefined,
       waveDefense,
     });
@@ -1259,6 +1277,7 @@ export function useWorkspace() {
         shipLevel,
         belowDecksSlots: belowDeckSlotCount(shipLevel, belowDeckUnlockLevels),
         supportBuffs: selectedSupportBuffs,
+        miningDefense,
         enemyType: enemyType || undefined,
         waveDefense,
         optimizeConstraints: {
@@ -1416,9 +1435,25 @@ export function useWorkspace() {
   return {
     // Scenario
     shipId,
+    loopShipId: loopRunContext?.specialtyShipIds?.includes(
+      loopRunContext.shipId,
+    )
+      ? loopRunContext.shipId
+      : undefined,
     setShipId,
     scenarioId,
-    setScenarioId,
+    setScenarioId: (next: string) => {
+      if (
+        next !== scenarioId &&
+        loopRunContext?.targetId === scenarioId &&
+        isTransogenLoop(loopRunContext.loopId)
+      ) {
+        setSelectedSupportBuffs((ids) =>
+          ids.filter((id) => id !== SQUALL_DEFENSES_ID),
+        );
+      }
+      setScenarioId(next);
+    },
     enemyType,
     setEnemyType,
     waveDefense,
@@ -1475,6 +1510,7 @@ export function useWorkspace() {
     belowDecksPoolMode,
     setBelowDecksPoolMode,
     selectedSupportBuffs,
+    miningDefense,
     setSelectedSupportBuffs: setValidatedSelectedSupportBuffs,
     // Heuristics
     availableSeeds,

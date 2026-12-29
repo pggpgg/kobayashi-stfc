@@ -8,7 +8,12 @@ import {
 } from "./api";
 import { rungStatus } from "./loopRungStatus";
 import type { LoopGoalId } from "./loopsCatalog";
-import { chainGrindForLoopGoal, loopGoal } from "./loopsCatalog";
+import {
+  chainGrindForLoopGoal,
+  isTransogenLoop,
+  loopGoal,
+  loopSupportBuffs,
+} from "./loopsCatalog";
 import {
   getLoopBestRecord,
   getLoopLadderRevision,
@@ -277,6 +282,8 @@ export async function runLoopClimb(
       belowDecksStrategy: "ordered",
       shipTier: plan.shipTier,
       shipLevel: plan.shipLevel,
+      miningDefense: isTransogenLoop(plan.loopId),
+      supportBuffs: loopSupportBuffs(plan.loopId, plan.shipId),
       warmStartCrews: warmStartCrews.length > 0 ? warmStartCrews : undefined,
       chainGrind: chainGrindForLoopGoal(plan.goalId),
     });
@@ -459,6 +466,13 @@ async function awaitRung(
       shipTier: plan.shipTier,
       shipLevel: plan.shipLevel,
       recommendations,
+      ...(isTransogenLoop(plan.loopId)
+        ? {
+            scenario: {
+              supportBuffs: loopSupportBuffs(plan.loopId, plan.shipId),
+            },
+          }
+        : {}),
       reuseFingerprint: fingerprint,
       simsPerCrew: status.result.scenario?.sims ?? plan.settings.simsPerCrew,
       strategy:

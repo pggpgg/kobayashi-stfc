@@ -176,6 +176,8 @@ function ComponentOverridesChip({
 }
 
 interface WorkspaceHeaderProps {
+  /** Loops can explicitly hand off a specialty hull absent from the roster. */
+  loopShipId?: string;
   review?: boolean;
   onViewResults?: () => void;
   shipId: string;
@@ -221,6 +223,7 @@ export default memo(function WorkspaceHeader({
   review = false,
   onViewResults,
   shipId,
+  loopShipId,
   scenarioId,
   onShipIdChange,
   onScenarioIdChange,
@@ -321,6 +324,31 @@ export default memo(function WorkspaceHeader({
     setShipsLoadState("loading");
     setShipsError(null);
     fetchShips(ownedOnly, activeProfileId)
+      .then(async (owned) => {
+        if (
+          c ||
+          !ownedOnly ||
+          !loopShipId ||
+          owned.some((ship) => ship.id === loopShipId)
+        ) {
+          return owned;
+        }
+        const catalog = await fetchShips(false, activeProfileId);
+        const extra = catalog.find((ship) => ship.id === loopShipId);
+        if (!extra)
+          throw new Error(
+            "The selected loop ship is missing from the catalog.",
+          );
+        return [
+          ...owned,
+          {
+            ...extra,
+            tier: undefined,
+            level: undefined,
+            ship_name: `${extra.ship_name} (catalog)`,
+          },
+        ];
+      })
       .then((list) => {
         if (!c) {
           setShips(list);
@@ -346,7 +374,7 @@ export default memo(function WorkspaceHeader({
     return () => {
       c = true;
     };
-  }, [ownedOnly, activeProfileId, shipAttempt]);
+  }, [ownedOnly, activeProfileId, shipAttempt, loopShipId]);
 
   // Roster mode: once the owned ship list is loaded, align tier/level with the API row for the
   // current selection (fixes stale localStorage and ensures re-fetch after profile change).

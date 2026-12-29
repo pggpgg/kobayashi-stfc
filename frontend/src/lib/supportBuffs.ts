@@ -66,6 +66,13 @@ export const DEFIANT_REINFORCE_BUFF_ID = "defiant_reinforce" as const;
  * (`ship_ids`) and armada-only. Sync with `VINDICATOR_TAUNT_BUFF_ID` in `src/data/profile/mod.rs`.
  */
 export const VINDICATOR_TAUNT_BUFF_ID = "vindicator_taunt" as const;
+export const SQUALL_DEFENSES_ID = "squall_automated_defenses" as const;
+
+export function miningDefenseFields(defending?: boolean) {
+  return defending
+    ? { game_context: "mining_node" as const, attacker_is_defending: true }
+    : {};
+}
 
 /** Mantis sting placeholder id (`data/support_buffs.json`); static stats TBD. */
 export const MANTIS_STING_BUFF_ID = "mantis_sting" as const;
@@ -146,7 +153,7 @@ export function supportBuffOptionsForSide(
   side: SupportBuffSide,
 ): readonly SupportBuffOption[] {
   return SUPPORT_BUFF_OPTIONS.filter((option) => {
-    // Ship-restricted entries are not alliance buffs; today's only one (Taunt) is armada-only.
+    // Ship abilities are selected separately from alliance buffs.
     if (option.shipIds.length > 0) {
       return false;
     }
@@ -170,6 +177,7 @@ export const SUPPORT_BUFF_OPTION_IDS = [
   DEFIANT_REINFORCE_BUFF_ID,
   MANTIS_STING_BUFF_ID,
   VINDICATOR_TAUNT_BUFF_ID,
+  SQUALL_DEFENSES_ID,
 ] as const;
 
 export type SupportBuffId = (typeof SUPPORT_BUFF_OPTION_IDS)[number];

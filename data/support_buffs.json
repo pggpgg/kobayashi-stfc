@@ -112,6 +112,22 @@
       "research_levels": [],
       "static_bonuses": {}
     },
+    "squall_automated_defenses": {
+      "id": "squall_automated_defenses",
+      "label": "Squall Automated Defenses",
+      "display_name": "Squall Automated Defenses",
+      "ship_ids": ["serene_squall"],
+      "description": "Defend a mining node with the ability active. Against Suliban chasers this adds base damage, Apex Barrier and Isolytic Defense. Owned crit research also applies. Shield repair timing is unknown and excluded.",
+      "source": "Serene Squall active ability 3488429048",
+      "provenance_notes": [
+        "translations-hud 81001, asa_activation_popup_details_own_ship. PvE and player attacks have different values. The scenario applies them only while defending a mining node.",
+        "The stated +5000% SHP repair has no verified base or tick timing. It does not increase shield HP."
+      ],
+      "static_bonus_target": "selected_ship",
+      "stat_targets": [],
+      "research_levels": [],
+      "static_bonuses": {}
+    },
     "vindicator_taunt": {
       "id": "vindicator_taunt",
       "label": "Taunt",

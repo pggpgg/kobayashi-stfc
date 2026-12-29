@@ -34,7 +34,7 @@ const supportBuffCatalog = supportBuffCatalogJson as SupportBuffCatalog;
 
 describe("support buff catalog", () => {
   it("derives selectable options from shared catalog metadata", () => {
-    expect(SUPPORT_BUFF_OPTIONS).toHaveLength(6);
+    expect(SUPPORT_BUFF_OPTIONS).toHaveLength(7);
 
     for (const option of SUPPORT_BUFF_OPTIONS) {
       const catalogEntry = supportBuffCatalog.buffs[option.id];
