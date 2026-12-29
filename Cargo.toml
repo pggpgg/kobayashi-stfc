@@ -6,6 +6,8 @@ build = "build.rs"
 
 # Zero-test helper binaries set `test = false` so `cargo test` / `cargo nextest` / `cargo llvm-cov`
 # skip compiling empty unit-test harnesses for them (normal builds and clippy still cover all bins).
+# If you add `#[test]` to a helper bin, remove `test = false` here and add `--bin <name>` to
+# `rust_integration` in `.github/workflows/ci.yml`.
 [[bin]]
 name = "normalize_data_stfc_space"
 path = "src/bin/normalize_data_stfc_space.rs"

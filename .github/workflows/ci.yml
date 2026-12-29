@@ -134,12 +134,19 @@ jobs:
         with:
           tool: cargo-nextest
 
-      - name: cargo nextest run (--bins --tests)
-        # Runs all integration suites (including research catalog with CI=true), tested bins,
-        # and xtask unit tests without compiling the lib unit-test binary.
+      - name: cargo nextest run (integration + tested bins)
+        # Use `--test '*'` + explicit tested `--bin` flags instead of `--bins --tests`:
+        # `--tests` includes `--lib` (already run in `rust_unit`) and `--bins` overrides
+        # `test = false` on zero-test helper binaries in Cargo.toml.
         env:
           CI: true
-        run: cargo nextest run --profile ci --locked --workspace --bins --tests
+        run: |
+          cargo nextest run --profile ci --locked --workspace \
+            --test '*' \
+            --bin kobayashi \
+            --bin normalize_data_stfc_space \
+            --bin optimizer_throughput_bench \
+            --bin xtask
 
       - name: cargo test --doc
         env:
