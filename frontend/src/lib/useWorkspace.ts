@@ -27,7 +27,12 @@ import {
   savePreset,
   simulate,
 } from "./api";
-import { isTransogenLoop, loopGoal, loopSupportBuffs } from "./loopsCatalog";
+import {
+  isTransogenLoop,
+  loopGoal,
+  loopSupportBuffs,
+  movedLoopNameForSavedTarget,
+} from "./loopsCatalog";
 import {
   clearPendingLoopRun,
   type LoopRunContext,
@@ -961,8 +966,14 @@ export function useWorkspace() {
             `New ${activeLoopRun.loopName} best saved for Level ${activeLoopRun.targetLevel} (${activeLoopRun.targetName}). Return to Loops workspace to see the updated ladder.`,
           );
         } else if (saved.reason === "target_moved") {
+          const movedTo = movedLoopNameForSavedTarget(
+            activeLoopRun.loopId,
+            activeLoopRun.targetName,
+          );
           setWorkspaceInfo(
-            "This target moved to the Enhanced Cruiser ladder. Open the rung from that loop to record a new result.",
+            movedTo
+              ? `This target moved to the ${movedTo} ladder. Open the rung from that loop to record a new result.`
+              : "This target moved to another ladder. Open the rung from that loop to record a new result.",
           );
         } else if (saved.reason === "ladder_reset") {
           setWorkspaceInfo(

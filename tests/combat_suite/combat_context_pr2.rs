@@ -58,6 +58,23 @@ fn hostiles_payload_exposes_inferred_mode_outpost_faction_and_tags() {
         "Conqueror Borg must not collide with Borg faction: {cb_solo}"
     );
 
+    // Q-Continuum Borg Type 03.0 / 03.1 / 03.2 are verified Solo Armadas (isolated from Borg faction),
+    // while Borg Polygons stay Q's Trial.
+    for id in ["709781707", "125194787", "970413135"] {
+        let type03 = by_id.get(id).expect("Borg Type 03 Solo Armada");
+        assert_eq!(
+            type03["inferred_enemy_type"], "solo_armadas",
+            "Borg Type 03 hostile {id} must infer solo_armadas"
+        );
+        assert!(type03.get("is_outpost").is_none());
+        assert!(
+            type03.get("faction_tag").is_none(),
+            "Q-Continuum Borg Type 03 must not collide with Borg faction: {type03}"
+        );
+    }
+    let polygon = by_id.get("1063917329").expect("Borg Polygon 1.2");
+    assert_eq!(polygon["inferred_enemy_type"], "q_trial");
+
     let cb_sup = by_id.get("80039078").expect("Conqueror Borg Suppressor");
     assert_eq!(cb_sup["inferred_enemy_type"], "red_moving_space");
     assert!(cb_sup.get("faction_tag").is_none());
@@ -366,5 +383,96 @@ fn auto_inferred_solo_armada_activates_dezoc_without_override() {
         res_auto.avg_defender_hull_remaining,
         res_group.avg_hull_remaining,
         res_group.avg_defender_hull_remaining,
+    );
+}
+
+#[test]
+fn auto_inferred_borg_type_03_solo_armada_resolves_armada_context_and_activates_solo_officers() {
+    let reg = shared_registry();
+
+    for id in ["709781707", "125194787", "970413135"] {
+        let hostile = reg.resolve_hostile(id).expect("resolve Borg Type 03");
+        assert_eq!(
+            hostile.inferred_base_enemy_type(),
+            EnemyType::SoloArmadas,
+            "Borg Type 03 hostile {id} must auto-infer SoloArmadas"
+        );
+    }
+
+    let sim_body = serde_json::json!({
+        "ship": "ss_revenant",
+        "hostile": "125194787",
+        "ship_tier": 6,
+        "ship_level": 30,
+        "crew": { "captain": "Julian Bashir", "bridge": ["Toli", "Cadet McCoy"], "below_deck": [] },
+        "num_sims": 4,
+        "seed": 7
+    })
+    .to_string();
+    let sim: serde_json::Value = serde_json::from_str(
+        &simulate_payload(reg, &sim_body, None).expect("simulate Borg Type 03.1"),
+    )
+    .expect("parse simulate Borg Type 03.1");
+    let ctx = &sim["resolved_context"];
+    assert_eq!(ctx["primary_enemy_type"], "solo_armadas");
+    assert_eq!(
+        ctx["engagement_enemy_types"],
+        serde_json::json!(["solo_armadas"])
+    );
+    assert_eq!(ctx["defender_ship_type"], "armada");
+    assert_eq!(ctx["defender_is_armada"], true);
+    assert_eq!(ctx["defender_is_outpost"], false);
+    assert_eq!(ctx["is_override"], false);
+
+    // Julian Bashir (SelfAtSoloArmada) + Toli (TargetIsArmadaOrInvadingEntity) must deal
+    // strictly more damage under Auto (SoloArmadas) than under a manual QTrial override.
+    let crew = CrewCandidate {
+        captain: "Julian Bashir".to_string(),
+        bridge: vec!["Toli".to_string(), "Cadet McCoy".to_string()],
+        below_decks: vec![],
+    };
+    let (res_auto_vec, _) = run_monte_carlo_with_registry_and_context(
+        reg,
+        "ss_revenant",
+        "125194787",
+        Some(6),
+        Some(30),
+        std::slice::from_ref(&crew),
+        40,
+        17,
+        Some(NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS),
+        Default::default(),
+        None,
+        DefenderOpponent::Hostile,
+        None,
+        None,
+        ScenarioEngagementOverride::default(),
+    );
+    let (res_qtrial_vec, _) = run_monte_carlo_with_registry_and_context(
+        reg,
+        "ss_revenant",
+        "125194787",
+        Some(6),
+        Some(30),
+        std::slice::from_ref(&crew),
+        40,
+        17,
+        Some(NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS),
+        Default::default(),
+        None,
+        DefenderOpponent::Hostile,
+        None,
+        None,
+        ScenarioEngagementOverride {
+            enemy_type: Some(EnemyType::QTrial),
+            wave_defense: false,
+            ..Default::default()
+        },
+    );
+    let auto_dmg = 1.0 - res_auto_vec[0].avg_defender_hull_remaining;
+    let qtrial_dmg = 1.0 - res_qtrial_vec[0].avg_defender_hull_remaining;
+    assert!(
+        auto_dmg > qtrial_dmg,
+        "Borg Type 03.1 Auto (SoloArmadas) must activate Bashir+Toli over QTrial: auto_dmg={auto_dmg:.9}, qtrial_dmg={qtrial_dmg:.9}"
     );
 }

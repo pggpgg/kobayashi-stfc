@@ -307,7 +307,11 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   Combat canaries do not measure post-fight cargo limits.
 /// * 64 → 65: Squall mining defenses, gated research and Black Flag.
 ///   The canary exercises combat stats, but cannot see research ownership or loot.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 65;
+/// * 65 → 66: Q-Continuum Borg Type 03.0–03.2 (`loca_id` 73050..=73052) infer as
+///   `solo_armadas` instead of `q_trial` (`ShipType::Armada`, armada bonuses, and
+///   solo-armada officer eligibility). Engagement inference resolves before the
+///   profile-free combat canaries.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 66;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.

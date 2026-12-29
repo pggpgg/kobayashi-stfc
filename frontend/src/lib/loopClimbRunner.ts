@@ -13,6 +13,7 @@ import {
   isTransogenLoop,
   loopGoal,
   loopSupportBuffs,
+  movedLoopNameForSavedTarget,
 } from "./loopsCatalog";
 import {
   getLoopBestRecord,
@@ -482,12 +483,14 @@ async function awaitRung(
     });
 
     if (saved.reason === "target_moved") {
+      const movedTo = movedLoopNameForSavedTarget(plan.loopId, rung.targetName);
       return {
         ...base,
         outcome: "interrupted",
         record: null,
-        error:
-          "This target moved to the Enhanced Cruiser ladder. Start a new climb from that loop.",
+        error: movedTo
+          ? `This target moved to the ${movedTo} ladder. Start a new climb from that loop.`
+          : "This target moved to another ladder. Start a new climb from that loop.",
       };
     }
     if (saved.reason === "ladder_reset") {

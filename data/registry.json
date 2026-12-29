@@ -2,7 +2,7 @@
   "hostiles": {
     "source": "data-stfc-space+native-static-supplement",
     "data_version": "stfcspace-hostiles-2026-12-28+native-vger-gorn-l62-2026-11-10",
-    "last_updated": "2026-12-28",
+    "last_updated": "2026-12-29",
     "path": "hostiles/index.json"
   },
   "officer_eligibility": {

@@ -2181,7 +2181,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73051,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "125563615",
@@ -3512,7 +3512,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73052,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "213089799",
@@ -11246,7 +11246,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73052,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "707714699",
@@ -11341,7 +11341,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73050,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "709782949",
@@ -14675,7 +14675,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73050,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "902906474",
@@ -15878,7 +15878,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73052,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "970431057",
@@ -18101,7 +18101,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73050,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "1098574957",
@@ -20536,7 +20536,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73052,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "1245283349",
@@ -25200,7 +25200,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73052,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "1533362768",
@@ -26670,7 +26670,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73051,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "1618241026",
@@ -37075,7 +37075,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73052,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "2254690766",
@@ -40835,7 +40835,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73050,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "2477932540",
@@ -41561,7 +41561,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73051,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "2518968397",
@@ -42403,7 +42403,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73051,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "2555872850",
@@ -44349,7 +44349,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73050,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "2662178611",
@@ -48435,7 +48435,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73051,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "2919516694",
@@ -57234,7 +57234,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73051,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "3446315242",
@@ -58683,7 +58683,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73051,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "3525860995",
@@ -62596,7 +62596,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73052,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "3760222388",
@@ -64305,7 +64305,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73051,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "3875225174",
@@ -65791,7 +65791,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73052,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "3959988866",
@@ -69300,7 +69300,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73052,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "4175682572",
@@ -69553,7 +69553,7 @@
       "rarity": 1,
       "upstream_ship_type": 1,
       "loca_id": 73051,
-      "inferred_enemy_type": "q_trial"
+      "inferred_enemy_type": "solo_armadas"
     },
     {
       "id": "4185146206",
