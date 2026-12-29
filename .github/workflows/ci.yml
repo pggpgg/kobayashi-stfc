@@ -20,9 +20,13 @@ name: CI
 
 # Efficiency notes:
 # - push triggers only on main — PR branches are covered by pull_request alone.
+# - The Rust verification suite runs as 3 parallel jobs (fmt/clippy/scripts, `--lib` unit
+#   tests, and `--bins --tests` integration + doctests + calibration/data gates) behind the
+#   required `Rust` aggregator check so `lib (test)` and `lib`+integration suites compile on
+#   separate runners instead of competing for one 4-core VM.
 # - Rust caching uses Swatinem/rust-cache (main saves, PRs restore) with consolidated
 #   integration-test suites and zero-test helper bins skipped during test compilation.
-# - rust_release builds only `--bin kobayashi` with thin LTO + 16 CGUs (tag releases in
+# - rust_release builds only `--bin kobayashi` with LTO disabled + 16 CGUs (tag releases in
 #   release.yml and benchmarks still use Cargo.toml's full fat-LTO single-CGU profile) and
 #   uploads the binary so e2e_smoke reuses it alongside frontend's dist bundle instead of
 #   recompiling Rust and the frontend a second time.
@@ -43,8 +47,8 @@ permissions:
   contents: read
 
 jobs:
-  rust:
-    name: Rust
+  rust_lint:
+    name: Rust fmt, clippy & scripts
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,30 +74,77 @@ jobs:
       - name: cargo clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-      - name: Install cargo-nextest
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2
-        with:
-          tool: cargo-nextest
-
-      - name: cargo nextest run
-        # Includes CombatEffectSpec, research catalog (CI=true enforces non-empty catalog),
-        # and xtask unit tests. Sync/profile-index serialization lives in .config/nextest.toml.
-        # Doctests are not supported by nextest — run them separately.
-        env:
-          CI: true
-        run: cargo nextest run --profile ci --locked --workspace
-
-      - name: cargo test --doc
-        env:
-          CI: true
-        run: cargo test --doc --locked
-
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
 
       - name: npm run test:scripts
         run: npm run test:scripts
+
+  rust_unit:
+    name: Rust unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: "1.93.1"
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2
+        with:
+          tool: cargo-nextest
+
+      - name: cargo nextest run (--lib)
+        # Compiles only the library unit-test binary (without building integration crates or
+        # helper bins). Sync-test serialization lives in .config/nextest.toml.
+        env:
+          CI: true
+        run: cargo nextest run --profile ci --locked --lib
+
+  rust_integration:
+    name: Rust integration & data gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: "1.93.1"
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2
+        with:
+          tool: cargo-nextest
+
+      - name: cargo nextest run (--bins --tests)
+        # Runs all integration suites (including research catalog with CI=true), tested bins,
+        # and xtask unit tests without compiling the lib unit-test binary.
+        env:
+          CI: true
+        run: cargo nextest run --profile ci --locked --workspace --bins --tests
+
+      - name: cargo test --doc
+        env:
+          CI: true
+        run: cargo test --doc --locked
 
       - name: Mitigation calibration drift gate
         run: |
@@ -125,6 +176,10 @@ jobs:
           path: calibration-scoreboard.txt
           retention-days: 21
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
       - name: Generated data up to date
         env:
           KOBAYASHI_USE_PREBUILT_BINS: "1"
@@ -148,15 +203,29 @@ jobs:
             data_validation_report.md
           retention-days: 21
 
+  rust:
+    name: Rust
+    needs: [rust_lint, rust_unit, rust_integration]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all Rust checks to pass
+        run: |
+          if [ "${{ needs.rust_lint.result }}" != "success" ] || \
+             [ "${{ needs.rust_unit.result }}" != "success" ] || \
+             [ "${{ needs.rust_integration.result }}" != "success" ]; then
+            echo "Rust check failed: lint=${{ needs.rust_lint.result }}, unit=${{ needs.rust_unit.result }}, integration=${{ needs.rust_integration.result }}"
+            exit 1
+          fi
+
   rust_release:
     name: Rust release build + audit
     # Pin to ubuntu-24.04 so the uploaded binary matches e2e_smoke's glibc/runtime ABI.
     runs-on: ubuntu-24.04
     env:
-      # Keep thin LTO + parallel codegen in CI so release verification stays fast while
-      # still exercising LTO linking. Tag releases (release.yml) and benchmarks retain
-      # Cargo.toml's full fat-LTO single-CGU release profile.
-      CARGO_PROFILE_RELEASE_LTO: thin
+      # Disable LTO and use parallel codegen in CI so release verification + E2E stay fast.
+      # Tag releases (release.yml) and benchmarks retain Cargo.toml's fat-LTO single-CGU profile.
+      CARGO_PROFILE_RELEASE_LTO: "off"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
