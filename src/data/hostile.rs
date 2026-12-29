@@ -85,6 +85,29 @@ pub fn is_verified_solo_armada_target(
         )
 }
 
+/// Upstream Krenim faction id (`loca_id: 74000`; Krenim Solo Squadrons & Temporal Dreadnoughts).
+pub const KRENIM_FACTION_ID: i64 = 3_522_167_047;
+
+/// True when upstream hostile metadata identifies a curated Krenim Solo Squadron target
+/// (`Static Krenim Warships` `74101`, `Charged Krenim Warships` `74102`).
+///
+/// Live-verified on L50 *Static Krenim Warships* (`2083082037`) + in-game Squadron tooltip:
+/// Squadrons fire `cond 69001` (`InvadingEntities`, e.g. `3611224086` +8,000 Apex Barrier) and
+/// `TargetNotArmada` buffs (`1238401736` +800, `3539049959` +300 → total `9,100.0` observed),
+/// and are NOT affected by Armada-specific buffs. Temporal Dreadnoughts (`75201..=75203`) remain
+/// Group Armadas.
+pub fn is_verified_invading_entity_target(
+    upstream_ship_type: u32,
+    is_outpost: bool,
+    faction_id: Option<i64>,
+    loca_id: Option<u64>,
+) -> bool {
+    !is_outpost
+        && upstream_hostile_ship_type_profile(upstream_ship_type).is_armada_target
+        && faction_id == Some(KRENIM_FACTION_ID)
+        && matches!(loca_id, Some(74_101 | 74_102))
+}
+
 /// True when upstream hostile metadata identifies a curated Q-Continuum Group Armada target:
 /// Borg Polygon 1.0 (`73053`), Borg Polygon 1.1 (`73054`), and Borg Polygon 1.2 (`73055`),
 /// which drop `Resource_SSRevenant_Group_Armada_Credits` ("Borg Polygon Group Armada Credits").
@@ -107,10 +130,12 @@ pub fn is_verified_q_continuum_group_armada_target(
 /// 2. Verified Outpost Retaliation Attackers → [`EnemyType::OutpostRetaliationAttackers`]
 /// 3. Verified Curated Solo Armadas → [`EnemyType::SoloArmadas`] (includes Borg Type 03.0–03.2)
 /// 4. Verified Q-Continuum Group Armadas → [`EnemyType::GroupArmadas`] (Borg Polygon 1.0–1.2)
-/// 5. Remaining Q-Continuum faction (`4145760809`) → [`EnemyType::QTrial`]
-/// 6. Remaining armada targets (`upstream_ship_type == 1`) → [`EnemyType::GroupArmadas`]
-/// 7. `upstream_ship_type` in `{3, 6}` (Separatist mission bosses) → [`EnemyType::MissionBosses`]
-/// 8. Default → [`EnemyType::RedMovingSpace`]
+/// 5. Verified Invading Entities / Krenim Solo Squadrons → [`EnemyType::InvadingEntities`]
+///    (Static / Charged Krenim Warships `74101..=74102`)
+/// 6. Remaining Q-Continuum faction (`4145760809`) → [`EnemyType::QTrial`]
+/// 7. Remaining armada targets (`upstream_ship_type == 1`) → [`EnemyType::GroupArmadas`]
+/// 8. `upstream_ship_type` in `{3, 6}` (Separatist mission bosses) → [`EnemyType::MissionBosses`]
+/// 9. Default → [`EnemyType::RedMovingSpace`]
 pub fn infer_hostile_engagement_enemy_type_from_fields(
     upstream_ship_type: u32,
     is_outpost: bool,
@@ -128,6 +153,9 @@ pub fn infer_hostile_engagement_enemy_type_from_fields(
     }
     if is_verified_q_continuum_group_armada_target(upstream_ship_type, is_outpost, loca_id) {
         return EnemyType::GroupArmadas;
+    }
+    if is_verified_invading_entity_target(upstream_ship_type, is_outpost, faction_id, loca_id) {
+        return EnemyType::InvadingEntities;
     }
     if faction_id == Some(Q_CONTINUUM_FACTION_ID) {
         return EnemyType::QTrial;
@@ -567,20 +595,37 @@ impl HostileRecord {
     /// accuracy gates, and LCARS `defender_ship_type_is` when the hostile is the defender.
     ///
     /// When [`Self::upstream_ship_type`] matches an armada target in
-    /// [`crate::data::upstream_hostile_ship_type`], returns [`ShipType::Armada`] so armada-tuned
-    /// buffs apply even if `ship_class` was inferred as another hull line.
+    /// [`crate::data::upstream_hostile_ship_type`] (and is NOT a verified Invading Entity /
+    /// Squadron target, which per STFC rules are not affected by Armada-specific buffs), returns
+    /// [`ShipType::Armada`] so armada-tuned buffs apply even if `ship_class` was inferred as
+    /// another hull line.
     pub fn ship_type_for_combat(&self) -> ShipType {
-        if self.is_group_armada_target() {
+        if self.is_group_armada_target() && !self.is_verified_invading_entity() {
             ShipType::Armada
         } else {
             self.ship_type()
         }
     }
 
-    /// Upstream `ship_type` **1** (ARMADA TARGET / group armada hostile). Used for building bonuses
-    /// such as Armada Control Center weapon damage vs armada hostiles (solo or fleet).
+    /// True when this hostile is a curated Invading Entity / Solo Squadron target
+    /// (e.g. Static / Charged Krenim Warships `74101..=74102`), which uses hull class `Survey`
+    /// rather than `ShipType::Armada`.
+    pub fn is_verified_invading_entity(&self) -> bool {
+        is_verified_invading_entity_target(
+            self.upstream_ship_type,
+            self.is_outpost,
+            self.faction.as_ref().map(|f| f.id),
+            self.loca_id,
+        )
+    }
+
+    /// Upstream `ship_type` **1** (ARMADA TARGET / group armada hostile), excluding verified
+    /// Invading Entities / Solo Squadrons (e.g. Static / Charged Krenim Warships `74101..=74102`),
+    /// which are unaffected by Armada-specific buffs. Used for building bonuses such as Armada
+    /// Control Center weapon damage vs armada hostiles (solo or fleet).
     pub fn is_group_armada_target(&self) -> bool {
         upstream_hostile_ship_type_profile(self.upstream_ship_type).is_armada_target
+            && !self.is_verified_invading_entity()
     }
 
     /// Aggregation faction hostile (faction `loca_id` 82001 or curated `aggregation_hostile` tag).
@@ -1112,6 +1157,32 @@ mod tests {
                 "group fid={fid} loca={loca}"
             );
         }
+        // 5b. Verified Krenim Invading Entities (Static & Charged Krenim Warships, loca 74101/74102)
+        // infer InvadingEntities, while Krenim Temporal Dreadnoughts (75201..=75203) remain GroupArmadas.
+        for loca in [74_101, 74_102] {
+            assert_eq!(
+                infer_hostile_engagement_enemy_type_from_fields(
+                    1,
+                    false,
+                    Some(KRENIM_FACTION_ID),
+                    Some(loca)
+                ),
+                EnemyType::InvadingEntities,
+                "krenim invading entity loca={loca}"
+            );
+        }
+        for loca in [75_201, 75_202, 75_203] {
+            assert_eq!(
+                infer_hostile_engagement_enemy_type_from_fields(
+                    1,
+                    false,
+                    Some(KRENIM_FACTION_ID),
+                    Some(loca)
+                ),
+                EnemyType::GroupArmadas,
+                "krenim temporal dreadnought loca={loca}"
+            );
+        }
         // 6. Mission bosses (ust 3 & 6) vs regular moving reds.
         assert_eq!(
             infer_hostile_engagement_enemy_type_from_fields(3, false, Some(-1), Some(12_321)),
@@ -1154,6 +1225,21 @@ mod tests {
         let r: HostileRecord = serde_json::from_str(j).unwrap();
         assert_eq!(r.ship_type(), ShipType::Survey);
         assert_eq!(r.ship_type_for_combat(), ShipType::Armada);
+    }
+
+    #[test]
+    fn ship_type_for_combat_excludes_verified_krenim_invading_entities_from_armada() {
+        let static_krenim = r#"{"id":"2083082037","loca_id":74101,"faction":{"id":3522167047,"loca_id":74000},"hostile_name":"Static Krenim Warships","level":50,"ship_class":"survey","armor":1.0,"shield_deflection":1.0,"dodge":1.0,"hull_health":100.0,"shield_health":50.0,"upstream_ship_type":1,"hull_type_raw":5,"components":[],"ability":[]}"#;
+        let r: HostileRecord = serde_json::from_str(static_krenim).unwrap();
+        assert_eq!(r.ship_type(), ShipType::Survey);
+        assert_eq!(r.ship_type_for_combat(), ShipType::Survey);
+        assert!(!r.is_group_armada_target());
+
+        // Krenim Temporal Dreadnoughts (75201) remain Group Armadas.
+        let dread = r#"{"id":"123456","loca_id":75201,"faction":{"id":3522167047,"loca_id":74000},"hostile_name":"Temporal Dreadnought","level":50,"ship_class":"survey","armor":1.0,"shield_deflection":1.0,"dodge":1.0,"hull_health":100.0,"shield_health":50.0,"upstream_ship_type":1,"hull_type_raw":5,"components":[],"ability":[]}"#;
+        let rd: HostileRecord = serde_json::from_str(dread).unwrap();
+        assert_eq!(rd.ship_type_for_combat(), ShipType::Armada);
+        assert!(rd.is_group_armada_target());
     }
 
     #[test]

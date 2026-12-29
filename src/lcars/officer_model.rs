@@ -1643,12 +1643,10 @@ fn crew_scaled_op5_stat_name(modifier: &str, a: &CanonicalAbility) -> Option<&'s
 /// abilities:
 /// - `ShieldHPRepair`: flat enemy shield drain per trigger (verified against 2026-11-26 Fight C
 ///   + 1-round reset captures; Ent-E Troi `370,176 = 8 × effective_crew_attack`).
-/// - `AllDefenses` (`RoundStart` only): cumulative flat reduction to opponent Armor, Shield
-///   Deflection, and Dodge (verified against 2026-12-29 T10 L50 S.S. Revenant vs L58 Borg
-///   Type 03.2 battle log; Toli rank 1 subtracts `1.0 × effective_crew_defense` per round).
-///
-/// Changeling Kira (`EnemyTakesHit` `AllDefenses MultiplyBaseSub`) remains quarantined pending
-/// per-hit vs per-attack timing evidence.
+/// - `AllDefenses` (`RoundStart` and `EnemyTakesHit`): cumulative flat reduction to opponent
+///   Armor, Shield Deflection, and Dodge (RoundStart verified against 2026-12-29 T10 L50 S.S.
+///   Revenant vs L58 Borg Type 03.2 for Toli; EnemyTakesHit per-weapon-attack stepping verified
+///   against 2026-12-29 T9 L45 Stella vs L40 Exchange High Security Vault for Changeling Kira).
 fn crew_scaled_op6_stat_name(modifier: &str, a: &CanonicalAbility) -> Option<&'static str> {
     let op = a.operation.as_deref().unwrap_or("");
     if !op.eq_ignore_ascii_case("MultiplyBaseSub") {
@@ -1667,7 +1665,9 @@ fn crew_scaled_op6_stat_name(modifier: &str, a: &CanonicalAbility) -> Option<&'s
         {
             Some("crew_scaled_enemy_shield_drain")
         }
-        "AllDefenses" if trigger == "RoundStart" => Some("crew_scaled_enemy_all_defenses_sub"),
+        "AllDefenses" if matches!(trigger, "RoundStart" | "EnemyTakesHit") => {
+            Some("crew_scaled_enemy_all_defenses_sub")
+        }
         _ => None,
     }
 }
@@ -1747,20 +1747,23 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
     let supported_self_all_defenses = modifier == "AllDefenses"
         && op.eq_ignore_ascii_case("MultiplyAdd")
         && a.target.as_deref() == Some("SelfShip")
-        && matches!(
-            a.trigger.as_deref(),
-            Some("ShipLaunched" | "CombatStart" | "RoundStart")
-        )
         && !crew_scaled
         && !a.chance_by_rank.is_empty()
-        && a.chance_by_rank.iter().all(|chance| *chance == 1.0);
+        && ((a.trigger.as_deref() == Some("CombatStart")
+            && a.chance_by_rank
+                .iter()
+                .all(|chance| *chance > 0.0 && *chance <= 1.0))
+            || (matches!(a.trigger.as_deref(), Some("ShipLaunched" | "RoundStart"))
+                && a.chance_by_rank.iter().all(|chance| *chance == 1.0)));
     let supported_enemy_all_defenses_reduction = modifier == "AllDefenses"
         && op.eq_ignore_ascii_case("MultiplySub")
         && a.target.as_deref() == Some("EnemyShip")
         && a.trigger.as_deref() == Some("CombatStart")
         && !crew_scaled
         && !a.chance_by_rank.is_empty()
-        && a.chance_by_rank.iter().all(|chance| *chance == 1.0);
+        && a.chance_by_rank
+            .iter()
+            .all(|chance| *chance > 0.0 && *chance <= 1.0);
     let supported_hendorff_hull_below_start = supported_self_all_defenses
         && a.ability_id.as_deref() == Some("1815450665")
         && a.trigger.as_deref() == Some("RoundStart")
@@ -1830,6 +1833,13 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
             .is_some()
         && !a.chance_by_rank.is_empty()
         && a.chance_by_rank.iter().all(|chance| *chance == 1.0);
+    let supported_enemy_hull_max_drain = modifier == "HullHPRepair"
+        && op.eq_ignore_ascii_case("MultiplySub")
+        && matches!(a.target.as_deref(), Some("EnemyShip" | "EnemyAllShips"))
+        && a.trigger.as_deref() == Some("RoundStart")
+        && !crew_scaled
+        && !a.chance_by_rank.is_empty()
+        && a.chance_by_rank.iter().all(|chance| *chance == 1.0);
     let supported_enemy_crit_damage_reduction = modifier == "CritDamage"
         && matches!(a.target.as_deref(), Some("EnemyShip" | "EnemyAllShips"))
         && matches!(a.trigger.as_deref(), Some("CombatStart" | "RoundStart"))
@@ -1896,9 +1906,10 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
                     .trim()
                     .eq_ignore_ascii_case("HullHealthBelowStartOfCombat")
             }))
-        // Enemy hull drains are neither attacker healing nor flat self damage.
-        // Their cumulative timing is not yet represented by this effect path.
+        // Enemy hull drains outside the verified RoundStart max-hull drain path (Tal, Severus)
+        // stay quarantined with diagnostics.
         || (matches!(modifier, "HullHPRepair" | "HullRegen")
+            && !supported_enemy_hull_max_drain
             && a.target.as_deref().is_some_and(|target| target.to_ascii_lowercase().contains("enemy"))
             && (op.eq_ignore_ascii_case("MultiplySub") || op.eq_ignore_ascii_case("MultiplyBaseSub")));
     if unsupported_source_pattern
@@ -2188,6 +2199,9 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
         }
         "HullHPRepair" | "HullRegen" if supported_leslie_hull_below_start => {
             MappedEffect::StatModify("hull_hp_repair_max_fraction".into(), "add".into(), val)
+        }
+        "HullHPRepair" | "HullRegen" if supported_enemy_hull_max_drain => {
+            MappedEffect::StatModify("defender_hull_max_drain_per_round".into(), "add".into(), val)
         }
         "HullHPRepair" | "HullRegen" => MappedEffect::StatModify(
             "hull_hp_repair".into(),
@@ -3429,7 +3443,7 @@ mod canonical_condition_tests {
     }
 
     #[test]
-    fn toli_round_start_all_defenses_op6_compiles_while_changeling_kira_stays_quarantined() {
+    fn validated_batch_officers_compile_while_unverified_rows_stay_quarantined() {
         let model = build_officer_model_file_default().expect("default officer model");
         let officers = &model.officers;
 
@@ -3467,6 +3481,8 @@ mod canonical_condition_tests {
             .expect("Toli must retain officer_stat_scaling");
         assert_eq!(scaling.officer_stat, Some(OfficerStat::Defense));
 
+        // Changeling Kira (2108234991): live-verified EnemyTakesHit op 6 AllDefenses MultiplyBaseSub
+        // compiles to on_hit crew_scaled_enemy_all_defenses_sub using Attack.
         let kira = officers
             .iter()
             .find(|o| o.id == "changeling-kira-666ebe")
@@ -3479,9 +3495,97 @@ mod canonical_condition_tests {
             kira_oa
                 .effects
                 .iter()
-                .any(|e| e.stat.as_deref() == Some("unsupported_officer_effect")),
-            "Changeling Kira EnemyTakesHit AllDefenses MultiplyBaseSub must stay quarantined: {:?}",
+                .all(|e| e.stat.as_deref() != Some("unsupported_officer_effect")),
+            "Changeling Kira bridge ability must no longer be quarantined: {:?}",
             kira_oa.effects
         );
+        let kira_eff = kira_oa
+            .effects
+            .iter()
+            .find(|e| e.stat.as_deref() == Some("crew_scaled_enemy_all_defenses_sub"))
+            .expect("Changeling Kira must map to crew_scaled_enemy_all_defenses_sub");
+        assert_eq!(kira_eff.trigger.as_deref(), Some("EnemyTakesHit"));
+        assert_eq!(kira_eff.target.as_deref(), Some("enemy"));
+        assert_eq!(
+            kira_eff.scaling.as_ref().and_then(|s| s.officer_stat),
+            Some(OfficerStat::Attack)
+        );
+
+        // Tal (3206018140) and Severus (1133890335) compile to DefenderHullMaxDrainPerRound,
+        // while Barot (different unverified trigger/conditions) stays quarantined.
+        let tal = officers
+            .iter()
+            .find(|o| o.id == "tal-c3e4eb")
+            .expect("tal-c3e4eb");
+        assert!(tal
+            .bridge_ability
+            .as_ref()
+            .expect("tal bridge")
+            .effects
+            .iter()
+            .any(
+                |e| e.stat.as_deref() == Some("defender_hull_max_drain_per_round")
+                    && e.trigger.as_deref() == Some("on_round_start")
+            ));
+
+        let severus = officers
+            .iter()
+            .find(|o| o.id == "severus-93daaf")
+            .expect("severus-93daaf");
+        assert!(severus
+            .captain_ability
+            .as_ref()
+            .expect("severus captain")
+            .effects
+            .iter()
+            .any(
+                |e| e.stat.as_deref() == Some("defender_hull_max_drain_per_round")
+                    && e.trigger.as_deref() == Some("on_round_start")
+            ));
+
+        let barot = officers
+            .iter()
+            .find(|o| o.id == "barot-2d7be0")
+            .expect("barot-2d7be0");
+        assert!(barot
+            .bridge_ability
+            .as_ref()
+            .expect("barot bridge")
+            .effects
+            .iter()
+            .any(|e| e.stat.as_deref() == Some("unsupported_officer_effect")));
+
+        // Tiza & Ahvix chance-gated CombatStart AllDefenses compile cleanly with chance_values.
+        let tiza = officers
+            .iter()
+            .find(|o| o.id == "tiza-9d38f9")
+            .expect("tiza-9d38f9");
+        let tiza_eff = &tiza.bridge_ability.as_ref().expect("tiza bridge").effects[0];
+        assert_eq!(
+            tiza_eff.stat.as_deref(),
+            Some("base_mitigation_stats_bonus")
+        );
+        assert_eq!(tiza_eff.trigger.as_deref(), Some("on_combat_start"));
+        assert!(tiza_eff
+            .scaling
+            .as_ref()
+            .and_then(|s| s.chance_values.as_ref())
+            .is_some_and(|cv| cv.len() == 5 && (cv[0] - 0.35).abs() < 1e-9));
+
+        let ahvix = officers
+            .iter()
+            .find(|o| o.id == "ahvix-f90184")
+            .expect("ahvix-f90184");
+        let ahvix_eff = &ahvix.bridge_ability.as_ref().expect("ahvix bridge").effects[0];
+        assert_eq!(
+            ahvix_eff.stat.as_deref(),
+            Some("hostile_base_defense_stats_reduction")
+        );
+        assert_eq!(ahvix_eff.trigger.as_deref(), Some("on_combat_start"));
+        assert!(ahvix_eff
+            .scaling
+            .as_ref()
+            .and_then(|s| s.chance_values.as_ref())
+            .is_some_and(|cv| cv.len() == 5 && (cv[0] - 0.25).abs() < 1e-9));
     }
 }

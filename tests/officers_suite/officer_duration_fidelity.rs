@@ -17,7 +17,9 @@ fn has_range(condition: &AbilityCondition, expected_max: u32) -> bool {
 #[test]
 fn start_relative_hull_gates_and_enemy_hull_drains_are_diagnostic_not_self_effects() {
     let officers = index_lcars_officers_by_id(build_officer_model_file_default().unwrap().officers);
-    // Enemy cumulative hull drain (Tal) remains quarantined pending live evidence.
+    // Verified enemy cumulative max-hull drains (Tal bridge & Severus captain, verified 2026-12-29
+    // Realta Georgiou+Tal vs L38 Freebooter Interceptor to 0.00 HHP error across all 7 rounds)
+    // compile to DefenderHullMaxDrainPerRound at RoundStart, while Barot stays quarantined.
     let tal = resolve_crew_to_buff_set(
         "tal-c3e4eb",
         &[],
@@ -28,12 +30,48 @@ fn start_relative_hull_gates_and_enemy_hull_drains_are_diagnostic_not_self_effec
     assert!(
         tal.crew.seats.iter().any(|seat| {
             seat.ability.class == AbilityClass::BridgeAbility
+                && seat.ability.timing == TimingWindow::RoundStart
+                && matches!(
+                    seat.ability.effect,
+                    AbilityEffect::DefenderHullMaxDrainPerRound(f) if (f - 0.05).abs() < 1e-12
+                )
+        }),
+        "tal-c3e4eb bridge must resolve to RoundStart DefenderHullMaxDrainPerRound(0.05)"
+    );
+    let severus = resolve_crew_to_buff_set(
+        "severus-93daaf",
+        &[],
+        &[],
+        &officers,
+        &ResolveOptions::default(),
+    );
+    assert!(
+        severus.crew.seats.iter().any(|seat| {
+            seat.ability.class == AbilityClass::CaptainManeuver
+                && seat.ability.timing == TimingWindow::RoundStart
+                && matches!(
+                    seat.ability.effect,
+                    AbilityEffect::DefenderHullMaxDrainPerRound(f) if (f - 0.10).abs() < 1e-12
+                )
+        }),
+        "severus-93daaf captain must resolve to RoundStart DefenderHullMaxDrainPerRound(0.10)"
+    );
+    let barot = resolve_crew_to_buff_set(
+        "barot-2d7be0",
+        &[],
+        &[],
+        &officers,
+        &ResolveOptions::default(),
+    );
+    assert!(
+        barot.crew.seats.iter().any(|seat| {
+            seat.ability.class == AbilityClass::BridgeAbility
                 && matches!(
                     seat.ability.effect,
                     AbilityEffect::UnsupportedOfficerEffect { .. }
                 )
         }),
-        "tal-c3e4eb must retain an unsupported marker"
+        "barot-2d7be0 must retain an unsupported marker"
     );
 
     // Charvanek captain Burning (3930256423) now evaluates start-relative hull via
@@ -323,7 +361,7 @@ fn annorax_unknown_hit_timing_is_not_mapped_to_an_unconditional_barrier() {
 #[test]
 fn known_unimplemented_officer_abilities_are_not_silent_proxies() {
     let officers = index_lcars_officers_by_id(build_officer_model_file_default().unwrap().officers);
-    for id in ["vemet-00a218", "changeling-kira-666ebe"] {
+    for id in ["vemet-00a218", "barot-2d7be0"] {
         assert!(officers.contains_key(id), "missing catalog officer {id}");
         let buff = resolve_crew_to_buff_set(id, &[], &[], &officers, &ResolveOptions::default());
         assert!(
@@ -347,14 +385,16 @@ fn known_unimplemented_officer_abilities_are_not_silent_proxies() {
             );
         }
     }
-    // Gowron, Marcus, B'Elanna Torres (op 5) and Ent-E Troi, Vemet bridge (op 6 ShieldHPRepair,
-    // verified 2026-11-26 Batch B Fight C) are modeled via unified CrewStatScaledDeferred.
+    // Gowron, Marcus, B'Elanna Torres (op 5) and Ent-E Troi, Vemet bridge, Changeling Kira
+    // (op 6, verified 2026-12-29 Stella+Kira vs L40 Exchange High Security Vault) are modeled
+    // via unified CrewStatScaledDeferred.
     for id in [
         "gowron-27ac30",
         "marcus-073931",
         "b-elanna-torres-75cf02",
         "ent-e-troi-46cdc3",
         "vemet-00a218",
+        "changeling-kira-666ebe",
     ] {
         let buff = resolve_crew_to_buff_set(id, &[], &[], &officers, &ResolveOptions::default());
         assert!(
@@ -370,10 +410,7 @@ fn known_unimplemented_officer_abilities_are_not_silent_proxies() {
 #[test]
 fn unsupported_source_families_remain_visible_for_passive_and_below_deck_seats() {
     let officers = index_lcars_officers_by_id(build_officer_model_file_default().unwrap().officers);
-    for (captain, below) in [
-        ("origins-burnham-e854d6", ""),
-        ("changeling-kira-666ebe", ""),
-    ] {
+    for (captain, below) in [("origins-burnham-e854d6", ""), ("barot-2d7be0", "")] {
         let below = if below.is_empty() {
             vec![]
         } else {
@@ -394,10 +431,12 @@ fn unsupported_source_families_remain_visible_for_passive_and_below_deck_seats()
         );
     }
 
-    // Tyler, Tom Paris, and Toli are now modeled via unified op 5 / op 6 CrewStatScaledDeferred.
+    // Tyler, Tom Paris, Toli, and Changeling Kira are now modeled via unified op 5 / op 6
+    // CrewStatScaledDeferred.
     for (captain, below) in [
         ("tyler-1dcc4d", vec![]),
         ("toli-2d704a", vec![]),
+        ("changeling-kira-666ebe", vec![]),
         ("", vec!["tom-paris-3640cc".into()]),
     ] {
         let buff =
@@ -427,9 +466,9 @@ fn unsupported_source_families_remain_visible_for_passive_and_below_deck_seats()
 #[test]
 fn unsupported_officer_is_not_reported_as_implemented_by_coverage() {
     let officers = index_lcars_officers_by_id(build_officer_model_file_default().unwrap().officers);
-    let kira = officers.get("changeling-kira-666ebe").unwrap();
-    let effect = &kira.bridge_ability.as_ref().unwrap().effects[0];
-    let coverage = lcars_effect_coverage(effect, &kira.id, &ResolveOptions::default());
+    let barot = officers.get("barot-2d7be0").unwrap();
+    let effect = &barot.bridge_ability.as_ref().unwrap().effects[0];
+    let coverage = lcars_effect_coverage(effect, &barot.id, &ResolveOptions::default());
     assert_eq!(coverage.tier, MechanicCoverageTier::Ignored);
     assert_eq!(coverage.pathway, "unsupported_officer_effect");
 }

@@ -575,11 +575,22 @@ fn all_50_op5_and_op6_abilities_route_or_quarantine_explicitly() {
             None,
             false,
         ),
+        (
+            "changeling-kira-666ebe",
+            "bridge",
+            CrewStatScaledTarget::DefenderAllDefensesFlatSub,
+            CrewStatAxis::Attack,
+            TimingWindow::AttackPhase,
+            true,
+            0,
+            None,
+            true,
+        ),
     ];
     assert_eq!(
         verified.len(),
-        48,
-        "all 48 verified op 5 / op 6 abilities accounted for"
+        49,
+        "all 49 verified op 5 / op 6 abilities accounted for"
     );
 
     for &(
@@ -657,11 +668,8 @@ fn all_50_op5_and_op6_abilities_route_or_quarantine_explicitly() {
         }
     }
 
-    // All 2 remaining unverified op 5 / op 6 abilities remain quarantined as UnsupportedOfficerEffect.
-    let quarantined: &[(&str, &str)] = &[
-        ("honorguard-worf-8ac58c", "captain"),
-        ("changeling-kira-666ebe", "bridge"),
-    ];
+    // The 1 remaining unverified op 5 / op 6 ability stays quarantined as UnsupportedOfficerEffect.
+    let quarantined: &[(&str, &str)] = &[("honorguard-worf-8ac58c", "captain")];
     for &(oid, seat_kind) in quarantined {
         let buff = match seat_kind {
             "captain" => resolve_crew_to_buff_set(oid, &[], &[], &officers, &opts),

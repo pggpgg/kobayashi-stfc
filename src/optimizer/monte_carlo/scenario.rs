@@ -2315,6 +2315,9 @@ fn resolve_crew_stat_effects(
                             CrewStatScaledTarget::DefenderShieldDrainFlat => {
                                 AbilityEffect::OnHitDefenderShieldDrainFlat(amount)
                             }
+                            CrewStatScaledTarget::DefenderAllDefensesFlatSub => {
+                                AbilityEffect::OnHitHostileAllDefensesFlatSub(amount)
+                            }
                             _ => AbilityEffect::OnHitPreAllPiercingAdd {
                                 armor_piercing: amount,
                                 shield_piercing: amount,

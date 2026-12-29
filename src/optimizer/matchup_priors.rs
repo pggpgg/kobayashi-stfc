@@ -218,7 +218,8 @@ fn encounter_tag_score(shared: &SharedScenarioData, crew: &CrewConfiguration) ->
         return 0.0;
     };
     let engagement = h.engagement_enemy_types_for_combat();
-    let armada_ctx = upstream_hostile_ship_type_profile(h.upstream_ship_type).is_armada_target
+    let armada_ctx = (upstream_hostile_ship_type_profile(h.upstream_ship_type).is_armada_target
+        && !h.is_verified_invading_entity())
         || engagement.contains(EnemyType::SoloArmadas)
         || engagement.contains(EnemyType::GroupArmadas)
         || engagement.contains(EnemyType::OutpostArmadas);

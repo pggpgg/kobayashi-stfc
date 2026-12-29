@@ -597,6 +597,9 @@ fn stat_to_officer_modifier(stat: &str) -> Option<AbilityModifierSpec> {
         | "hull_hp_repair_max_fraction"
         | "hull_repair_max_pct"
         | "hull_hp_repair_max_pct" => Some(AbilityModifierSpec::OfficerHullRegenMaxFraction),
+        "defender_hull_max_drain_per_round" => {
+            Some(AbilityModifierSpec::DefenderHullMaxDrainPerRound)
+        }
         "hull_hp_repair_prev_round" | "hull_repair_prev_round" => {
             Some(AbilityModifierSpec::OfficerHullRegenPrevRoundFraction)
         }

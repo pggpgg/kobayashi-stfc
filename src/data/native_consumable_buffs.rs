@@ -1132,6 +1132,13 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
                         ])),
                         WeaponTypeScope::All,
                     ),
+                    // Group 66 Weapon Damage vs Invading Entities / Squadrons (`cond 69001`, bid 936539449).
+                    [69001] if expected_group == 66 => (
+                        Some(AbilityCondition::EngagementIncludes(
+                            EnemyType::InvadingEntities,
+                        )),
+                        WeaponTypeScope::All,
+                    ),
                     _ => return None,
                 };
                 return Some(make_seat(
@@ -1449,6 +1456,9 @@ pub(crate) fn is_compiled_conditional_apex_research_buff(
             | 79_281_386 // Emperor Georgiou's Sword (Burning)
             | 2_161_312_662 // Classic Phaser (Hull Breach)
             | 2_515_924_664 // Sarek's Vulcan Necklace (Morale)
+            | 707_027_611 // Ω NSEA Protector Apex Barrier (cond 280)
+            | 2_600_848_580 // Serene Squall Apex Barrier vs Suliban (cond 81001; compiled by crate::optimizer::transogen)
+            | 3_611_224_086 // Krenim Squadron Apex Barrier (cond 69001)
     ) {
         return true;
     }
@@ -2246,6 +2256,80 @@ fn exact_bound_research_combat_seat(
                 TimingWindow::CombatBegin,
                 AbilityEffect::ApexBarrierBonus(value),
                 Some(non_armada_hostile()),
+            ))
+        }
+        // Ω NSEA Protector Apex Barrier (`conds=[280, 137, 131]`): live-verified on 2026-12-29
+        // NSEA Protector vs L60 Freebooter Explorer (`B = 1,150.0` vs `1,100.0` Vi'dar baseline,
+        // exact +50.0 at rank 1).
+        707_027_611 => {
+            let exact = ship_id == Some("nsea_protector")
+                && spec.sha256
+                    == "a2c931eac600402a08554c677a0a4903976aa64c8fe8661ca14ca7513af0cd30"
+                && spec.modifier_code == 67001
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [280, 137, 131]
+                && spec.attribute_fields.is_empty()
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::ApexBarrierBonus(value),
+                Some(space_non_armada()),
+            ))
+        }
+        // Serene Squall Apex Barrier (`2600848580`, `conds=[81001, 14, 137, 17]`,
+        // `faction_id=3292196998` Transogen / Suliban) is live-verified on 2026-12-29 Serene
+        // Squall defending floating (Automated Defenses OFF) vs L32 Suliban Transport
+        // (`(1,100 + 10,000) / (1 + 5.0) = 1,850.0` observed to 5 digits), and is already
+        // compiled directly by `crate::optimizer::transogen` (marked compiled in
+        // `is_compiled_conditional_apex_research_buff` so it is neither double-counted nor
+        // warned as omitted).
+        //
+        // Krenim Squadron Apex Barrier (`conds=[69001, 17, 246]`, `faction_id=3522167047` Krenim):
+        // live-verified on 2026-12-29 U.S.S. Relativity vs L50 Static Krenim Warships (`1,100 +
+        // 8,000 = 9,100.0` exact at rank 10).
+        3_611_224_086 => {
+            let exact = spec.sha256
+                == "d269bcbdda4debe1ce97494cc235443b3af3a6f17d247b43bcb0a2390a25fe76"
+                && spec.modifier_code == 67001
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [69001, 17, 246]
+                && spec.attribute_fields == [8]
+                && spec.faction_id == 3_522_167_047
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::ApexBarrierBonus(value),
+                Some(AbilityCondition::And(vec![
+                    AbilityCondition::EngagementIncludes(EnemyType::InvadingEntities),
+                    AbilityCondition::DefenderHullFactionIdIs(3_522_167_047),
+                    AbilityCondition::AttackerOfficerTalNotOnBridge,
+                ])),
+            ))
+        }
+        // Krenim Squadron Weapon Damage (`mod=2, op=3, conds=[17, 69001]`, `faction_id=3522167047`):
+        // shares the verified InvadingEntities + Krenim faction gate with 3611224086.
+        1_567_481_980 => {
+            let exact = spec.sha256
+                == "057239b714f60458ceec36922b0006713f8bf036bc5c83b13f5d7e41f0e55b53"
+                && spec.modifier_code == 2
+                && spec.operation_code == 3
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [17, 69001]
+                && spec.attribute_fields == [8]
+                && spec.faction_id == 3_522_167_047
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::BaseWeaponDamageBonus(value),
+                Some(AbilityCondition::And(vec![
+                    AbilityCondition::EngagementIncludes(EnemyType::InvadingEntities),
+                    AbilityCondition::DefenderHullFactionIdIs(3_522_167_047),
+                ])),
             ))
         }
         // Vengeful Defense (`trig=18 RoundStart, num_rounds=1, conds=[28, 137, 246, 247]`):
@@ -6333,5 +6417,102 @@ mod tests {
         assert!(!con_apex
             .iter()
             .any(|s| s.ability.name == "native_116_2926959017"));
+
+        // 2026-12-29 live validation batch: NSEA Protector Apex Barrier (707027611),
+        // Krenim Squadron Apex Barrier (3611224086) & WD (1567481980), general
+        // InvadingEntities WD (936539449), and Serene Squall Apex Barrier (2600848580)
+        // marked compiled without duplicating transogen.rs.
+        let nsea_seats = combat_start_research_and_building_seats_from_catalog_for_group(
+            res_catalog,
+            66,
+            &[entry(707_027_611, 1, None)],
+            Some(4),
+            Some("nsea_protector"),
+            0,
+        );
+        assert_eq!(nsea_seats.len(), 1);
+        assert!(matches!(
+            nsea_seats[0].ability.effect,
+            AbilityEffect::ApexBarrierBonus(v) if (v - 50.0).abs() < 1e-9
+        ));
+        assert!(
+            combat_start_research_and_building_seats_from_catalog_for_group(
+                res_catalog,
+                66,
+                &[entry(707_027_611, 1, None)],
+                Some(4),
+                Some("vi_dar_talios"),
+                0,
+            )
+            .is_empty(),
+            "707027611 must require nsea_protector"
+        );
+
+        let squall_seats = combat_start_research_and_building_seats_from_catalog_for_group(
+            res_catalog,
+            66,
+            &[entry(2_600_848_580, 3, None)],
+            Some(3),
+            Some("serene_squall"),
+            0,
+        );
+        assert!(
+            squall_seats.is_empty(),
+            "2600848580 is compiled in optimizer::transogen and must not duplicate here"
+        );
+
+        let krenim_seats = combat_start_research_and_building_seats_from_catalog_for_group(
+            res_catalog,
+            66,
+            &[
+                entry(3_611_224_086, 10, None), // Krenim Squadron Apex Barrier (+8000 at R10)
+                entry(1_567_481_980, 1, None),  // Krenim Squadron WD
+                entry(936_539_449, 1, None),    // General InvadingEntities WD
+            ],
+            Some(5),
+            Some("uss_relativity"),
+            0,
+        );
+        assert_eq!(krenim_seats.len(), 3);
+        let krenim_apex = krenim_seats
+            .iter()
+            .find(|s| s.ability.name == "native_66_3611224086")
+            .expect("Krenim Squadron Apex Barrier seat");
+        assert!(matches!(
+            krenim_apex.ability.effect,
+            AbilityEffect::ApexBarrierBonus(v) if (v - 8000.0).abs() < 1e-9
+        ));
+        let mut krenim_ctx = combat_context();
+        krenim_ctx.defender_hull_faction_id = 3_522_167_047;
+        krenim_ctx.engagement_enemy_types = EnemyTypes::single(EnemyType::InvadingEntities).into();
+        krenim_ctx.attacker_tal_assigned_captain_or_bridge = false;
+        assert!(krenim_apex
+            .ability
+            .condition
+            .as_ref()
+            .unwrap()
+            .evaluate(&krenim_ctx));
+        krenim_ctx.attacker_tal_assigned_captain_or_bridge = true;
+        assert!(!krenim_apex
+            .ability
+            .condition
+            .as_ref()
+            .unwrap()
+            .evaluate(&krenim_ctx));
+        krenim_ctx.attacker_tal_assigned_captain_or_bridge = false;
+        krenim_ctx.engagement_enemy_types = EnemyTypes::single(EnemyType::GroupArmadas).into();
+        assert!(!krenim_apex
+            .ability
+            .condition
+            .as_ref()
+            .unwrap()
+            .evaluate(&krenim_ctx));
+
+        for bid in [707_027_611, 2_600_848_580, 3_611_224_086] {
+            assert!(
+                is_compiled_conditional_apex_research_buff(res_catalog, bid),
+                "expected {bid} to be marked compiled conditional apex research"
+            );
+        }
     }
 }

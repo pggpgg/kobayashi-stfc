@@ -1,8 +1,8 @@
 use kobayashi::combat::{
-    simulate_combat_with_defender_faction_and_defender_crew, Ability, AbilityClass, AbilityEffect,
-    AttackerStats, Combatant, CrewConfiguration, CrewSeat, CrewSeatContext, DefenderStats,
-    HostileMitigationParams, OpponentFactionTag, ShipType, SimulationConfig, TimingWindow,
-    TraceMode, WeaponStats, NO_EXPLICIT_CONTRIBUTION_BATCH,
+    simulate_combat_with_defender_faction_and_defender_crew, Ability, AbilityClass,
+    AbilityCondition, AbilityEffect, AttackerStats, Combatant, CrewConfiguration, CrewSeat,
+    CrewSeatContext, DefenderStats, HostileMitigationParams, OpponentFactionTag, ShipType,
+    SimulationConfig, TimingWindow, TraceMode, WeaponStats, NO_EXPLICIT_CONTRIBUTION_BATCH,
 };
 use kobayashi::lcars::{
     build_officer_model_file_default, index_lcars_officers_by_id, resolve_crew_to_buff_set,
@@ -658,13 +658,50 @@ fn badgey_all_defenses_reduction_and_self_all_piercing_scale_outbound_mitigation
         "Borg Queen BD should cumulatively lower defender mitigation each round: {bq_mits:?}"
     );
 
-    // Quarantined AllDefenses rows (Joachim captain, Khan captain, Qa'Ug captain, Tiza bridge)
+    // Tiza bridge (chance-gated self AllDefenses) and Ahvix bridge (chance-gated hostile
+    // AllDefenses reduction) now compile to ChanceBaseMitigationStatsBonus and
+    // ChanceHostileBaseDefenseStatsReduction.
+    let tiza = resolve_crew_to_buff_set(
+        "",
+        &["tiza-9d38f9".into()],
+        &[],
+        &officers,
+        &ResolveOptions::default(),
+    )
+    .crew;
+    assert!(
+        tiza.seats.iter().any(|s| matches!(
+            s.ability.effect,
+            AbilityEffect::ChanceBaseMitigationStatsBonus { bonus, chance }
+                if (bonus - 1.0).abs() < 1e-12 && (chance - 0.35).abs() < 1e-12
+        )),
+        "expected Tiza bridge to compile to ChanceBaseMitigationStatsBonus(1.0, 0.35): {:?}",
+        tiza.seats
+    );
+    let ahvix = resolve_crew_to_buff_set(
+        "",
+        &["ahvix-f90184".into()],
+        &[],
+        &officers,
+        &ResolveOptions::default(),
+    )
+    .crew;
+    assert!(
+        ahvix.seats.iter().any(|s| matches!(
+            s.ability.effect,
+            AbilityEffect::ChanceHostileBaseDefenseStatsReduction { reduction, chance }
+                if (reduction - 0.4).abs() < 1e-12 && (chance - 0.25).abs() < 1e-12
+        )),
+        "expected Ahvix bridge to compile to ChanceHostileBaseDefenseStatsReduction(0.4, 0.25): {:?}",
+        ahvix.seats
+    );
+
+    // Remaining quarantined AllDefenses rows (Joachim captain, Khan captain, Qa'Ug captain)
     // must remain UnsupportedOfficerEffect.
     for (cap, br) in [
         ("joachim-03587e", vec![]),
         ("khan-3f1d1e", vec![]),
         ("qa-ug-a165bf", vec![]),
-        ("", vec!["tiza-9d38f9".into()]),
     ] {
         let crew =
             resolve_crew_to_buff_set(cap, &br, &[], &officers, &ResolveOptions::default()).crew;
@@ -894,4 +931,491 @@ fn extended_enemy_crit_chance_reductions_respect_duration_cumulative_and_on_hit(
     for (a, e) in sela_ch.iter().zip([1.0, 0.94, 0.88, 0.82]) {
         assert!((a - e).abs() < 1e-6, "Sela crit chances: {sela_ch:?}");
     }
+}
+
+/// Live-capture verification (2026-12-29 Stella + Changeling Kira vs L40 Exchange High Security
+/// Vault): `OnHitHostileAllDefensesFlatSub` accumulates once per outbound weapon attack (not per
+/// shot) and takes effect starting on the next sub-round weapon attack.
+#[test]
+fn changeling_kira_on_hit_all_defenses_steps_once_per_weapon_attack() {
+    let attacker = Combatant {
+        id: "stella".into(),
+        hull_health: 500_000.0,
+        weapons: vec![
+            WeaponStats {
+                attack: 100.0,
+                shots: Some(4),
+                ..Default::default()
+            },
+            WeaponStats {
+                attack: 100.0,
+                shots: Some(2),
+                ..Default::default()
+            },
+        ],
+        ..Default::default()
+    };
+    let defender = Combatant {
+        id: "exchange_vault".into(),
+        hull_health: 5_000_000.0,
+        armor: 220_000.0,
+        shield_deflection: 220_000.0,
+        dodge: 220_000.0,
+        weapons: vec![WeaponStats {
+            attack: 1.0,
+            shots: Some(1),
+            ..Default::default()
+        }],
+        hostile_mitigation_params: Some(HostileMitigationParams {
+            round_native_defense_stats: false,
+            defender_stats: DefenderStats {
+                armor: 220_000.0,
+                shield_deflection: 220_000.0,
+                dodge: 220_000.0,
+            },
+            weapon_pierce_defender_stats: None,
+            base_attacker_stats: AttackerStats {
+                armor_piercing: 400_000.0,
+                shield_piercing: 400_000.0,
+                accuracy: 400_000.0,
+            },
+            profile_piercing_fractions: None,
+            base_attacker_weapon_stats: Vec::new(),
+            ship_type: ShipType::Explorer,
+            mystery_mitigation_factor: 0.0,
+            floor: 0.16,
+            ceiling: 0.72,
+        }),
+        ..Default::default()
+    };
+    let kira_crew = CrewConfiguration {
+        seats: vec![CrewSeatContext {
+            seat: CrewSeat::Bridge,
+            ability: Ability {
+                name: "changeling_kira_bridge".into(),
+                class: AbilityClass::BridgeAbility,
+                timing: TimingWindow::AttackPhase,
+                boostable: false,
+                effect: AbilityEffect::OnHitHostileAllDefensesFlatSub(25_945.0),
+                condition: None,
+                weapon_scope: Default::default(),
+            },
+            boosted: false,
+            officer_id: Some("changeling-kira-666ebe".into()),
+            contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+        }],
+    };
+    let res = simulate_combat_with_defender_faction_and_defender_crew(
+        &attacker,
+        &defender,
+        &SimulationConfig {
+            rounds: 2,
+            seed: 7,
+            trace_mode: TraceMode::Events,
+            ..Default::default()
+        },
+        &kira_crew,
+        OpponentFactionTag::Unknown,
+        ShipType::Interceptor,
+        ShipType::Armada,
+        false,
+        false,
+        &CrewConfiguration::default(),
+    );
+    let mits = outbound_mitigation_by_round(&res);
+    // 2 rounds * (4 shots on W0 + 2 shots on W1) = 12 shot mitigation events.
+    assert_eq!(
+        mits.len(),
+        12,
+        "expected 12 shot mitigation events: {mits:?}"
+    );
+    let r1_w0 = mits[0];
+    let r1_w1 = mits[4];
+    let r2_w0 = mits[6];
+    let r2_w1 = mits[10];
+    // Every shot within the same weapon attack sees identical mitigation (proving per-attack, not per-shot).
+    assert!(
+        mits[0..4].iter().all(|&m| (m - r1_w0).abs() < 1e-12),
+        "{mits:?}"
+    );
+    assert!(
+        mits[4..6].iter().all(|&m| (m - r1_w1).abs() < 1e-12),
+        "{mits:?}"
+    );
+    assert!(
+        mits[6..10].iter().all(|&m| (m - r2_w0).abs() < 1e-12),
+        "{mits:?}"
+    );
+    assert!(
+        mits[10..12].iter().all(|&m| (m - r2_w1).abs() < 1e-12),
+        "{mits:?}"
+    );
+    assert!(
+        r1_w0 > r1_w1 && r1_w1 > r2_w0 && r2_w0 > r2_w1,
+        "expected strict step-down after every weapon attack: {mits:?}"
+    );
+    // Verify the step after a 4-shot weapon matches the step after a 2-shot weapon (~same ~0.015 drop).
+    let delta_01 = r1_w0 - r1_w1;
+    let delta_12 = r1_w1 - r2_w0;
+    assert!(
+        (delta_01 - delta_12).abs() / delta_01 < 0.05,
+        "step after 4-shot weapon ({delta_01:.6}) must match step after 2-shot weapon ({delta_12:.6}), proving per-attack not per-shot"
+    );
+}
+
+/// Live-capture verification (2026-12-29 Realta Georgiou + Tal vs L38 Freebooter Interceptor,
+/// `max_hp = 9,607,680`): `DefenderHullMaxDrainPerRound(0.05)` reduces effective max hull AND
+/// current hull by `0.05 * base_max_hp = 480,384.0` each RoundStart while Burning is active, and
+/// RoundEnd Burning ticks `0.01 * effective_max_hull`. Also verifies Severus `AttackerBurning`
+/// gating and lethal drain termination.
+#[test]
+fn tal_and_severus_hull_max_drain_matches_2026_12_29_realta_capture() {
+    let base_max_hp = 9_607_680.0;
+    let zero_attacker = Combatant {
+        id: "realta".into(),
+        hull_health: 1_000_000.0,
+        weapons: vec![WeaponStats {
+            attack: 0.0,
+            shots: Some(1),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let freebooter = Combatant {
+        id: "freebooter_l38".into(),
+        hull_health: base_max_hp,
+        weapons: vec![WeaponStats {
+            attack: 0.0,
+            shots: Some(1),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let tal_crew = CrewConfiguration {
+        seats: vec![
+            CrewSeatContext {
+                seat: CrewSeat::Bridge,
+                ability: Ability {
+                    name: "georgiou_burn".into(),
+                    class: AbilityClass::BridgeAbility,
+                    timing: TimingWindow::RoundStart,
+                    boostable: false,
+                    effect: AbilityEffect::Burning {
+                        chance: 1.0,
+                        duration_rounds: 10,
+                    },
+                    condition: None,
+                    weapon_scope: Default::default(),
+                },
+                boosted: false,
+                officer_id: None,
+                contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+            },
+            CrewSeatContext {
+                seat: CrewSeat::Bridge,
+                ability: Ability {
+                    name: "tal_hull_drain".into(),
+                    class: AbilityClass::BridgeAbility,
+                    timing: TimingWindow::RoundStart,
+                    boostable: false,
+                    effect: AbilityEffect::DefenderHullMaxDrainPerRound(0.05),
+                    condition: Some(AbilityCondition::DefenderBurning),
+                    weapon_scope: Default::default(),
+                },
+                boosted: false,
+                officer_id: Some("tal-c3e4eb".into()),
+                contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+            },
+        ],
+    };
+
+    // Simulate 6 active burning rounds (matching R2..R7 of capture #39 where Georgiou missed R1):
+    // Round k (1..=6): effective_max = base * (1 - 0.05*k), drain = 0.05 * base,
+    // RoundEnd Burning = 0.01 * effective_max.
+    // Total hull removed across 6 active rounds:
+    //   6 * 480,384.0 + 0.01 * base * (0.95 + 0.90 + 0.85 + 0.80 + 0.75 + 0.70)
+    //   = 2,882,304.0 + 475,580.16 = 3,357,884.16.
+    let res = simulate_combat_with_defender_faction_and_defender_crew(
+        &zero_attacker,
+        &freebooter,
+        &SimulationConfig {
+            rounds: 6,
+            seed: 1,
+            trace_mode: TraceMode::Off,
+            ..Default::default()
+        },
+        &tal_crew,
+        OpponentFactionTag::Unknown,
+        ShipType::Explorer,
+        ShipType::Interceptor,
+        false,
+        false,
+        &CrewConfiguration::default(),
+    );
+    let expected_removed = base_max_hp * (0.30 + 0.01 * (0.95 + 0.90 + 0.85 + 0.80 + 0.75 + 0.70));
+    assert!(
+        (res.total_damage - expected_removed).abs() < 1e-4,
+        "expected exact 6-round Tal+Burning damage {expected_removed:.2}, got {:.2}",
+        res.total_damage
+    );
+    assert!(
+        ((base_max_hp - res.defender_hull_remaining) - expected_removed).abs() < 1e-4,
+        "remaining hull must reflect exact max-hull drain + scaled Burning ticks"
+    );
+
+    // Lethal drain termination: 60% per round finishes at Round 2.
+    let lethal_crew = CrewConfiguration {
+        seats: vec![CrewSeatContext {
+            seat: CrewSeat::Captain,
+            ability: Ability {
+                name: "lethal_drain".into(),
+                class: AbilityClass::CaptainManeuver,
+                timing: TimingWindow::RoundStart,
+                boostable: false,
+                effect: AbilityEffect::DefenderHullMaxDrainPerRound(0.60),
+                condition: None,
+                weapon_scope: Default::default(),
+            },
+            boosted: false,
+            officer_id: None,
+            contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+        }],
+    };
+    let res_lethal = simulate_combat_with_defender_faction_and_defender_crew(
+        &zero_attacker,
+        &freebooter,
+        &SimulationConfig {
+            rounds: 5,
+            seed: 1,
+            trace_mode: TraceMode::Off,
+            ..Default::default()
+        },
+        &lethal_crew,
+        OpponentFactionTag::Unknown,
+        ShipType::Explorer,
+        ShipType::Interceptor,
+        false,
+        false,
+        &CrewConfiguration::default(),
+    );
+    assert_eq!(res_lethal.rounds_simulated, 2);
+    assert_eq!(res_lethal.defender_hull_remaining, 0.0);
+    assert!(res_lethal.attacker_won);
+
+    // Severus (`AttackerBurning` gate): inert unless attacker is burning.
+    let severus_crew = CrewConfiguration {
+        seats: vec![CrewSeatContext {
+            seat: CrewSeat::Captain,
+            ability: Ability {
+                name: "severus_drain".into(),
+                class: AbilityClass::CaptainManeuver,
+                timing: TimingWindow::RoundStart,
+                boostable: false,
+                effect: AbilityEffect::DefenderHullMaxDrainPerRound(0.10),
+                condition: Some(AbilityCondition::AttackerBurning),
+                weapon_scope: Default::default(),
+            },
+            boosted: false,
+            officer_id: Some("severus-93daaf".into()),
+            contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+        }],
+    };
+    let res_no_burn = simulate_combat_with_defender_faction_and_defender_crew(
+        &zero_attacker,
+        &freebooter,
+        &SimulationConfig {
+            rounds: 2,
+            seed: 1,
+            trace_mode: TraceMode::Off,
+            ..Default::default()
+        },
+        &severus_crew,
+        OpponentFactionTag::Unknown,
+        ShipType::Explorer,
+        ShipType::Interceptor,
+        false,
+        false,
+        &CrewConfiguration::default(),
+    );
+    assert_eq!(res_no_burn.total_damage, 0.0);
+    let defender_burner = CrewConfiguration {
+        seats: vec![CrewSeatContext {
+            seat: CrewSeat::Bridge,
+            ability: Ability {
+                name: "enemy_burn".into(),
+                class: AbilityClass::BridgeAbility,
+                timing: TimingWindow::CombatBegin,
+                boostable: false,
+                effect: AbilityEffect::Burning {
+                    chance: 1.0,
+                    duration_rounds: 5,
+                },
+                condition: None,
+                weapon_scope: Default::default(),
+            },
+            boosted: false,
+            officer_id: None,
+            contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+        }],
+    };
+    let res_with_burn = simulate_combat_with_defender_faction_and_defender_crew(
+        &zero_attacker,
+        &freebooter,
+        &SimulationConfig {
+            rounds: 2,
+            seed: 1,
+            trace_mode: TraceMode::Off,
+            ..Default::default()
+        },
+        &severus_crew,
+        OpponentFactionTag::Unknown,
+        ShipType::Explorer,
+        ShipType::Interceptor,
+        false,
+        false,
+        &defender_burner,
+    );
+    // Defender applies burning at CombatBegin, so Severus procs at RoundStart on both R1 and R2
+    // for 2 * 0.10 * base_max_hp exact.
+    assert!(
+        (res_with_burn.total_damage - base_max_hp * 0.20).abs() < 1e-4,
+        "expected exact 2-round Severus drain {}, got {}",
+        base_max_hp * 0.20,
+        res_with_burn.total_damage
+    );
+}
+
+#[test]
+fn chance_base_mitigation_and_hostile_defense_reduction_roll_once_at_combat_begin() {
+    let attacker = raw_defense_ship("player");
+    let defender = raw_defense_ship("hostile");
+    let empty = CrewConfiguration::default();
+
+    let run = |crew: &CrewConfiguration, seed: u64| {
+        simulate_combat_with_defender_faction_and_defender_crew(
+            &attacker,
+            &defender,
+            &SimulationConfig {
+                rounds: 2,
+                seed,
+                trace_mode: TraceMode::Events,
+                ..Default::default()
+            },
+            crew,
+            OpponentFactionTag::Unknown,
+            ShipType::Battleship,
+            ShipType::Battleship,
+            false,
+            false,
+            &empty,
+        )
+    };
+
+    let make_seat = |name: &str, effect: AbilityEffect| CrewConfiguration {
+        seats: vec![CrewSeatContext {
+            seat: CrewSeat::Bridge,
+            ability: Ability {
+                name: name.into(),
+                class: AbilityClass::BridgeAbility,
+                timing: TimingWindow::CombatBegin,
+                boostable: false,
+                effect,
+                condition: None,
+                weapon_scope: Default::default(),
+            },
+            boosted: false,
+            officer_id: None,
+            contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+        }],
+    };
+
+    let base_res = run(&empty, 42);
+    let base_armor = counter_effective_armor_by_round(&base_res)[0];
+    let base_mit = outbound_mitigation_by_round(&base_res)[0];
+
+    // Self chance bonus (Tiza family): chance=1.0 doubles armor to 2000; chance=0.0 matches base.
+    let self_100 = make_seat(
+        "tiza_100",
+        AbilityEffect::ChanceBaseMitigationStatsBonus {
+            bonus: 1.0,
+            chance: 1.0,
+        },
+    );
+    let self_0 = make_seat(
+        "tiza_0",
+        AbilityEffect::ChanceBaseMitigationStatsBonus {
+            bonus: 1.0,
+            chance: 0.0,
+        },
+    );
+    assert!((counter_effective_armor_by_round(&run(&self_100, 42))[0] - 2_000.0).abs() < 1e-6);
+    assert!((counter_effective_armor_by_round(&run(&self_0, 42))[0] - base_armor).abs() < 1e-6);
+
+    // Fractional chance (0.35 across 200 seeds): deterministic and procs strictly between 0 and 200.
+    let self_35 = make_seat(
+        "tiza_35",
+        AbilityEffect::ChanceBaseMitigationStatsBonus {
+            bonus: 1.0,
+            chance: 0.35,
+        },
+    );
+    let mut self_procs = 0usize;
+    for seed in 1..=200 {
+        let a = counter_effective_armor_by_round(&run(&self_35, seed));
+        // Must be constant across both rounds (rolled once at CombatBegin).
+        assert!((a[0] - a[1]).abs() < 1e-9);
+        if (a[0] - 2_000.0).abs() < 1e-6 {
+            self_procs += 1;
+        } else {
+            assert!((a[0] - base_armor).abs() < 1e-6);
+        }
+    }
+    assert!(
+        (40..=100).contains(&self_procs),
+        "expected ~70/200 procs for 35% chance, got {self_procs}"
+    );
+
+    // Hostile chance reduction (Ahvix family): chance=1.0 lowers outbound mitigation; chance=0.0 matches base.
+    let opp_100 = make_seat(
+        "ahvix_100",
+        AbilityEffect::ChanceHostileBaseDefenseStatsReduction {
+            reduction: 0.4,
+            chance: 1.0,
+        },
+    );
+    let opp_0 = make_seat(
+        "ahvix_0",
+        AbilityEffect::ChanceHostileBaseDefenseStatsReduction {
+            reduction: 0.4,
+            chance: 0.0,
+        },
+    );
+    let mit_100 = outbound_mitigation_by_round(&run(&opp_100, 42))[0];
+    assert!(
+        mit_100 < base_mit,
+        "expected lower outbound mitigation: {mit_100} vs {base_mit}"
+    );
+    assert!((outbound_mitigation_by_round(&run(&opp_0, 42))[0] - base_mit).abs() < 1e-9);
+
+    let opp_25 = make_seat(
+        "ahvix_25",
+        AbilityEffect::ChanceHostileBaseDefenseStatsReduction {
+            reduction: 0.4,
+            chance: 0.25,
+        },
+    );
+    let mut opp_procs = 0usize;
+    for seed in 1..=200 {
+        let m = outbound_mitigation_by_round(&run(&opp_25, seed));
+        assert!((m[0] - m[1]).abs() < 1e-9);
+        if (m[0] - mit_100).abs() < 1e-9 {
+            opp_procs += 1;
+        } else {
+            assert!((m[0] - base_mit).abs() < 1e-9);
+        }
+    }
+    assert!(
+        (25..=80).contains(&opp_procs),
+        "expected ~50/200 procs for 25% chance, got {opp_procs}"
+    );
 }
