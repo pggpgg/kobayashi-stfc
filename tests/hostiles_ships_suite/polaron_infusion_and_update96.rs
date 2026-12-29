@@ -1580,6 +1580,7 @@ fn hostile_lethal_end_of_round_never_resurrects_on_large_hull_ulp() {
                 round_interval: 8,
                 shots: 1,
                 prevent_when_defender_assimilated: false,
+                prevent_when_cutting_beam_suppressed: false,
             },
             None,
         )],

@@ -24,7 +24,7 @@ use crate::combat::abilities::{
     filter_effects_by_condition_borrowed, filter_effects_mask, fold_active_effects_for_setup,
     hostile_counter_stat_debuff_from_crew, hostile_crit_damage_reduction_active_at_round,
     hostile_denticle_blade_gates_weapon, hostile_kemocite_attack_multiplier_bonus,
-    hostile_kemocite_try_add_stack, hostile_lethal_end_of_round_hull_damage,
+    hostile_kemocite_try_add_stack, hostile_lethal_end_of_round_hull_damage_with_suppression,
     opponent_captain_maneuver_multiplier_from_effects, roll_hostile_denticle_blade_at_combat_begin,
     roll_hostile_lethal_combat_begin, scale_crew_captain_maneuver_effects, sum_accuracy_bonus,
     sum_breach_cumulative_crit_chance_per_hit, sum_breach_cumulative_crit_damage_per_crit,
@@ -208,6 +208,9 @@ pub struct PreCombatSetup {
     /// Attacker has active `DilithiumDestabilizationImmunity` (U.S.S. Reliant M/ARA Insulation
     /// gated on Augment Exile hostiles), suppressing `HostileLethalCombatBegin`.
     pub attacker_immune_to_dilithium_destabilization: bool,
+    /// Attacker has active `BorgCuttingBeamSuppression` (S.S. Revenant `Collective's Bane`
+    /// gated on Q-Continuum hostiles), suppressing Defense Protocol α's Cutting Beam.
+    pub attacker_suppresses_borg_cutting_beam: bool,
     pub quantum_beam_instant_loss: bool,
     pub evo_assim_instant_loss: bool,
     /// Faction-gated lethal strike (Tal Shiar / Mo'Kai / S31 / Q): wrong hull → instant loss.
@@ -276,6 +279,7 @@ pub struct PreCombatSetup {
     defense_phase_has_reactive_damage_taken: bool,
     defender_inbound_defense_has_reactive_damage_taken: bool,
     attacker_has_shots_bonus: bool,
+    defender_has_combat_begin_shots_bonus: bool,
     defender_has_shots_bonus: bool,
     defender_has_on_hit_stacks: bool,
     defender_has_combat_begin_burning: bool,
@@ -286,6 +290,7 @@ pub struct PreCombatSetup {
     defender_has_lethal_combat_begin: bool,
     defender_has_kemocite: bool,
     defender_has_lethal_end_of_round: bool,
+    defender_has_borg_cutting_beam: bool,
     defender_has_crit_damage_reduction: bool,
     attacker_has_shield_drain: bool,
     attacker_has_hostile_counter_debuff: bool,
@@ -465,6 +470,9 @@ pub fn build_combat_setup_with_officer_stat(
     let attacker_immune_to_dilithium_destabilization = combat_begin_filtered
         .iter()
         .any(|e| matches!(e.effect, AbilityEffect::DilithiumDestabilizationImmunity));
+    let attacker_suppresses_borg_cutting_beam = combat_begin_filtered
+        .iter()
+        .any(|e| matches!(e.effect, AbilityEffect::BorgCuttingBeamSuppression));
     let effective_conqueror_borg_beam_suppression =
         effective_conqueror_borg_beam_suppression(conqueror_borg_beam_suppression, &attacker.id);
     let quantum_beam_instant_loss = quantum_resonance_beam_instant_loss(
@@ -714,6 +722,9 @@ pub fn build_combat_setup_with_officer_stat(
         .iter()
         .chain(round_start_effects.iter())
         .any(|e| matches!(e.effect, AbilityEffect::ShotsBonus { .. }));
+    let defender_has_combat_begin_shots_bonus = defender_combat_begin_effects
+        .iter()
+        .any(|e| matches!(e.effect, AbilityEffect::ShotsBonus { .. }));
     let defender_has_shots_bonus = defender_round_start_effects
         .iter()
         .any(|e| matches!(e.effect, AbilityEffect::ShotsBonus { .. }));
@@ -756,6 +767,15 @@ pub fn build_combat_setup_with_officer_stat(
         matches!(
             s.ability.effect,
             AbilityEffect::HostileLethalEndOfRound { .. }
+        )
+    });
+    let defender_has_borg_cutting_beam = defender_crew.seats.iter().any(|s| {
+        matches!(
+            s.ability.effect,
+            AbilityEffect::HostileLethalEndOfRound {
+                prevent_when_cutting_beam_suppressed: true,
+                ..
+            }
         )
     });
     let defender_has_crit_damage_reduction = defender_crew.seats.iter().any(|s| {
@@ -904,6 +924,7 @@ pub fn build_combat_setup_with_officer_stat(
         conqueror_borg_beam_suppression,
         effective_conqueror_borg_beam_suppression,
         attacker_immune_to_dilithium_destabilization,
+        attacker_suppresses_borg_cutting_beam,
         quantum_beam_instant_loss,
         evo_assim_instant_loss,
         faction_gate_instant_loss,
@@ -967,6 +988,7 @@ pub fn build_combat_setup_with_officer_stat(
         defense_phase_has_reactive_damage_taken,
         defender_inbound_defense_has_reactive_damage_taken,
         attacker_has_shots_bonus,
+        defender_has_combat_begin_shots_bonus,
         defender_has_shots_bonus,
         defender_has_on_hit_stacks,
         defender_has_combat_begin_burning,
@@ -977,6 +999,7 @@ pub fn build_combat_setup_with_officer_stat(
         defender_has_lethal_combat_begin,
         defender_has_kemocite,
         defender_has_lethal_end_of_round,
+        defender_has_borg_cutting_beam,
         defender_has_crit_damage_reduction,
         attacker_has_shield_drain,
         attacker_has_hostile_counter_debuff,
@@ -1371,6 +1394,35 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
         );
     }
 
+    if setup.defender_has_combat_begin_shots_bonus {
+        let defender_begin_mask =
+            filter_effects_mask(defender_combat_begin_effects, &setup.defender_begin_ctx);
+        for effect in defender_begin_mask.iter() {
+            if let AbilityEffect::ShotsBonus {
+                chance,
+                bonus_pct,
+                duration_rounds,
+            } = effect.effect
+            {
+                let c = chance.clamp(0.0, 1.0);
+                let triggered = if c >= 1.0 {
+                    true
+                } else if c <= 0.0 {
+                    false
+                } else {
+                    ((rng.next_u64() as f64) / (u64::MAX as f64)) < c
+                };
+                if triggered {
+                    st.defender_shots_bonus_entries.push(ShotsBonusEntry {
+                        bonus: bonus_pct,
+                        expires_round: duration_rounds.max(1),
+                        scope: effect.weapon_scope,
+                    });
+                }
+            }
+        }
+    }
+
     if setup.defender_has_lethal_combat_begin && !setup.attacker_immune_to_dilithium_destabilization
     {
         if let Some(true) = roll_hostile_lethal_combat_begin(defender_crew, &mut rng) {
@@ -1428,7 +1480,9 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
         st.shots_bonus_entries
             .reserve(rounds_to_simulate.min(32) as usize);
     }
-    if setup.defender_has_shots_bonus && st.defender_shots_bonus_entries.capacity() == 0 {
+    if (setup.defender_has_shots_bonus || setup.defender_has_combat_begin_shots_bonus)
+        && st.defender_shots_bonus_entries.capacity() == 0
+    {
         st.defender_shots_bonus_entries
             .reserve(rounds_to_simulate.min(32) as usize);
     }
@@ -2610,6 +2664,9 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                 && (!defender.weapon_fires_in_round(weapon_index, round_index)
                     || (conventional_weapons_delayed
                         && defender.weapon_type(weapon_index) != WeaponType::Polaron)
+                    || (setup.defender_has_borg_cutting_beam
+                        && setup.attacker_suppresses_borg_cutting_beam
+                        && weapon_index == 1)
                     || (setup.defender_has_denticle_blade
                         && hostile_denticle_blade_gates_weapon(defender_crew, weapon_index)
                         && !st.defender_denticle_blade_active));
@@ -3328,6 +3385,7 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
             setup.round_end_has_burning,
             setup.defender_has_kemocite,
             setup.defender_has_lethal_end_of_round,
+            setup.attacker_suppresses_borg_cutting_beam,
         );
 
         st.defender_burning_rounds = st.defender_burning_rounds.saturating_sub(1);
@@ -3788,6 +3846,7 @@ fn apply_round_end_phase(
     round_end_has_burning: bool,
     defender_has_kemocite: bool,
     defender_has_lethal_end_of_round: bool,
+    attacker_suppresses_borg_cutting_beam: bool,
 ) -> (f64, f64, f64) {
     if !round_end_filtered.is_empty() {
         phase_effects_round.add_effects(
@@ -3909,13 +3968,14 @@ fn apply_round_end_phase(
     // hostile destroyed this round cannot fire its scheduled lethal beam on the way down.
     if defender_has_lethal_end_of_round {
         let defender_hull_after_round_end = (defender.hull_health - *total_hull_damage).max(0.0);
-        let lethal_damage = hostile_lethal_end_of_round_hull_damage(
+        let lethal_damage = hostile_lethal_end_of_round_hull_damage_with_suppression(
             defender_crew,
             aux_ctx,
             round_index,
             attacker.hull_health.max(0.0),
             *total_attacker_hull_damage,
             defender_hull_after_round_end,
+            attacker_suppresses_borg_cutting_beam,
         );
         if lethal_damage > 0.0 {
             // Guard against IEEE-754 1-ULP rounding in `D + (H - D) < H` for large hulls,

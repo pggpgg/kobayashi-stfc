@@ -242,6 +242,24 @@
       "ignore_upstream_value_is_percentage": true,
       "condition_opponent_hostile_tags": ["augment_exile"],
       "condition_defender_is_npc_hostile": true
+    },
+    "974800413": {
+      "timing": "combat_begin",
+      "effect_type": "component_base_weapon_damage",
+      "value_is_percentage": false,
+      "ignore_upstream_value_is_percentage": true,
+      "values_scale_with_ship_level": true,
+      "condition_opponent_hostile_tags": ["q_continuum"],
+      "condition_defender_is_npc_hostile": true
+    },
+    "2302150828": {
+      "timing": "combat_begin",
+      "effect_type": "borg_cutting_beam_suppression",
+      "value_is_percentage": false,
+      "ignore_upstream_value_is_percentage": true,
+      "value_override": 0.0,
+      "condition_opponent_hostile_tags": ["q_continuum"],
+      "condition_defender_is_npc_hostile": true
     }
   }
 }

@@ -315,7 +315,13 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   `group_armadas` instead of `q_trial` (`ShipType::Armada`, armada bonuses, and
 ///   group-armada officer eligibility). Engagement inference resolves before the
 ///   profile-free combat canaries.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 67;
+/// * 67 → 68: S.S. Revenant `Laid to Rest` (`974800413`, component-base damage vs
+///   `q_continuum`) and `Collective's Bane` (`2302150828`, `BorgCuttingBeamSuppression`),
+///   Q-Continuum Borg Defense Protocol α/β/γ (Cutting Beam suppression, +30k Apex Barrier,
+///   and combat-begin +400% defender `ShotsBonus`), and Mark III refit Apex Barrier
+///   (`2017706284`, +40k vs Q-Continuum Armadas). Canary aq covers Cutting Beam suppression
+///   and combat-begin defender shots; ship/hostile catalog and research resolution precede it.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 68;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -1581,6 +1587,106 @@ fn canary_fight_summaries() -> Vec<String> {
     summaries.push(format!(
         "ap_squall_defenses:dhull={:.6};ahull={:.6};",
         res.defender_hull_remaining, res.attacker_hull_remaining
+    ));
+    // S.S. Revenant Collective's Bane (`BorgCuttingBeamSuppression`) + Defense Protocol α/γ:
+    // suppresses both the interval-1 lethal beam and weapon slot 1 (Cutting Beam) while
+    // combat-begin defender `ShotsBonus` scales weapon slot 0 counter-fire.
+    let mut rev_att = canary_combatant("ss_revenant");
+    rev_att.hull_health = 50_000.0;
+    rev_att.weapons = vec![crate::combat::WeaponStats {
+        attack: 100.0,
+        component_base_attack: Some(10.0),
+        shots: Some(1),
+        crit_chance: Some(0.0),
+        crit_multiplier: Some(1.0),
+        weapon_type: crate::combat::WeaponType::Kinetic,
+        ..Default::default()
+    }];
+    let mut qc_def = canary_combatant("canary_aq_qc_borg");
+    qc_def.hull_health = 50_000.0;
+    qc_def.weapons = vec![
+        crate::combat::WeaponStats {
+            attack: 200.0,
+            shots: Some(2),
+            crit_chance: Some(0.0),
+            crit_multiplier: Some(1.0),
+            weapon_type: crate::combat::WeaponType::Energy,
+            ..Default::default()
+        },
+        crate::combat::WeaponStats {
+            attack: 20_000.0,
+            shots: Some(4),
+            crit_chance: Some(0.0),
+            crit_multiplier: Some(1.0),
+            weapon_type: crate::combat::WeaponType::Kinetic,
+            ..Default::default()
+        },
+    ];
+    let qc_gate = Some(AbilityCondition::And(vec![
+        AbilityCondition::DefenderIsNpcHostile,
+        AbilityCondition::DefenderHostileTagsAllPresent {
+            required_mask: crate::combat::hostile_tags::HOSTILE_TAG_MASK_Q_CONTINUUM,
+        },
+    ]));
+    let mut rev_dmg_seat = canary_seat(
+        CrewSeat::Ship,
+        AbilityClass::ShipAbility,
+        TimingWindow::CombatBegin,
+        AbilityEffect::ComponentBaseWeaponDamageBonus(50.0),
+    );
+    rev_dmg_seat.ability.condition = qc_gate.clone();
+    let mut rev_bane_seat = canary_seat(
+        CrewSeat::Ship,
+        AbilityClass::ShipAbility,
+        TimingWindow::CombatBegin,
+        AbilityEffect::BorgCuttingBeamSuppression,
+    );
+    rev_bane_seat.ability.condition = qc_gate;
+    let qc_alpha_seat = canary_seat(
+        CrewSeat::Ship,
+        AbilityClass::ShipAbility,
+        TimingWindow::RoundEnd,
+        AbilityEffect::HostileLethalEndOfRound {
+            round_interval: 1,
+            shots: 1,
+            prevent_when_defender_assimilated: false,
+            prevent_when_cutting_beam_suppressed: true,
+        },
+    );
+    let qc_gamma_seat = canary_seat(
+        CrewSeat::Ship,
+        AbilityClass::ShipAbility,
+        TimingWindow::CombatBegin,
+        AbilityEffect::ShotsBonus {
+            chance: 1.0,
+            bonus_pct: 4.0,
+            duration_rounds: 100,
+        },
+    );
+    let mut rev_cfg = canary_config(2, 111);
+    rev_cfg.defender_hostile_tag_mask = crate::combat::hostile_tags::HOSTILE_TAG_MASK_Q_CONTINUUM;
+    let rev_res = crate::combat::simulate_combat_with_defender_faction_and_defender_crew(
+        &rev_att,
+        &qc_def,
+        &rev_cfg,
+        &CrewConfiguration {
+            seats: vec![rev_dmg_seat, rev_bane_seat],
+        },
+        crate::combat::OpponentFactionTag::Unknown,
+        crate::combat::ShipType::Armada,
+        crate::combat::ShipType::Interceptor,
+        true,
+        false,
+        &CrewConfiguration {
+            seats: vec![qc_alpha_seat, qc_gamma_seat],
+        },
+    );
+    summaries.push(format!(
+        "aq_revenant_cutting_beam_and_defense_protocol_gamma:dmg={:.6};ahull={:.6};dhull={:.6};rounds={};",
+        rev_res.total_damage,
+        rev_res.attacker_hull_remaining,
+        rev_res.defender_hull_remaining,
+        rev_res.rounds_simulated
     ));
     summaries
 }
@@ -3792,7 +3898,9 @@ mod tests {
     #[test]
     fn canary_fights_are_not_degenerate() {
         let summaries = canary_fight_summaries();
-        assert_eq!(summaries.len(), 52);
+        assert_eq!(summaries.len(), 53);
+        assert!(summaries.iter().any(|s| s
+            == "aq_revenant_cutting_beam_and_defense_protocol_gamma:dmg=1200.000000;ahull=46000.000000;dhull=48800.000000;rounds=2;"));
         assert!(summaries
             .iter()
             .any(|s| s == "ap_squall_defenses:dhull=8665.777778;ahull=902.439024;"));

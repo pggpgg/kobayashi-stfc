@@ -2,6 +2,11 @@
 
 This is the authoritative inventory of upstream ship abilities that are modeled, intentionally ignored, or still candidates for combat support.
 
+**S.S. Revenant, *Laid to Rest* (`974800413`) and *Collective's Bane* (`2302150828`) (2026-12-29).**
+- ***Laid to Rest* (`974800413`, loca `73000`)** moved from `combat_noop` to `component_base_weapon_damage` with `values_scale_with_ship_level: true`, `value_is_percentage: false` (`ignore_upstream_value_is_percentage: true`), `condition_defender_is_npc_hostile: true`, and `condition_opponent_hostile_tags: ["q_continuum"]`. Upstream per-level values (`800,000` at L1, `3,250,000` at L50, `4,500,000` at L75) act as exact component-base weapon damage fractions against all 97 Q-Continuum (`faction.id == 4145760809`) NPC hostiles, verified against a captured T10 L50 S.S. Revenant (Cadet Scotty only) combat log vs L42 Borg Type 03.0 (`709781707`) where every non-crit shot satisfied `pre_mit / 3,250,000 ∈ [7,375, 9,014]`.
+- ***Collective's Bane* (`2302150828`, loca `73002`)** moved from `combat_noop` to `borg_cutting_beam_suppression` (`AbilityEffect::BorgCuttingBeamSuppression`), gated on `q_continuum` NPC hostiles. Against Q-Continuum Borg armadas carrying Defense Protocol α (`prevent_when_cutting_beam_suppressed: true`), it prevents both the round-end lethal Cutting Beam kill and the hostile's weapon slot 2 (0-based index 1) Cutting Beam fire.
+- **Refit coverage & remaining limit:** Owned **Mark III (SS REVENANT)** (`2017706284`, `+40,000` Apex Barrier vs Q-Continuum Armadas, matching the exact `80.0000%` Apex Barrier reduction in the captured log) is compiled in `src/data/native_consumable_buffs.rs`. **Mark II (SS REVENANT)** (`2784440724`, `+10` flat shots vs Borg Type 03 and Borg Polygon Armadas) remains unmodeled because `2784440724` is not present in the pinned `client_buff_semantics_2026-10-20.json` table and the engine's `ShotsBonus` channel is multiplicative rather than flat additive.
+
 **The Vindicator, Unfettered Revenge (`1465044910`).** The old mapping
 reported activation on ordinary incoming hull damage. The source requires
 an Armada attack and a five-round stack per volley. Normalization now

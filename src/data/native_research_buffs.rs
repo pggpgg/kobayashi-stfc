@@ -104,7 +104,7 @@ fn quarantined_apex_rows() -> &'static [ResearchCoverageRow] {
             .filter(|row| {
                 row.modifier_code == 67001
                     && row.exclusion_reason.is_some()
-                    && !matches!(row.buff_id, 1_238_401_736 | 3_539_049_959)
+                    && !matches!(row.buff_id, 1_238_401_736 | 2_017_706_284 | 3_539_049_959)
             })
             .collect()
     })
@@ -565,6 +565,16 @@ mod tests {
             level: 1,
         }];
         let active = [entry(3_539_049_959, 1)];
+        assert!(quarantined_apex_research_warning(Some(&research), Some(&active), 100).is_none());
+    }
+
+    #[test]
+    fn compiled_ss_revenant_mark_iii_apex_barrier_is_excluded_from_quarantined_warning() {
+        let research = [ResearchEntry {
+            rid: 2_820_514_009,
+            level: 1,
+        }];
+        let active = [entry(2_017_706_284, 1)];
         assert!(quarantined_apex_research_warning(Some(&research), Some(&active), 100).is_none());
     }
 }

@@ -238,6 +238,13 @@ pub fn ship_ability_effect_from_catalog(
             Some(AbilityEffect::DilithiumDestabilizationImmunity)
         }
 
+        "borg_cutting_beam_suppression" | "collectives_bane" => {
+            if timing != TimingWindow::CombatBegin {
+                return None;
+            }
+            Some(AbilityEffect::BorgCuttingBeamSuppression)
+        }
+
         "shield_regen" | "shield_hp_repair" => Some(AbilityEffect::ShieldRegen(value)),
 
         // Fraction of MAX shield HP restored per application ("recovers X% of total SHP") —
@@ -293,7 +300,7 @@ pub fn ship_ability_effect_from_catalog(
                 Some(AbilityEffect::ShotsBonus {
                     chance: 1.0,
                     bonus_pct: value,
-                    duration_rounds: 1,
+                    duration_rounds: duration_rounds.unwrap_or(1).max(1),
                 })
             } else {
                 None

@@ -31,7 +31,9 @@ pub fn ship_ability_effect_type_to_modifier(effect_type: &str) -> Option<Ability
         "conqueror_borg_beam_suppression"
         | "borg_conqueror_beam_suppression"
         | "dilithium_destabilization_immunity"
-        | "m_ara_insulation" => None,
+        | "m_ara_insulation"
+        | "borg_cutting_beam_suppression"
+        | "collectives_bane" => None,
         "shield_regen" | "shield_hp_repair" => Some(AbilityModifierSpec::OfficerShieldRegenFlat),
         "hull_regen" | "hull_hp_repair" | "hull_repair" => {
             Some(AbilityModifierSpec::OfficerHullRegenFlat)
