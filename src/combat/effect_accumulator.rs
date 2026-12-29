@@ -1189,6 +1189,8 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
+                | AbilityEffect::BaseShieldPiercingBonus(_)
+                | AbilityEffect::BaseAccuracyBonus(_)
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
                 | AbilityEffect::CumulativeBasePiercingStatsBonus(_)
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
@@ -1196,7 +1198,8 @@ impl EffectAccumulator {
                 | AbilityEffect::OnHitDefenderShieldDrainFlat(_)
                 | AbilityEffect::BaseArmorBonus(_)
                 | AbilityEffect::BaseMitigationStatsBonus(_)
-                | AbilityEffect::CumulativeBaseMitigationStatsBonus(_) => {}
+                | AbilityEffect::CumulativeBaseMitigationStatsBonus(_)
+                | AbilityEffect::ChanceShieldRegenMaxFraction { .. } => {}
                 AbilityEffect::DodgeBonus(_) => {}
                 AbilityEffect::OnKillHullRegen(_) => {}
                 AbilityEffect::HostileCritDamageReduction { .. }
@@ -1422,6 +1425,8 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
+                | AbilityEffect::BaseShieldPiercingBonus(_)
+                | AbilityEffect::BaseAccuracyBonus(_)
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
                 | AbilityEffect::CumulativeBasePiercingStatsBonus(_)
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
@@ -1429,7 +1434,8 @@ impl EffectAccumulator {
                 | AbilityEffect::OnHitDefenderShieldDrainFlat(_)
                 | AbilityEffect::BaseArmorBonus(_)
                 | AbilityEffect::BaseMitigationStatsBonus(_)
-                | AbilityEffect::CumulativeBaseMitigationStatsBonus(_) => {}
+                | AbilityEffect::CumulativeBaseMitigationStatsBonus(_)
+                | AbilityEffect::ChanceShieldRegenMaxFraction { .. } => {}
                 AbilityEffect::DodgeBonus(_) => {}
                 AbilityEffect::OnKillHullRegen(_) => {}
                 AbilityEffect::HostileCritDamageReduction { .. }
@@ -1637,6 +1643,8 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
+                | AbilityEffect::BaseShieldPiercingBonus(_)
+                | AbilityEffect::BaseAccuracyBonus(_)
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
                 | AbilityEffect::CumulativeBasePiercingStatsBonus(_)
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
@@ -1644,7 +1652,8 @@ impl EffectAccumulator {
                 | AbilityEffect::OnHitDefenderShieldDrainFlat(_)
                 | AbilityEffect::BaseArmorBonus(_)
                 | AbilityEffect::BaseMitigationStatsBonus(_)
-                | AbilityEffect::CumulativeBaseMitigationStatsBonus(_) => {}
+                | AbilityEffect::CumulativeBaseMitigationStatsBonus(_)
+                | AbilityEffect::ChanceShieldRegenMaxFraction { .. } => {}
                 AbilityEffect::DodgeBonus(_) => {}
                 AbilityEffect::OnKillHullRegen(_) => {}
                 AbilityEffect::HostileCritDamageReduction { .. }
@@ -1916,6 +1925,8 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
+                | AbilityEffect::BaseShieldPiercingBonus(_)
+                | AbilityEffect::BaseAccuracyBonus(_)
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
                 | AbilityEffect::CumulativeBasePiercingStatsBonus(_)
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
@@ -1924,6 +1935,7 @@ impl EffectAccumulator {
                 | AbilityEffect::BaseArmorBonus(_)
                 | AbilityEffect::BaseMitigationStatsBonus(_)
                 | AbilityEffect::CumulativeBaseMitigationStatsBonus(_)
+                | AbilityEffect::ChanceShieldRegenMaxFraction { .. }
                 | AbilityEffect::DodgeBonus(_)
                 | AbilityEffect::AccuracyBonus(_) => {}
             },
@@ -2077,6 +2089,8 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
+                | AbilityEffect::BaseShieldPiercingBonus(_)
+                | AbilityEffect::BaseAccuracyBonus(_)
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
                 | AbilityEffect::CumulativeBasePiercingStatsBonus(_)
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
@@ -2084,7 +2098,8 @@ impl EffectAccumulator {
                 | AbilityEffect::OnHitDefenderShieldDrainFlat(_)
                 | AbilityEffect::BaseArmorBonus(_)
                 | AbilityEffect::BaseMitigationStatsBonus(_)
-                | AbilityEffect::CumulativeBaseMitigationStatsBonus(_) => {}
+                | AbilityEffect::CumulativeBaseMitigationStatsBonus(_)
+                | AbilityEffect::ChanceShieldRegenMaxFraction { .. } => {}
                 AbilityEffect::DodgeBonus(_) => {}
                 AbilityEffect::OnKillHullRegen(_) => {}
                 AbilityEffect::HostileCritDamageReduction { .. }
@@ -2336,6 +2351,8 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
+                | AbilityEffect::BaseShieldPiercingBonus(_)
+                | AbilityEffect::BaseAccuracyBonus(_)
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
                 | AbilityEffect::CumulativeBasePiercingStatsBonus(_)
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
@@ -2343,7 +2360,8 @@ impl EffectAccumulator {
                 | AbilityEffect::OnHitDefenderShieldDrainFlat(_)
                 | AbilityEffect::BaseArmorBonus(_)
                 | AbilityEffect::BaseMitigationStatsBonus(_)
-                | AbilityEffect::CumulativeBaseMitigationStatsBonus(_) => {}
+                | AbilityEffect::CumulativeBaseMitigationStatsBonus(_)
+                | AbilityEffect::ChanceShieldRegenMaxFraction { .. } => {}
                 AbilityEffect::DodgeBonus(_) => {}
                 AbilityEffect::OnKillHullRegen(_) => {}
                 AbilityEffect::HostileCritDamageReduction { .. }
@@ -2515,6 +2533,8 @@ fn preserves_non_officer_research_value(effect: &ActiveAbilityEffect) -> bool {
                 | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
+                | AbilityEffect::BaseShieldPiercingBonus(_)
+                | AbilityEffect::BaseAccuracyBonus(_)
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
                 | AbilityEffect::CumulativeBasePiercingStatsBonus(_)
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
@@ -2618,6 +2638,12 @@ pub(crate) fn scale_effect(effect: AbilityEffect, assimilated_active: bool) -> A
         }
         AbilityEffect::ShieldRegenMaxFraction(f) => {
             AbilityEffect::ShieldRegenMaxFraction(f * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
+        }
+        AbilityEffect::ChanceShieldRegenMaxFraction { chance, fraction } => {
+            AbilityEffect::ChanceShieldRegenMaxFraction {
+                chance: (chance * ASSIMILATED_EFFECTIVENESS_MULTIPLIER).clamp(0.0, 1.0),
+                fraction,
+            }
         }
         AbilityEffect::HullRegen(v) => {
             AbilityEffect::HullRegen(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
@@ -2944,6 +2970,12 @@ pub(crate) fn scale_effect(effect: AbilityEffect, assimilated_active: bool) -> A
         }
         AbilityEffect::BaseArmorPiercingBonus(v) => {
             AbilityEffect::BaseArmorPiercingBonus(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
+        }
+        AbilityEffect::BaseShieldPiercingBonus(v) => {
+            AbilityEffect::BaseShieldPiercingBonus(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
+        }
+        AbilityEffect::BaseAccuracyBonus(v) => {
+            AbilityEffect::BaseAccuracyBonus(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
         }
         AbilityEffect::OnHitBaseArmorPiercingBonus(v) => {
             AbilityEffect::OnHitBaseArmorPiercingBonus(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)

@@ -15,7 +15,7 @@ use crate::data::native_consumable_buffs::{
     bonuses_from_catalog_for_ship, combat_start_defense_seats_from_catalog_for_group,
     combat_start_opponent_weapon_damage_reduction_seats_from_catalog_for_group,
     combat_start_research_and_building_seats_from_catalog_for_group_with_support_gates,
-    NativeConsumableBuffCatalog,
+    is_compiled_conditional_apex_research_buff, NativeConsumableBuffCatalog,
 };
 use crate::data::profile::SupportBuffResearchGateState;
 use serde::Deserialize;
@@ -98,13 +98,14 @@ fn quarantined_apex_rows() -> &'static [ResearchCoverageRow] {
             "../../data/research/client_buff_coverage_2026-10-20.json"
         ))
         .expect("reviewed native research coverage must parse");
+        let catalog = embedded_catalog();
         coverage
             .rows
             .into_iter()
             .filter(|row| {
                 row.modifier_code == 67001
                     && row.exclusion_reason.is_some()
-                    && !matches!(row.buff_id, 1_238_401_736 | 2_017_706_284 | 3_539_049_959)
+                    && !is_compiled_conditional_apex_research_buff(catalog, row.buff_id)
             })
             .collect()
     })
@@ -326,19 +327,21 @@ mod tests {
 
     #[test]
     fn apex_scope_warning_distinguishes_owned_active_expired_and_missing_snapshots() {
+        // Simulation Hack - Apex Barrier (bid 418687764, rid 832680092, conds=[300, 91002])
+        // remains genuinely quarantined due to unknown condition code 91002.
         let research = [ResearchEntry {
-            rid: 2708500806,
+            rid: 832_680_092,
             level: 1,
         }];
-        let active = [entry(11214279, 1)];
+        let active = [entry(418_687_764, 1)];
         let warning = quarantined_apex_research_warning(Some(&research), Some(&active), 100)
-            .expect("owned and active conditional research must warn");
+            .expect("owned and active quarantined research must warn");
         assert!(warning.contains("1 owned project(s)"));
         assert!(warning.contains("1 active buff(s)"));
-        assert!(warning.contains("buff 11214279 rank 1: 300"));
+        assert!(warning.contains("buff 418687764 rank 1: 500"));
         assert!(warning.contains("not an applicable or stacked total"));
 
-        let mut expired = entry(11214279, 1);
+        let mut expired = entry(418_687_764, 1);
         expired.expiry_time = Some(100);
         let warning =
             quarantined_apex_research_warning(Some(&research), Some(&[expired]), 100).unwrap();
@@ -348,6 +351,24 @@ mod tests {
         let missing = quarantined_apex_research_warning(None, None, 100).unwrap();
         assert!(missing.contains("owned research snapshot unavailable"));
         assert!(missing.contains("active buff snapshot unavailable"));
+    }
+
+    #[test]
+    fn compiled_conditional_apex_barrier_research_is_excluded_from_quarantined_warning() {
+        // Premium Interceptor Apex Barrier vs Players (11214279) and Common Apex Barrier vs
+        // Mirror Hostiles (29725734) are now compiled into typed combat seats.
+        let research = [
+            ResearchEntry {
+                rid: 2_708_500_806,
+                level: 1,
+            },
+            ResearchEntry {
+                rid: 3_623_442_671,
+                level: 1,
+            },
+        ];
+        let active = [entry(11_214_279, 1), entry(29_725_734, 1)];
+        assert!(quarantined_apex_research_warning(Some(&research), Some(&active), 100).is_none());
     }
 
     #[test]

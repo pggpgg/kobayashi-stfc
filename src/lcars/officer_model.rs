@@ -105,6 +105,7 @@ pub fn build_officer_model_file_default(
 }
 const SHIELD_MAX_FRACTION_ABILITY_IDS: &[&str] = &[
     "1513489186", // Black Ops M'Benga: per-round SHP restore vs non-armada hostiles.
+    "1608351478", // Eurydice: chance-gated 5% max SHP restore on own shield depletion (<= L70).
     "3196098481", // Seska: per-round SHP restore vs non-armada hostiles.
     "3634862157", // SNW M'Benga: per-round SHP restore vs non-armada hostiles.
     "3851967764", // Caleb Mir: per-round SHP restore vs Outposts / non-armada hostiles.
@@ -970,10 +971,13 @@ fn effect_condition_from_canonical(
     {
         match hull_health_condition_from_canonical_attributes(token, attrs, a.target.as_deref()) {
             Some(mut condition) => {
-                // Powered Armor and Hendorff have a fight-start hull sample at round start.
-                // Keep the established hull basis for all other abilities.
+                // Powered Armor (Arix), Hendorff, Charvanek (RoundStart) and Leslie (RoundEnd)
+                // evaluate remaining hull relative to fight-start hull.
                 if token == "HullHealthBelowStartOfCombat"
-                    && matches!(a.ability_id.as_deref(), Some(POWERED_ARMOR | "1815450665"))
+                    && matches!(
+                        a.ability_id.as_deref(),
+                        Some(POWERED_ARMOR | "1815450665" | "3930256423" | "2079302126")
+                    )
                 {
                     condition.stat = Some("attacker_hull_pct_of_fight_start".into());
                 }
@@ -1165,6 +1169,7 @@ fn convert_ability_to_effect(a: &CanonicalAbility, officer_name: &str) -> Option
                             | "shield_hp_additive_pool"
                             | "weapon_damage_additive_pool"
                             | "hostile_base_defense_stats_reduction"
+                            | "hostile_crit_damage_reduction"
                     ) || stat.starts_with("crew_scaled_")
                     {
                         v
@@ -1213,12 +1218,13 @@ fn convert_ability_to_effect(a: &CanonicalAbility, officer_name: &str) -> Option
                 num_rounds_from_attributes(a.attributes.as_deref())
                     .map(|rounds| LcarsDuration::Rounds { rounds })
                     .unwrap_or(LcarsDuration::Permanent("permanent".to_string()))
-            } else if stat == "hostile_crit_chance_reduction"
-                && matches!(
-                    a.trigger.as_deref(),
-                    Some("CombatStart" | "RoundStart" | "EnemyTakesHit")
-                )
-            {
+            } else if matches!(
+                stat.as_str(),
+                "hostile_crit_chance_reduction" | "hostile_crit_damage_reduction"
+            ) && matches!(
+                a.trigger.as_deref(),
+                Some("CombatStart" | "RoundStart" | "EnemyTakesHit")
+            ) {
                 num_rounds_from_attributes(a.attributes.as_deref())
                     .map(|rounds| LcarsDuration::Rounds { rounds })
                     .unwrap_or(LcarsDuration::Permanent("permanent".to_string()))
@@ -1799,16 +1805,50 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
         && !crew_scaled
         && !a.chance_by_rank.is_empty()
         && a.chance_by_rank.iter().all(|chance| *chance == 1.0);
+    let supported_charvanek_hull_below_start = modifier == "AddState"
+        && a.ability_id.as_deref() == Some("3930256423")
+        && a.target.as_deref() == Some("EnemyShip")
+        && a.trigger.as_deref() == Some("RoundStart")
+        && a.conditions.as_slice() == ["HullHealthBelowStartOfCombat"]
+        && a.attributes
+            .as_deref()
+            .and_then(percentage_from_canonical_attributes)
+            .is_some();
+    let supported_leslie_hull_below_start = modifier == "HullHPRepair"
+        && a.ability_id.as_deref() == Some("2079302126")
+        && a.target.as_deref() == Some("SelfShip")
+        && a.trigger.as_deref() == Some("RoundEnd")
+        && op.eq_ignore_ascii_case("MultiplyAdd")
+        && !crew_scaled
+        && a.conditions.iter().any(|c| {
+            c.trim()
+                .eq_ignore_ascii_case("HullHealthBelowStartOfCombat")
+        })
+        && a.attributes
+            .as_deref()
+            .and_then(percentage_from_canonical_attributes)
+            .is_some()
+        && !a.chance_by_rank.is_empty()
+        && a.chance_by_rank.iter().all(|chance| *chance == 1.0);
+    let supported_enemy_crit_damage_reduction = modifier == "CritDamage"
+        && matches!(a.target.as_deref(), Some("EnemyShip" | "EnemyAllShips"))
+        && matches!(a.trigger.as_deref(), Some("CombatStart" | "RoundStart"))
+        && (op.eq_ignore_ascii_case("Sub") || op.eq_ignore_ascii_case("MultiplySub"))
+        && !crew_scaled
+        && !stacks_on_damage_taken(a)
+        && !a.chance_by_rank.is_empty()
+        && a.chance_by_rank.iter().all(|chance| *chance == 1.0);
     // The generic crit modifiers run before the roll. They cannot grant a
     // stack after a qualifying critical weapon, or reduce an opponent's
-    // crit damage outside the verified damage-taken stack path.
+    // crit damage outside the verified damage-taken stack or CombatStart/RoundStart CDR paths.
     let unsupported_critical_shot_modifier = matches!(modifier, "CritChance" | "CritDamage")
         && a.trigger.as_deref() == Some("CriticalShotFired");
     let unsupported_enemy_crit_damage = modifier == "CritDamage"
         && a.target
             .as_deref()
             .is_some_and(|target| target.starts_with("Enemy"))
-        && !(stacks_on_damage_taken(a) && op == "Sub");
+        && !(stacks_on_damage_taken(a) && op == "Sub")
+        && !supported_enemy_crit_damage_reduction;
     let unsupported_source_pattern = (matches!(modifier, "OfficerStatAttack" | "OfficerStatDefense")
         && !supported_launch_officer_stat)
         || unsupported_critical_shot_modifier
@@ -1845,10 +1885,12 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
         // require a verified officer-stat-scaled shield removal path; stay quarantined.
         || (crew_scaled && op.eq_ignore_ascii_case("MultiplyBaseSub")
             && matches!(modifier, "ShieldHPRepair" | "ShieldRegen"))
-        // The start-relative hull condition is bound only for verified round-start paths
-        // (Powered Armor and Hendorff).
+        // The start-relative hull condition is bound only for verified round-start/round-end paths
+        // (Powered Armor, Hendorff, Charvanek, and Leslie).
         || (!supported_powered_armor
             && !supported_hendorff_hull_below_start
+            && !supported_charvanek_hull_below_start
+            && !supported_leslie_hull_below_start
             && a.conditions.iter().any(|condition| {
                 condition
                     .trim()
@@ -1869,10 +1911,6 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
                     // Mudd's source rank values conflict with the advertised
                     // fixed mitigation and their rank encoding is unknown.
                     | "2186472721"
-                    // Eurydice heals a fraction of max shields with a chance;
-                    // the current self-shield-break path treats this as a flat,
-                    // guaranteed heal.
-                    | "1608351478"
             )
         )
     {
@@ -1902,6 +1940,17 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
             MappedEffect::StatModify("unsupported_officer_effect".into(), "add".into(), val)
         }
         "CritChance" => MappedEffect::StatModify("crit_chance".into(), "add".into(), val),
+        // Native `CritDamage` with `Sub` (Gaila, TOS Spock, Vil Winn Adami) subtracts additive
+        // percentage points from the opponent's critical damage bonus; `MultiplySub` (Gossa)
+        // applies a multiplicative reduction fraction to the opponent's critical damage bonus.
+        "CritDamage" if supported_enemy_crit_damage_reduction => {
+            let operator = if op.eq_ignore_ascii_case("MultiplySub") {
+                "multiply_sub"
+            } else {
+                "sub"
+            };
+            MappedEffect::StatModify("hostile_crit_damage_reduction".into(), operator.into(), val)
+        }
         // Native `CritDamage` with `MultiplyAdd` (e.g. Jean-Luc Picard) scales the critical
         // multiplier; `Add`/`Sub` rows contribute additive percentage points in the flat pool.
         "CritDamage" if op.eq_ignore_ascii_case("MultiplyAdd") => {
@@ -2136,6 +2185,9 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
         // Fraction of gross shield damage taken last round; engine applies at round start.
         "ShieldRepairPrevRound" => {
             MappedEffect::StatModify("shield_hp_repair_prev_round".into(), "add".into(), val)
+        }
+        "HullHPRepair" | "HullRegen" if supported_leslie_hull_below_start => {
+            MappedEffect::StatModify("hull_hp_repair_max_fraction".into(), "add".into(), val)
         }
         "HullHPRepair" | "HullRegen" => MappedEffect::StatModify(
             "hull_hp_repair".into(),

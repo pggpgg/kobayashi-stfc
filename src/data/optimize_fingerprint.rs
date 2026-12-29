@@ -331,7 +331,19 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   and Toli (`toli-2d704a`, `1664195138`, cumulative RoundStart `HostileAllDefensesFlatSub`
 ///   via crew Defense). Canary ar covers `FlatShotsBonus` stacking and cumulative
 ///   `HostileAllDefensesFlatSub`; research/buff/LCARS resolution precedes the synthetic canaries.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 69;
+/// * 69 → 70: Armada Weapon Damage (`mod=2, op=3` Group 66/116 `[129]` + FKR/faction Armada WD +
+///   Group 68 Tactical Deck `1137049964` Cardassian Armada WD), single-axis `BaseShieldPiercingBonus`
+///   and `BaseAccuracyBonus` (Armada Shield Piercing `3035764814`, Armada Accuracy `3680634033`,
+///   5★ Explorer Targeting Array `673716117`, 5★ Battleship Shield Piercing `1334510254`) plus
+///   verified Assault/Takeover/faction/Cardassian-Armada piercing and defense research, Group 66 &
+///   Group 116 conditional Apex Barrier seats (synchronized with `quarantined_apex_rows`), and 7
+///   verified unquarantined officers: Gaila, Gossa, TOS Spock, Vil Winn Adami (`HostileCritDamageReduction`
+///   with PvP defender-perspective symmetry and bridge effectiveness scaling), Leslie (`RoundEnd`
+///   start-relative hull regen), Charvanek (start-relative `RoundStart` Burning), and Eurydice
+///   (`ChanceShieldRegenMaxFraction` on own shield depletion). Canary as exercises single-axis
+///   piercing, chance-gated shield-break regen, RoundEnd start-relative hull regen, and PvP
+///   defender-perspective officer crit-damage reduction.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 70;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -1782,6 +1794,137 @@ fn canary_fight_summaries() -> Vec<String> {
     summaries.push(format!(
         "ar_flat_shots_and_hostile_all_defenses_flat_sub:dmg={:.6};dhull={:.6};rounds={};",
         ar_res.total_damage, ar_res.defender_hull_remaining, ar_res.rounds_simulated
+    ));
+
+    // Canary as: single-axis BaseShieldPiercingBonus + BaseAccuracyBonus, Eurydice-style
+    // ChanceShieldRegenMaxFraction at SelfShieldBreak, Leslie-style RoundEnd start-relative
+    // HullRegenMaxFraction, and PvP defender-perspective additive HostileCritDamageReduction.
+    let mut as_att = canary_combatant("canary_as_attacker");
+    as_att.attack = 1_000.0;
+    as_att.hull_health = 1_000.0;
+    as_att.shield_health = 200.0;
+    as_att.shield_mitigation = 0.8;
+    as_att.crit_chance = 1.0;
+    as_att.crit_multiplier = 3.0;
+    as_att.weapons = vec![crate::combat::WeaponStats {
+        attack: 1_000.0,
+        shots: Some(1),
+        crit_chance: Some(1.0),
+        crit_multiplier: Some(3.0),
+        weapon_type: crate::combat::WeaponType::Energy,
+        ..Default::default()
+    }];
+    let mut as_def = canary_combatant("canary_as_defender");
+    as_def.attack = 1_200.0;
+    as_def.hull_health = 50_000.0;
+    as_def.shield_health = 0.0;
+    as_def.weapons = vec![crate::combat::WeaponStats {
+        attack: 1_200.0,
+        shots: Some(1),
+        crit_chance: Some(0.0),
+        crit_multiplier: Some(1.5),
+        weapon_type: crate::combat::WeaponType::Energy,
+        ..Default::default()
+    }];
+    as_def.hostile_mitigation_params = Some(crate::combat::HostileMitigationParams {
+        defender_stats: crate::combat::DefenderStats {
+            armor: 1_000.0,
+            shield_deflection: 4_000.0,
+            dodge: 4_000.0,
+        },
+        weapon_pierce_defender_stats: None,
+        base_attacker_stats: crate::combat::AttackerStats {
+            armor_piercing: 1_000.0,
+            shield_piercing: 1_000.0,
+            accuracy: 1_000.0,
+        },
+        profile_piercing_fractions: None,
+        base_attacker_weapon_stats: Vec::new(),
+        ship_type: crate::combat::ShipType::Explorer,
+        mystery_mitigation_factor: 0.0,
+        floor: 0.0,
+        ceiling: 1.0,
+        round_native_defense_stats: false,
+    });
+    let as_crew = CrewConfiguration {
+        seats: vec![
+            canary_seat(
+                CrewSeat::Ship,
+                AbilityClass::ShipAbility,
+                TimingWindow::CombatBegin,
+                AbilityEffect::BaseShieldPiercingBonus(1.5),
+            ),
+            canary_seat(
+                CrewSeat::Ship,
+                AbilityClass::ShipAbility,
+                TimingWindow::CombatBegin,
+                AbilityEffect::BaseAccuracyBonus(1.5),
+            ),
+            canary_seat(
+                CrewSeat::Bridge,
+                AbilityClass::BridgeAbility,
+                TimingWindow::SelfShieldBreak,
+                AbilityEffect::ChanceShieldRegenMaxFraction {
+                    chance: 0.75,
+                    fraction: 0.25,
+                },
+            ),
+            CrewSeatContext::legacy(
+                CrewSeat::Captain,
+                Ability {
+                    name: "canary_as_leslie".to_string(),
+                    class: AbilityClass::CaptainManeuver,
+                    timing: TimingWindow::RoundEnd,
+                    boostable: false,
+                    effect: AbilityEffect::HullRegenMaxFraction(0.10),
+                    condition: Some(AbilityCondition::StatBelow {
+                        stat: "attacker_hull_pct_of_fight_start".to_string(),
+                        threshold_pct: 0.50,
+                    }),
+                    weapon_scope: Default::default(),
+                },
+                false,
+            ),
+        ],
+    };
+    let as_def_crew = CrewConfiguration {
+        seats: vec![CrewSeatContext::legacy(
+            CrewSeat::BelowDeck,
+            Ability {
+                name: "canary_as_pvp_cdr".to_string(),
+                class: AbilityClass::BelowDeck,
+                timing: TimingWindow::CombatBegin,
+                boostable: false,
+                effect: AbilityEffect::HostileCritDamageReduction {
+                    reduction: 1.0,
+                    duration_rounds: crate::combat::types::MAX_COMBAT_ROUNDS,
+                    additive_percentage_points: true,
+                    stacks: false,
+                },
+                condition: Some(AbilityCondition::DefenderIsPlayerShip),
+                weapon_scope: Default::default(),
+            },
+            false,
+        )],
+    };
+    let as_res = crate::combat::simulate_combat_with_defender_faction_and_defender_crew(
+        &as_att,
+        &as_def,
+        &canary_config(3, 127),
+        &as_crew,
+        crate::combat::OpponentFactionTag::Unknown,
+        crate::combat::ShipType::Explorer,
+        crate::combat::ShipType::Battleship,
+        false,
+        true,
+        &as_def_crew,
+    );
+    summaries.push(format!(
+        "as_single_axis_piercing_eurydice_leslie_pvp_cdr:dmg={:.6};ahull={:.6};ashield={:.6};rounds={};",
+        as_res.total_damage,
+        as_res.attacker_hull_remaining,
+        as_res.attacker_shield_remaining,
+        as_res.rounds_simulated
     ));
     summaries
 }
@@ -3993,7 +4136,10 @@ mod tests {
     #[test]
     fn canary_fights_are_not_degenerate() {
         let summaries = canary_fight_summaries();
-        assert_eq!(summaries.len(), 54);
+        assert_eq!(summaries.len(), 55);
+        assert!(summaries
+            .iter()
+            .any(|s| s.starts_with("as_single_axis_piercing_eurydice_leslie_pvp_cdr:")));
         assert!(summaries
             .iter()
             .any(|s| s.starts_with("ar_flat_shots_and_hostile_all_defenses_flat_sub:")));

@@ -444,6 +444,8 @@ fn score_single_effect(
         AbilityEffect::HostileBaseDefenseStatsReduction(v)
         | AbilityEffect::BasePiercingStatsBonus(v)
         | AbilityEffect::BaseArmorPiercingBonus(v)
+        | AbilityEffect::BaseShieldPiercingBonus(v)
+        | AbilityEffect::BaseAccuracyBonus(v)
         | AbilityEffect::OnHitBaseArmorPiercingBonus(v)
         | AbilityEffect::CumulativeBasePiercingStatsBonus(v) => {
             let m = soft_mag(v, 0.35);
@@ -473,6 +475,12 @@ fn score_single_effect(
             scores[BEAM_R1_BURST] += w * m * 2.6 * early_mult;
             scores[BEAM_ANTI_DODGE_PIERCE] += w * m * 2.2;
             scores[BEAM_DAMAGE] += w * m * 1.7;
+        }
+        AbilityEffect::ChanceShieldRegenMaxFraction { chance, fraction } => {
+            let m = soft_mag(chance.clamp(0.0, 1.0) * fraction, 0.10);
+            scores[BEAM_SUSTAIN_CHAIN] += w * m * 3.0;
+            scores[BEAM_SURVIVABILITY] += w * m * 2.4;
+            scores[BEAM_CAPTAIN_DIVERSITY] += w * m * 1.3;
         }
         AbilityEffect::ShieldRegenMaxFraction(f)
         | AbilityEffect::HullRegenMaxFraction(f)

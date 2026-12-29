@@ -358,9 +358,10 @@ fn decius_hull_damage_vs_eurydice_shield_damage_diverge_after_shields_drop() {
         res_decius.total_damage
     );
 
-    // Eurydice captain (+0.10 per ShieldDamageTaken): shields break in R1, so only R1 grants a
-    // stack -> R1=100, R2=110, R3=110 -> total 320.
-    let eurydice = resolve_crew_to_buff_set(
+    // Eurydice captain (+0.10 per ShieldDamageTaken), isolated from her newly modeled bridge
+    // SelfShieldBreak chance restore: shields break in R1, so only R1 grants a stack ->
+    // R1=100, R2=110, R3=110 -> total 320.
+    let mut eurydice = resolve_crew_to_buff_set(
         "eurydice-18b643",
         &[],
         &[],
@@ -368,6 +369,10 @@ fn decius_hull_damage_vs_eurydice_shield_damage_diverge_after_shields_drop() {
         &ResolveOptions::default(),
     )
     .crew;
+    let eurydice_full = eurydice.clone();
+    eurydice
+        .seats
+        .retain(|s| s.ability.class == kobayashi::combat::AbilityClass::CaptainManeuver);
     let res_eurydice = simulate_combat_with_defender_faction_and_defender_crew(
         &attacker,
         &defender,
@@ -382,8 +387,39 @@ fn decius_hull_damage_vs_eurydice_shield_damage_diverge_after_shields_drop() {
     );
     assert!(
         (res_eurydice.total_damage - 320.0).abs() < 1e-6,
-        "Eurydice total_damage={}",
+        "Eurydice captain-only total_damage={}",
         res_eurydice.total_damage
+    );
+
+    // With Eurydice's bridge SelfShieldBreak ChanceShieldRegenMaxFraction(0.35, 0.05) active,
+    // across 30 seeds some trials restore 5% shields on R1 break (triggering an extra R2
+    // ShieldDamageTaken stack -> >320) while others miss the 35% roll (staying at 320).
+    let mut saw_proc = false;
+    let mut saw_miss = false;
+    for seed in 1..=30 {
+        let mut c = config.clone();
+        c.seed = seed;
+        let r = simulate_combat_with_defender_faction_and_defender_crew(
+            &attacker,
+            &defender,
+            &c,
+            &eurydice_full,
+            OpponentFactionTag::Unknown,
+            ShipType::Battleship,
+            ShipType::Battleship,
+            true,
+            false,
+            &CrewConfiguration::default(),
+        );
+        if r.total_damage > 320.5 {
+            saw_proc = true;
+        } else if (r.total_damage - 320.0).abs() < 1e-6 {
+            saw_miss = true;
+        }
+    }
+    assert!(
+        saw_proc && saw_miss,
+        "Eurydice bridge ChanceShieldRegenMaxFraction should proc on some seeds and miss on others (proc={saw_proc}, miss={saw_miss})"
     );
 
     // Native MultVal pool dilution with profile_weapon_damage_fraction = 1.0:

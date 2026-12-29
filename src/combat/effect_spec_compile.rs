@@ -403,8 +403,9 @@ pub fn compile_officer_combat_spec_full(
         // Round-start shot grants each expire relative to their own proc.
         // Any trigger window is expressed by an explicit condition.
         || (timing == TimingWindow::RoundStart && spec.modifier == AbilityModifierSpec::ShotsBonus)
-        // Non-cumulative RoundStart opponent weapon damage reductions (e.g. Lorca `num_rounds=1`)
-        // and non-cumulative RoundStart raw defense/piercing bonuses (e.g. Kumak, Navi, Hendorff,
+        // Non-cumulative RoundStart opponent weapon damage reductions (e.g. Lorca `num_rounds=1`),
+        // opponent crit-damage reductions (e.g. Gossa, TOS Spock `num_rounds=1`), and
+        // non-cumulative RoundStart raw defense/piercing bonuses (e.g. Kumak, Navi, Hendorff,
         // Ikat'Ika) re-evaluate their condition each round rather than clipping to round 1 only.
         || (timing == TimingWindow::RoundStart
             && matches!(
@@ -412,7 +413,8 @@ pub fn compile_officer_combat_spec_full(
                 AbilityEffect::OpponentWeaponDamageReduction {
                     cumulative: false,
                     ..
-                } | AbilityEffect::BaseMitigationStatsBonus(_)
+                } | AbilityEffect::HostileCritDamageReduction { .. }
+                    | AbilityEffect::BaseMitigationStatsBonus(_)
                     | AbilityEffect::BasePiercingStatsBonus(_)
                     | AbilityEffect::BaseArmorPiercingBonus(_)
             ))
@@ -1188,6 +1190,55 @@ fn compile_officer_combat_spec_impl(
                 })
             }
         }
+        AbilityModifierSpec::HostileCritDamageReduction => {
+            if !matches!(timing, TimingWindow::CombatBegin | TimingWindow::RoundStart)
+                || spec.target != AbilityTargetSpec::DefenderOpponent
+            {
+                return Err(EffectSpecCompileError::UnsupportedModifierOperation {
+                    modifier: spec.modifier,
+                    operation: spec.operation,
+                });
+            }
+            let v = scalar_fraction(
+                spec.value
+                    .as_ref()
+                    .ok_or(EffectSpecCompileError::MissingScalarValue)?,
+            )?;
+            if !v.is_finite() || v < 0.0 {
+                return Err(EffectSpecCompileError::UnsupportedModifierOperation {
+                    modifier: spec.modifier,
+                    operation: spec.operation,
+                });
+            }
+            let additive_percentage_points = match op {
+                "sub" | "add" => true,
+                "mul_sub" | "multiplysub" | "multiply_sub" | "multiply_base_sub"
+                | "multiplybasesub" => false,
+                _ => {
+                    return Err(EffectSpecCompileError::UnsupportedModifierOperation {
+                        modifier: spec.modifier,
+                        operation: spec.operation,
+                    });
+                }
+            };
+            let reduction = if additive_percentage_points {
+                v
+            } else {
+                v.clamp(0.0, 0.95)
+            };
+            let duration_rounds =
+                officer_spec_duration_rounds(spec, crate::combat::types::MAX_COMBAT_ROUNDS);
+            Ok((
+                timing,
+                AbilityEffect::HostileCritDamageReduction {
+                    reduction,
+                    duration_rounds,
+                    additive_percentage_points,
+                    stacks: false,
+                },
+                compiled_condition.clone(),
+            ))
+        }
         AbilityModifierSpec::ApexShred => {
             let v = scalar_fraction(
                 spec.value
@@ -1314,6 +1365,23 @@ fn compile_officer_combat_spec_impl(
                     .as_ref()
                     .ok_or(EffectSpecCompileError::MissingScalarValue)?,
             )?;
+            if timing == TimingWindow::SelfShieldBreak {
+                if let Some(chance) = spec
+                    .chance
+                    .as_ref()
+                    .and_then(|c| c.scalar)
+                    .filter(|c| c.is_finite() && *c < 1.0)
+                {
+                    return Ok((
+                        timing,
+                        AbilityEffect::ChanceShieldRegenMaxFraction {
+                            chance: chance.clamp(0.0, 1.0),
+                            fraction: v,
+                        },
+                        compiled_condition.clone(),
+                    ));
+                }
+            }
             Ok((
                 timing,
                 AbilityEffect::ShieldRegenMaxFraction(v),

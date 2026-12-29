@@ -13,8 +13,9 @@ use serde::Deserialize;
 
 use crate::combat::types::MAX_COMBAT_ROUNDS;
 use crate::combat::{
-    Ability, AbilityClass, AbilityCondition, AbilityEffect, CrewSeat, CrewSeatContext, EnemyType,
-    OpponentFactionTag, ShipType, TimingWindow, WeaponTypeScope, NO_EXPLICIT_CONTRIBUTION_BATCH,
+    Ability, AbilityClass, AbilityCondition, AbilityEffect, CombatGameContext, CrewSeat,
+    CrewSeatContext, EnemyType, OpponentFactionTag, ShipType, TimingWindow, WeaponTypeScope,
+    NO_EXPLICIT_CONTRIBUTION_BATCH,
 };
 use crate::data::import::GlobalBuffEntry;
 
@@ -390,29 +391,118 @@ fn combat_start_apex_seats_from_catalog(
     opponent_is_player: bool,
     now_unix_seconds: i64,
 ) -> Vec<CrewSeatContext> {
-    if catalog.schema_version != 1
-        || catalog.source_group != 116
-        || owner_ship_id != Some("stella")
-        || opponent_is_player
-    {
+    if catalog.schema_version != 1 || catalog.source_group != 116 {
         return Vec::new();
     }
+    let non_armada_hostile = || {
+        AbilityCondition::And(vec![
+            AbilityCondition::DefenderIsNpcHostile,
+            AbilityCondition::Not(Box::new(AbilityCondition::DefenderShipTypeIs(
+                ShipType::Armada,
+            ))),
+        ])
+    };
     active_highest_levels(imported, now_unix_seconds)
         .into_iter()
         .filter_map(|(bid, level)| {
             let spec = catalog.buffs.get(&bid)?;
-            is_exact_stella_archive_apex(spec, bid, level).then(|| CrewSeatContext {
+            if owner_ship_id == Some("stella")
+                && !opponent_is_player
+                && is_exact_stella_archive_apex(spec, bid, level)
+            {
+                return Some(CrewSeatContext {
+                    seat: CrewSeat::Ship,
+                    ability: Ability {
+                        name: format!("native_116_{bid}"),
+                        class: AbilityClass::ShipAbility,
+                        timing: TimingWindow::CombatBegin,
+                        boostable: false,
+                        effect: AbilityEffect::ApexBarrierBonus(spec.ranked_values[0]),
+                        condition: Some(AbilityCondition::And(vec![
+                            AbilityCondition::DefenderHullFactionIdIs(1_750_120_904),
+                            AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                        ])),
+                        weapon_scope: Default::default(),
+                    },
+                    boosted: false,
+                    officer_id: None,
+                    contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+                });
+            }
+            // Monaveen archive milestones already enter via conditional_apex_bonuses_for_imported_buffs;
+            // never emit duplicate seats for them.
+            if MONAVEEN_ARCHIVE_APEX_SOURCES
+                .iter()
+                .any(|(monaveen_bid, _, _)| *monaveen_bid == bid)
+            {
+                return None;
+            }
+            let rank = usize::try_from(level - 1).ok()?;
+            if spec.modifier_code != 67001
+                || spec.operation_code != 1
+                || spec.target_code != 1
+                || spec.trigger_code != 25
+                || spec.num_rounds != 0
+                || spec.ranked_value_type != 0
+                || spec.ranked_values.is_empty()
+                || spec.ranked_values.len() > spec.ranked_value_count
+                || rank >= spec.ranked_value_count
+                || spec.ranked_values.iter().any(|v| !v.is_finite())
+                || spec.ranked_chances.is_empty()
+                || spec.ranked_chances.len() > spec.ranked_chance_count
+                || rank >= spec.ranked_chance_count
+                || spec.ranked_chances.iter().any(|v| *v != 1.0)
+                || !spec.attribute_fields.is_empty()
+                || !spec.unknown_fields.is_empty()
+            {
+                return None;
+            }
+            let value = spec.ranked_values[rank.min(spec.ranked_values.len() - 1)];
+            if !value.is_finite() || value == 0.0 {
+                return None;
+            }
+            let condition = if bid == 313_675_470
+                && spec.sha256 == "31e529c5bd5a087a08912a6bcae9d8ebd18232a2b61921e20cee2034a11a708d"
+                && spec.condition_codes == [74005, 137, 246]
+            {
+                AbilityCondition::And(vec![
+                    non_armada_hostile(),
+                    AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+                    AbilityCondition::AttackerOfficerTalNotOnBridge,
+                ])
+            } else {
+                let mut conds = spec.condition_codes.clone();
+                conds.sort_unstable();
+                if conds.windows(2).any(|w| w[0] == w[1]) {
+                    return None;
+                }
+                match conds.as_slice() {
+                    [28, 137] => AbilityCondition::And(vec![
+                        AbilityCondition::DefenderIsPlayerShip,
+                        AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+                    ]),
+                    [28, 137, 246] => AbilityCondition::And(vec![
+                        AbilityCondition::DefenderIsPlayerShip,
+                        AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+                        AbilityCondition::AttackerOfficerTalNotOnBridge,
+                    ]),
+                    [27, 131] => non_armada_hostile(),
+                    [27, 131, 246] => AbilityCondition::And(vec![
+                        non_armada_hostile(),
+                        AbilityCondition::AttackerOfficerTalNotOnBridge,
+                    ]),
+                    _ => return None,
+                }
+            };
+            Some(CrewSeatContext {
                 seat: CrewSeat::Ship,
                 ability: Ability {
                     name: format!("native_116_{bid}"),
                     class: AbilityClass::ShipAbility,
                     timing: TimingWindow::CombatBegin,
                     boostable: false,
-                    effect: AbilityEffect::ApexBarrierBonus(spec.ranked_values[0]),
-                    condition: Some(AbilityCondition::And(vec![
-                        AbilityCondition::DefenderHullFactionIdIs(1_750_120_904),
-                        AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
-                    ])),
+                    effect: AbilityEffect::ApexBarrierBonus(value),
+                    condition: Some(condition),
                     weapon_scope: Default::default(),
                 },
                 boosted: false,
@@ -593,14 +683,11 @@ fn combat_start_offense_seats_from_catalog(
                     let cond = combat_start_condition(spec, 116, bid, None)?;
                     (eff, cond)
                 } else if spec.condition_codes == [129]
-                    && spec.modifier_code == 707
-                    && spec.operation_code == 1
+                    && ((spec.modifier_code == 707 && spec.operation_code == 1)
+                        || (spec.modifier_code == 2 && spec.operation_code == 3))
                 {
-                    // Verified Armada Isolytic Damage buffs (mod=707, op=1, trig=25,
-                    // conds=[129]: bids 495930496, 1465286559, 1620437919, 1730719868,
-                    // 1878250461, 2676803483). Live-verified alongside group 66 Armada
-                    // isolytic research on T10 L50 SS Revenant vs L42 Borg Type 03.0
-                    // (2.0550000000) and L58 Borg Type 03.2 (6.0300).
+                    // Verified Armada Isolytic Damage (mod=707, op=1) and Armada Weapon Damage
+                    // (mod=2, op=3) CombatStart buffs (`trig=25, conds=[129]`).
                     let exact = spec.target_code == 1
                         && spec.trigger_code == 25
                         && spec.ranked_value_type == 0
@@ -615,8 +702,13 @@ fn combat_start_offense_seats_from_catalog(
                     if !exact {
                         return None;
                     }
+                    let eff: fn(f64) -> AbilityEffect = if spec.modifier_code == 707 {
+                        AbilityEffect::IsolyticDamageBonus
+                    } else {
+                        AbilityEffect::BaseWeaponDamageBonus
+                    };
                     (
-                        AbilityEffect::IsolyticDamageBonus,
+                        eff,
                         Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
                     )
                 } else {
@@ -836,6 +928,86 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
                         WeaponTypeScope::All,
                     ));
                 }
+                // Tactical Deck (1018_tactical_deck.json keeps buff_1137049964 opaque, so no
+                // double-counting): +Weapon Damage vs Cardassian Armadas (`conds=[129, 17]`,
+                // `faction_id=3536012672`). Group 68 Armada Control Center (3401661757) stays
+                // excluded here because 23_armada_control_center already maps it.
+                if bid == 1_137_049_964
+                    && spec.sha256
+                        == "e94f38de46575819506f9ea6cc7034138a0a968d5056469eda6c3867cd98ea95"
+                    && spec.modifier_code == 2
+                    && spec.operation_code == 3
+                    && spec.target_code == 1
+                    && spec.trigger_code == 25
+                    && spec.condition_codes == [129, 17]
+                    && spec.attribute_fields == [8]
+                    && spec.faction_id == 3_536_012_672
+                    && spec.num_rounds == 0
+                {
+                    return Some(make_seat(
+                        bid,
+                        TimingWindow::CombatBegin,
+                        AbilityEffect::BaseWeaponDamageBonus(value),
+                        Some(AbilityCondition::And(vec![
+                            AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                            AbilityCondition::DefenderHullFactionIdIs(3_536_012_672),
+                        ])),
+                        WeaponTypeScope::All,
+                    ));
+                }
+            }
+
+            // 1b. Verified faction-gated CombatStart Armada Weapon Damage (group 66,
+            //     mod=2, op=3, attrs=[8], verified opponent faction IDs).
+            if expected_group == 66
+                && spec.modifier_code == 2
+                && spec.operation_code == 3
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.num_rounds == 0
+                && spec.attribute_fields == [8]
+                && matches!(
+                    spec.faction_id,
+                    2_064_723_306 // Federation
+                        | 4_153_667_145 // Klingon
+                        | 669_838_839 // Romulan
+                        | 3_536_012_672 // Cardassian
+                        | 1_530_685_377 // Dominion
+                        | 1_750_120_904 // Eclipse
+                )
+            {
+                let mut fconds = spec.condition_codes.clone();
+                fconds.sort_unstable();
+                if !fconds.windows(2).any(|w| w[0] == w[1]) {
+                    let condition = match fconds.as_slice() {
+                        [17, 129] => Some(AbilityCondition::And(vec![
+                            AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                            AbilityCondition::DefenderHullFactionIdIs(spec.faction_id),
+                        ])),
+                        [17, 129, 176] => Some(AbilityCondition::And(vec![
+                            AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                            AbilityCondition::DefenderHullFactionIdIs(spec.faction_id),
+                            AbilityCondition::LiteralBool(ship_grade.is_some_and(|g| g >= 5)),
+                        ])),
+                        [c @ 0..=2, 17, 129] => Some(AbilityCondition::And(vec![
+                            AbilityCondition::AttackerShipTypeIs(native_class_code_to_ship_type(
+                                *c,
+                            )),
+                            AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                            AbilityCondition::DefenderHullFactionIdIs(spec.faction_id),
+                        ])),
+                        _ => None,
+                    };
+                    if let Some(cond) = condition {
+                        return Some(make_seat(
+                            bid,
+                            TimingWindow::CombatBegin,
+                            AbilityEffect::BaseWeaponDamageBonus(value),
+                            Some(cond),
+                            WeaponTypeScope::All,
+                        ));
+                    }
+                }
             }
 
             // General reviewed CombatStart rows require empty attributes, permanent duration,
@@ -939,6 +1111,27 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
                         ])),
                         WeaponTypeScope::All,
                     ),
+                    // Group 66 Armada Weapon Damage (`cond 129`). Group 68 Armada Control Center
+                    // (`3401661757`) is intentionally excluded here to avoid duplicating
+                    // `23_armada_control_center`'s `weapon_damage_vs_armada_hostile` mapping.
+                    [129] if expected_group == 66 => (
+                        Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
+                        WeaponTypeScope::All,
+                    ),
+                    [129, 240] if expected_group == 66 => (
+                        Some(AbilityCondition::And(vec![
+                            fkr_owner(),
+                            AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                        ])),
+                        WeaponTypeScope::All,
+                    ),
+                    [0, 129] if expected_group == 66 => (
+                        Some(AbilityCondition::And(vec![
+                            AbilityCondition::AttackerShipTypeIs(ShipType::Explorer),
+                            AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                        ])),
+                        WeaponTypeScope::All,
+                    ),
                     _ => return None,
                 };
                 return Some(make_seat(
@@ -950,7 +1143,7 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
                 ));
             }
 
-            // 3. Verified CombatStart Piercing vs Hostiles / Armadas (group 66).
+            // 3. Verified CombatStart Piercing & Defenses vs Hostiles / Armadas / Assaults / Takeover (group 66).
             if expected_group == 66 && spec.operation_code == 3 {
                 // Armor Piercing (mod=7): Fascinating [27], Armada Armor Piercing [129] (2635530373).
                 if spec.modifier_code == 7 {
@@ -969,26 +1162,69 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
                         ));
                     }
                 }
-                // All Piercing vs Armadas (mod=74, conds=[129]: The Killing Game 3058907679).
-                if spec.modifier_code == 74 && conds == [129] {
+                // Shield Piercing (mod=8): Armada Shield Piercing [129] (3035764814).
+                if spec.modifier_code == 8 && conds == [129] {
                     return Some(make_seat(
                         bid,
                         TimingWindow::CombatBegin,
-                        AbilityEffect::BasePiercingStatsBonus(value),
+                        AbilityEffect::BaseShieldPiercingBonus(value),
                         Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
                         WeaponTypeScope::All,
                     ));
                 }
-                // All Defenses vs Armadas (mod=73, conds=[129]: Armada Defenses 3931277189,
-                // Obviate Armadas 3088922425, Adaptive Armada Defense 3511580583).
-                if spec.modifier_code == 73 && conds == [129] {
+                // Accuracy (mod=6): Armada Accuracy [129] (3680634033).
+                if spec.modifier_code == 6 && conds == [129] {
                     return Some(make_seat(
                         bid,
                         TimingWindow::CombatBegin,
-                        AbilityEffect::BaseMitigationStatsBonus(value),
+                        AbilityEffect::BaseAccuracyBonus(value),
                         Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
                         WeaponTypeScope::All,
                     ));
+                }
+                // All Piercing (mod=74): The Killing Game [129] (3058907679), Cardassian Armor
+                // Schematics [231] (1284017479), Territory Piercing [171] (3282480754).
+                if spec.modifier_code == 74 {
+                    let condition = match conds.as_slice() {
+                        [129] => Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
+                        [231] => Some(AbilityCondition::EngagementIncludes(EnemyType::Assaults)),
+                        [171] => Some(AbilityCondition::CombatGameContextIs(
+                            CombatGameContext::Takeover,
+                        )),
+                        _ => None,
+                    };
+                    if let Some(cond) = condition {
+                        return Some(make_seat(
+                            bid,
+                            TimingWindow::CombatBegin,
+                            AbilityEffect::BasePiercingStatsBonus(value),
+                            Some(cond),
+                            WeaponTypeScope::All,
+                        ));
+                    }
+                }
+                // All Defenses vs Armadas (mod=73): Armada Defenses / Obviate Armadas / Adaptive
+                // Armada Defense [129], plus Explorer / Interceptor / Battleship Counterpoint [0..=2, 129].
+                if spec.modifier_code == 73 {
+                    let condition = match conds.as_slice() {
+                        [129] => Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
+                        [c @ 0..=2, 129] => Some(AbilityCondition::And(vec![
+                            AbilityCondition::AttackerShipTypeIs(native_class_code_to_ship_type(
+                                *c,
+                            )),
+                            AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                        ])),
+                        _ => None,
+                    };
+                    if let Some(cond) = condition {
+                        return Some(make_seat(
+                            bid,
+                            TimingWindow::CombatBegin,
+                            AbilityEffect::BaseMitigationStatsBonus(value),
+                            Some(cond),
+                            WeaponTypeScope::All,
+                        ));
+                    }
                 }
             }
 
@@ -1096,9 +1332,146 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
                 ));
             }
 
+            // 7. Verified CombatStart Conditional Apex Barrier (group 66, mod=67001, op=1,
+            //    attrs=[]). Shared with `is_compiled_conditional_apex_research_buff` so
+            //    `quarantined_apex_rows()` stays automatically synchronized.
+            if expected_group == 66 && spec.modifier_code == 67001 && spec.operation_code == 1 {
+                if let Some(cond) = compile_verified_group66_general_apex_condition(
+                    conds.as_slice(),
+                    &fkr_owner,
+                    &non_armada_hostile,
+                ) {
+                    return Some(make_seat(
+                        bid,
+                        TimingWindow::CombatBegin,
+                        AbilityEffect::ApexBarrierBonus(value),
+                        Some(cond),
+                        WeaponTypeScope::All,
+                    ));
+                }
+            }
+
             None
         })
         .collect()
+}
+
+fn compile_verified_group66_general_apex_condition(
+    sorted_unique_conds: &[i64],
+    fkr_owner: &impl Fn() -> AbilityCondition,
+    non_armada_hostile: &impl Fn() -> AbilityCondition,
+) -> Option<AbilityCondition> {
+    match sorted_unique_conds {
+        [28, 137] => Some(AbilityCondition::And(vec![
+            AbilityCondition::DefenderIsPlayerShip,
+            AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+        ])),
+        [c @ 0..=2, 28, 137] => Some(AbilityCondition::And(vec![
+            AbilityCondition::AttackerShipTypeIs(native_class_code_to_ship_type(*c)),
+            AbilityCondition::DefenderIsPlayerShip,
+            AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+        ])),
+        [c @ 0..=2, 28, 246] => Some(AbilityCondition::And(vec![
+            AbilityCondition::AttackerShipTypeIs(native_class_code_to_ship_type(*c)),
+            AbilityCondition::DefenderIsPlayerShip,
+            AbilityCondition::AttackerOfficerTalNotOnBridge,
+        ])),
+        [28, 137, 246] => Some(AbilityCondition::And(vec![
+            AbilityCondition::DefenderIsPlayerShip,
+            AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+            AbilityCondition::AttackerOfficerTalNotOnBridge,
+        ])),
+        [28, 240, 246] => Some(AbilityCondition::And(vec![
+            fkr_owner(),
+            AbilityCondition::DefenderIsPlayerShip,
+            AbilityCondition::AttackerOfficerTalNotOnBridge,
+        ])),
+        [28, 137, 240, 246] => Some(AbilityCondition::And(vec![
+            fkr_owner(),
+            AbilityCondition::DefenderIsPlayerShip,
+            AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+            AbilityCondition::AttackerOfficerTalNotOnBridge,
+        ])),
+        [28, 131, 137, 240] => Some(AbilityCondition::And(vec![
+            fkr_owner(),
+            AbilityCondition::DefenderIsPlayerShip,
+            AbilityCondition::Not(Box::new(AbilityCondition::DefenderShipTypeIs(
+                ShipType::Armada,
+            ))),
+            AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+        ])),
+        [28, 171, 240] => Some(AbilityCondition::And(vec![
+            fkr_owner(),
+            AbilityCondition::DefenderIsPlayerShip,
+            AbilityCondition::CombatGameContextIs(CombatGameContext::Takeover),
+        ])),
+        [28, 137, 171] => Some(AbilityCondition::And(vec![
+            AbilityCondition::DefenderIsPlayerShip,
+            AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+            AbilityCondition::CombatGameContextIs(CombatGameContext::Takeover),
+        ])),
+        [131, 137] => Some(AbilityCondition::And(vec![
+            AbilityCondition::Not(Box::new(AbilityCondition::DefenderShipTypeIs(
+                ShipType::Armada,
+            ))),
+            AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+        ])),
+        [27, 131, 246] => Some(AbilityCondition::And(vec![
+            non_armada_hostile(),
+            AbilityCondition::AttackerOfficerTalNotOnBridge,
+        ])),
+        [27, 131, 240, 246] => Some(AbilityCondition::And(vec![
+            fkr_owner(),
+            non_armada_hostile(),
+            AbilityCondition::AttackerOfficerTalNotOnBridge,
+        ])),
+        _ => None,
+    }
+}
+
+/// True when a Group 66 `mod=67001` Apex Barrier research buff is compiled into a typed
+/// runtime combat seat by [`combat_start_research_and_building_seats_from_catalog_for_group_with_support_gates`].
+/// Used by `native_research_buffs::quarantined_apex_rows` so compiled rows do not warn.
+pub(crate) fn is_compiled_conditional_apex_research_buff(
+    catalog: &NativeConsumableBuffCatalog,
+    bid: i64,
+) -> bool {
+    if matches!(
+        bid,
+        1_238_401_736 // Annorax's Datapad
+            | 2_017_706_284 // Mark III (SS REVENANT)
+            | 3_539_049_959 // PvE Temporal Apex Barrier
+            | 29_725_734 // Common Apex Barrier vs Mirror Hostiles
+            | 543_059_165 // TC PvE Apex Barrier (OGN)
+            | 3_663_216_413 // Apex Barrier vs Aggregation
+            | 793_369_997 // Active Apex Barrier (USS Dauntless)
+            | 3_217_769_440 // Vengeful Defense (PvP RoundStart state)
+            | 79_281_386 // Emperor Georgiou's Sword (Burning)
+            | 2_161_312_662 // Classic Phaser (Hull Breach)
+            | 2_515_924_664 // Sarek's Vulcan Necklace (Morale)
+    ) {
+        return true;
+    }
+    let Some(spec) = catalog.buffs.get(&bid) else {
+        return false;
+    };
+    if spec.modifier_code != 67001
+        || spec.operation_code != 1
+        || spec.target_code != 1
+        || spec.trigger_code != 25
+        || spec.num_rounds != 0
+        || !spec.attribute_fields.is_empty()
+        || !spec.unknown_fields.is_empty()
+    {
+        return false;
+    }
+    let mut conds = spec.condition_codes.clone();
+    conds.sort_unstable();
+    if conds.windows(2).any(|w| w[0] == w[1]) {
+        return false;
+    }
+    let dummy = || AbilityCondition::LiteralBool(true);
+    compile_verified_group66_general_apex_condition(conds.as_slice(), &dummy, &dummy).is_some()
 }
 
 fn native_class_code_to_ship_type(code: i64) -> ShipType {
@@ -1793,6 +2166,382 @@ fn exact_bound_research_combat_seat(
                     non_armada_hostile(),
                     AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
                     AbilityCondition::AttackerOfficerTalNotOnBridge,
+                ])),
+            ))
+        }
+        // Common Apex Barrier vs Mirror Hostiles (`conds=[137, 17]`, `faction_id=2504833658` Mirror).
+        29_725_734 => {
+            let exact = spec.sha256
+                == "4165628701deba061c69d2f70cbbb6e6ba0a0a103bfb2e23d8f20c455899f888"
+                && spec.modifier_code == 67001
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [137, 17]
+                && spec.attribute_fields == [8]
+                && spec.faction_id == 2_504_833_658
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::ApexBarrierBonus(value),
+                Some(AbilityCondition::And(vec![
+                    AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+                    AbilityCondition::DefenderHullFactionIdIs(2_504_833_658),
+                ])),
+            ))
+        }
+        // TC PvE Apex Barrier (`conds=[17, 27, 131]`, `faction_id=3132466015` Origin Sector [OGN]).
+        543_059_165 => {
+            let exact = spec.sha256
+                == "43e683725e67a51f21321d636c6aaa4b3d9ef30624a7ffa312c5772e0cd41daa"
+                && spec.modifier_code == 67001
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [17, 27, 131]
+                && spec.attribute_fields == [8]
+                && spec.faction_id == 3_132_466_015
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::ApexBarrierBonus(value),
+                Some(AbilityCondition::And(vec![
+                    non_armada_hostile(),
+                    AbilityCondition::DefenderHullFactionIdIs(3_132_466_015),
+                ])),
+            ))
+        }
+        // Apex Barrier vs Aggregation (`conds=[17]`, `faction_id=2532010776`).
+        3_663_216_413 => {
+            let exact = spec.sha256
+                == "bab64064ae356ac8f47e4fcb15d1566c0f372fb84f87a102b6a3f58fcb6f261d"
+                && spec.modifier_code == 67001
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [17]
+                && spec.attribute_fields == [8]
+                && spec.faction_id == 2_532_010_776
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::ApexBarrierBonus(value),
+                Some(AbilityCondition::DefenderHullFactionIdIs(2_532_010_776)),
+            ))
+        }
+        // Active Apex Barrier (`conds=[83001, 27, 131, 83002]`): U.S.S. Dauntless Seek and Destroy
+        // twin of 3677857189 (+Crit Damage).
+        793_369_997 => {
+            let exact = ship_id == Some("uss_dauntless")
+                && spec.sha256
+                    == "4d11449722ee3b3544bfb446c82b74001b5b619b0a58bd2a420dda6e1e632db3"
+                && spec.modifier_code == 67001
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [83001, 27, 131, 83002]
+                && spec.attribute_fields.is_empty()
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::ApexBarrierBonus(value),
+                Some(non_armada_hostile()),
+            ))
+        }
+        // Vengeful Defense (`trig=18 RoundStart, num_rounds=1, conds=[28, 137, 246, 247]`):
+        // PvP open space, Tal not on bridge, opponent has any state.
+        3_217_769_440 => {
+            let exact = spec.sha256
+                == "075e035e8e2f9f9711bf84c2e505e3a607aa6b027211d7bf3e0a4118b79b006e"
+                && spec.modifier_code == 67001
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 18
+                && spec.condition_codes == [28, 137, 246, 247]
+                && spec.attribute_fields == [2, 8]
+                && spec.num_rounds == 1;
+            exact.then_some((
+                TimingWindow::RoundStart,
+                AbilityEffect::ApexBarrierBonus(value),
+                Some(AbilityCondition::And(vec![
+                    AbilityCondition::DefenderIsPlayerShip,
+                    AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+                    AbilityCondition::AttackerOfficerTalNotOnBridge,
+                    defender_has_any_state(),
+                ])),
+            ))
+        }
+        // Emperor Georgiou's Sword / Classic Phaser / Sarek's Vulcan Necklace (`trig=18 RoundStart,
+        // num_rounds=1, conds=[74005, 137, 38/37/33]`): +Apex Barrier vs non-Armada hostiles in
+        // space while target is Burning / Hull Breached or ship has Morale.
+        79_281_386 => {
+            let exact = spec.sha256
+                == "6d7c8348078bb14f121748f01db127f55bc3f25e75656e8065df305acb84f702"
+                && spec.modifier_code == 67001
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 18
+                && spec.condition_codes == [74005, 137, 38]
+                && spec.attribute_fields == [2, 8]
+                && spec.num_rounds == 1;
+            exact.then_some((
+                TimingWindow::RoundStart,
+                AbilityEffect::ApexBarrierBonus(value),
+                Some(AbilityCondition::And(vec![
+                    non_armada_hostile(),
+                    AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+                    AbilityCondition::DefenderBurning,
+                ])),
+            ))
+        }
+        2_161_312_662 => {
+            let exact = spec.sha256
+                == "8eb4e414101ac94045c8d75eae5afdbcdfcdf5feb422383c9a1c603a20c87d81"
+                && spec.modifier_code == 67001
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 18
+                && spec.condition_codes == [74005, 137, 37]
+                && spec.attribute_fields == [2, 8]
+                && spec.num_rounds == 1;
+            exact.then_some((
+                TimingWindow::RoundStart,
+                AbilityEffect::ApexBarrierBonus(value),
+                Some(AbilityCondition::And(vec![
+                    non_armada_hostile(),
+                    AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+                    AbilityCondition::DefenderHullBreach,
+                ])),
+            ))
+        }
+        2_515_924_664 => {
+            let exact = spec.sha256
+                == "44b3844cbbd096333e2ffe0b520a8bfb3f190c344171d4ac66fce89c84d2cffe"
+                && spec.modifier_code == 67001
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 18
+                && spec.condition_codes == [74005, 137, 33]
+                && spec.attribute_fields == [2, 8]
+                && spec.num_rounds == 1;
+            exact.then_some((
+                TimingWindow::RoundStart,
+                AbilityEffect::ApexBarrierBonus(value),
+                Some(AbilityCondition::And(vec![
+                    non_armada_hostile(),
+                    AbilityCondition::Not(Box::new(AbilityCondition::AttackerAtStation)),
+                    AbilityCondition::MoraleActive,
+                ])),
+            ))
+        }
+        // 5★ Explorer Targeting Array (`mod=6 Accuracy, op=3, [0, 5, 176]`) and
+        // 5★ Battleship Shield Piercing (`mod=8 ShieldPiercing, op=3, [2, 4, 176]`).
+        673_716_117 => {
+            let exact = spec.sha256
+                == "1ee9db234374e3bf62c72e9bfe30c3566e8b6763eaa6b757a537fbd1b737dc2f"
+                && spec.modifier_code == 6
+                && spec.operation_code == 3
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [0, 5, 176]
+                && spec.attribute_fields.is_empty()
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::BaseAccuracyBonus(value),
+                Some(AbilityCondition::And(vec![
+                    AbilityCondition::AttackerShipTypeIs(ShipType::Explorer),
+                    AbilityCondition::DefenderShipTypeIs(ShipType::Interceptor),
+                    AbilityCondition::LiteralBool(ship_grade.is_some_and(|g| g >= 5)),
+                ])),
+            ))
+        }
+        1_334_510_254 => {
+            let exact = spec.sha256
+                == "e187911c6362e9c5eaea91a9d2bc2c39f9b4781370289e5769ad14d427015e7b"
+                && spec.modifier_code == 8
+                && spec.operation_code == 3
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [2, 4, 176]
+                && spec.attribute_fields.is_empty()
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::BaseShieldPiercingBonus(value),
+                Some(AbilityCondition::And(vec![
+                    AbilityCondition::AttackerShipTypeIs(ShipType::Battleship),
+                    AbilityCondition::DefenderShipTypeIs(ShipType::Explorer),
+                    AbilityCondition::LiteralBool(ship_grade.is_some_and(|g| g >= 5)),
+                ])),
+            ))
+        }
+        // Anarchist Weaponry (Eclipse 1750120904) & Rotating Frequencies (Borg 157476182):
+        // +All Piercing (`mod=74, op=3, [17]`).
+        1_407_234_564 | 2_198_824_419 => {
+            let (expected_sha, faction_id) = if bid == 1_407_234_564 {
+                (
+                    "a3dceb7e92415b296ac586e9df8710ca2e48ecf1bc96c4697c5e9b530904be41",
+                    1_750_120_904_i64,
+                )
+            } else {
+                (
+                    "6d656acec2c625073f5ff4c43923903bcaf6227f24cc13621a1bc857601c359c",
+                    157_476_182_i64,
+                )
+            };
+            let exact = spec.sha256 == expected_sha
+                && spec.modifier_code == 74
+                && spec.operation_code == 3
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [17]
+                && spec.attribute_fields == [8]
+                && spec.faction_id == faction_id
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::BasePiercingStatsBonus(value),
+                Some(AbilityCondition::DefenderHullFactionIdIs(faction_id)),
+            ))
+        }
+        // Federation / Klingon / Romulan Vulnerabilities (`mod=74, op=3, [17, 28]`):
+        // +All Piercing vs player ships of that faction.
+        2_610_190_811 | 1_960_298_662 | 687_745_254 => {
+            let (expected_sha, faction_id, faction_tag) = match bid {
+                2_610_190_811 => (
+                    "ad6dcc99a755a310f42f3cfa9ae9df64b1483ff44a79db6a49768cebc9489546",
+                    2_064_723_306_i64,
+                    OpponentFactionTag::Federation,
+                ),
+                1_960_298_662 => (
+                    "c60adcf667652698352e5e58e596d591fef2c58bdd31bc5fcd8ae270f80559f2",
+                    4_153_667_145_i64,
+                    OpponentFactionTag::Klingon,
+                ),
+                _ => (
+                    "66c7deb985c725496b1e7488f8b33980764b4f3857c84b3a24f79fba14f158d6",
+                    669_838_839_i64,
+                    OpponentFactionTag::Romulan,
+                ),
+            };
+            let exact = spec.sha256 == expected_sha
+                && spec.modifier_code == 74
+                && spec.operation_code == 3
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [17, 28]
+                && spec.attribute_fields == [8]
+                && spec.faction_id == faction_id
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::BasePiercingStatsBonus(value),
+                Some(AbilityCondition::And(vec![
+                    AbilityCondition::DefenderIsPlayerShip,
+                    AbilityCondition::Or(vec![
+                        AbilityCondition::DefenderHullFactionIdIs(faction_id),
+                        AbilityCondition::DefenderFactionIs(faction_tag),
+                    ]),
+                ])),
+            ))
+        }
+        // Sisko's Tenacity (Fed 124), Tomalak's Fury (Rom 125), Martok's Valor (Klg 126):
+        // +All Piercing vs Cardassian Armadas (`mod=74, op=3, [129, 17, 124/125/126]`).
+        2_788_053_878 | 3_911_070_176 | 541_802_144 => {
+            let (expected_sha, owner_code, owner_tag) = match bid {
+                2_788_053_878 => (
+                    "a3563999772a1a13ea8e1c628238300afa2d6f165a0b97f4daa76c09f51bc96b",
+                    124_i64,
+                    OpponentFactionTag::Federation,
+                ),
+                3_911_070_176 => (
+                    "e1308f87988c4e6ad6ed14378d948763a5c0ec47bf750995c15191e3f270927b",
+                    125_i64,
+                    OpponentFactionTag::Romulan,
+                ),
+                _ => (
+                    "38048587a91670f1ffd8a347016f49eeee25d14f765204fd2857a487ea329726",
+                    126_i64,
+                    OpponentFactionTag::Klingon,
+                ),
+            };
+            let exact = spec.sha256 == expected_sha
+                && spec.modifier_code == 74
+                && spec.operation_code == 3
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [129, 17, owner_code]
+                && spec.attribute_fields == [8]
+                && spec.faction_id == 3_536_012_672
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::BasePiercingStatsBonus(value),
+                Some(AbilityCondition::And(vec![
+                    AbilityCondition::AttackerOwnerFactionIs(owner_tag),
+                    AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                    AbilityCondition::DefenderHullFactionIdIs(3_536_012_672),
+                ])),
+            ))
+        }
+        // O'Brien's Ingenuity (Fed 124), T'Rul's Vigilance (Rom 125), Gowron's Ambition (Klg 126):
+        // +All Defenses vs Cardassian Armadas (`mod=73, op=3, [129, 17, 124/125/126]`).
+        3_379_715_801 | 1_552_783_215 | 293_847_512 => {
+            let (expected_sha, owner_code, owner_tag) = match bid {
+                3_379_715_801 => (
+                    "4043c1c19ee6b4d5ffc35e1ac9c430414a0e2555eb53f3d18cdd6d982f695095",
+                    124_i64,
+                    OpponentFactionTag::Federation,
+                ),
+                1_552_783_215 => (
+                    "f61ec1a1d6a55ac12309f23e0ccda90a2e49ac4bd63486aa96c4fbd835965323",
+                    125_i64,
+                    OpponentFactionTag::Romulan,
+                ),
+                _ => (
+                    "dea0b597d28d60d163911615b19a96f49972d409de268423a7bf46edbb1e3ae6",
+                    126_i64,
+                    OpponentFactionTag::Klingon,
+                ),
+            };
+            let exact = spec.sha256 == expected_sha
+                && spec.modifier_code == 73
+                && spec.operation_code == 3
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [129, 17, owner_code]
+                && spec.attribute_fields == [8]
+                && spec.faction_id == 3_536_012_672
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::BaseMitigationStatsBonus(value),
+                Some(AbilityCondition::And(vec![
+                    AbilityCondition::AttackerOwnerFactionIs(owner_tag),
+                    AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                    AbilityCondition::DefenderHullFactionIdIs(3_536_012_672),
+                ])),
+            ))
+        }
+        // Cardassian Station Mitigation (`mod=73, op=3, [129, 17]`, Cardassian 3536012672).
+        793_645_538 => {
+            let exact = spec.sha256
+                == "2ac55c361b9b63c7a2cb292648011ddd9cfa234bbe85f5945c624a926e8f31d5"
+                && spec.modifier_code == 73
+                && spec.operation_code == 3
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [129, 17]
+                && spec.attribute_fields == [8]
+                && spec.faction_id == 3_536_012_672
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::BaseMitigationStatsBonus(value),
+                Some(AbilityCondition::And(vec![
+                    AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                    AbilityCondition::DefenderHullFactionIdIs(3_536_012_672),
                 ])),
             ))
         }
@@ -3365,7 +4114,9 @@ mod tests {
             100
         )
         .is_empty());
-        for bid in [1_369_297_542, 143_261_594, 313_675_470, 1_434_397_842] {
+        // Unbound Stella Eclipse rows (1434397842, 69592781) and unknown-condition Group 116
+        // Apex rows (1542409263 cond 170, 2926959017 cond 59) do not inherit Stella's binding.
+        for bid in [1_434_397_842, 69_592_781, 1_542_409_263, 2_926_959_017] {
             assert!(
                 combat_start_apex_seats_for_imported_buffs(
                     &[entry(bid, 1, None)],
@@ -3374,7 +4125,7 @@ mod tests {
                     100
                 )
                 .is_empty(),
-                "other source identities do not inherit this exact binding"
+                "other source identities do not inherit this exact binding (bid={bid})"
             );
         }
     }
@@ -5416,5 +6167,171 @@ mod tests {
         assert!((sum_def(&g4_res) - 6.4).abs() < 1e-12);
         assert!((sum_ap(&g4_res) - 1.0).abs() < 1e-12);
         assert!((sum_all_pierce(&g4_res) - 0.28).abs() < 1e-12);
+    }
+
+    #[test]
+    fn armada_weapon_damage_piercing_defenses_and_apex_barrier_compile_cleanly_without_duplication()
+    {
+        let res_catalog = crate::data::native_research_buffs::embedded_catalog();
+        let bld_catalog = crate::data::native_building_buffs::embedded_catalog();
+        let con_catalog = embedded_catalog();
+
+        // Batch 1: Group 66 general/FKR/Explorer/faction Armada WD + Group 68 Tactical Deck
+        // (1137049964) while Group 68 Armada Control Center (3401661757) stays excluded.
+        let res_wd = combat_start_research_and_building_seats_from_catalog_for_group(
+            res_catalog,
+            66,
+            &[
+                entry(109_818_128, 1, None),   // Prime Armada Damage [129] -> +1.0
+                entry(3_468_480_474, 1, None), // Faction Armada Stratagem [129, 240]
+                entry(712_360_807, 1, None),   // Boldy Go [0, 129] -> +2.0 Explorer vs Armada
+                entry(867_871_825, 1, None),   // Fed Armada Defects [17, 129]
+                entry(2_224_069_030, 1, None), // 5★ Fed Armada Defects [17, 129, 176]
+                entry(4_175_938_326, 1, None), // Explorer Plasma Conduits [0, 17, 129] Cardassian
+            ],
+            Some(5),
+            Some("uss_enterprise_d"),
+            0,
+        );
+        assert_eq!(res_wd.len(), 6);
+        assert!(res_wd
+            .iter()
+            .all(|s| matches!(s.ability.effect, AbilityEffect::BaseWeaponDamageBonus(_))));
+
+        let bld_wd = combat_start_research_and_building_seats_from_catalog_for_group(
+            bld_catalog,
+            68,
+            &[
+                entry(1_137_049_964, 1, None), // Tactical Deck Cardassian Armada WD (+0.10)
+                entry(3_401_661_757, 5, None), // Armada Control Center — must NOT emit seat
+            ],
+            Some(5),
+            None,
+            0,
+        );
+        assert_eq!(bld_wd.len(), 1);
+        assert_eq!(bld_wd[0].ability.name, "native_68_1137049964");
+        assert!(matches!(
+            bld_wd[0].ability.effect,
+            AbilityEffect::BaseWeaponDamageBonus(v) if (v - 0.10).abs() < 1e-12
+        ));
+
+        let con_wd = combat_start_offense_seats_from_catalog(
+            con_catalog,
+            &[
+                entry(297_860_505, 64, None),   // +5.70
+                entry(1_492_280_523, 64, None), // +7.50
+            ],
+            0,
+        );
+        assert_eq!(con_wd.len(), 2);
+        let con_wd_sum: f64 = con_wd
+            .iter()
+            .filter_map(|s| match s.ability.effect {
+                AbilityEffect::BaseWeaponDamageBonus(v) => Some(v),
+                _ => None,
+            })
+            .sum();
+        assert!((con_wd_sum - 13.20).abs() < 1e-12);
+
+        // Batch 2: Single-axis Shield Piercing & Accuracy + Assault/Takeover/faction piercing & defenses.
+        let pierce_and_def = combat_start_research_and_building_seats_from_catalog_for_group(
+            res_catalog,
+            66,
+            &[
+                entry(3_035_764_814, 2, None), // Armada Shield Piercing (+0.2)
+                entry(3_680_634_033, 3, None), // Armada Accuracy (+0.3)
+                entry(673_716_117, 1, None),   // 5★ Explorer Targeting Array (+0.8)
+                entry(1_334_510_254, 1, None), // 5★ Battleship Shield Piercing (+0.8)
+                entry(1_284_017_479, 1, None), // Cardassian Armor Schematics (Assaults, +0.3)
+                entry(3_282_480_754, 1, None), // Territory Piercing (Takeover, +0.3)
+                entry(1_407_234_564, 1, None), // Anarchist Weaponry (Eclipse, +0.5)
+                entry(2_610_190_811, 1, None), // Fed Vulnerabilities (PvP, +0.2)
+                entry(2_788_053_878, 1, None), // Sisko's Tenacity (Fed vs Cardassian Armada, +0.3)
+                entry(3_379_715_801, 1, None), // O'Brien's Ingenuity (Fed vs Cardassian Armada def, +0.3)
+                entry(793_645_538, 1, None),   // Cardassian Station Mitigation (+0.5)
+                entry(3_877_138_549, 1, None), // Explorer Counterpoint (+0.4)
+            ],
+            Some(5),
+            None,
+            0,
+        );
+        assert_eq!(pierce_and_def.len(), 12);
+        assert!(pierce_and_def.iter().any(|s| {
+            s.ability.name == "native_66_3035764814"
+                && matches!(s.ability.effect, AbilityEffect::BaseShieldPiercingBonus(v) if (v - 0.2).abs() < 1e-12)
+        }));
+        assert!(pierce_and_def.iter().any(|s| {
+            s.ability.name == "native_66_3680634033"
+                && matches!(s.ability.effect, AbilityEffect::BaseAccuracyBonus(v) if (v - 0.3).abs() < 1e-12)
+        }));
+        assert!(pierce_and_def.iter().any(|s| {
+            s.ability.name == "native_66_673716117"
+                && matches!(s.ability.effect, AbilityEffect::BaseAccuracyBonus(v) if (v - 0.8).abs() < 1e-12)
+        }));
+        assert!(pierce_and_def.iter().any(|s| {
+            s.ability.name == "native_66_1334510254"
+                && matches!(s.ability.effect, AbilityEffect::BaseShieldPiercingBonus(v) if (v - 0.8).abs() < 1e-12)
+        }));
+
+        // Batch 3: Group 66 & Group 116 conditional Apex Barrier (Monaveen archive BIDs skipped!).
+        let res_apex = combat_start_research_and_building_seats_from_catalog_for_group(
+            res_catalog,
+            66,
+            &[
+                entry(11_214_279, 1, None),    // Premium Interceptor PvP Apex (+300)
+                entry(29_725_734, 1, None),    // Mirror Hostiles Apex (+100)
+                entry(543_059_165, 1, None),   // OGN TC PvE Apex (+1000)
+                entry(3_663_216_413, 1, None), // Aggregation Apex (+2700)
+                entry(793_369_997, 1, None),   // Dauntless Active Apex (+1000)
+                entry(3_217_769_440, 1, None), // Vengeful Defense RoundStart (+100)
+                entry(79_281_386, 1, None),    // Emperor Georgiou's Sword Burning (+250)
+                entry(2_161_312_662, 1, None), // Classic Phaser Hull Breach (+250)
+                entry(2_515_924_664, 1, None), // Sarek's Vulcan Necklace Morale (+250)
+                entry(418_687_764, 1, None),   // Unknown cond 91002 — stays quarantined!
+            ],
+            Some(5),
+            Some("uss_dauntless"),
+            0,
+        );
+        assert_eq!(res_apex.len(), 9);
+        assert!(res_apex.iter().all(|s| {
+            matches!(s.ability.effect, AbilityEffect::ApexBarrierBonus(_))
+                && s.ability.name != "native_66_418687764"
+        }));
+        assert!(is_compiled_conditional_apex_research_buff(
+            res_catalog,
+            11_214_279
+        ));
+        assert!(is_compiled_conditional_apex_research_buff(
+            res_catalog,
+            29_725_734
+        ));
+        assert!(!is_compiled_conditional_apex_research_buff(
+            res_catalog,
+            418_687_764
+        ));
+
+        let con_apex = combat_start_apex_seats_for_imported_buffs(
+            &[
+                entry(143_261_594, 1, None),   // Group 116 PvP space (+2500)
+                entry(249_883_926, 1, None),   // Group 116 PvP space no-Tal (+1000)
+                entry(1_157_216_071, 1, None), // Group 116 non-Armada hostile (+1500)
+                entry(539_323_188, 1, None),   // Group 116 non-Armada hostile no-Tal (+600)
+                entry(313_675_470, 1, None),   // Group 116 non-Armada space no-Tal (+20)
+                entry(487_851_441, 1, None),   // Monaveen archive — must NOT duplicate here!
+                entry(2_926_959_017, 1, None), // Unknown cond 59 — stays quarantined!
+            ],
+            Some("uss_enterprise_d"),
+            false,
+            0,
+        );
+        assert_eq!(con_apex.len(), 5);
+        assert!(!con_apex
+            .iter()
+            .any(|s| s.ability.name == "native_116_487851441"));
+        assert!(!con_apex
+            .iter()
+            .any(|s| s.ability.name == "native_116_2926959017"));
     }
 }

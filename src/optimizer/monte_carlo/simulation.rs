@@ -494,6 +494,8 @@ fn unsupported_crew_health_effects_for_crew(
         | AbilityEffect::UnsupportedOfficerEffect { .. } => true,
         AbilityEffect::BaseArmorPiercingAdd(value)
         | AbilityEffect::BaseArmorPiercingBonus(value)
+        | AbilityEffect::BaseShieldPiercingBonus(value)
+        | AbilityEffect::BaseAccuracyBonus(value)
         | AbilityEffect::OnHitBaseArmorPiercingBonus(value)
             if value != 0.0 =>
         {

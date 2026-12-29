@@ -17,23 +17,55 @@ fn has_range(condition: &AbilityCondition, expected_max: u32) -> bool {
 #[test]
 fn start_relative_hull_gates_and_enemy_hull_drains_are_diagnostic_not_self_effects() {
     let officers = index_lcars_officers_by_id(build_officer_model_file_default().unwrap().officers);
-    // A pre-damaged ship can start a fight below 80% of max hull while still
-    // being at 100% of its fight-start hull. Condition 44 cannot currently
-    // distinguish those states. Charvanek's burn must therefore stay inert.
-    for (id, class) in [
-        ("charvanek-0f1b5c", AbilityClass::CaptainManeuver),
-        ("tal-c3e4eb", AbilityClass::BridgeAbility),
-    ] {
-        let buff = resolve_crew_to_buff_set(id, &[], &[], &officers, &ResolveOptions::default());
-        let ability = buff.crew.seats.iter().find(|seat| {
-            seat.ability.class == class
+    // Enemy cumulative hull drain (Tal) remains quarantined pending live evidence.
+    let tal = resolve_crew_to_buff_set(
+        "tal-c3e4eb",
+        &[],
+        &[],
+        &officers,
+        &ResolveOptions::default(),
+    );
+    assert!(
+        tal.crew.seats.iter().any(|seat| {
+            seat.ability.class == AbilityClass::BridgeAbility
                 && matches!(
                     seat.ability.effect,
                     AbilityEffect::UnsupportedOfficerEffect { .. }
                 )
-        });
-        assert!(ability.is_some(), "{id} must retain an unsupported marker");
-    }
+        }),
+        "tal-c3e4eb must retain an unsupported marker"
+    );
+
+    // Charvanek captain Burning (3930256423) now evaluates start-relative hull via
+    // `attacker_hull_pct_of_fight_start < 0.80` at RoundStart.
+    let charvanek = resolve_crew_to_buff_set(
+        "charvanek-0f1b5c",
+        &[],
+        &[],
+        &officers,
+        &ResolveOptions::default(),
+    );
+    let charvanek_burn = charvanek
+        .crew
+        .seats
+        .iter()
+        .find(|seat| {
+            seat.ability.class == AbilityClass::CaptainManeuver
+                && matches!(
+                    seat.ability.effect,
+                    AbilityEffect::Burning {
+                        chance,
+                        duration_rounds: 3,
+                    } if (chance - 0.8).abs() < 1e-12
+                )
+        })
+        .expect("charvanek-0f1b5c captain must resolve to RoundStart Burning(0.8, 3R)");
+    assert_eq!(charvanek_burn.ability.timing, TimingWindow::RoundStart);
+    assert!(matches!(
+        charvanek_burn.ability.condition.as_ref(),
+        Some(AbilityCondition::StatBelow { stat, threshold_pct })
+            if stat == "attacker_hull_pct_of_fight_start" && (*threshold_pct - 0.8).abs() < 1e-12
+    ));
 
     // Suder's RoundEnd HullRepair (verified 2026-11-26 Batch B Fight C) now maps to
     // round-boundary HullRegenPrevRoundFraction.
@@ -188,47 +220,61 @@ fn ro_mudd_preserves_ranked_proc_and_coefficient_as_unresolved() {
 }
 
 #[test]
-fn harry_mudd_and_eurydice_shield_effects_are_explicitly_unsupported() {
+fn harry_mudd_shield_effect_remains_unsupported_while_eurydice_uses_chance_shield_break_regen() {
     let officers = index_lcars_officers_by_id(build_officer_model_file_default().unwrap().officers);
-    for (id, tier, class, expected_coefficient, expected_chance) in [
-        (
-            "harry-mudd-374d5f",
-            3,
-            AbilityClass::CaptainManeuver,
-            0.0,
-            0.2,
+    let mudd_opts = ResolveOptions {
+        tier: None,
+        officer_tiers: Some(HashMap::from([("harry-mudd-374d5f".to_string(), 3)])),
+        officer_levels: None,
+    };
+    let mudd = resolve_crew_to_buff_set("harry-mudd-374d5f", &[], &[], &officers, &mudd_opts);
+    let mudd_ability = mudd
+        .crew
+        .seats
+        .iter()
+        .find(|s| {
+            s.ability.class == AbilityClass::CaptainManeuver
+                && matches!(
+                    s.ability.effect,
+                    AbilityEffect::UnsupportedOfficerEffect { .. }
+                )
+        })
+        .expect("Harry Mudd captain must remain visible and inert");
+    assert!(matches!(
+        mudd_ability.ability.effect,
+        AbilityEffect::UnsupportedOfficerEffect { coefficient, chance }
+            if coefficient.abs() < 1e-12 && (chance - 0.2).abs() < 1e-12
+    ));
+
+    // Eurydice (tier 4 -> 65% chance to restore 5% max SHP on SelfShieldBreak, <= L70).
+    let eurydice_opts = ResolveOptions {
+        tier: None,
+        officer_tiers: Some(HashMap::from([("eurydice-18b643".to_string(), 4)])),
+        officer_levels: None,
+    };
+    let eurydice = resolve_crew_to_buff_set("eurydice-18b643", &[], &[], &officers, &eurydice_opts);
+    let eurydice_ability = eurydice
+        .crew
+        .seats
+        .iter()
+        .find(|s| {
+            s.ability.class == AbilityClass::BridgeAbility
+                && s.ability.timing == TimingWindow::SelfShieldBreak
+        })
+        .expect("Eurydice bridge ability must resolve at SelfShieldBreak");
+    assert!(
+        matches!(
+            eurydice_ability.ability.effect,
+            AbilityEffect::ChanceShieldRegenMaxFraction { chance, fraction }
+                if (chance - 0.65).abs() < 1e-12 && (fraction - 0.05).abs() < 1e-12
         ),
-        (
-            "eurydice-18b643",
-            4,
-            AbilityClass::BridgeAbility,
-            0.05,
-            0.65,
-        ),
-    ] {
-        let options = ResolveOptions {
-            tier: None,
-            officer_tiers: Some(HashMap::from([(id.to_string(), tier)])),
-            officer_levels: None,
-        };
-        let buff = resolve_crew_to_buff_set(id, &[], &[], &officers, &options);
-        let ability = buff
-            .crew
-            .seats
-            .iter()
-            .find(|s| {
-                s.ability.class == class
-                    && matches!(
-                        s.ability.effect,
-                        AbilityEffect::UnsupportedOfficerEffect { .. }
-                    )
-            })
-            .expect("uncertain shield mechanics must remain visible and inert");
-        assert!(matches!(ability.ability.effect,
-            AbilityEffect::UnsupportedOfficerEffect { coefficient, chance }
-            if (coefficient - expected_coefficient).abs() < 1e-12
-                && (chance - expected_chance).abs() < 1e-12));
-    }
+        "expected ChanceShieldRegenMaxFraction(0.65, 0.05), got {:?}",
+        eurydice_ability.ability.effect
+    );
+    assert!(matches!(
+        eurydice_ability.ability.condition.as_ref(),
+        Some(AbilityCondition::DefenderLevelAtMost(70))
+    ));
 }
 
 #[test]
@@ -327,7 +373,6 @@ fn unsupported_source_families_remain_visible_for_passive_and_below_deck_seats()
     for (captain, below) in [
         ("origins-burnham-e854d6", ""),
         ("changeling-kira-666ebe", ""),
-        ("", "vil-winn-adami-6c42f3"),
     ] {
         let below = if below.is_empty() {
             vec![]

@@ -196,7 +196,7 @@ fn assert_diagnostic(crew: &CrewConfiguration, class: AbilityClass, coefficient:
 }
 
 #[test]
-fn gaila_does_not_increase_friendly_critical_damage_against_hostiles() {
+fn gaila_reduces_hostile_critical_damage_without_boosting_friendly_criticals() {
     let officers = index_lcars_officers_by_id(build_officer_model_default().unwrap());
     let gaila = resolve_crew_to_buff_set(
         "",
@@ -208,42 +208,130 @@ fn gaila_does_not_increase_friendly_critical_damage_against_hostiles() {
             ..Default::default()
         },
     );
+    assert!(gaila.crew.seats.iter().any(|seat| {
+        seat.ability.class == AbilityClass::BridgeAbility
+            && matches!(
+                seat.ability.effect,
+                AbilityEffect::HostileCritDamageReduction {
+                    reduction,
+                    additive_percentage_points: true,
+                    stacks: false,
+                    ..
+                } if (reduction - 0.5).abs() < 1e-12
+            )
+    }));
     let attacker = ship(1.0);
     let empty = CrewConfiguration::default();
+    // Hostile crit_multiplier 2.0 minus Gaila R5 additive 0.5 -> 1.5; attacker stays 2.0.
     let result = simulate(&attacker, &gaila.crew, &empty, false, TraceMode::Events);
     assert_eq!(crit_values(&result, "attack", "multiplier"), vec![2.0; 8]);
-    assert_eq!(crit_values(&result, "counter", "multiplier"), vec![2.0; 8]);
-    assert_diagnostic(&gaila.crew, AbilityClass::BridgeAbility, 0.5);
+    assert_eq!(crit_values(&result, "counter", "multiplier"), vec![1.5; 8]);
 }
 
 #[test]
-fn unresolved_opponent_critical_damage_reductions_preserve_rank_and_seat() {
+fn opponent_critical_damage_reductions_resolve_with_exact_semantics_and_pvp_symmetry() {
     let officers = index_lcars_officers_by_id(build_officer_model_default().unwrap());
     let options = ResolveOptions {
         tier: Some(3),
         ..Default::default()
     };
-    for (bridge, below, class, coefficient) in [
-        (
-            vec!["gossa-dafefb".into()],
-            vec![],
-            AbilityClass::BridgeAbility,
-            0.1,
-        ),
-        (
-            vec!["tos-spock-86f176".into()],
-            vec![],
-            AbilityClass::BridgeAbility,
-            1.0,
-        ),
-        (
-            vec![],
-            vec!["vil-winn-adami-6c42f3".into()],
-            AbilityClass::BelowDeck,
-            2.0,
-        ),
-    ] {
-        let crew = resolve_crew_to_buff_set("", &bridge, &below, &officers, &options).crew;
-        assert_diagnostic(&crew, class, coefficient);
-    }
+
+    // Gossa bridge R3: RoundStart multiplicative reduction (-0.10) vs Borg Solo Armadas.
+    let gossa = resolve_crew_to_buff_set("", &["gossa-dafefb".into()], &[], &officers, &options);
+    assert!(gossa.crew.seats.iter().any(|seat| {
+        seat.ability.class == AbilityClass::BridgeAbility
+            && seat.ability.timing == TimingWindow::RoundStart
+            && matches!(
+                seat.ability.effect,
+                AbilityEffect::HostileCritDamageReduction {
+                    reduction,
+                    additive_percentage_points: false,
+                    stacks: false,
+                    ..
+                } if (reduction - 0.1).abs() < 1e-12
+            )
+    }));
+
+    // TOS Spock bridge R3: RoundStart additive reduction (-1.0) in PvP while ship has Morale.
+    let tos_spock =
+        resolve_crew_to_buff_set("", &["tos-spock-86f176".into()], &[], &officers, &options);
+    assert!(tos_spock.crew.seats.iter().any(|seat| {
+        seat.ability.class == AbilityClass::BridgeAbility
+            && seat.ability.timing == TimingWindow::RoundStart
+            && matches!(
+                seat.ability.effect,
+                AbilityEffect::HostileCritDamageReduction {
+                    reduction,
+                    additive_percentage_points: true,
+                    stacks: false,
+                    ..
+                } if (reduction - 1.0).abs() < 1e-12
+            )
+    }));
+
+    // Vil Winn Adami below-decks R3: CombatStart additive reduction (-2.0) in PvP.
+    let winn = resolve_crew_to_buff_set(
+        "",
+        &[],
+        &["vil-winn-adami-6c42f3".into()],
+        &officers,
+        &options,
+    );
+    assert!(winn.crew.seats.iter().any(|seat| {
+        seat.ability.class == AbilityClass::BelowDeck
+            && seat.ability.timing == TimingWindow::CombatBegin
+            && matches!(
+                seat.ability.effect,
+                AbilityEffect::HostileCritDamageReduction {
+                    reduction,
+                    additive_percentage_points: true,
+                    stacks: false,
+                    ..
+                } if (reduction - 2.0).abs() < 1e-12
+            )
+    }));
+
+    // Live PvP symmetry: Vil Winn Adami R3 (-2.0 additive) on attacker reduces defender's
+    // counter crits (3.5 -> 1.5), and on PvP defender reduces attacker's outbound crits (3.5 -> 1.5).
+    let mut att = ship(1.0);
+    att.crit_multiplier = 3.5;
+    let mut def = ship(1.0);
+    def.crit_multiplier = 3.5;
+    let empty = CrewConfiguration::default();
+    let cfg = SimulationConfig {
+        rounds: 2,
+        seed: 5,
+        defender_level: Some(50),
+        trace_mode: TraceMode::Events,
+        ..Default::default()
+    };
+    let res_att = simulate_combat_with_defender_faction_and_defender_crew(
+        &att,
+        &def,
+        &cfg,
+        &winn.crew,
+        Default::default(),
+        ShipType::Interceptor,
+        ShipType::Interceptor,
+        false,
+        true,
+        &empty,
+    );
+    assert_eq!(crit_values(&res_att, "attack", "multiplier"), vec![3.5; 8]);
+    assert_eq!(crit_values(&res_att, "counter", "multiplier"), vec![1.5; 8]);
+
+    let res_def = simulate_combat_with_defender_faction_and_defender_crew(
+        &att,
+        &def,
+        &cfg,
+        &empty,
+        Default::default(),
+        ShipType::Interceptor,
+        ShipType::Interceptor,
+        false,
+        true,
+        &winn.crew,
+    );
+    assert_eq!(crit_values(&res_def, "attack", "multiplier"), vec![1.5; 8]);
+    assert_eq!(crit_values(&res_def, "counter", "multiplier"), vec![3.5; 8]);
 }
