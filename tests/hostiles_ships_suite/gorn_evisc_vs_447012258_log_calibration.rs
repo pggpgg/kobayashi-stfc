@@ -24,7 +24,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const FIXTURE: &str = include_str!("fixtures/gorn_evisc_vs_447012258_log_outgoing.json");
+const FIXTURE: &str = include_str!("../fixtures/gorn_evisc_vs_447012258_log_outgoing.json");
 const FIGHT_SAMPLE: &str = "gorn-evisc_vs_447012258_60_easywin_trivial.csv";
 
 /// A disposable copy of the demo inputs with health matched to the recorded ship.

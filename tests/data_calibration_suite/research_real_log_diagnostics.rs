@@ -13,11 +13,11 @@ use kobayashi::combat::{
 };
 use serde_json::{json, Value};
 
-const REALTA: &str = include_str!("../fight samples/realta vs takret militia 10.csv");
+const REALTA: &str = include_str!("../../fight samples/realta vs takret militia 10.csv");
 const FRESH_REALTA_OBSERVATION: &str =
-    include_str!("fixtures/recorded_fights/realta_scouting_bandit_26_observed.tsv");
+    include_str!("../fixtures/recorded_fights/realta_scouting_bandit_26_observed.tsv");
 const TWO_ROUND_REALTA_OBSERVATION: &str =
-    include_str!("fixtures/recorded_fights/realta_scouting_bandit_26_20261023_observed.tsv");
+    include_str!("../fixtures/recorded_fights/realta_scouting_bandit_26_20261023_observed.tsv");
 
 fn section<'a>(csv: &'a str, first_column: &str) -> Vec<HashMap<&'a str, &'a str>> {
     let mut lines = csv.lines();

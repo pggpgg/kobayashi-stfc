@@ -11,22 +11,22 @@ echo "=== cargo fmt --check ==="
 cargo fmt --all -- --check
 
 echo "=== cargo clippy ==="
-cargo clippy --all-targets -- -D warnings
+cargo clippy --workspace --all-targets -- -D warnings
 
 if command -v cargo-nextest >/dev/null 2>&1; then
   echo "=== cargo nextest run (+ doctests) ==="
-  cargo nextest run
+  cargo nextest run --workspace
   cargo test --doc
 else
   echo "=== cargo test (install cargo-nextest for the faster CI-parity runner) ==="
-  cargo test
+  cargo test --workspace
 fi
 
 echo "=== root scripts (node:test import helpers) ==="
 npm run test:scripts
 
-echo "=== cargo build --release ==="
-cargo build --release
+echo "=== cargo build --release --bin kobayashi ==="
+cargo build --release --bin kobayashi
 
 if command -v cargo-audit >/dev/null 2>&1; then
   echo "=== cargo audit ==="

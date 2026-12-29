@@ -766,7 +766,7 @@ fn fkr_bonuses_stack_on_squadrons_without_opening_other_armadas() {
 fn planetfall_registry_names_and_synergy_match_the_import() {
     let officers = index_lcars_officers_by_id(build_officer_model_default().unwrap());
     let registry: HashMap<String, String> =
-        serde_json::from_str(include_str!("../data/officers/id_registry.json")).unwrap();
+        serde_json::from_str(include_str!("../../data/officers/id_registry.json")).unwrap();
     for (source_id, id, name, class, bridge, below) in [
         (
             "246324659",

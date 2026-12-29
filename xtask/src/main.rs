@@ -273,34 +273,17 @@ fn main() -> Result<()> {
             node(&repo, "scripts/check_stfcspace_summary_drift.mjs", &args)?;
         }
         Commands::CalibrationScoreboard { write, quiet } => {
-            let output = kobayashi::calibration::run_calibration_scoreboard(&repo)
-                .map_err(|e| anyhow::anyhow!(e))?;
-            if !quiet {
-                print!("{}", output.text_report());
-            }
+            let mut args = Vec::new();
             if let Some(path) = write {
-                let md_path = if path.as_os_str().is_empty() {
-                    repo.join("docs/CALIBRATION_SCOREBOARD.md")
-                } else if path.is_absolute() {
-                    path
-                } else {
-                    repo.join(path)
-                };
-                if let Some(parent) = md_path.parent() {
-                    std::fs::create_dir_all(parent).with_context(|| {
-                        format!("create scoreboard parent {}", parent.display())
-                    })?;
+                args.push("--write".into());
+                if !path.as_os_str().is_empty() {
+                    args.push(path.to_string_lossy().into_owned());
                 }
-                std::fs::write(&md_path, output.markdown_report())
-                    .with_context(|| format!("write scoreboard {}", md_path.display()))?;
-                eprintln!("Wrote {}", md_path.display());
             }
-            if !output.composite.drift_all_ok() {
-                bail!(
-                    "drift calibration failed: {} fixture(s) out of band",
-                    output.composite.drift_fixtures_failed
-                );
+            if quiet {
+                args.push("--quiet".into());
             }
+            cargo_run_bin(&repo, "calibration_scoreboard", &args)?;
         }
         Commands::PipelineManifest {
             check: _,
@@ -390,26 +373,70 @@ fn run(repo: &std::path::Path, program: &str, args: &[String]) -> Result<()> {
     Ok(())
 }
 
+fn prebuilt_bin_path(bin: &str) -> Option<PathBuf> {
+    let enabled = matches!(
+        std::env::var("KOBAYASHI_USE_PREBUILT_BINS").ok().as_deref(),
+        Some("1") | Some("true") | Some("yes")
+    );
+    if !enabled {
+        return None;
+    }
+    let exe_dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    let candidate = exe_dir.join(format!("{bin}{}", std::env::consts::EXE_SUFFIX));
+    candidate.is_file().then_some(candidate)
+}
+
 fn cargo_run_bin(repo: &std::path::Path, bin: &str, extra: &[String]) -> Result<()> {
+    if let Some(prebuilt) = prebuilt_bin_path(bin) {
+        let exe = prebuilt.to_string_lossy().into_owned();
+        print_cmd(&exe, extra);
+        let status = Command::new(&exe)
+            .args(extra)
+            .current_dir(repo)
+            .env("CARGO_MANIFEST_DIR", repo)
+            .status()
+            .with_context(|| format!("failed to spawn `{exe}` for bin `{bin}`"))?;
+        if !status.success() {
+            bail!(
+                "`{}` (bin `{}`) exited with status {:?}",
+                exe,
+                bin,
+                status.code()
+            );
+        }
+        return Ok(());
+    }
     let mut args = vec!["run".into(), "--bin".into(), bin.into(), "--".into()];
     args.extend_from_slice(extra);
     run(repo, "cargo", &args)
 }
 
 fn cargo_run_bin_with_env(repo: &std::path::Path, bin: &str, env: &[(&str, String)]) -> Result<()> {
-    let args: Vec<String> = vec!["run".into(), "--bin".into(), bin.into()];
-    print_cmd("cargo", &args);
-    let mut cmd = Command::new("cargo");
+    let prebuilt = prebuilt_bin_path(bin);
+    let (program, args): (String, Vec<String>) = if let Some(ref path) = prebuilt {
+        (path.to_string_lossy().into_owned(), Vec::new())
+    } else {
+        (
+            "cargo".into(),
+            vec!["run".into(), "--bin".into(), bin.into()],
+        )
+    };
+    print_cmd(&program, &args);
+    let mut cmd = Command::new(&program);
     cmd.args(&args).current_dir(repo);
+    if prebuilt.is_some() {
+        cmd.env("CARGO_MANIFEST_DIR", repo);
+    }
     for (k, v) in env {
         cmd.env(k, v);
     }
     let status = cmd
         .status()
-        .with_context(|| format!("failed to spawn `cargo run --bin {bin}`"))?;
+        .with_context(|| format!("failed to spawn `{program}` for bin `{bin}`"))?;
     if !status.success() {
         bail!(
-            "`cargo run --bin {}` exited with status {:?}",
+            "`{}` (bin `{}`) exited with status {:?}",
+            program,
             bin,
             status.code()
         );

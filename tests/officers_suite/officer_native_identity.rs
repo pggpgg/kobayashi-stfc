@@ -9,13 +9,13 @@ use kobayashi::lcars::{
 #[test]
 fn client_identity_manifest_agrees_with_canonical_ids_registry_and_slot_abilities() {
     let proof: serde_json::Value = serde_json::from_str(include_str!(
-        "../data/officers/client_identity_bindings_2026-10-23.json"
+        "../../data/officers/client_identity_bindings_2026-10-23.json"
     ))
     .unwrap();
     let canonical: serde_json::Value =
-        serde_json::from_str(include_str!("../data/officers/officers.canonical.json")).unwrap();
+        serde_json::from_str(include_str!("../../data/officers/officers.canonical.json")).unwrap();
     let registry: serde_json::Value =
-        serde_json::from_str(include_str!("../data/officers/id_registry.json")).unwrap();
+        serde_json::from_str(include_str!("../../data/officers/id_registry.json")).unwrap();
     for binding in proof["officers"].as_array().unwrap() {
         let id = binding["canonical_id"].as_str().unwrap();
         let source_id = binding["source_officer_id"].as_str().unwrap();
@@ -77,15 +77,15 @@ fn native_harry_kim_burns_while_native_neelix_supplies_morale() {
 #[test]
 fn mudd_names_match_stfc_translations_and_catalog_has_no_cross_officer_name_swaps() {
     let canonical: serde_json::Value =
-        serde_json::from_str(include_str!("../data/officers/officers.canonical.json")).unwrap();
+        serde_json::from_str(include_str!("../../data/officers/officers.canonical.json")).unwrap();
     let registry: serde_json::Value =
-        serde_json::from_str(include_str!("../data/officers/id_registry.json")).unwrap();
+        serde_json::from_str(include_str!("../../data/officers/id_registry.json")).unwrap();
     let summary: Vec<serde_json::Value> = serde_json::from_str(include_str!(
-        "../data/upstream/data-stfc-space/summary-officer.json"
+        "../../data/upstream/data-stfc-space/summary-officer.json"
     ))
     .unwrap();
     let names: Vec<serde_json::Value> = serde_json::from_str(include_str!(
-        "../data/upstream/data-stfc-space/translations-officer_names.json"
+        "../../data/upstream/data-stfc-space/translations-officer_names.json"
     ))
     .unwrap();
 

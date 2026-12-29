@@ -7,7 +7,7 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 
 const FIXTURE: &str =
-    include_str!("fixtures/recorded_fights/realta_jemhadar_baseline_20261024_observed.json");
+    include_str!("../fixtures/recorded_fights/realta_jemhadar_baseline_20261024_observed.json");
 
 #[derive(Deserialize)]
 struct Fixture {

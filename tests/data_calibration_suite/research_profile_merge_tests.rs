@@ -45,7 +45,7 @@ fn imported_owned_level_selects_snapshot_and_canonical_exclusion_still_wins() {
 #[test]
 fn merge_research_applies_fixture_catalog_weapon_damage() {
     let catalog: ResearchCatalog = serde_json::from_str(include_str!(
-        "fixtures/research/research_catalog_fixture.json"
+        "../fixtures/research/research_catalog_fixture.json"
     ))
     .expect("parse fixture research catalog");
 
@@ -66,7 +66,7 @@ fn merge_research_applies_fixture_catalog_weapon_damage() {
 #[test]
 fn merge_research_accuracy_from_fixture_catalog() {
     let catalog: ResearchCatalog = serde_json::from_str(include_str!(
-        "fixtures/research/research_catalog_fixture.json"
+        "../fixtures/research/research_catalog_fixture.json"
     ))
     .expect("parse fixture research catalog");
 
@@ -87,7 +87,7 @@ fn merge_research_accuracy_from_fixture_catalog() {
 #[test]
 fn merge_research_stacks_accuracy_across_two_rids_additively() {
     let catalog: ResearchCatalog = serde_json::from_str(include_str!(
-        "fixtures/research/research_catalog_fixture.json"
+        "../fixtures/research/research_catalog_fixture.json"
     ))
     .expect("parse fixture research catalog");
 
@@ -134,7 +134,7 @@ fn merge_research_stacks_accuracy_across_two_rids_additively() {
 #[test]
 fn merge_research_skips_unknown_rid_in_fixture_catalog() {
     let catalog: ResearchCatalog = serde_json::from_str(include_str!(
-        "fixtures/research/research_catalog_fixture.json"
+        "../fixtures/research/research_catalog_fixture.json"
     ))
     .expect("parse fixture research catalog");
 
@@ -535,7 +535,7 @@ fn bundled_canonical_isolytic_uses_one_source_rank_instead_of_summing_prior_rank
 
     let overrides = load_research_canonical_overrides("data/research_canonical.json");
     let upstream: serde_json::Value = serde_json::from_str(include_str!(
-        "../data/upstream/data-stfc-space/research/2580836593.json"
+        "../../data/upstream/data-stfc-space/research/2580836593.json"
     ))
     .unwrap();
     let source_buff = upstream["buffs"]
@@ -590,7 +590,7 @@ fn verified_defense_and_repair_compile_identically_from_canonical_and_catalog_fa
     let overrides = load_research_canonical_overrides("data/research_canonical.json");
     let catalog = load_research_catalog("data/research_catalog.json").unwrap();
     let evidence: serde_json::Value = serde_json::from_str(include_str!(
-        "../data/research/client_verified_research_2026-10-20.json"
+        "../../data/research/client_verified_research_2026-10-20.json"
     ))
     .unwrap();
     let no_overrides = HashMap::new();

@@ -3,29 +3,31 @@
 # - npm: fail on high/critical findings, with a temporary development-only exception documented in scripts/audit-frontend.mjs.
 #
 # CI quality (audit task 8):
-# - Rust: `cargo fmt --check` (requires rustfmt); `cargo clippy --all-targets -- -D warnings`.
+# - Rust: `cargo fmt --check` (requires rustfmt); `cargo clippy --workspace --all-targets -- -D warnings`.
 # - Frontend: Biome (`npm run lint`); TypeScript same policy as local builds (`npm run typecheck` = `tsc -b`; see frontend/tsconfig.json strict options).
 #
 # API contracts (audit task 7):
-# - OpenAPI 3.1 YAML in `docs/openapi/kobayashi-openapi.yaml`; served at GET /api/openapi.yaml and /api/openapi.json; contract tests in `tests/openapi_contract_test.rs`, `tests/openapi_response_contract_test.rs`, and `tests/openapi_schema_parity_test.rs`.
+# - OpenAPI 3.1 YAML in `docs/openapi/kobayashi-openapi.yaml`; served at GET /api/openapi.yaml and /api/openapi.json; contract tests in `tests/data_calibration_suite/openapi_*.rs`.
 #
 # Static SPA (audit task 13):
 # - `CompressionLayer` (gzip + brotli) on the Axum router; `Cache-Control` for `assets/*` (immutable) vs `index.html` (no-cache) in `src/server/routes.rs`.
 #
 # Coverage (roadmap task 11):
-# - Parallel `rust_coverage` job: `cargo llvm-cov --lib --tests` with summary in logs + lcov artifact (no threshold gate).
+# - Parallel `rust_coverage` job: `cargo llvm-cov nextest --lib --tests` with summary in logs + lcov artifact (no threshold gate).
 # - Frontend job runs `npm run test:coverage` instead of plain `npm test`; uploads Vitest lcov (informational only).
 
 name: CI
 
-# Efficiency (2026-07-15): push triggers only on main — PR branches are covered by the
-# pull_request event alone, so a branch push no longer starts two identical full runs
-# (the push- and PR-triggered runs landed in different concurrency groups and neither
-# cancelled the other). Rust caching uses Swatinem/rust-cache (re-saves each main run and
-# prunes stale target/ artifacts — the old actions/cache key only saved when Cargo.lock
-# changed, so restored caches grew stale, and unpruned caches have exhausted runner disk
-# before). Coverage is main-only (informational, no threshold gate); the release build +
-# cargo audit run as a parallel job off the test job's critical path.
+# Efficiency notes:
+# - push triggers only on main — PR branches are covered by pull_request alone.
+# - Rust caching uses Swatinem/rust-cache (main saves, PRs restore) with consolidated
+#   integration-test suites and opt-level=0 workspace / opt-level=2 deps in [profile.dev].
+# - rust_release builds only `--bin kobayashi` with thin LTO + 16 CGUs (tag releases in
+#   release.yml and benchmarks still use Cargo.toml's full fat-LTO single-CGU profile) and
+#   uploads the binary so e2e_smoke reuses it alongside frontend's dist bundle instead of
+#   recompiling Rust and the frontend a second time.
+# - xtask no longer depends on kobayashi; post-test calibration/data checks reuse the binaries
+#   already compiled by nextest via KOBAYASHI_USE_PREBUILT_BINS=1.
 on:
   push:
     branches: [main]
@@ -66,7 +68,7 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: cargo clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: Install cargo-nextest
         uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2
@@ -74,23 +76,17 @@ jobs:
           tool: cargo-nextest
 
       - name: cargo nextest run
-        # Includes CombatEffectSpec integration tests (research / LCARS / mixed).
-        # nextest schedules tests across the ~30 integration-test binaries in parallel
-        # (cargo test runs binaries sequentially); the sync-test serialization lives in
-        # .config/nextest.toml. Doctests are not supported by nextest — run them separately.
+        # Includes CombatEffectSpec, research catalog (CI=true enforces non-empty catalog),
+        # and xtask unit tests. Sync/profile-index serialization lives in .config/nextest.toml.
+        # Doctests are not supported by nextest — run them separately.
         env:
           CI: true
-        run: cargo nextest run --profile ci
+        run: cargo nextest run --profile ci --locked --workspace
 
       - name: cargo test --doc
         env:
           CI: true
-        run: cargo test --doc
-
-      - name: Research catalog integration tests
-        env:
-          CI: true
-        run: cargo test --test scenario_research_integration_tests
+        run: cargo test --doc --locked
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -102,7 +98,7 @@ jobs:
       - name: Mitigation calibration drift gate
         run: |
           set -o pipefail
-          cargo test --test mitigation_feedback_calibration_tests mitigation_sensitivity_feedback_matches_drift_fixtures -- --nocapture \
+          cargo test --locked --test mitigation_feedback_calibration_tests mitigation_sensitivity_feedback_matches_drift_fixtures -- --nocapture \
             | tee mitigation-damage-through-drift-report.txt
 
       - name: Upload mitigation drift report
@@ -113,14 +109,12 @@ jobs:
           path: mitigation-damage-through-drift-report.txt
           retention-days: 21
 
-      - name: Calibration scoreboard
+      - name: Calibration scoreboard and doc drift check
+        env:
+          KOBAYASHI_USE_PREBUILT_BINS: "1"
         run: |
           set -o pipefail
-          cargo xtask calibration-scoreboard | tee calibration-scoreboard.txt
-
-      - name: Calibration scoreboard doc up to date
-        run: |
-          cargo xtask calibration-scoreboard --write --quiet
+          cargo xtask calibration-scoreboard --write | tee calibration-scoreboard.txt
           git diff --exit-code docs/CALIBRATION_SCOREBOARD.md
 
       - name: Upload calibration scoreboard
@@ -132,11 +126,15 @@ jobs:
           retention-days: 21
 
       - name: Generated data up to date
+        env:
+          KOBAYASHI_USE_PREBUILT_BINS: "1"
         run: cargo xtask check-generated
 
       - name: Strict data validation report
+        env:
+          KOBAYASHI_USE_PREBUILT_BINS: "1"
         run: |
-          cargo run --bin validate_data -- \
+          cargo xtask validate -- \
             --json-out data_validation_report.json \
             --markdown-out data_validation_report.md
 
@@ -152,7 +150,14 @@ jobs:
 
   rust_release:
     name: Rust release build + audit
-    runs-on: ubuntu-latest
+    # Pin to ubuntu-24.04 so the uploaded binary matches e2e_smoke's glibc/runtime ABI.
+    runs-on: ubuntu-24.04
+    env:
+      # Keep thin LTO + parallel codegen in CI so release verification stays fast while
+      # still exercising LTO linking. Tag releases (release.yml) and benchmarks retain
+      # Cargo.toml's full fat-LTO single-CGU release profile.
+      CARGO_PROFILE_RELEASE_LTO: thin
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -163,14 +168,6 @@ jobs:
         with:
           toolchain: "1.93.1"
 
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: cargo build --release
-        run: cargo build --release
-
       - name: Install cargo-audit
         uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2
         with:
@@ -178,6 +175,22 @@ jobs:
 
       - name: cargo audit
         run: cargo audit
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: cargo build --release --bin kobayashi
+        run: cargo build --release --locked --bin kobayashi
+
+      - name: Upload backend binary for E2E
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-backend-bin
+          path: target/release/kobayashi
+          retention-days: 1
+          if-no-files-found: error
 
   rust_coverage:
     name: Rust coverage
@@ -193,22 +206,24 @@ jobs:
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           toolchain: "1.93.1"
+          components: llvm-tools-preview
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Install cargo-llvm-cov
+      - name: Install cargo-llvm-cov and cargo-nextest
         uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2
         with:
-          tool: cargo-llvm-cov
+          tool: cargo-llvm-cov,cargo-nextest
 
       - name: Rust coverage (lib + integration tests)
         env:
           CI: true
+          NEXTEST_PROFILE: ci
         run: |
-          cargo llvm-cov --lib --tests \
+          cargo llvm-cov nextest --locked --lib --tests \
             --lcov --output-path rust-lcov.info \
             --summary-only
 
@@ -284,8 +299,18 @@ jobs:
           retention-days: 21
 
       - name: Build frontend
+        # TypeScript check (`tsc -b`) already ran above; invoke vite directly to avoid
+        # running `tsc -b` a second time.
         working-directory: frontend
-        run: npm run build
+        run: npx vite build
+
+      - name: Upload frontend bundle for E2E
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-frontend-dist
+          path: frontend/dist/
+          retention-days: 1
+          if-no-files-found: error
 
   combat_engine_python:
     name: Combat engine (Python)
@@ -313,8 +338,9 @@ jobs:
 
   e2e_smoke:
     name: E2E smoke (Playwright)
+    needs: [rust_release, frontend]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -325,36 +351,40 @@ jobs:
         with:
           node-version: "24"
           cache: "npm"
-          cache-dependency-path: |
-            package-lock.json
-            frontend/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install root dependencies
         run: npm ci
 
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+
       - name: Install Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: Download backend binary
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          toolchain: "1.93.1"
+          name: e2e-backend-bin
+          path: target/release
 
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Mark backend binary executable
+        run: chmod +x target/release/kobayashi
+
+      - name: Download frontend bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Build backend (release)
-        run: cargo build --release
-
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: npm ci
-
-      - name: Build frontend
-        working-directory: frontend
-        run: npm run build
+          name: e2e-frontend-dist
+          path: frontend/dist
 
       - name: Run Playwright E2E smoke tests
         run: npm run test:e2e

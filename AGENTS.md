@@ -103,8 +103,8 @@ and dependency policy in [.github/workflows/ci.yml](.github/workflows/ci.yml).
 | Release build | `cargo build --release --locked` |
 | Formatting check | `cargo fmt --all -- --check` |
 | Lint | `cargo clippy --all-targets --locked -- -D warnings` |
-| One integration crate | `cargo test --locked --test officer_reload_speed` |
-| One integration function | `cargo test --locked --test officer_reload_speed kuron_captain` |
+| One integration crate | `cargo test --locked --test officers_suite` |
+| One integration function | `cargo test --locked --test officers_suite officer_reload_speed::kuron_captain` |
 | Library unit-test filter | `cargo test --locked --lib resolve_crew` |
 | Full Rust suite | `cargo test --locked` |
 | CI test runner | `cargo nextest run --profile ci`, then `cargo test --doc` |

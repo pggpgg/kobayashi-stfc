@@ -201,7 +201,7 @@ fn expiring_round_start_bonus_keeps_the_persistent_combat_start_pool() {
 #[test]
 fn native_integer_defense_matches_the_pike_only_control_curve() {
     let observed: serde_json::Value = serde_json::from_str(include_str!(
-        "fixtures/recorded_fights/realta_defense_controls_20261023_observed.json"
+        "../fixtures/recorded_fights/realta_defense_controls_20261023_observed.json"
     ))
     .unwrap();
     let hit = &observed["controls"][0]["incoming"][0];
@@ -288,7 +288,7 @@ fn reconstructed_regular_damage(hit: &serde_json::Value) -> f64 {
 fn patrol_control_preserves_observed_cap_and_previous_round_repair() {
     // This is an accounting check on observations, not a Tom simulation pass.
     let observed: serde_json::Value = serde_json::from_str(include_str!(
-        "fixtures/recorded_fights/realta_defense_controls_20261023_observed.json"
+        "../fixtures/recorded_fights/realta_defense_controls_20261023_observed.json"
     ))
     .unwrap();
     let control = &observed["controls"][1];
@@ -316,7 +316,7 @@ fn minimal_crew_observation_preserves_seven_round_defense_and_damage_accounting(
     // simulator. In particular, the shared mitigation cap cannot establish his
     // runtime Defense source by itself.
     let observed: serde_json::Value = serde_json::from_str(include_str!(
-        "fixtures/recorded_fights/realta_defense_controls_20261023_observed.json"
+        "../fixtures/recorded_fights/realta_defense_controls_20261023_observed.json"
     ))
     .unwrap();
     let control = observed["controls"]
