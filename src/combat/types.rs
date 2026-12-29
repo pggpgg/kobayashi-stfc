@@ -39,6 +39,25 @@ pub fn effective_shots_for_weapon(base_shots: u32, shots_bonus_sum: f64) -> u32 
     round_half_even(base_shots as f64 * (1.0 + shots_bonus_sum))
 }
 
+/// Effective shots for one weapon including additive flat shots (`op=1 Add` on `ShotsPerAttack`,
+/// e.g. S.S. Revenant Mark II refit `+10` flat shots).
+///
+/// Percentage bonuses (`op=3 MultiplyAdd`, e.g. Dajash Tolra `+100%` base shots) scale `base_shots`
+/// only; flat shots add after percentage scaling (`round_half_even(n_w0 * (1 + B_shots) + flat)`).
+/// Live-verified on S.S. Revenant (`4/2/2/4` base) vs Borg Type 03.0/03.1/03.2: `14/12/12/14`
+/// without Dajash Tolra and `18/14/14/18` with Dajash Tolra.
+#[inline]
+pub fn effective_shots_for_weapon_with_flat(
+    base_shots: u32,
+    shots_bonus_sum: f64,
+    flat_shots_bonus: f64,
+) -> u32 {
+    if flat_shots_bonus == 0.0 || !flat_shots_bonus.is_finite() {
+        return effective_shots_for_weapon(base_shots, shots_bonus_sum);
+    }
+    round_half_even((base_shots as f64 * (1.0 + shots_bonus_sum) + flat_shots_bonus).max(0.0))
+}
+
 pub const MAX_COMBAT_ROUNDS: u32 = 100;
 /// Morale status: while active, all piercing stats (armor piercing, shield piercing, accuracy)
 /// are increased by this fraction for each weapon attack, applied after all other bonuses.

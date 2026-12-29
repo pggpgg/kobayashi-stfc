@@ -5,7 +5,7 @@
     "cache_sha256": "6df4bfd9a33ff70304264d0abf0d39db2bc31be553b04e96c0d0b64c8a53d35e",
     "cache_byte_length": 24991479,
     "schema_revision": "netniV/stfc-mod@e0b8552bc2e8922423c6cdf3ba00ba0a81bf23c0",
-    "selection": "ResearchSpecs(66).researchEffects(3), modifiers 0/1/2/9/10/11/12/13/56/57/58/59/60/61/73/707/808/67001 plus exact issue-319 residual penetration BIDs and the two Vindicator Taunt shield BIDs (4181985846, 2320550224); all officer-stat definitions retained, including unsupported targets and predicates; supported mappings only after target/condition gates; no player state",
+    "selection": "ResearchSpecs(66).researchEffects(3), modifiers 0/1/2/9/10/11/12/13/56/57/58/59/60/61/73/707/808/67001 plus exact issue-319 residual penetration BIDs, the two Vindicator Taunt shield BIDs (4181985846, 2320550224), and S.S. Revenant Mark II shots BID (2784440724); all officer-stat definitions retained, including unsupported targets and predicates; supported mappings only after target/condition gates; no player state",
     "selected_static_cache_build": 273,
     "consumer_build": 272,
     "encoded_server_build_binding": false,
@@ -29574,6 +29574,34 @@
       "byte_offset": 6394737,
       "byte_length": 1645,
       "sha256": "c98ba3032ee3f808933596432ede8302efb3c7445ba4de9ab21d448f2207604c"
+    },
+    "2784440724": {
+      "modifier_code": 3,
+      "operation_code": 1,
+      "target_code": 1,
+      "trigger_code": 25,
+      "condition_codes": [
+        129,
+        17
+      ],
+      "attribute_fields": [
+        8
+      ],
+      "unknown_fields": [],
+      "num_rounds": 0,
+      "faction_id": 4145760809,
+      "ranked_value_type": 0,
+      "ranked_values": [
+        10
+      ],
+      "ranked_value_count": 99,
+      "ranked_chances": [
+        1
+      ],
+      "ranked_chance_count": 99,
+      "byte_offset": 6391458,
+      "byte_length": 1633,
+      "sha256": "e0af25871515a6f38804530a411cea940517e7f2ccb891fda802b9ae27f630dc"
     },
     "2786784822": {
       "modifier_code": 61,

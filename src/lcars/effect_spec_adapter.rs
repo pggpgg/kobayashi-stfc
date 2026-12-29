@@ -567,6 +567,9 @@ fn stat_to_officer_modifier(stat: &str) -> Option<AbilityModifierSpec> {
         "crew_scaled_shield_repair" => Some(AbilityModifierSpec::CrewScaledShieldRepair),
         "crew_scaled_weapon_damage" => Some(AbilityModifierSpec::CrewScaledWeaponDamage),
         "crew_scaled_enemy_shield_drain" => Some(AbilityModifierSpec::CrewScaledEnemyShieldDrain),
+        "crew_scaled_enemy_all_defenses_sub" => {
+            Some(AbilityModifierSpec::CrewScaledEnemyAllDefensesSub)
+        }
         "base_armor_piercing_add" => Some(AbilityModifierSpec::BaseArmorPiercingAdd),
         "dodge" => Some(AbilityModifierSpec::Dodge),
         "damage_reduction" => Some(AbilityModifierSpec::DamageReduction),

@@ -643,3 +643,163 @@ fn ss_revenant_t10_l50_defeats_real_borg_type_03_0_l42_without_officers_and_matc
         traced.defender_hull_remaining
     );
 }
+
+#[test]
+fn revenant_mark_ii_flat_shots_stack_with_dajash_tolra_and_toli_reduces_mitigation() {
+    use kobayashi::combat::{
+        Ability, AbilityClass, AttackerStats, CrewSeat, CrewSeatContext, DefenderStats,
+        HostileMitigationParams, TimingWindow, NO_EXPLICIT_CONTRIBUTION_BATCH,
+    };
+
+    // S.S. Revenant weapon shot counts: 4, 2, 2, 4.
+    let mut attacker = combatant("ss_revenant", 10_000_000.0, 0.0);
+    attacker.weapons = [4u32, 2, 2, 4]
+        .into_iter()
+        .map(|shots| WeaponStats {
+            attack: 1_000.0,
+            shots: Some(shots),
+            crit_chance: Some(0.0),
+            crit_multiplier: Some(1.0),
+            weapon_type: WeaponType::Kinetic,
+            ..Default::default()
+        })
+        .collect();
+
+    let mut defender = combatant("212998357", 1_000_000_000.0, 0.0);
+    defender.armor = 6_000_000.0;
+    defender.shield_deflection = 6_000_000.0;
+    defender.dodge = 6_000_000.0;
+    defender.hostile_mitigation_params = Some(HostileMitigationParams {
+        round_native_defense_stats: false,
+        defender_stats: DefenderStats {
+            armor: 6_000_000.0,
+            shield_deflection: 6_000_000.0,
+            dodge: 6_000_000.0,
+        },
+        weapon_pierce_defender_stats: None,
+        base_attacker_stats: AttackerStats {
+            armor_piercing: 2_000_000.0,
+            shield_piercing: 200_000.0,
+            accuracy: 300_000.0,
+        },
+        profile_piercing_fractions: None,
+        base_attacker_weapon_stats: Vec::new(),
+        ship_type: ShipType::Armada,
+        mystery_mitigation_factor: 0.0,
+        floor: 0.16,
+        ceiling: 0.72,
+    });
+
+    let seat = |timing: TimingWindow, effect: AbilityEffect| CrewSeatContext {
+        seat: CrewSeat::Ship,
+        ability: Ability {
+            name: "test".into(),
+            class: AbilityClass::ShipAbility,
+            timing,
+            boostable: false,
+            effect,
+            condition: None,
+            weapon_scope: Default::default(),
+        },
+        boosted: false,
+        officer_id: None,
+        contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+    };
+
+    let count_shots_r1 = |crew: &CrewConfiguration| -> [usize; 4] {
+        let mut cfg = pve_config(1, 7);
+        cfg.trace_mode = TraceMode::Events;
+        let res = simulate_combat_with_defender_faction_and_defender_crew(
+            &attacker,
+            &defender,
+            &cfg,
+            crew,
+            OpponentFactionTag::Unknown,
+            ShipType::Armada,
+            ShipType::Interceptor,
+            true,
+            false,
+            &CrewConfiguration::default(),
+        );
+        let mut counts = [0usize; 4];
+        for ev in &res.events {
+            if ev.round_index == 1 && ev.event_type == "attack_roll" && ev.phase == "attack" {
+                if let Some(w) = ev.weapon_index {
+                    counts[w as usize] += 1;
+                }
+            }
+        }
+        counts
+    };
+
+    // Mark II alone (+10 flat shots): 4/2/2/4 -> 14/12/12/14.
+    let mk2_only = CrewConfiguration {
+        seats: vec![seat(
+            TimingWindow::CombatBegin,
+            AbilityEffect::FlatShotsBonus(10.0),
+        )],
+    };
+    assert_eq!(count_shots_r1(&mk2_only), [14, 12, 12, 14]);
+
+    // Mark II (+10 flat) + Dajash Tolra (+100% base shots): round(base * 2 + 10) -> 18/14/14/18.
+    let mk2_plus_dajash = CrewConfiguration {
+        seats: vec![
+            seat(
+                TimingWindow::CombatBegin,
+                AbilityEffect::FlatShotsBonus(10.0),
+            ),
+            seat(
+                TimingWindow::CombatBegin,
+                AbilityEffect::ShotsBonus {
+                    chance: 1.0,
+                    bonus_pct: 1.0,
+                    duration_rounds: 100,
+                },
+            ),
+        ],
+    };
+    assert_eq!(count_shots_r1(&mk2_plus_dajash), [18, 14, 14, 18]);
+
+    // Cumulative RoundStart HostileAllDefensesFlatSub (Toli) strictly lowers outbound mitigation each round.
+    let toli_crew = CrewConfiguration {
+        seats: vec![seat(
+            TimingWindow::RoundStart,
+            AbilityEffect::HostileAllDefensesFlatSub {
+                amount: 500_000.0,
+                cumulative: true,
+            },
+        )],
+    };
+    let mut cfg3 = pve_config(3, 7);
+    cfg3.trace_mode = TraceMode::Events;
+    let res3 = simulate_combat_with_defender_faction_and_defender_crew(
+        &attacker,
+        &defender,
+        &cfg3,
+        &toli_crew,
+        OpponentFactionTag::Unknown,
+        ShipType::Armada,
+        ShipType::Interceptor,
+        true,
+        false,
+        &CrewConfiguration::default(),
+    );
+    let mit_for_round = |r: u32| -> f64 {
+        res3.events
+            .iter()
+            .find(|ev| {
+                ev.round_index == r
+                    && ev.event_type == "mitigation_calc"
+                    && ev.phase == "defense"
+                    && ev.weapon_index == Some(0)
+            })
+            .and_then(|ev| ev.values.get("mitigation"))
+            .and_then(|v| v.as_f64())
+            .expect("round mitigation")
+    };
+    let (m1, m2, m3) = (mit_for_round(1), mit_for_round(2), mit_for_round(3));
+    assert!(
+        m1 > m2 && m2 > m3,
+        "cumulative HostileAllDefensesFlatSub must decrease outbound mitigation each round: R1={m1}, R2={m2}, R3={m3}"
+    );
+}

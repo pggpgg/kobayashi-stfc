@@ -130,10 +130,12 @@ test("bundled canonical overrides select snapshots of their referenced upstream 
     // Native SUB targets the opponent. Its positive source snapshots become
     // negative additive deltas; target and two-round scope are tested separately.
     [4147903968, [1856737936, 35012, -1]],
-    // Emergency Protocols: class + state + non-Armada hostile previous-round hull repair.
+    // Emergency Protocols: class + state + NPC hostile (including Armadas) previous-round hull repair.
     [2329726922, [325355262, 62011, 1]],
     [277835639, [4076962955, 62013, 1]],
     [997278854, [3961218589, 62012, 1]],
+    // Combat Hull Repair vs Solo Armadas (cond 208): previous-round hull repair.
+    [2128405710, [3672121340, 71007, 1]],
     // Titan-A Fortify / Max Fortification: opponent shield mitigation SUB, 3-round ShotsBonus, shield regen.
     [2004950139, [171306920, 53010, -1]],
     [1947967502, [3645831022, 53021, 1]],

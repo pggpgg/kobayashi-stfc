@@ -577,17 +577,51 @@ fn combat_start_offense_seats_from_catalog(
         .into_iter()
         .filter_map(|(bid, level)| {
             let spec = catalog.buffs.get(&bid)?;
-            if spec.condition_codes != [27, 131] || spec.num_rounds != 0 {
+            if spec.num_rounds != 0 {
                 return None;
             }
             // Reuse the reviewed target, trigger, rank and predicate checks;
-            // only the two explicitly selected offensive operations differ.
-            let effect: fn(f64) -> AbilityEffect = match (spec.modifier_code, spec.operation_code) {
-                (2, 3) => AbilityEffect::BaseWeaponDamageBonus,
-                (10, 1) => AbilityEffect::BaseCritDamageBonus,
-                _ => return None,
-            };
-            let condition = combat_start_condition(spec, 116, bid, None)?;
+            // only explicitly verified offensive operations and predicates enter.
+            let (effect, condition): (fn(f64) -> AbilityEffect, Option<AbilityCondition>) =
+                if spec.condition_codes == [27, 131] {
+                    let eff: fn(f64) -> AbilityEffect =
+                        match (spec.modifier_code, spec.operation_code) {
+                            (2, 3) => AbilityEffect::BaseWeaponDamageBonus,
+                            (10, 1) => AbilityEffect::BaseCritDamageBonus,
+                            _ => return None,
+                        };
+                    let cond = combat_start_condition(spec, 116, bid, None)?;
+                    (eff, cond)
+                } else if spec.condition_codes == [129]
+                    && spec.modifier_code == 707
+                    && spec.operation_code == 1
+                {
+                    // Verified Armada Isolytic Damage buffs (mod=707, op=1, trig=25,
+                    // conds=[129]: bids 495930496, 1465286559, 1620437919, 1730719868,
+                    // 1878250461, 2676803483). Live-verified alongside group 66 Armada
+                    // isolytic research on T10 L50 SS Revenant vs L42 Borg Type 03.0
+                    // (2.0550000000) and L58 Borg Type 03.2 (6.0300).
+                    let exact = spec.target_code == 1
+                        && spec.trigger_code == 25
+                        && spec.ranked_value_type == 0
+                        && !spec.ranked_values.is_empty()
+                        && spec.ranked_values.len() <= spec.ranked_value_count
+                        && spec.ranked_values.iter().all(|v| v.is_finite())
+                        && !spec.ranked_chances.is_empty()
+                        && spec.ranked_chances.len() <= spec.ranked_chance_count
+                        && spec.ranked_chances.iter().all(|v| *v == 1.0)
+                        && spec.attribute_fields.is_empty()
+                        && spec.unknown_fields.is_empty();
+                    if !exact {
+                        return None;
+                    }
+                    (
+                        AbilityEffect::IsolyticDamageBonus,
+                        Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
+                    )
+                } else {
+                    return None;
+                };
             let rank = usize::try_from(level - 1).unwrap_or(usize::MAX);
             let value = spec.ranked_values[rank.min(spec.ranked_values.len() - 1)];
             (value != 0.0).then(|| CrewSeatContext {
@@ -916,19 +950,46 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
                 ));
             }
 
-            // 3. Verified CombatStart Armor Piercing vs Hostiles (group 66, e.g. Fascinating).
-            if expected_group == 66
-                && spec.modifier_code == 7
-                && spec.operation_code == 3
-                && conds == [27]
-            {
-                return Some(make_seat(
-                    bid,
-                    TimingWindow::CombatBegin,
-                    AbilityEffect::BaseArmorPiercingBonus(value),
-                    Some(AbilityCondition::DefenderIsNpcHostile),
-                    WeaponTypeScope::All,
-                ));
+            // 3. Verified CombatStart Piercing vs Hostiles / Armadas (group 66).
+            if expected_group == 66 && spec.operation_code == 3 {
+                // Armor Piercing (mod=7): Fascinating [27], Armada Armor Piercing [129] (2635530373).
+                if spec.modifier_code == 7 {
+                    let condition = match conds.as_slice() {
+                        [27] => Some(AbilityCondition::DefenderIsNpcHostile),
+                        [129] => Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
+                        _ => None,
+                    };
+                    if let Some(cond) = condition {
+                        return Some(make_seat(
+                            bid,
+                            TimingWindow::CombatBegin,
+                            AbilityEffect::BaseArmorPiercingBonus(value),
+                            Some(cond),
+                            WeaponTypeScope::All,
+                        ));
+                    }
+                }
+                // All Piercing vs Armadas (mod=74, conds=[129]: The Killing Game 3058907679).
+                if spec.modifier_code == 74 && conds == [129] {
+                    return Some(make_seat(
+                        bid,
+                        TimingWindow::CombatBegin,
+                        AbilityEffect::BasePiercingStatsBonus(value),
+                        Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
+                        WeaponTypeScope::All,
+                    ));
+                }
+                // All Defenses vs Armadas (mod=73, conds=[129]: Armada Defenses 3931277189,
+                // Obviate Armadas 3088922425, Adaptive Armada Defense 3511580583).
+                if spec.modifier_code == 73 && conds == [129] {
+                    return Some(make_seat(
+                        bid,
+                        TimingWindow::CombatBegin,
+                        AbilityEffect::BaseMitigationStatsBonus(value),
+                        Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
+                        WeaponTypeScope::All,
+                    ));
+                }
             }
 
             // 4. Verified CombatStart Outbound Crit Damage (mod=10, op=1) for group 66 & 68.
@@ -990,6 +1051,46 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
                     bid,
                     TimingWindow::CombatBegin,
                     AbilityEffect::BaseCritDamageBonus(value),
+                    condition,
+                    WeaponTypeScope::All,
+                ));
+            }
+
+            // 5. Verified CombatStart Isolytic Damage vs Armadas (group 66, mod=707, op=1,
+            //    conds=[129]: bids 499314272, 1559503198, 3882034536). Live-verified alongside
+            //    group 116 Armada isolytic buffs against L42 Borg Type 03.0 and L58 Borg Type 03.2.
+            if expected_group == 66
+                && spec.modifier_code == 707
+                && spec.operation_code == 1
+                && conds == [129]
+            {
+                return Some(make_seat(
+                    bid,
+                    TimingWindow::CombatBegin,
+                    AbilityEffect::IsolyticDamageBonus(value),
+                    Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
+                    WeaponTypeScope::All,
+                ));
+            }
+
+            // 6. Verified CombatStart Outbound Crit Chance vs Armadas (group 66, mod=9, op=1):
+            //    Armada Targeting (4269757229), Armada Stakeout (1692687083), and 5★ Armada
+            //    Critical Chance (307315449, conds=[129, 176] Grade 5+). Live-verified on T10 L50
+            //    S.S. Revenant vs L58 Borg Type 03.2 (observed 28.82% crit rate vs 22% without
+            //    Armada Targeting and 27% / 29.5% R1–R2 with Armada Targeting).
+            if expected_group == 66 && spec.modifier_code == 9 && spec.operation_code == 1 {
+                let condition = match conds.as_slice() {
+                    [129] => Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
+                    [129, 176] => Some(AbilityCondition::And(vec![
+                        AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                        AbilityCondition::LiteralBool(ship_grade.is_some_and(|g| g >= 5)),
+                    ])),
+                    _ => return None,
+                };
+                return Some(make_seat(
+                    bid,
+                    TimingWindow::CombatBegin,
+                    AbilityEffect::CritChanceBonus(value),
                     condition,
                     WeaponTypeScope::All,
                 ));
@@ -1695,6 +1796,34 @@ fn exact_bound_research_combat_seat(
                 ])),
             ))
         }
+        // Mark II (SS REVENANT) refit (rid 2798426755, loca 73501): +10 flat shots per weapon on
+        // the S.S. Revenant against Borg Type 03 and Borg Polygon Armadas (`conds=[129, 17]`,
+        // `faction_id=4145760809` Q-Continuum, `mod=3 ShotsPerAttack`, `op=1 Add`). Live-verified
+        // across three captures (T6 L30 vs L52 Borg Type 03.1, T10 L50 vs L42 Borg Type 03.0, and
+        // T10 L50 vs L58 Borg Type 03.2): base shots `4, 2, 2, 4` fire `14, 12, 12, 14` without
+        // Dajash Tolra and `18, 14, 14, 18` with Dajash Tolra (+100% base shots).
+        2_784_440_724 => {
+            let exact = ship_id == Some("ss_revenant")
+                && spec.sha256
+                    == "e0af25871515a6f38804530a411cea940517e7f2ccb891fda802b9ae27f630dc"
+                && spec.modifier_code == 3
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 25
+                && spec.condition_codes == [129, 17]
+                && spec.attribute_fields == [8]
+                && spec.faction_id == 4_145_760_809
+                && spec.num_rounds == 0;
+            exact.then_some((
+                TimingWindow::CombatBegin,
+                AbilityEffect::FlatShotsBonus(value),
+                Some(AbilityCondition::And(vec![
+                    AbilityCondition::DefenderIsNpcHostile,
+                    AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                    AbilityCondition::DefenderHullFactionIdIs(4_145_760_809),
+                ])),
+            ))
+        }
         // Mark III (SS REVENANT) refit (rid 2820514009, loca 73502): +40,000 Apex Barrier on the
         // S.S. Revenant against Borg Type 03 and Borg Polygon Armadas (`conds=[129, 17]`,
         // `faction_id=4145760809` Q-Continuum). Live-verified on T10 L50 SS Revenant vs L42 Borg
@@ -1719,6 +1848,34 @@ fn exact_bound_research_combat_seat(
                     AbilityCondition::DefenderIsNpcHostile,
                     AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
                     AbilityCondition::DefenderHullFactionIdIs(4_145_760_809),
+                ])),
+            ))
+        }
+        // Krenim Time Weapon (rid 1814841677): +Crit Damage (`mod=10, op=1, trig=18 RoundStart,
+        // num_rounds=1`) against Armadas and Invading Entities (`cond 69003`, identical to native
+        // Group 17 TargetIsArmadaOrInvadingEntity on Dajash Tolra / Demarco / Toli) while the
+        // target has Burning, Hull Breach, or Assimilated (`cond 247`). Live-verified on T10 L50
+        // S.S. Revenant vs L58 Borg Type 03.2: rank-2 +1.20 lifts R3–R11 crit multiplier from
+        // 10.14× to 11.94× (observed 11.95–12.03×) and R1–R2 to 12.315×.
+        3_613_142_172 => {
+            let exact = spec.sha256
+                == "a5f27c6a8a87fbdd468b84482ec9602ca4477021e26f5b1afe268818c7901f5a"
+                && spec.modifier_code == 10
+                && spec.operation_code == 1
+                && spec.target_code == 1
+                && spec.trigger_code == 18
+                && spec.condition_codes == [69_003, 247]
+                && spec.attribute_fields == [2, 8]
+                && spec.num_rounds == 1;
+            exact.then_some((
+                TimingWindow::RoundStart,
+                AbilityEffect::BaseCritDamageBonus(value),
+                Some(AbilityCondition::And(vec![
+                    AbilityCondition::Or(vec![
+                        AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                        AbilityCondition::EngagementIncludes(EnemyType::InvadingEntities),
+                    ]),
+                    defender_has_any_state(),
                 ])),
             ))
         }
@@ -4688,6 +4845,43 @@ mod tests {
             ]))
         );
 
+        // Mark II (SS REVENANT) compiles only for ss_revenant against NPC Q-Continuum Armadas.
+        let mk2_rows = [entry(2_784_440_724, 1, None)];
+        let mk2_other_ship = combat_start_research_and_building_seats_from_catalog_for_group(
+            res_catalog,
+            66,
+            &mk2_rows,
+            Some(4),
+            Some("uss_enterprise"),
+            0,
+        );
+        assert!(
+            mk2_other_ship.is_empty(),
+            "Mark II must not compile for non-Revenant ships"
+        );
+        let mk2_rev = combat_start_research_and_building_seats_from_catalog_for_group(
+            res_catalog,
+            66,
+            &mk2_rows,
+            Some(4),
+            Some("ss_revenant"),
+            0,
+        );
+        assert_eq!(mk2_rev.len(), 1);
+        assert_eq!(mk2_rev[0].ability.timing, TimingWindow::CombatBegin);
+        assert!(matches!(
+            mk2_rev[0].ability.effect,
+            AbilityEffect::FlatShotsBonus(v) if (v - 10.0).abs() < 1e-12
+        ));
+        assert_eq!(
+            mk2_rev[0].ability.condition,
+            Some(AbilityCondition::And(vec![
+                AbilityCondition::DefenderIsNpcHostile,
+                AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                AbilityCondition::DefenderHullFactionIdIs(4_145_760_809),
+            ]))
+        );
+
         // Mark III (SS REVENANT) compiles only for ss_revenant against NPC Q-Continuum Armadas.
         let mk3_rows = [entry(2_017_706_284, 1, None)];
         let mk3_other_ship = combat_start_research_and_building_seats_from_catalog_for_group(
@@ -4839,9 +5033,9 @@ mod tests {
             entry(3_067_488_031, 5, None), // The Deepest Cut (PvP R1-4, +0.70)
             entry(2_567_918_758, 4, None), // Cardassian Weakpoints (Assaults, +0.40)
             entry(1_859_485_140, 1, None), // Operation Zenith (Waves, +0.10)
+            entry(3_613_142_172, 2, None), // Krenim Time Weapon (Armadas+Invading cond 69003 + state, +1.20)
             // Quarantined rows that must remain excluded:
             entry(354_511_677, 5, None), // Emerald Chain (unresolved cond 170)
-            entry(3_613_142_172, 2, None), // Krenim Time Weapon (Armadas+Invading cond 69003)
             entry(3_654_148_510, 5, None), // From Hell's Heart (trig=16 on-crit stacking)
             entry(3_011_884_829, 5, None), // You Can't Outrun It (above 50% HHP cond 50)
             entry(3_659_275_401, 5, None), // Vigorous Salvo (Defiant + Group Armada)
@@ -4868,13 +5062,12 @@ mod tests {
             );
         assert_eq!(
             seats.len(),
-            25,
-            "all 25 non-Stella-specific mapped rows compile; Stella-only & quarantined stay out, got {}",
+            26,
+            "all 26 non-Stella-specific mapped rows compile; Stella-only & quarantined stay out, got {}",
             seats.len()
         );
         for quarantined in [
             "native_66_354511677",
-            "native_66_3613142172",
             "native_66_3654148510",
             "native_66_3011884829",
             "native_66_3659275401",
@@ -4937,7 +5130,47 @@ mod tests {
         let solo_total = sum_for(&seats, &solo_armada);
         assert!(
             (solo_total - 5.66).abs() < 1e-12,
-            "expected 5.66 vs Solo Armada, got {solo_total}"
+            "expected 5.66 vs Solo Armada without status states, got {solo_total}"
+        );
+        let solo_armada_burning = CombatContext {
+            defender_burning_active: true,
+            ..solo_armada.clone()
+        };
+        let solo_burning_total = sum_for(&seats, &solo_armada_burning);
+        assert!(
+            (solo_burning_total - 6.86).abs() < 1e-12,
+            "Krenim Time Weapon (3613142172, rank 2 +1.20) must activate on Armada with Burning, got {solo_burning_total}"
+        );
+        let krenim = seats
+            .iter()
+            .find(|s| s.ability.name == "native_66_3613142172")
+            .expect("Krenim Time Weapon seat");
+        assert_eq!(krenim.ability.timing, TimingWindow::RoundStart);
+        let invading_hb = CombatContext {
+            defender_ship_type: ShipType::Battleship,
+            defender_hull_breach_active: true,
+            engagement_enemy_types: Arc::new(EnemyTypes(vec![EnemyType::InvadingEntities])),
+            ..combat_context()
+        };
+        assert!(
+            krenim
+                .ability
+                .condition
+                .as_ref()
+                .is_some_and(|c| c.evaluate(&invading_hb)),
+            "Krenim Time Weapon must activate against Invading Entities with Hull Breach"
+        );
+        let non_armada_burning = CombatContext {
+            defender_burning_active: true,
+            ..fed_hostile_int.clone()
+        };
+        assert!(
+            !krenim
+                .ability
+                .condition
+                .as_ref()
+                .is_some_and(|c| c.evaluate(&non_armada_burning)),
+            "Krenim Time Weapon must stay inert against non-Armada non-Invading hostiles"
         );
 
         // PvP round 1 vs round 5 against Romulan Player (non-FKR Interceptor = no Cutting Beam, G5 = no 6★ PvP):
@@ -5034,5 +5267,154 @@ mod tests {
         assert!((sum_for(&bld_seats, &fed_hostile_int) - 0.44).abs() < 1e-12);
         assert!((sum_for(&bld_seats, &solo_armada) - 0.0).abs() < 1e-12);
         assert!((sum_for(&bld_seats, &pvp_r1) - 3.10).abs() < 1e-12);
+    }
+
+    #[test]
+    fn armada_isolytic_crit_chance_defense_and_piercing_seats_preserve_gates() {
+        let res_catalog = crate::data::native_research_buffs::embedded_catalog();
+        let con_catalog = embedded_catalog();
+
+        let res_rows = [
+            // Group 66 Armada Isolytic Damage (mod=707, op=1, conds=[129])
+            entry(499_314_272, 1, None),   // Malkothian Spirits (+0.015)
+            entry(1_559_503_198, 1, None), // Isolytic Battering Ram (+0.01)
+            entry(3_882_034_536, 1, None), // Isolytic Damage vs Armadas (+0.04)
+            // Group 66 Armada Crit Chance (mod=9, op=1, conds=[129]/[129,176])
+            entry(4_269_757_229, 5, None), // Armada Targeting (+0.05)
+            entry(1_692_687_083, 1, None), // Armada Stakeout (+0.005)
+            entry(307_315_449, 5, None),   // 5★ Armada Critical Chance (+0.025, Grade 5+)
+            // Group 66 Armada Defenses (mod=73, op=3, conds=[129])
+            entry(3_088_922_425, 10, None), // Obviate Armadas (+2.5)
+            entry(3_511_580_583, 10, None), // Adaptive Armada Defense (+3.0)
+            entry(3_931_277_189, 10, None), // Armada Defenses (+0.9)
+            // Group 66 Armada Piercing (mod=7 / mod=74, op=3, conds=[129])
+            entry(2_635_530_373, 10, None), // Armada Armor Piercing (+1.0)
+            entry(3_058_907_679, 1, None),  // The Killing Game (+0.28)
+        ];
+        let con_rows = [
+            // Group 116 Armada Isolytic Damage (mod=707, op=1, conds=[129])
+            entry(495_930_496, 64, None),   // +0.15
+            entry(1_465_286_559, 64, None), // +0.10
+            entry(1_620_437_919, 64, None), // +0.25
+            entry(2_676_803_483, 64, None), // +0.19
+        ];
+
+        let g4_res = combat_start_research_and_building_seats_from_catalog_for_group(
+            res_catalog,
+            66,
+            &res_rows,
+            Some(4),
+            Some("ss_revenant"),
+            0,
+        );
+        let g5_res = combat_start_research_and_building_seats_from_catalog_for_group(
+            res_catalog,
+            66,
+            &res_rows,
+            Some(5),
+            Some("uss_enterprise_d"),
+            0,
+        );
+        let con_seats = combat_start_offense_seats_from_catalog(con_catalog, &con_rows, 0);
+        assert_eq!(g4_res.len(), 11);
+        assert_eq!(g5_res.len(), 11);
+        assert_eq!(con_seats.len(), 4);
+
+        let armada_ctx = CombatContext {
+            defender_is_npc_hostile: true,
+            defender_is_player_ship: false,
+            defender_ship_type: ShipType::Armada,
+            ..combat_context()
+        };
+        let non_armada_ctx = CombatContext {
+            defender_is_npc_hostile: true,
+            defender_is_player_ship: false,
+            defender_ship_type: ShipType::Battleship,
+            ..combat_context()
+        };
+        let pvp_ctx = CombatContext {
+            defender_is_npc_hostile: false,
+            defender_is_player_ship: true,
+            defender_ship_type: ShipType::Battleship,
+            ..combat_context()
+        };
+
+        fn active_seats<'a>(
+            list: &'a [CrewSeatContext],
+            ctx: &CombatContext,
+        ) -> Vec<&'a AbilityEffect> {
+            list.iter()
+                .filter(|s| s.ability.condition.as_ref().is_none_or(|c| c.evaluate(ctx)))
+                .map(|s| &s.ability.effect)
+                .collect()
+        }
+
+        // Non-Armada hostile and PvP must activate zero Armada seats.
+        for inert_ctx in [&non_armada_ctx, &pvp_ctx] {
+            assert!(active_seats(&g4_res, inert_ctx).is_empty());
+            assert!(active_seats(&g5_res, inert_ctx).is_empty());
+            assert!(active_seats(&con_seats, inert_ctx).is_empty());
+        }
+
+        // Against Armadas: check exact totals for G4 vs G5 and Group 116.
+        let sum_iso = |list: &[CrewSeatContext]| -> f64 {
+            active_seats(list, &armada_ctx)
+                .into_iter()
+                .filter_map(|e| match e {
+                    AbilityEffect::IsolyticDamageBonus(v) => Some(*v),
+                    _ => None,
+                })
+                .sum()
+        };
+        let sum_crit_ch = |list: &[CrewSeatContext]| -> f64 {
+            active_seats(list, &armada_ctx)
+                .into_iter()
+                .filter_map(|e| match e {
+                    AbilityEffect::CritChanceBonus(v) => Some(*v),
+                    _ => None,
+                })
+                .sum()
+        };
+        let sum_def = |list: &[CrewSeatContext]| -> f64 {
+            active_seats(list, &armada_ctx)
+                .into_iter()
+                .filter_map(|e| match e {
+                    AbilityEffect::BaseMitigationStatsBonus(v) => Some(*v),
+                    _ => None,
+                })
+                .sum()
+        };
+        let sum_ap = |list: &[CrewSeatContext]| -> f64 {
+            active_seats(list, &armada_ctx)
+                .into_iter()
+                .filter_map(|e| match e {
+                    AbilityEffect::BaseArmorPiercingBonus(v) => Some(*v),
+                    _ => None,
+                })
+                .sum()
+        };
+        let sum_all_pierce = |list: &[CrewSeatContext]| -> f64 {
+            active_seats(list, &armada_ctx)
+                .into_iter()
+                .filter_map(|e| match e {
+                    AbilityEffect::BasePiercingStatsBonus(v) => Some(*v),
+                    _ => None,
+                })
+                .sum()
+        };
+
+        assert!((sum_iso(&g4_res) - 0.065).abs() < 1e-12);
+        assert!((sum_iso(&con_seats) - 0.69).abs() < 1e-12);
+        assert!(
+            (sum_crit_ch(&g4_res) - 0.055).abs() < 1e-12,
+            "Grade 4 ship must exclude 5★ Armada Critical Chance"
+        );
+        assert!(
+            (sum_crit_ch(&g5_res) - 0.080).abs() < 1e-12,
+            "Grade 5 ship must include 5★ Armada Critical Chance (+0.025)"
+        );
+        assert!((sum_def(&g4_res) - 6.4).abs() < 1e-12);
+        assert!((sum_ap(&g4_res) - 1.0).abs() < 1e-12);
+        assert!((sum_all_pierce(&g4_res) - 0.28).abs() < 1e-12);
     }
 }

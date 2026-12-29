@@ -33,6 +33,11 @@ const VERIFIED_PENETRATION_BUFF_IDS = new Set([
 // Selected by exact BID so their native modifier, trigger and predicates can be
 // reviewed; selection does not admit them as combat effects.
 const VINDICATOR_TAUNT_BUFF_IDS = new Set([4181985846, 2320550224]);
+// S.S. Revenant Mark II refit (rid 2798426755, loca 73501): +10 flat shots per weapon
+// against Q-Continuum [QC] Borg Type 03 & Borg Polygon Armadas (`mod=3 ShotsPerAttack`,
+// `op=1 Add`, `conds=[129, 17]`, `faction_id=4145760809`). Selected by exact BID outside
+// FAMILY_CODES; resolver binds exact SHA-256 and ship/target gates.
+const SS_REVENANT_MARK_II_BUFF_IDS = new Set([2784440724]);
 // Select the complete officer-stat family for source coverage. Selection does
 // not admit a definition: target, timing and predicates remain resolver gates.
 const BUFF_FIELDS = new Set([1, 7, 8, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
@@ -127,7 +132,7 @@ export function extractResearchBuffSemantics(bytes) {
     const modifier_code = int(r, 18);
     const id = int(r, 1);
     if (!FAMILY_CODES.has(modifier_code) && !VERIFIED_PENETRATION_BUFF_IDS.has(id) &&
-        !VINDICATOR_TAUNT_BUFF_IDS.has(id)) continue;
+        !VINDICATOR_TAUNT_BUFF_IDS.has(id) && !SS_REVENANT_MARK_II_BUFF_IDS.has(id)) continue;
     if (id <= 0 || int(map, 1) !== id || Object.hasOwn(buffs, id)) throw new Error("Invalid buff ID");
     buffs[id] = extractNativeBuffSpec(payload);
   }
@@ -150,7 +155,7 @@ export function extractResearchBuffSemantics(bytes) {
     provenance: {
       cache_sha256: crypto.createHash("sha256").update(bytes).digest("hex"), cache_byte_length: bytes.length,
       schema_revision: "netniV/stfc-mod@e0b8552bc2e8922423c6cdf3ba00ba0a81bf23c0",
-      selection: "ResearchSpecs(66).researchEffects(3), modifiers 0/1/2/9/10/11/12/13/56/57/58/59/60/61/73/707/808/67001 plus exact issue-319 residual penetration BIDs and the two Vindicator Taunt shield BIDs (4181985846, 2320550224); all officer-stat definitions retained, including unsupported targets and predicates; supported mappings only after target/condition gates; no player state",
+      selection: "ResearchSpecs(66).researchEffects(3), modifiers 0/1/2/9/10/11/12/13/56/57/58/59/60/61/73/707/808/67001 plus exact issue-319 residual penetration BIDs, the two Vindicator Taunt shield BIDs (4181985846, 2320550224), and S.S. Revenant Mark II shots BID (2784440724); all officer-stat definitions retained, including unsupported targets and predicates; supported mappings only after target/condition gates; no player state",
       selected_static_cache_build: 273, consumer_build: 272, encoded_server_build_binding: false,
       metadata_sha256: "ab0ccdc3e9e09e59d16a13431e2a0722255a71d5ff373cc09d95a47cd130ca04",
       game_assembly_sha256: "a5df6314bd78f15892a232a44e77cdcf2e3d20e9a6192f99120c0f3e52632274",

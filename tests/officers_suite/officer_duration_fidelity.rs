@@ -326,7 +326,7 @@ fn unsupported_source_families_remain_visible_for_passive_and_below_deck_seats()
     let officers = index_lcars_officers_by_id(build_officer_model_file_default().unwrap().officers);
     for (captain, below) in [
         ("origins-burnham-e854d6", ""),
-        ("toli-2d704a", ""),
+        ("changeling-kira-666ebe", ""),
         ("", "vil-winn-adami-6c42f3"),
     ] {
         let below = if below.is_empty() {
@@ -349,9 +349,10 @@ fn unsupported_source_families_remain_visible_for_passive_and_below_deck_seats()
         );
     }
 
-    // Tyler and Tom Paris are now modeled via unified op 5 CrewStatScaledDeferred.
+    // Tyler, Tom Paris, and Toli are now modeled via unified op 5 / op 6 CrewStatScaledDeferred.
     for (captain, below) in [
         ("tyler-1dcc4d", vec![]),
+        ("toli-2d704a", vec![]),
         ("", vec!["tom-paris-3640cc".into()]),
     ] {
         let buff =

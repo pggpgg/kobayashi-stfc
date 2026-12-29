@@ -100,6 +100,10 @@ pub enum CrewStatScaledTarget {
     /// Verified `op 6` (`MultiplyBaseSub`) flat enemy shield HP drain: `coefficient * effective_crew_stat`
     /// (e.g. Ent-E Troi, Vemet, Six Of Eleven captain, Michael Burnham).
     DefenderShieldDrainFlat,
+    /// Verified `op 6` (`MultiplyBaseSub`) flat enemy defense reduction: subtracts
+    /// `coefficient * effective_crew_stat` from defender Armor, Shield Deflection, and Dodge
+    /// (e.g. Toli RoundStart cumulative Defense debuff vs Armadas & Invading Entities).
+    DefenderAllDefensesFlatSub,
 }
 
 /// Effect granted once per qualifying incoming weapon volley by [`AbilityEffect::ReactiveDamageTaken`].
@@ -237,6 +241,13 @@ pub enum AbilityEffect {
     /// Native `ModAllDefenses` / `MultiplySub` on enemy ship: reduces enemy raw Armor, Shield
     /// Deflection and Dodge before mitigation (e.g. Badgey officer).
     HostileBaseDefenseStatsReduction(f64),
+    /// Native `ModAllDefenses` / `MultiplyBaseSub` (`op 6`) on enemy ship: subtracts flat
+    /// `amount` (`coefficient * effective_crew_stat`) from enemy raw Armor, Shield Deflection,
+    /// and Dodge before mitigation (e.g. Toli cumulative RoundStart vs Armadas).
+    HostileAllDefensesFlatSub {
+        amount: f64,
+        cumulative: bool,
+    },
     /// Native `ModAllPiercing` / `MultiplyAdd` on self ship: adds to the shared native `MultVal`
     /// percentage pool for raw Armor Piercing, Shield Piercing and Accuracy.
     BasePiercingStatsBonus(f64),
@@ -430,6 +441,10 @@ pub enum AbilityEffect {
         bonus_pct: f64,
         duration_rounds: u32,
     },
+    /// Deterministic additive flat shots per weapon (`op 1 Add` on `ShotsPerAttack`, e.g. S.S.
+    /// Revenant Mark II refit `+10` flat shots vs Q-Continuum Armadas). Added after percentage
+    /// `ShotsBonus` scaling: `RoundHalfEven(n_w0 * (1 + B_shots) + flat)`.
+    FlatShotsBonus(f64),
     /// Crit damage debuff on the **attacker's** outbound crit multiplier.
     ///
     /// When [`Self::additive_percentage_points`] is true (Xindi Doomed Species / Be Like Water),
@@ -1857,6 +1872,7 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
         AbilityEffect::BaseMitigationStatsBonus(v)
         | AbilityEffect::CumulativeBaseMitigationStatsBonus(v)
         | AbilityEffect::HostileBaseDefenseStatsReduction(v)
+        | AbilityEffect::HostileAllDefensesFlatSub { amount: v, .. }
         | AbilityEffect::BasePiercingStatsBonus(v)
         | AbilityEffect::BaseArmorPiercingBonus(v)
         | AbilityEffect::OnHitBaseArmorPiercingBonus(v)
@@ -1963,6 +1979,7 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
             *chance = cap_one(*chance);
             *bonus_pct = scale(*bonus_pct);
         }
+        AbilityEffect::FlatShotsBonus(v) => *v = scale(*v),
         AbilityEffect::HostileCritDamageReduction {
             reduction,
             duration_rounds: _,
@@ -2051,6 +2068,8 @@ pub fn scale_crew_captain_maneuver_effects(crew: &mut CrewConfiguration, multipl
             AbilityEffect::BaseMitigationStatsBonus(v)
             | AbilityEffect::CumulativeBaseMitigationStatsBonus(v)
             | AbilityEffect::HostileBaseDefenseStatsReduction(v)
+            | AbilityEffect::HostileAllDefensesFlatSub { amount: v, .. }
+            | AbilityEffect::FlatShotsBonus(v)
             | AbilityEffect::BasePiercingStatsBonus(v)
             | AbilityEffect::BaseArmorPiercingBonus(v)
             | AbilityEffect::OnHitBaseArmorPiercingBonus(v)

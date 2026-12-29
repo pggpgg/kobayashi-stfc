@@ -1185,6 +1185,8 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::HostileAllDefensesFlatSub { .. }
+                | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
@@ -1416,6 +1418,8 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::HostileAllDefensesFlatSub { .. }
+                | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
@@ -1629,6 +1633,8 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::HostileAllDefensesFlatSub { .. }
+                | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
@@ -1906,6 +1912,8 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::HostileAllDefensesFlatSub { .. }
+                | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
@@ -2065,6 +2073,8 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::HostileAllDefensesFlatSub { .. }
+                | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
@@ -2322,6 +2332,8 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::HostileAllDefensesFlatSub { .. }
+                | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
@@ -2499,6 +2511,8 @@ fn preserves_non_officer_research_value(effect: &ActiveAbilityEffect) -> bool {
             AbilityEffect::GalaxyAdditiveWeaponDamageGrowth { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::HostileAllDefensesFlatSub { .. }
+                | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
@@ -2672,6 +2686,9 @@ pub(crate) fn scale_effect(effect: AbilityEffect, assimilated_active: bool) -> A
             bonus_pct: bonus_pct * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
             duration_rounds,
         },
+        AbilityEffect::FlatShotsBonus(v) => {
+            AbilityEffect::FlatShotsBonus(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
+        }
         AbilityEffect::CritChanceBonus(v) => {
             AbilityEffect::CritChanceBonus(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
         }
@@ -2915,6 +2932,12 @@ pub(crate) fn scale_effect(effect: AbilityEffect, assimilated_active: bool) -> A
             AbilityEffect::HostileBaseDefenseStatsReduction(
                 v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
             )
+        }
+        AbilityEffect::HostileAllDefensesFlatSub { amount, cumulative } => {
+            AbilityEffect::HostileAllDefensesFlatSub {
+                amount: amount * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
+                cumulative,
+            }
         }
         AbilityEffect::BasePiercingStatsBonus(v) => {
             AbilityEffect::BasePiercingStatsBonus(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)

@@ -327,6 +327,12 @@ fn score_single_effect(
             scores[BEAM_R1_BURST] += w * m * 2.6 * early_mult;
             scores[BEAM_CAPTAIN_DIVERSITY] += w * m * 1.5;
         }
+        AbilityEffect::FlatShotsBonus(v) => {
+            let m = soft_mag(v, 2.0);
+            scores[BEAM_DAMAGE] += w * m * 2.5;
+            scores[BEAM_R1_BURST] += w * m * 2.6 * early_mult;
+            scores[BEAM_CAPTAIN_DIVERSITY] += w * m * 1.5;
+        }
         AbilityEffect::ProcAttackMultiplier { chance, multiplier } => {
             let bonus = (multiplier - 1.0).max(0.0) * chance.clamp(0.0, 1.0);
             let m = soft_mag(bonus, 0.20);
@@ -444,6 +450,12 @@ fn score_single_effect(
             scores[BEAM_ANTI_DODGE_PIERCE] += w * m * 2.7;
             scores[BEAM_DAMAGE] += w * m * 1.6;
             scores[BEAM_R1_BURST] += w * m * 1.4 * early_mult;
+        }
+        AbilityEffect::HostileAllDefensesFlatSub { amount, .. } => {
+            let m = soft_mag(amount, 5_000.0);
+            scores[BEAM_ANTI_DODGE_PIERCE] += w * m * 2.6;
+            scores[BEAM_DAMAGE] += w * m * 1.6;
+            scores[BEAM_SUSTAIN_CHAIN] += w * m * 1.3;
         }
         AbilityEffect::PierceBonus(v) | AbilityEffect::AccuracyBonus(v) => {
             let m = soft_mag(v, 0.20);
@@ -661,6 +673,11 @@ fn score_single_effect(
                     scores[BEAM_DAMAGE] += w * m * 1.8;
                     scores[BEAM_ANTI_DODGE_PIERCE] += w * m * 1.8;
                     scores[BEAM_R1_BURST] += w * m * 1.4 * early_mult;
+                }
+                CrewStatScaledTarget::DefenderAllDefensesFlatSub => {
+                    scores[BEAM_ANTI_DODGE_PIERCE] += w * m * 2.6;
+                    scores[BEAM_DAMAGE] += w * m * 1.7;
+                    scores[BEAM_SUSTAIN_CHAIN] += w * m * 1.4;
                 }
             }
         }
