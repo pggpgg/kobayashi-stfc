@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useProfile } from "../contexts/ProfileContext";
 import {
+  deleteFleetShip,
   type FleetLoadoutChange,
   type FleetLoadouts as FleetLoadoutsData,
   fetchFleetLoadouts,
@@ -44,7 +45,9 @@ function FleetLoadoutEditor({ profileId }: { profileId: string | null }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
-  const saveInFlight = useRef(false);
+  const [confirmScrapPsid, setConfirmScrapPsid] = useState<string | null>(null);
+  const [scrappingPsid, setScrappingPsid] = useState<string | null>(null);
+  const mutationInFlight = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -70,6 +73,7 @@ function FleetLoadoutEditor({ profileId }: { profileId: string | null }) {
       (fid) =>
         inventory.find((item) => item.fid === fid)?.name ?? `Tech ${fid}`,
     );
+  const busy = saving || scrappingPsid !== null;
 
   function changeSlot(
     ship: FleetShip,
@@ -92,9 +96,10 @@ function FleetLoadoutEditor({ profileId }: { profileId: string | null }) {
   }
 
   async function save() {
-    if (changes.length === 0 || saveInFlight.current) return;
-    saveInFlight.current = true;
+    if (changes.length === 0 || mutationInFlight.current) return;
+    mutationInFlight.current = true;
     setSaving(true);
+    setConfirmScrapPsid(null);
     setError(null);
     try {
       setSnapshot(await saveFleetLoadouts(changes, profileId));
@@ -103,8 +108,27 @@ function FleetLoadoutEditor({ profileId }: { profileId: string | null }) {
     } catch (error) {
       setError(formatApiError(error));
     } finally {
-      saveInFlight.current = false;
+      mutationInFlight.current = false;
       setSaving(false);
+    }
+  }
+
+  async function scrapShip(ship: FleetShip, build: string) {
+    if (mutationInFlight.current) return;
+    mutationInFlight.current = true;
+    setScrappingPsid(ship.psid);
+    setError(null);
+    try {
+      const updated = await deleteFleetShip(ship.psid, profileId);
+      setSnapshot(updated);
+      setChanges((edits) => edits.filter((edit) => edit.psid !== ship.psid));
+      setConfirmScrapPsid(null);
+      setNotice(`Removed ${ship.ship_name} (${build}) from this profile.`);
+    } catch (error) {
+      setError(formatApiError(error));
+    } finally {
+      mutationInFlight.current = false;
+      setScrappingPsid(null);
     }
   }
 
@@ -128,7 +152,7 @@ function FleetLoadoutEditor({ profileId }: { profileId: string | null }) {
         </p>
       )}
       {ships.length > 0 && (
-        <fieldset disabled={saving} aria-label="Ship tech assignments">
+        <fieldset disabled={busy} aria-label="Ship tech assignments">
           <table className="fleet-loadouts-table">
             <thead>
               <tr>
@@ -138,6 +162,9 @@ function FleetLoadoutEditor({ profileId }: { profileId: string | null }) {
                     {slot.label}
                   </th>
                 ))}
+                <th scope="col" className="fleet-loadouts-scrap-col">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -152,6 +179,12 @@ function FleetLoadoutEditor({ profileId }: { profileId: string | null }) {
                 const build = `Tier ${ship.tier} · Level ${ship.level}`;
                 const copyId =
                   sameBuild.length > 1 ? ` · Ship ${ship.psid}` : "";
+                const shipLabel =
+                  copies.length > 1
+                    ? `${ship.ship_name} (${build}${copyId})`
+                    : ship.ship_name;
+                const confirming = confirmScrapPsid === ship.psid;
+                const scrapping = scrappingPsid === ship.psid;
                 return (
                   <tr key={ship.psid}>
                     <th scope="row">
@@ -206,6 +239,40 @@ function FleetLoadoutEditor({ profileId }: { profileId: string | null }) {
                         </td>
                       );
                     })}
+                    <td className="fleet-loadouts-scrap-cell">
+                      {confirming ? (
+                        <span className="fleet-loadouts-scrap-confirm">
+                          <button
+                            type="button"
+                            className="fleet-loadouts-scrap-btn fleet-loadouts-scrap-btn--confirm"
+                            aria-label={`Confirm scrap ${shipLabel}`}
+                            disabled={busy}
+                            onClick={() => scrapShip(ship, build)}
+                          >
+                            {scrapping ? "Scrapping…" : "Confirm"}
+                          </button>
+                          <button
+                            type="button"
+                            className="fleet-loadouts-scrap-btn fleet-loadouts-scrap-btn--cancel"
+                            aria-label={`Cancel scrap ${shipLabel}`}
+                            disabled={busy}
+                            onClick={() => setConfirmScrapPsid(null)}
+                          >
+                            Cancel
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="fleet-loadouts-scrap-btn"
+                          aria-label={`Scrap ${shipLabel}`}
+                          disabled={busy}
+                          onClick={() => setConfirmScrapPsid(ship.psid)}
+                        >
+                          Scrap
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
@@ -214,7 +281,7 @@ function FleetLoadoutEditor({ profileId }: { profileId: string | null }) {
           <footer className="fleet-loadouts-actions">
             <button
               type="button"
-              disabled={changes.length === 0 || saving}
+              disabled={changes.length === 0 || busy}
               onClick={save}
             >
               {saving ? "Saving…" : "Save changes"}

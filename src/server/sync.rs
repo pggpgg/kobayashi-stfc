@@ -773,6 +773,50 @@ fn apply_ships_sync(
     Ok(accepted)
 }
 
+/// Removes one synced ship by `psid` from `ships.imported.json`.
+///
+/// Callers must hold [`crate::data::profile_index::profile_store_transaction`] first so lock
+/// ordering matches [`ingress_payload_at`]. Returns `Ok(true)` when a ship was removed and
+/// `Ok(false)` when `psid` was absent (leaving disk untouched).
+pub(crate) fn remove_synced_ship(
+    psid: i64,
+    output_path: &str,
+) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
+    let _guard = SYNC_SHIPS_MTX
+        .lock()
+        .map_err(|e| format!("lock poisoned: {e}"))?;
+    let mut ships = load_savepoint_entries::<import::ShipEntry>(output_path, "ships")?;
+    let before = ships.len();
+    ships.retain(|entry| entry.psid != psid);
+    if ships.len() == before {
+        return Ok(false);
+    }
+    ships.sort_by_key(|a| a.psid);
+
+    let source_path = std::fs::read(output_path)
+        .ok()
+        .and_then(|raw| serde_json::from_slice::<Value>(&raw).ok())
+        .and_then(|v| {
+            v.get("source_path")
+                .and_then(|s| s.as_str())
+                .map(String::from)
+        })
+        .unwrap_or_else(|| "stfc-mod sync".to_string());
+
+    let output_payload = serde_json::json!({
+        "source_path": source_path,
+        "ships": ships,
+    });
+    if let Some(parent) = std::path::Path::new(output_path).parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    crate::data::atomic_file::write_atomic(
+        std::path::Path::new(output_path),
+        &serde_json::to_vec_pretty(&output_payload)?,
+    )?;
+    Ok(true)
+}
+
 // ----- Forbidden tech (ft) sync -----
 
 #[derive(Debug, Deserialize)]

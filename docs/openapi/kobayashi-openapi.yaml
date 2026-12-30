@@ -380,6 +380,37 @@ paths:
         "500":
           description: Profile storage error
 
+  /api/profile/fleet-loadouts/ships/{psid}:
+    delete:
+      tags: [profile]
+      summary: Remove a scrapped or stale synced ship from the profile
+      description: Deletes the ship from ships.imported.json and unassigns any Forbidden or Chaos Tech equipped on it.
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      parameters:
+        - name: psid
+          in: path
+          required: true
+          description: Synced player ship ID encoded as a decimal string.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/QueryProfile"
+        - $ref: "#/components/parameters/HeaderProfileId"
+      responses:
+        "200":
+          description: Updated fleet loadouts after removing the ship
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FleetLoadouts"
+        "400":
+          description: Invalid player ship ID
+        "404":
+          description: Synced ship not found in this profile
+        "500":
+          description: Profile storage error
+
   /api/profile/buildings-summary:
     get:
       tags: [profile]

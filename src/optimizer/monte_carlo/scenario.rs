@@ -1059,6 +1059,8 @@ pub(crate) struct SharedScenarioData {
     /// Installed bay, flat tier additions and applicable profile cargo bonuses.
     pub cargo_hold: Option<crate::data::cargo::CargoHold>,
     pub splicer_bonuses: crate::optimizer::loot::SplicerBonuses,
+    pub revenant_loot_bonuses: crate::optimizer::loot::RevenantLootBonuses,
+    pub armada_pillager_bonus: f64,
     pub black_flag_bonus: f64,
     /// Upstream resource id → English display name for farming loot summaries.
     pub resource_names: std::sync::Arc<HashMap<u64, String>>,
@@ -3634,6 +3636,19 @@ fn build_shared_scenario_data_standalone_for_profile(
         &imported_buffs,
         now,
     );
+    let revenant_loot_bonuses = crate::optimizer::loot::RevenantLootBonuses::resolve(
+        hostile_rec.as_ref(),
+        ship_rec.as_ref(),
+        None,
+        &imported_research,
+        &imported_buffs,
+        now,
+    );
+    let armada_pillager_bonus = crate::optimizer::loot::resolve_armada_pillager_bonus(
+        &imported_research,
+        &imported_buffs,
+        now,
+    );
     crate::optimizer::transogen::apply_combat_bonuses(
         &mut support_static_buffs,
         ship_rec.as_ref(),
@@ -3651,6 +3666,8 @@ fn build_shared_scenario_data_standalone_for_profile(
             hostile_rec.as_ref(),
         ),
         splicer_bonuses,
+        revenant_loot_bonuses,
+        armada_pillager_bonus,
         ship: ship.to_string(),
         hostile: hostile.to_string(),
         officer_index,
@@ -4649,6 +4666,19 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
         &imported_buffs,
         now,
     );
+    let revenant_loot_bonuses = crate::optimizer::loot::RevenantLootBonuses::resolve(
+        hostile_rec.as_ref(),
+        ship_rec.as_ref(),
+        ship_level,
+        &imported_research,
+        &imported_buffs,
+        now,
+    );
+    let armada_pillager_bonus = crate::optimizer::loot::resolve_armada_pillager_bonus(
+        &imported_research,
+        &imported_buffs,
+        now,
+    );
     crate::optimizer::transogen::apply_combat_bonuses(
         &mut support_static_buffs,
         ship_rec.as_ref(),
@@ -4666,6 +4696,8 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
             hostile_rec.as_ref(),
         ),
         splicer_bonuses,
+        revenant_loot_bonuses,
+        armada_pillager_bonus,
         ship: ship.to_string(),
         hostile: scenario_hostile_key,
         officer_index,
@@ -6207,6 +6239,8 @@ mod tests {
             defender_incoming_shield_mitigation_bonus_rounds: 0,
             cargo_hold: None,
             splicer_bonuses: Default::default(),
+            revenant_loot_bonuses: Default::default(),
+            armada_pillager_bonus: 0.0,
             black_flag_bonus: 0.0,
             resource_names: std::sync::Arc::new(HashMap::new()),
             single_fight_objective: Default::default(),

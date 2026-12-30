@@ -712,6 +712,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/profile/fleet-loadouts/ships/{psid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a scrapped or stale synced ship from the profile
+         * @description Deletes the ship from ships.imported.json and unassigns any Forbidden or Chaos Tech equipped on it.
+         */
+        delete: {
+            parameters: {
+                query?: {
+                    /** @description Profile id (alternative to X-Profile-Id) */
+                    profile?: components["parameters"]["QueryProfile"];
+                };
+                header?: {
+                    "X-Profile-Id"?: components["parameters"]["HeaderProfileId"];
+                };
+                path: {
+                    /** @description Synced player ship ID encoded as a decimal string. */
+                    psid: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Updated fleet loadouts after removing the ship */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FleetLoadouts"];
+                    };
+                };
+                /** @description Invalid player ship ID */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Synced ship not found in this profile */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Profile storage error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profile/buildings-summary": {
         parameters: {
             query?: never;

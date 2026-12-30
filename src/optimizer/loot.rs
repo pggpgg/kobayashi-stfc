@@ -5,7 +5,12 @@
 //! Cargo capacity includes the installed bay, flat tier additions and eligible
 //! account and officer bonuses.
 
+mod revenant;
 mod splicers;
+pub(crate) use revenant::{
+    catalog_digest as revenant_armada_catalog_digest, resolve_armada_pillager_bonus,
+    RevenantLootBonuses,
+};
 pub(crate) use splicers::SplicerBonuses;
 
 use std::collections::HashMap;
@@ -499,6 +504,14 @@ pub(crate) fn resolve_crew_loot_profile(
         other_base_per_kill,
         &mut loot_sources,
     );
+    let (rev_primary, rev_other) = shared.revenant_loot_bonuses.bonuses(
+        hostile,
+        resource_id,
+        other_base_per_kill,
+        &mut loot_sources,
+    );
+    primary_loot_bonus += rev_primary;
+    other_loot_bonus += rev_other;
     let (primary, other) = super::transogen::loot_bonuses(
         shared.black_flag_bonus,
         hostile,
@@ -508,6 +521,14 @@ pub(crate) fn resolve_crew_loot_profile(
     );
     primary_loot_bonus += primary;
     other_loot_bonus += other;
+    if defender_is_armada && shared.armada_pillager_bonus > 0.0 {
+        primary_loot_bonus += shared.armada_pillager_bonus;
+        other_loot_bonus += shared.armada_pillager_bonus;
+        loot_sources.push(format!(
+            "Armada Pillager (+{}% armada loot)",
+            (shared.armada_pillager_bonus * 100.0).round() as i64
+        ));
+    }
 
     // Helper to evaluate one seated officer's abilities for its active slot(s).
     let mut eval_officer =
@@ -625,6 +646,13 @@ pub(crate) fn resolve_crew_loot_profile_for_objective(
 
     if shared.defender_opponent.defender_is_npc_hostile() {
         let defender_is_armada = shared.defender_ship_type_for_combat() == ShipType::Armada;
+        if defender_is_armada && shared.armada_pillager_bonus > 0.0 {
+            primary_loot_bonus += shared.armada_pillager_bonus;
+            loot_sources.push(format!(
+                "Armada Pillager (+{}% armada loot)",
+                (shared.armada_pillager_bonus * 100.0).round() as i64
+            ));
+        }
         let defender_faction = shared.defender_faction_for_combat();
         let ship_id = shared
             .ship_rec
@@ -1027,6 +1055,77 @@ mod tests {
                 "{bridge:?} {unit:?}"
             );
         }
+    }
+
+    #[test]
+    fn revenant_borg_type_03_2_loot_matches_live_battlelog_multiplier() {
+        use crate::data::{data_registry::DataRegistry, import::ResearchEntry};
+        use crate::optimizer::monte_carlo::scenario::{
+            build_shared_scenario_data_from_registry, DefenderOpponent,
+        };
+        let registry = DataRegistry::load().unwrap();
+        let mut shared = build_shared_scenario_data_from_registry(
+            &registry,
+            "ss_revenant",
+            "3760158467",
+            Some(10),
+            Some(50),
+            Some("demo"),
+            Default::default(),
+            DefenderOpponent::Hostile,
+            None,
+            None,
+        );
+        let research = [
+            ResearchEntry {
+                rid: 3_861_543_327, // El-Aurian Revenge Strategies L11 (+5000%)
+                level: 11,
+            },
+            ResearchEntry {
+                rid: 2_567_132_534, // Armada Pillager L1 (+30%)
+                level: 1,
+            },
+        ];
+        shared.revenant_loot_bonuses = RevenantLootBonuses::resolve(
+            shared.hostile_rec.as_ref(),
+            shared.ship_rec.as_ref(),
+            Some(50),
+            &research,
+            &[],
+            0,
+        );
+        shared.armada_pillager_bonus = resolve_armada_pillager_bonus(&research, &[], 0);
+        let crew = CrewCandidate {
+            captain: "Dajash Tolra (T1)".into(),
+            bridge: vec!["Byr Ch'Kelrer (T1)".into(), "Five Of Eleven (T5)".into()],
+            below_decks: vec![
+                "The Doctor (T3)".into(),
+                "B'Elanna Torres (T5)".into(),
+                "PIC Hugh (T3)".into(),
+                "Neelix (T5)".into(),
+                "Harry Kim (T5)".into(),
+                "Tom Paris (T4)".into(),
+            ],
+        };
+        let profile = resolve_crew_loot_profile(&shared, &crew).unwrap();
+        // Base 100% + El-Aurian L11 5000% + Armada Pillager 30% + Dajash Tolra (60+40)%
+        // + Five Of Eleven 100% + The Doctor 30% = 53.6x.
+        // Live battlelogs: 65,472 * 53.6 = 3,509,299.2 -> 3,509,299; 65,572 * 53.6 = 3,514,659.2 -> 3,514,659.
+        assert_eq!(profile.resource_id, 201_289_239);
+        assert!((profile.primary_base_per_kill - 65_000.0).abs() < 1e-10);
+        assert!((profile.primary_loot_multiplier - 53.6).abs() < 1e-10);
+        assert!((profile.primary_loot_for_kills(1) - 3_484_000.0).abs() < 1e-6);
+        assert!(
+            profile
+                .loot_sources
+                .iter()
+                .any(|s| s
+                    == "El-Aurian Revenge Strategies (+5000% Borg Type 03 Solo Armada Credits)")
+        );
+        assert!(profile
+            .loot_sources
+            .iter()
+            .any(|s| s == "Armada Pillager (+30% armada loot)"));
     }
 
     fn yoton_cruiser_stub() -> HostileRecord {

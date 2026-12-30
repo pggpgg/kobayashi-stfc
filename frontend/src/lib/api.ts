@@ -1225,6 +1225,21 @@ export async function saveFleetLoadouts(
   return res.json();
 }
 
+export async function deleteFleetShip(
+  psid: string,
+  profileId?: string | null,
+): Promise<FleetLoadouts> {
+  const res = await fetch(
+    `${API_BASE}/api/profile/fleet-loadouts/ships/${encodeURIComponent(psid)}`,
+    {
+      method: "DELETE",
+      headers: profileHeaders(profileId),
+    },
+  );
+  await checkOk(res);
+  return res.json();
+}
+
 /** Community mod persist timestamp (RFC3339) from `profiles/{id}/last_mod_sync.json`; null if never synced via mod. */
 export interface ModSyncStatus {
   profile_id: string;

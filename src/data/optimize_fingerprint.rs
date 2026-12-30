@@ -367,7 +367,11 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   RoundStart `+5,000%` SHP repair (`ShieldRegenMaxFraction(50.0)`), and Qa'Ug (`4197012360`,
 ///   `CumulativeHostileBaseDefenseStatsReduction`). Canary `au_revenant_n1_n8_mechanics` covers
 ///   the new engine paths while this bump invalidates catalog- and profile-resolved observations.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 72;
+/// * 72 → 73: Post-fight Q-Continuum Revenant and Armada loot rewards — `El-Aurian Revenge
+///   Strategies` (`3861543327`), `Prime El-Aurian Revenge Strategies` (`268439356`), SS Revenant
+///   `Phantom's Tithe` (`2539194335`, Chaos Modules), and `Armada Pillager` (`2567132534`, `+30%`
+///   all Armada loot). Post-fight payouts are outside the synthetic combat canaries.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 73;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -3700,6 +3704,10 @@ fn compute_data_catalog_fingerprint(
     canonical.push_str(&format!(
         "transogen={:016x};",
         crate::optimizer::transogen::catalog_digest()
+    ));
+    canonical.push_str(&format!(
+        "revenant_armada_loot={:016x};",
+        crate::optimizer::loot::revenant_armada_catalog_digest()
     ));
 
     // Sort the outer HashMap by ID. The nested static bonuses are a BTreeMap,

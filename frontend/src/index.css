@@ -301,6 +301,56 @@ textarea:focus-visible,
   padding-inline-end: 0;
 }
 
+.fleet-loadouts-scrap-col,
+.fleet-loadouts-scrap-cell {
+  width: 10.5rem;
+  text-align: end;
+}
+
+.fleet-loadouts-scrap-confirm {
+  display: inline-flex;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}
+
+.fleet-loadouts-scrap-btn {
+  min-height: 2.1rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.fleet-loadouts-scrap-btn:hover:not(:disabled) {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+.fleet-loadouts-scrap-btn--confirm {
+  border-color: var(--error);
+  background: var(--error);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.fleet-loadouts-scrap-btn--confirm:hover:not(:disabled) {
+  color: var(--bg);
+  opacity: 0.92;
+}
+
+.fleet-loadouts-scrap-btn--cancel:hover:not(:disabled) {
+  border-color: var(--text-muted);
+  color: var(--text);
+}
+
+.fleet-loadouts-scrap-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .fleet-loadouts-table thead th,
 .fleet-loadouts-table small,
 .fleet-loadouts-actions [role="status"],
@@ -389,6 +439,13 @@ textarea:focus-visible,
   .fleet-loadouts-table th:first-child {
     grid-column: 1 / -1;
     width: auto;
+  }
+
+  .fleet-loadouts-scrap-cell {
+    grid-column: 1 / -1;
+    width: auto;
+    text-align: start;
+    margin-top: 0.15rem;
   }
 
   .fleet-loadouts-mobile-label {
