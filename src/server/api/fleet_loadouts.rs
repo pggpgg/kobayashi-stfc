@@ -179,9 +179,51 @@ pub fn fleet_loadouts_put_payload(
     Ok(response)
 }
 
+pub fn fleet_loadouts_delete_ship_payload(
+    registry: &DataRegistry,
+    profile_id: Option<&str>,
+    psid_raw: &str,
+) -> Result<String, serde_json::Error> {
+    let psid = psid_raw
+        .parse::<i64>()
+        .ok()
+        .filter(|id| id.to_string() == psid_raw)
+        .ok_or_else(|| invalid_input("Choose a synced ship from this profile."))?;
+    let _transaction = profile_store_transaction().map_err(serde_json::Error::io)?;
+    let pid = resolve_profile_id(profile_id);
+    let profile_json_path = profile_path(&pid, PROFILE_JSON);
+    let mut profile = load_profile_from_path(&profile_json_path)?;
+    let ships_path = profile_path(&pid, SHIPS_IMPORTED)
+        .to_string_lossy()
+        .to_string();
+
+    // Prepare profile.json serialization up front before mutating ships.imported.json.
+    let removed_loadout = profile.ship_tech_loadouts.remove(&psid).is_some();
+    let profile_bytes = if removed_loadout {
+        Some(serde_json::to_vec(&profile)?)
+    } else {
+        None
+    };
+
+    let removed = crate::server::sync::remove_synced_ship(psid, &ships_path)
+        .map_err(|error| serde_json::Error::io(std::io::Error::other(error.to_string())))?;
+    if !removed {
+        return Err(not_found("Synced ship not found in this profile."));
+    }
+    if let Some(bytes) = profile_bytes {
+        write_atomic(&profile_json_path, &bytes).map_err(serde_json::Error::io)?;
+    }
+
+    serde_json::to_string(&list_loadouts(registry, &pid, &profile))
+}
+
 fn invalid_input(message: &str) -> serde_json::Error {
     serde_json::Error::io(std::io::Error::new(
         std::io::ErrorKind::InvalidInput,
         message,
     ))
+}
+
+fn not_found(message: &str) -> serde_json::Error {
+    serde_json::Error::io(std::io::Error::new(std::io::ErrorKind::NotFound, message))
 }

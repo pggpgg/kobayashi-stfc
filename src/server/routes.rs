@@ -218,6 +218,10 @@ pub fn build_router(registry: Arc<DataRegistry>) -> Router {
             get(handle_fleet_loadouts_get),
         )
         .route(
+            "/api/profile/fleet-loadouts/ships/:psid",
+            delete(handle_fleet_loadouts_delete_ship),
+        )
+        .route(
             "/api/profile/buildings-summary",
             get(handle_profile_buildings_summary),
         )
@@ -849,6 +853,30 @@ async fn handle_fleet_loadouts_put(
             let status = match e.io_error_kind() {
                 None | Some(std::io::ErrorKind::InvalidInput) => StatusCode::BAD_REQUEST,
                 Some(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            };
+            error_json(status, &e.to_string()).into_response()
+        }
+    }
+}
+
+async fn handle_fleet_loadouts_delete_ship(
+    State(state): State<AppState>,
+    Path(psid): Path<String>,
+    headers: HeaderMap,
+    Query(params): Query<HashMap<String, String>>,
+) -> impl IntoResponse {
+    let profile_id = profile_id_from_request(&headers, &params);
+    match api::fleet_loadouts_delete_ship_payload(
+        state.registry.as_ref(),
+        profile_id.as_deref(),
+        &psid,
+    ) {
+        Ok(body) => ok_json(body).into_response(),
+        Err(e) => {
+            let status = match e.io_error_kind() {
+                Some(std::io::ErrorKind::InvalidInput) => StatusCode::BAD_REQUEST,
+                Some(std::io::ErrorKind::NotFound) => StatusCode::NOT_FOUND,
+                _ => StatusCode::INTERNAL_SERVER_ERROR,
             };
             error_json(status, &e.to_string()).into_response()
         }

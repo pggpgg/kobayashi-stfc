@@ -2416,7 +2416,9 @@ mod tests {
             bridge: vec!["FCM Data (T5)".into(), "Spock".into()],
             below_decks: vec![],
         };
-        for (target, multiplier) in [("3798667077", 2.5), ("1284290168", 1.)] {
+        // Armada target `3798667077`: base 1.0 + FCM Data T5 (+1.5 ArmadaLoot) + demo Armada Pillager (+0.3) = 2.8.
+        // Patrol target `1284290168` is non-armada so neither ArmadaLoot nor Armada Pillager applies (= 1.0).
+        for (target, multiplier) in [("3798667077", 2.8), ("1284290168", 1.)] {
             let mut shared = build_shared_scenario_data_from_registry(
                 &registry,
                 "enterprise_nx_01",
@@ -2450,12 +2452,12 @@ mod tests {
             );
             assert!(full.loot_per_hull.is_none());
             let payout = full.loot_per_kill.unwrap();
-            assert_eq!(payout.loot_multiplier, multiplier);
+            assert!((payout.loot_multiplier - multiplier).abs() < 1e-12);
             assert!(payout.resource_id.is_some());
             if target == "3798667077" {
                 assert_eq!(payout.resource_id, Some(4_035_386_241));
                 assert_eq!(payout.base_drop_per_kill, 32.5);
-                assert_eq!(payout.loot_per_kill, 81.25);
+                assert!((payout.loot_per_kill - 91.0).abs() < 1e-12);
                 assert_eq!(acc.loot_profile.unwrap().other_base_per_kill, 0.);
             }
             assert_eq!(

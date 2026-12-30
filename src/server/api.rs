@@ -13,7 +13,9 @@ pub use execution::{
     OptimizeJobStatus, OptimizeProgressTiming, OptimizeResponse, OptimizeStartResponse,
     OptimizeStatusError, OptimizeStatusResponse, ScenarioSummary,
 };
-pub use fleet_loadouts::{fleet_loadouts_get_payload, fleet_loadouts_put_payload};
+pub use fleet_loadouts::{
+    fleet_loadouts_delete_ship_payload, fleet_loadouts_get_payload, fleet_loadouts_put_payload,
+};
 pub use headroom::{
     compare_headroom_payload, HeadroomCell, HeadroomCrew, HeadroomError, HeadroomRequest,
     HeadroomResponse, HeadroomRung,

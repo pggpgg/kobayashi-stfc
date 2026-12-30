@@ -70,13 +70,15 @@ async fn route_request_ex(
     let m = match method {
         "POST" => Method::POST,
         "PUT" => Method::PUT,
+        "DELETE" => Method::DELETE,
         _ => Method::GET,
     };
     let addr = peer.unwrap_or_else(|| "127.0.0.1:12345".parse().expect("loopback"));
-    let mut builder = Request::builder()
-        .method(m)
-        .uri(path)
-        .header("content-type", "application/json");
+    let is_delete = m == Method::DELETE;
+    let mut builder = Request::builder().method(m).uri(path);
+    if !is_delete {
+        builder = builder.header("content-type", "application/json");
+    }
     for (name, value) in extra_headers {
         builder = builder.header(*name, *value);
     }
@@ -427,6 +429,119 @@ async fn fleet_loadouts_transfer_both_slots_and_reject_partial_writes() {
     );
     assert!(profile["ship_tech_loadouts"][REALTA]["chaos_fid"].is_null());
     assert_eq!(profile["bonuses"]["weapon_damage"], 0.2);
+}
+
+#[serial_test::serial]
+#[tokio::test]
+async fn fleet_loadouts_delete_ship_removes_synced_ship_and_unassigns_tech() {
+    let profile_id = format!("fleet-scrap-test-{}", uuid::Uuid::new_v4());
+    let dir = profile_data_dir(&profile_id);
+    struct Fixture(std::path::PathBuf);
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    std::fs::create_dir_all(&dir).unwrap();
+    let _fixture = Fixture(dir.clone());
+
+    const REV_T10: &str = "2744147260836496513";
+    const REV_T3: &str = "2658624654088160309";
+    const ARMOR: i64 = 482782456;
+    std::fs::write(
+        dir.join("ships.imported.json"),
+        format!(
+            r#"{{"source_path":"stfc-mod sync","ships":[
+                {{"psid":{REV_T10},"hull_id":4203458856,"tier":10,"level":50}},
+                {{"psid":{REV_T3},"hull_id":4203458856,"tier":3,"level":15}}
+            ]}}"#,
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("forbidden_tech.imported.json"),
+        serde_json::to_vec(&serde_json::json!({
+            "forbidden_tech":[{"fid":ARMOR,"tier":4,"level":20}]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    let loadouts_url = format!("/api/profile/fleet-loadouts?profile={profile_id}");
+    // Equip tech on the old T3 copy so scrapping verifies loadout cleanup too.
+    let equip = route_request(
+        "PUT",
+        &loadouts_url,
+        &serde_json::json!({"changes":[{"psid":REV_T3,"slot":"forbidden","fid":ARMOR}]})
+            .to_string(),
+    )
+    .await;
+    assert_eq!(equip.status_code, 200, "{}", equip.body);
+
+    let ships_before = std::fs::read(dir.join("ships.imported.json")).unwrap();
+    let profile_before = std::fs::read(dir.join("profile.json")).unwrap();
+
+    // Invalid psid returns 400 and leaves saved state intact.
+    for bad_psid in ["not-a-number", "0123"] {
+        let resp = route_request(
+            "DELETE",
+            &format!("/api/profile/fleet-loadouts/ships/{bad_psid}?profile={profile_id}"),
+            "",
+        )
+        .await;
+        assert_eq!(resp.status_code, 400, "bad_psid={bad_psid} {}", resp.body);
+    }
+    // Unknown psid returns 404 and leaves saved state intact.
+    let missing = route_request(
+        "DELETE",
+        &format!("/api/profile/fleet-loadouts/ships/9999999999?profile={profile_id}"),
+        "",
+    )
+    .await;
+    assert_eq!(missing.status_code, 404, "{}", missing.body);
+    assert_eq!(
+        std::fs::read(dir.join("ships.imported.json")).unwrap(),
+        ships_before
+    );
+    assert_eq!(
+        std::fs::read(dir.join("profile.json")).unwrap(),
+        profile_before
+    );
+
+    // Scrap the old T3 copy: removes it from ships.imported.json and drops its loadout in profile.json.
+    let deleted = route_request(
+        "DELETE",
+        &format!("/api/profile/fleet-loadouts/ships/{REV_T3}?profile={profile_id}"),
+        "",
+    )
+    .await;
+    assert_eq!(deleted.status_code, 200, "{}", deleted.body);
+    let snapshot: serde_json::Value = serde_json::from_str(&deleted.body).unwrap();
+    let ships = snapshot["ships"].as_array().unwrap();
+    assert_eq!(ships.len(), 1);
+    assert_eq!(ships[0]["psid"], REV_T10);
+    assert_eq!(ships[0]["tier"], 10);
+    assert_eq!(ships[0]["level"], 50);
+
+    let saved_ships: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("ships.imported.json")).unwrap()).unwrap();
+    assert_eq!(saved_ships["ships"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        saved_ships["ships"][0]["psid"].as_i64(),
+        Some(2744147260836496513)
+    );
+    let saved_profile: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("profile.json")).unwrap()).unwrap();
+    assert!(saved_profile["ship_tech_loadouts"][REV_T3].is_null());
+
+    // Deleting the same psid again now returns 404.
+    let second = route_request(
+        "DELETE",
+        &format!("/api/profile/fleet-loadouts/ships/{REV_T3}?profile={profile_id}"),
+        "",
+    )
+    .await;
+    assert_eq!(second.status_code, 404, "{}", second.body);
 }
 
 #[serial_test::serial]
