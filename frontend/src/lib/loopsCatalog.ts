@@ -235,6 +235,8 @@ export const BORG_SOLO_ARMADAS_LOOP_ID = "borg-solo-armadas";
 export const SS_REVENANT_Q_CONTINUUM_LOOP_ID =
   "ss-revenant-q-continuum-solo-armadas";
 export const QC_CONTINUUM_GROUP_ARMADAS_LOOP_ID = "qc-continuum-group-armadas";
+export const QC_CONTINUUM_CHAOS_MODULE_LOOP_ID = "qc-continuum-chaos-module";
+export const MU_OMEGA_TRELLIUM_LOOP_ID = "mu-omega-trellium";
 const BORG_TYPE_03_0_PATTERN = /^borg type 03\.0$/i;
 const BORG_TYPE_03_1_PATTERN = /^borg type 03\.1$/i;
 const BORG_TYPE_03_2_PATTERN = /^borg type 03\.2$/i;
@@ -243,6 +245,125 @@ const SS_REVENANT_BORG_TYPE_03_PATTERNS: readonly RegExp[] = [
   BORG_TYPE_03_0_PATTERN,
   BORG_TYPE_03_1_PATTERN,
   BORG_TYPE_03_2_PATTERN,
+];
+
+const ASSIMILATED_CORYN_PATTERN = /^assimilated coryn-class$/i;
+const ASSIMILATED_PROHIBITOR_PATTERN = /^assimilated prohibitor-class$/i;
+const ASSIMILATED_FROHMUN_PATTERN = /^assimilated frohmun-class$/i;
+const QC_CHAOS_MODULE_PATTERNS: readonly RegExp[] = [
+  ASSIMILATED_CORYN_PATTERN,
+  ASSIMILATED_PROHIBITOR_PATTERN,
+  ASSIMILATED_FROHMUN_PATTERN,
+];
+
+const QC_CHAOS_MODULE_VARIANTS: LoopHostileVariant[] = [
+  {
+    id: "all",
+    label: "All Q-Continuum Hostiles (L38–70)",
+    description:
+      "Combined ladder across Assimilated Coryn-class (Explorer), Prohibitor-class (Interceptor), and Frohmun-class (Battleship) dropping Chaos Modules across levels 38–70.",
+    hostilePatterns: QC_CHAOS_MODULE_PATTERNS,
+  },
+  {
+    id: "assimilated-coryn",
+    label: "Assimilated Coryn-class — Explorer (L38–70)",
+    description:
+      "Explorer (Hostile Morale & Isolytic Damage). Drops Chaos Modules across levels 38–70.",
+    hostilePatterns: [ASSIMILATED_CORYN_PATTERN],
+    shipClasses: ["explorer"],
+  },
+  {
+    id: "assimilated-prohibitor",
+    label: "Assimilated Prohibitor-class — Interceptor (L38–70)",
+    description:
+      "Interceptor (Hull Breach & Crit Chance stacking). Drops Chaos Modules across levels 38–70.",
+    hostilePatterns: [ASSIMILATED_PROHIBITOR_PATTERN],
+    shipClasses: ["interceptor"],
+  },
+  {
+    id: "assimilated-frohmun",
+    label: "Assimilated Frohmun-class — Battleship (L38–70)",
+    description:
+      "Battleship (Burning & Weapon Damage stacking). Drops Chaos Modules across levels 38–70.",
+    hostilePatterns: [ASSIMILATED_FROHMUN_PATTERN],
+    shipClasses: ["battleship"],
+  },
+];
+
+const MU_OMEGA_IMPERIAL_CRUISER_PATTERN =
+  /^imperial starfleet capital cruiser$/i;
+const MU_OMEGA_IMPERIAL_ANNIHILATOR_PATTERN =
+  /^imperial starfleet Ω-annihilator$/i;
+const MU_OMEGA_IMPERIAL_WARSHIP_PATTERN = /^imperial starfleet Ω-warship$/i;
+const MU_OMEGA_ROMULAN_PATTERN =
+  /^romulan republic Ω-(cruiser|devastator|sentry)$/i;
+const MU_OMEGA_ALLIANCE_PATTERN = /^alliance Ω-(bird-of-prey|recon|warbird)$/i;
+const MU_OMEGA_VETERAN_GALOR_PATTERN = /^alliance veteran Ω-galor-class$/i;
+const MU_OMEGA_TRELLIUM_PATTERNS: readonly RegExp[] = [
+  MU_OMEGA_IMPERIAL_CRUISER_PATTERN,
+  MU_OMEGA_IMPERIAL_ANNIHILATOR_PATTERN,
+  MU_OMEGA_IMPERIAL_WARSHIP_PATTERN,
+  MU_OMEGA_ROMULAN_PATTERN,
+  MU_OMEGA_ALLIANCE_PATTERN,
+  MU_OMEGA_VETERAN_GALOR_PATTERN,
+];
+
+const MU_OMEGA_TRELLIUM_VARIANTS: LoopHostileVariant[] = [
+  {
+    id: "all",
+    label: "All MU Omega-Trellium Hostiles (L40–70)",
+    description:
+      "Combined ladder across Imperial Starfleet, Romulan Republic, and Alliance Ω hostiles dropping Raw Omega-Trellium across levels 40–70.",
+    hostilePatterns: MU_OMEGA_TRELLIUM_PATTERNS,
+  },
+  {
+    id: "battleship",
+    label: "Battleships (L40–70)",
+    description:
+      "Omega-Trellium Battleships (combat-triangle advantage for the Explorer-class NSEA Protector).",
+    hostilePatterns: MU_OMEGA_TRELLIUM_PATTERNS,
+    shipClasses: ["battleship"],
+  },
+  {
+    id: "explorer",
+    label: "Explorers (L40–70)",
+    description:
+      "Omega-Trellium Explorers (Capital Cruiser, Ω-Cruiser, Ω-Recon, and Veteran Ω-Galor-class).",
+    hostilePatterns: MU_OMEGA_TRELLIUM_PATTERNS,
+    shipClasses: ["explorer"],
+  },
+  {
+    id: "interceptor",
+    label: "Interceptors (L40–70)",
+    description:
+      "Omega-Trellium Interceptors (Ω-Annihilator, Ω-Sentry, Ω-Bird-of-Prey, and Veteran Ω-Galor-class).",
+    hostilePatterns: MU_OMEGA_TRELLIUM_PATTERNS,
+    shipClasses: ["interceptor"],
+  },
+  {
+    id: "imperial",
+    label: "Imperial Starfleet Ω (L40, 45, 51, 55, 65)",
+    hostilePatterns: [
+      MU_OMEGA_IMPERIAL_CRUISER_PATTERN,
+      MU_OMEGA_IMPERIAL_ANNIHILATOR_PATTERN,
+      MU_OMEGA_IMPERIAL_WARSHIP_PATTERN,
+    ],
+  },
+  {
+    id: "romulan",
+    label: "Romulan Republic Ω (L48)",
+    hostilePatterns: [MU_OMEGA_ROMULAN_PATTERN],
+  },
+  {
+    id: "alliance",
+    label: "Alliance Ω — Recon / Bird-of-Prey / Warbird (L48–70)",
+    hostilePatterns: [MU_OMEGA_ALLIANCE_PATTERN],
+  },
+  {
+    id: "alliance-veteran",
+    label: "Alliance Veteran Ω-Galor-class (L48–70)",
+    hostilePatterns: [MU_OMEGA_VETERAN_GALOR_PATTERN],
+  },
 ];
 
 const BORG_POLYGON_1_0_PATTERN = /^borg polygon 1\.0$/i;
@@ -915,6 +1036,25 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
     goals: ALL_GOALS,
   },
   {
+    id: QC_CONTINUUM_CHAOS_MODULE_LOOP_ID,
+    speciesTag: "QC",
+    name: "QC Continuum Chaos Module SS Revenant",
+    summary:
+      "Hunt Q Continuum Assimilated Coryn-class (Explorer), Prohibitor-class (Interceptor), and Frohmun-class (Battleship) hostiles across levels 38–70 for Chaos Modules.",
+    progression:
+      "Chaos Modules for the Continuum Refinery, S.S. Revenant upgrades, and Chaos Tech progression",
+    engagement: "hostile",
+    minOps: 38,
+    hostilePatterns: QC_CHAOS_MODULE_PATTERNS,
+    hostileVariants: QC_CHAOS_MODULE_VARIANTS,
+    shipPolicy: "recommended",
+    specialtyShipIds: ["ss_revenant"],
+    specialtyShipLabel:
+      "S.S. Revenant (Laid to Rest boosts damage vs Q-Continuum [QC] hostiles; Phantom’s Tithe boosts Chaos Module drops)",
+    goals: ALL_GOALS,
+    defaultGoalId: "loot_per_hull",
+  },
+  {
     id: SS_REVENANT_Q_CONTINUUM_LOOP_ID,
     speciesTag: "QC",
     name: "QC Continuum Solo Armadas SS Revenant",
@@ -987,6 +1127,27 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
     goals: ALL_GOALS,
     sourceUrl:
       "https://startrekfleetcommand.com/news/gs-31-ship-parts-refinery-the-best-source-of-ship-parts/",
+  },
+  {
+    id: MU_OMEGA_TRELLIUM_LOOP_ID,
+    speciesTag: "MU",
+    name: "MU Omega-Trellium NSEA Protector",
+    summary:
+      "Hunt Mirror Universe Omega-Trellium hostiles (Imperial Starfleet, Romulan Republic, and Alliance Ω ships) across levels 40–70. All apply Deadlock (Hull Breach) and Dismantlement/Photophobia.",
+    progression:
+      "Raw Omega-Trellium for the NSEA Protector refinery (Liquid Omega-Trellium, Omega Mirror Dust, NSEA Protector upgrades, and Mirror research)",
+    research:
+      "Ω Protector Mirror Hostile Loot and Common Mirror Hostile Loot boost Raw Trellium drops; Ω NSEA Protector Apex Barrier and Ω Resonance Cannon Batteries boost NSEA Protector combat stats.",
+    engagement: "hostile",
+    minOps: 40,
+    hostilePatterns: MU_OMEGA_TRELLIUM_PATTERNS,
+    hostileVariants: MU_OMEGA_TRELLIUM_VARIANTS,
+    shipPolicy: "recommended",
+    specialtyShipIds: ["nsea_protector"],
+    specialtyShipLabel:
+      "NSEA Protector (Quantum Flux boosts damage vs Mirror Universe hostiles and provides Magnetic Minefield immunity; other warships can also be tested)",
+    goals: ALL_GOALS,
+    defaultGoalId: "loot_per_hull",
   },
   {
     id: "mu-rep-grind",

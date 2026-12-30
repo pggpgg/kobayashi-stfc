@@ -226,7 +226,7 @@ describe("loops catalog", () => {
   });
 
   it("applies the [Species] naming scheme and splits optional species tags cleanly", () => {
-    expect(LOOP_CATALOG).toHaveLength(28);
+    expect(LOOP_CATALOG).toHaveLength(30);
     const untaggedIds = LOOP_CATALOG.filter((loop) => !loop.speciesTag).map(
       (loop) => loop.id,
     );
@@ -779,6 +779,146 @@ describe("loops catalog liveness against the installed hostile catalog", () => {
     for (const id of seenIds) {
       expect(soloIds.has(id)).toBe(false);
       expect(borgIds.has(id)).toBe(false);
+    }
+  });
+
+  it("resolves QC Continuum Chaos Module SS Revenant across all 3 Assimilated Q-Continuum hostile classes", () => {
+    const chaosLoop = findLoop("qc-continuum-chaos-module");
+    const soloLoop = findLoop("ss-revenant-q-continuum-solo-armadas");
+    const groupLoop = findLoop("qc-continuum-group-armadas");
+
+    expect(chaosLoop.speciesTag).toBe("QC");
+    expect(chaosLoop.name).toBe("QC Continuum Chaos Module SS Revenant");
+    expect(chaosLoop.engagement).toBe("hostile");
+    expect(chaosLoop.minOps).toBe(38);
+    expect(chaosLoop.shipPolicy).toBe("recommended");
+    expect(chaosLoop.specialtyShipIds).toEqual(["ss_revenant"]);
+    expect(chaosLoop.defaultGoalId).toBe("loot_per_hull");
+    expect(defaultLoopVariantId(chaosLoop)).toBe("all");
+    expect(chaosLoop.hostileVariants?.map((variant) => variant.id)).toEqual([
+      "all",
+      "assimilated-coryn",
+      "assimilated-prohibitor",
+      "assimilated-frohmun",
+    ]);
+
+    const allChaos = resolveLoopHostilesForVariant(
+      installedHostiles,
+      chaosLoop,
+      "all",
+    );
+    expect(allChaos).toHaveLength(51);
+
+    const expectedLevels = [
+      38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 66, 68, 70,
+    ];
+    const seenIds = new Set<string>();
+    for (const [variantId, expectedName, expectedClass] of [
+      ["assimilated-coryn", "Assimilated Coryn-class", "explorer"],
+      ["assimilated-prohibitor", "Assimilated Prohibitor-class", "interceptor"],
+      ["assimilated-frohmun", "Assimilated Frohmun-class", "battleship"],
+    ] as const) {
+      const ladder = resolveLoopHostilesAscendingForVariant(
+        installedHostiles,
+        chaosLoop,
+        variantId,
+      );
+      expect(ladder.map((row) => row.level)).toEqual(expectedLevels);
+      for (const row of ladder) {
+        expect(hostileLabel(row)).toBe(expectedName);
+        expect(row.ship_class).toBe(expectedClass);
+        expect(row.has_loot).toBe(true);
+        expect(row.system_names?.length).toBeGreaterThan(0);
+        seenIds.add(row.id);
+      }
+    }
+    expect(seenIds).toEqual(new Set(allChaos.map((row) => row.id)));
+
+    const soloIds = new Set(
+      resolveLoopHostiles(installedHostiles, soloLoop).map((row) => row.id),
+    );
+    const groupIds = new Set(
+      resolveLoopHostiles(installedHostiles, groupLoop).map((row) => row.id),
+    );
+    for (const id of seenIds) {
+      expect(soloIds.has(id)).toBe(false);
+      expect(groupIds.has(id)).toBe(false);
+    }
+  });
+
+  it("resolves MU Omega-Trellium NSEA Protector across all 54 Omega-Trellium hostiles and variants", () => {
+    const omegaLoop = findLoop("mu-omega-trellium");
+    const repLoop = findLoop("mu-rep-grind");
+
+    expect(omegaLoop.speciesTag).toBe("MU");
+    expect(omegaLoop.name).toBe("MU Omega-Trellium NSEA Protector");
+    expect(omegaLoop.engagement).toBe("hostile");
+    expect(omegaLoop.minOps).toBe(40);
+    expect(omegaLoop.shipPolicy).toBe("recommended");
+    expect(omegaLoop.specialtyShipIds).toEqual(["nsea_protector"]);
+    expect(omegaLoop.defaultGoalId).toBe("loot_per_hull");
+    expect(defaultLoopVariantId(omegaLoop)).toBe("all");
+    expect(omegaLoop.hostileVariants?.map((variant) => variant.id)).toEqual([
+      "all",
+      "battleship",
+      "explorer",
+      "interceptor",
+      "imperial",
+      "romulan",
+      "alliance",
+      "alliance-veteran",
+    ]);
+
+    const allOmega = resolveLoopHostilesForVariant(
+      installedHostiles,
+      omegaLoop,
+      "all",
+    );
+    expect(allOmega).toHaveLength(54);
+    for (const row of allOmega) {
+      expect(row.has_loot).toBe(true);
+      expect(row.system_names?.length).toBeGreaterThan(0);
+    }
+
+    for (const shipClass of [
+      "battleship",
+      "explorer",
+      "interceptor",
+    ] as const) {
+      const classTargets = resolveLoopHostilesForVariant(
+        installedHostiles,
+        omegaLoop,
+        shipClass,
+      );
+      expect(classTargets).toHaveLength(18);
+      expect(classTargets.every((row) => row.ship_class === shipClass)).toBe(
+        true,
+      );
+    }
+
+    expect(
+      resolveLoopHostilesForVariant(installedHostiles, omegaLoop, "imperial"),
+    ).toHaveLength(15);
+    expect(
+      resolveLoopHostilesForVariant(installedHostiles, omegaLoop, "romulan"),
+    ).toHaveLength(3);
+    expect(
+      resolveLoopHostilesForVariant(installedHostiles, omegaLoop, "alliance"),
+    ).toHaveLength(18);
+    expect(
+      resolveLoopHostilesForVariant(
+        installedHostiles,
+        omegaLoop,
+        "alliance-veteran",
+      ),
+    ).toHaveLength(18);
+
+    // Disjoint from MU Rep Grind (Planet Harvesters / Miners).
+    const repIds = new Set(
+      resolveLoopHostiles(installedHostiles, repLoop).map((row) => row.id),
+    );
+    for (const row of allOmega) {
+      expect(repIds.has(row.id)).toBe(false);
     }
   });
 

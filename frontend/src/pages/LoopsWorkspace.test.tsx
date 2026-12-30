@@ -297,6 +297,79 @@ vi.mock("../lib/api", async (importOriginal) => {
         has_loot: true,
         primary_resource_name: "Xindi Scraps",
       },
+      {
+        id: "1295067482",
+        hostile_name: "Assimilated Coryn-class",
+        level: 62,
+        ship_class: "explorer",
+        hostile_tags: ["q_continuum"],
+        system_names: ["Jibey"],
+        warp: 1000,
+        has_loot: true,
+        primary_resource_name: "Chaos Module",
+      },
+      {
+        id: "630566615",
+        hostile_name: "Assimilated Prohibitor-class",
+        level: 64,
+        ship_class: "interceptor",
+        hostile_tags: ["q_continuum"],
+        system_names: ["Sotama"],
+        warp: 1320,
+        has_loot: true,
+        primary_resource_name: "Chaos Module",
+      },
+      {
+        id: "743684358",
+        hostile_name: "Assimilated Frohmun-class",
+        level: 70,
+        ship_class: "battleship",
+        hostile_tags: ["q_continuum"],
+        system_names: ["Unimatrix 12"],
+        warp: 1585,
+        has_loot: true,
+        primary_resource_name: "Chaos Module",
+      },
+      {
+        id: "3357864389",
+        hostile_name: "Imperial Starfleet Capital Cruiser",
+        level: 40,
+        ship_class: "explorer",
+        system_names: ["Mirror Psi Velorum"],
+        warp: 75,
+        has_loot: true,
+        primary_resource_name: "Raw Omega-Trellium",
+      },
+      {
+        id: "4013189312",
+        hostile_name: "Imperial Starfleet Ω-Warship",
+        level: 65,
+        ship_class: "battleship",
+        system_names: ["Mirror Alpha Centauri"],
+        warp: 850,
+        has_loot: true,
+        primary_resource_name: "Raw Omega-Trellium",
+      },
+      {
+        id: "135624368",
+        hostile_name: "Alliance Veteran Ω-Galor-class",
+        level: 70,
+        ship_class: "battleship",
+        system_names: ["Mirror Bajor"],
+        warp: 1300,
+        has_loot: true,
+        primary_resource_name: "Raw Omega-Trellium",
+      },
+      {
+        id: "1717541641",
+        hostile_name: "Alliance Ω-Bird-of-Prey",
+        level: 70,
+        ship_class: "interceptor",
+        system_names: ["Mirror Bajor"],
+        warp: 1300,
+        has_loot: true,
+        primary_resource_name: "Raw Omega-Trellium",
+      },
     ]),
     fetchShips: vi.fn().mockResolvedValue([
       {
@@ -314,6 +387,13 @@ vi.mock("../lib/api", async (importOriginal) => {
         ship_class: "interceptor",
         tier: 6,
         level: 30,
+      },
+      {
+        id: "nsea_protector",
+        ship_name: "NSEA PROTECTOR",
+        ship_class: "explorer",
+        tier: 8,
+        level: 40,
       },
       {
         id: "borg_cube",
@@ -1391,7 +1471,7 @@ describe("LoopsWorkspace", () => {
       (btn) => btn.querySelector(".loop-picker__name")?.textContent ?? "",
     );
 
-    expect(names.length).toBe(28);
+    expect(names.length).toBe(30);
     const expected = [...names].sort((a, b) =>
       a.localeCompare(b, undefined, { sensitivity: "base" }),
     );
@@ -1706,5 +1786,267 @@ describe("LoopsWorkspace", () => {
       "handoff:xindi-reptilian:3163269849",
     );
     expect(handoff.dataset.ship).toBe("enterprise_nx_01");
+  });
+
+  it("defaults QC Continuum Chaos Module SS Revenant to SS Revenant and loot_per_hull and filters Assimilated classes", async () => {
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <Routes>
+            <Route path="/loops" element={<LoopsWorkspace />} />
+            <Route path="/" element={<WorkspaceStateProbe />} />
+          </Routes>
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "QC Continuum Chaos Module SS Revenant",
+      }),
+    );
+    await screen.findByText("Assimilated Coryn-class");
+    expect(screen.getByText("Assimilated Prohibitor-class")).toBeTruthy();
+    expect(screen.getByText("Assimilated Frohmun-class")).toBeTruthy();
+    expect(screen.queryByText("Borg Type 03.0")).toBeNull();
+    expect(screen.queryByText("Borg Polygon 1.0")).toBeNull();
+    expect(
+      screen
+        .getByRole("heading", { level: 2 })
+        .querySelector(".loop-species-tag")?.textContent,
+    ).toBe("QC");
+
+    const ship = screen.getByLabelText<HTMLSelectElement>("Ship to test");
+    expect(ship.disabled).toBe(false);
+    expect(ship.value).toBe("ss_revenant");
+    expect(
+      screen.getByLabelText<HTMLSelectElement>("Rank crews by").value,
+    ).toBe("loot_per_hull");
+
+    const targetSelect =
+      screen.getByLabelText<HTMLSelectElement>("Target hostile");
+    expect(targetSelect.value).toBe("all");
+    fireEvent.change(targetSelect, {
+      target: { value: "assimilated-frohmun" },
+    });
+    expect(screen.getByText("Assimilated Frohmun-class")).toBeTruthy();
+    expect(screen.queryByText("Assimilated Coryn-class")).toBeNull();
+    expect(screen.queryByText("Assimilated Prohibitor-class")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Optimize" }));
+    const handoff = await screen.findByText(
+      "handoff:qc-continuum-chaos-module:743684358",
+    );
+    expect(handoff.dataset.ship).toBe("ss_revenant");
+    expect(handoff.dataset.tier).toBe("6");
+    expect(handoff.dataset.level).toBe("30");
+  });
+
+  it("defaults MU Omega-Trellium NSEA Protector to NSEA Protector and loot_per_hull and filters variants", async () => {
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <Routes>
+            <Route path="/loops" element={<LoopsWorkspace />} />
+            <Route path="/" element={<WorkspaceStateProbe />} />
+          </Routes>
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "MU Omega-Trellium NSEA Protector",
+      }),
+    );
+    await screen.findByText("Imperial Starfleet Ω-Warship");
+    expect(screen.getByText("Imperial Starfleet Capital Cruiser")).toBeTruthy();
+    expect(screen.getByText("Alliance Veteran Ω-Galor-class")).toBeTruthy();
+    expect(screen.getByText("Alliance Ω-Bird-of-Prey")).toBeTruthy();
+    expect(
+      screen.queryByText("Imperial Starfleet Planet Harvester"),
+    ).toBeNull();
+    expect(
+      screen
+        .getByRole("heading", { level: 2 })
+        .querySelector(".loop-species-tag")?.textContent,
+    ).toBe("MU");
+
+    const ship = screen.getByLabelText<HTMLSelectElement>("Ship to test");
+    expect(ship.disabled).toBe(false);
+    expect(ship.value).toBe("nsea_protector");
+    expect(
+      screen.getByLabelText<HTMLSelectElement>("Rank crews by").value,
+    ).toBe("loot_per_hull");
+
+    const targetSelect =
+      screen.getByLabelText<HTMLSelectElement>("Target hostile");
+    expect(targetSelect.value).toBe("all");
+    fireEvent.change(targetSelect, { target: { value: "battleship" } });
+    expect(screen.getByText("Imperial Starfleet Ω-Warship")).toBeTruthy();
+    expect(screen.getByText("Alliance Veteran Ω-Galor-class")).toBeTruthy();
+    expect(screen.queryByText("Imperial Starfleet Capital Cruiser")).toBeNull();
+    expect(screen.queryByText("Alliance Ω-Bird-of-Prey")).toBeNull();
+
+    fireEvent.change(targetSelect, { target: { value: "alliance-veteran" } });
+    expect(screen.getByText("Alliance Veteran Ω-Galor-class")).toBeTruthy();
+    expect(screen.queryByText("Imperial Starfleet Ω-Warship")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Optimize" }));
+    const handoff = await screen.findByText(
+      "handoff:mu-omega-trellium:135624368",
+    );
+    expect(handoff.dataset.ship).toBe("nsea_protector");
+    expect(handoff.dataset.tier).toBe("8");
+    expect(handoff.dataset.level).toBe("40");
+  });
+
+  it("remembers Target hostile, Rank crews by, and Ship to test per loop across loop switches and remounts", async () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <Routes>
+            <Route path="/loops" element={<LoopsWorkspace />} />
+            <Route path="/" element={<WorkspaceStateProbe />} />
+          </Routes>
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "MU Omega-Trellium NSEA Protector",
+      }),
+    );
+    await screen.findByText("Imperial Starfleet Ω-Warship");
+
+    fireEvent.change(screen.getByLabelText("Target hostile"), {
+      target: { value: "battleship" },
+    });
+    fireEvent.change(screen.getByLabelText("Rank crews by"), {
+      target: { value: "farming_loot" },
+    });
+    fireEvent.change(screen.getByLabelText("Ship to test"), {
+      target: { value: "uss_dauntless" },
+    });
+
+    // Switching to another loop keeps that loop's own defaults (does not leak MU selections).
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "QC Continuum Chaos Module SS Revenant",
+      }),
+    );
+    await screen.findByText("Assimilated Coryn-class");
+    expect(
+      screen.getByLabelText<HTMLSelectElement>("Target hostile").value,
+    ).toBe("all");
+    expect(
+      screen.getByLabelText<HTMLSelectElement>("Rank crews by").value,
+    ).toBe("loot_per_hull");
+    expect(screen.getByLabelText<HTMLSelectElement>("Ship to test").value).toBe(
+      "ss_revenant",
+    );
+
+    // Customize QC Continuum Chaos Module too, then switch back to MU Omega-Trellium.
+    fireEvent.change(screen.getByLabelText("Target hostile"), {
+      target: { value: "assimilated-prohibitor" },
+    });
+    fireEvent.change(screen.getByLabelText("Rank crews by"), {
+      target: { value: "one_round" },
+    });
+    fireEvent.change(screen.getByLabelText("Ship to test"), {
+      target: { value: "saladin" },
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "MU Omega-Trellium NSEA Protector",
+      }),
+    );
+    await screen.findByText("Imperial Starfleet Ω-Warship");
+    expect(
+      screen.getByLabelText<HTMLSelectElement>("Target hostile").value,
+    ).toBe("battleship");
+    expect(
+      screen.getByLabelText<HTMLSelectElement>("Rank crews by").value,
+    ).toBe("farming_loot");
+    expect(screen.getByLabelText<HTMLSelectElement>("Ship to test").value).toBe(
+      "uss_dauntless",
+    );
+
+    // Simulate leaving /loops (e.g. clicking Optimize or reloading) and remounting.
+    unmount();
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <Routes>
+            <Route path="/loops" element={<LoopsWorkspace />} />
+            <Route path="/" element={<WorkspaceStateProbe />} />
+          </Routes>
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+
+    await screen.findByText("Imperial Starfleet Ω-Warship");
+    expect(
+      screen.getByLabelText<HTMLSelectElement>("Target hostile").value,
+    ).toBe("battleship");
+    expect(
+      screen.getByLabelText<HTMLSelectElement>("Rank crews by").value,
+    ).toBe("farming_loot");
+    expect(screen.getByLabelText<HTMLSelectElement>("Ship to test").value).toBe(
+      "uss_dauntless",
+    );
+
+    // And QC Continuum Chaos Module also retained its remembered selections across remount.
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "QC Continuum Chaos Module SS Revenant",
+      }),
+    );
+    await screen.findByText("Assimilated Prohibitor-class");
+    expect(
+      screen.getByLabelText<HTMLSelectElement>("Target hostile").value,
+    ).toBe("assimilated-prohibitor");
+    expect(
+      screen.getByLabelText<HTMLSelectElement>("Rank crews by").value,
+    ).toBe("one_round");
+    expect(screen.getByLabelText<HTMLSelectElement>("Ship to test").value).toBe(
+      "saladin",
+    );
+  });
+
+  it("ignores stored ship overrides on required-ship loops and falls back when a saved ship is unavailable", async () => {
+    localStorage.setItem("kobayashi_loops_selected", "mu-omega-trellium");
+    localStorage.setItem(
+      "kobayashi_loops_selected_ships",
+      JSON.stringify({
+        "mu-rep-grind": "saladin",
+        "mu-omega-trellium": "nonexistent_hull",
+      }),
+    );
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <Routes>
+            <Route path="/loops" element={<LoopsWorkspace />} />
+            <Route path="/" element={<WorkspaceStateProbe />} />
+          </Routes>
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+
+    await screen.findByText("Imperial Starfleet Ω-Warship");
+    expect(screen.getByLabelText<HTMLSelectElement>("Ship to test").value).toBe(
+      "nsea_protector",
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "MU Rep Grind USS Dauntless" }),
+    );
+    await screen.findByText("Imperial Starfleet Planet Harvester");
+    const lockedShip = screen.getByLabelText<HTMLSelectElement>("Ship to test");
+    expect(lockedShip.disabled).toBe(true);
+    expect(lockedShip.value).toBe("uss_dauntless");
   });
 });

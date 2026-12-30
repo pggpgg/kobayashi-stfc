@@ -50,13 +50,15 @@ import { useLoopClimb } from "../lib/useLoopClimb";
 
 const SELECTED_LOOP_KEY = "kobayashi_loops_selected";
 const SELECTED_LOOP_VARIANTS_KEY = "kobayashi_loops_selected_variants";
+const SELECTED_LOOP_GOALS_KEY = "kobayashi_loops_selected_goals";
+const SELECTED_LOOP_SHIPS_KEY = "kobayashi_loops_selected_ships";
 const SORTED_LOOPS = [...LOOP_CATALOG].sort((a, b) =>
   a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
 );
 
-function loadSelectedLoopVariants(): Record<string, string> {
+function loadStoredStringMap(key: string): Record<string, string> {
   try {
-    const raw = localStorage.getItem(SELECTED_LOOP_VARIANTS_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
@@ -68,6 +70,21 @@ function loadSelectedLoopVariants(): Record<string, string> {
     }
   } catch {}
   return {};
+}
+
+function saveStoredStringMap(key: string, map: Record<string, string>): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(map));
+  } catch {}
+}
+
+function defaultGoalForLoop(loop: LoopDefinition): LoopGoalId {
+  if (loop.defaultGoalId && loop.goals.includes(loop.defaultGoalId)) {
+    return loop.defaultGoalId;
+  }
+  return loop.goals.includes("kills_per_hull")
+    ? "kills_per_hull"
+    : loop.goals[0];
 }
 
 function initialLoop(): LoopDefinition {
@@ -349,11 +366,13 @@ export default function LoopsWorkspace() {
   const [selectedLoopId, setSelectedLoopId] = useState(() => initialLoop().id);
   const [selectedVariantByLoop, setSelectedVariantByLoop] = useState<
     Record<string, string>
-  >(loadSelectedLoopVariants);
-  const [goalId, setGoalId] = useState<LoopGoalId>(
-    () => initialLoop().defaultGoalId ?? "kills_per_hull",
-  );
-  const [selectedShipId, setSelectedShipId] = useState("");
+  >(() => loadStoredStringMap(SELECTED_LOOP_VARIANTS_KEY));
+  const [selectedGoalByLoop, setSelectedGoalByLoop] = useState<
+    Record<string, string>
+  >(() => loadStoredStringMap(SELECTED_LOOP_GOALS_KEY));
+  const [selectedShipByLoop, setSelectedShipByLoop] = useState<
+    Record<string, string>
+  >(() => loadStoredStringMap(SELECTED_LOOP_SHIPS_KEY));
   const [hostiles, setHostiles] = useState<HostileListItem[]>([]);
   const [ships, setShips] = useState<ShipListItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -384,6 +403,22 @@ export default function LoopsWorkspace() {
       defaultLoopVariantId(selectedLoop),
   );
   const selectedVariantId = selectedVariant?.id ?? null;
+  const storedGoal = selectedGoalByLoop[selectedLoop.id];
+  const goalId: LoopGoalId =
+    storedGoal && selectedLoop.goals.includes(storedGoal as LoopGoalId)
+      ? (storedGoal as LoopGoalId)
+      : defaultGoalForLoop(selectedLoop);
+  const specialtyShip = selectedLoop.specialtyShipIds.find((id) =>
+    ships.some((ship) => ship.id === id),
+  );
+  const storedShip = selectedShipByLoop[selectedLoop.id];
+  const selectedShipId =
+    selectedLoop.shipPolicy === "required"
+      ? (specialtyShip ?? selectedLoop.specialtyShipIds[0] ?? "")
+      : storedShip &&
+          (ships.length === 0 || ships.some((ship) => ship.id === storedShip))
+        ? storedShip
+        : (specialtyShip ?? ships[0]?.id ?? "");
 
   useEffect(() => {
     let cancelled = false;
@@ -431,18 +466,7 @@ export default function LoopsWorkspace() {
     try {
       localStorage.setItem(SELECTED_LOOP_KEY, selectedLoop.id);
     } catch {}
-    if (!selectedLoop.goals.includes(goalId)) {
-      setGoalId(selectedLoop.defaultGoalId ?? selectedLoop.goals[0]);
-    }
-    const specialty = selectedLoop.specialtyShipIds.find((id) =>
-      ships.some((ship) => ship.id === id),
-    );
-    if (selectedLoop.shipPolicy === "required") {
-      setSelectedShipId(specialty ?? selectedLoop.specialtyShipIds[0] ?? "");
-    } else if (!selectedShipId) {
-      setSelectedShipId(specialty ?? ships[0]?.id ?? "");
-    }
-  }, [selectedLoop, ships, goalId, selectedShipId]);
+  }, [selectedLoop.id]);
 
   useEffect(() => {
     if (!activeProfileId || climb.isClimbing) return;
@@ -573,11 +597,6 @@ export default function LoopsWorkspace() {
   const selectLoop = (id: string) => {
     if (climb.isClimbing) return;
     setSelectedLoopId(id);
-    const nextLoop = LOOP_CATALOG.find((loop) => loop.id === id);
-    if (nextLoop?.defaultGoalId) {
-      setGoalId(nextLoop.defaultGoalId);
-    }
-    setSelectedShipId("");
     setResetNotice(null);
   };
 
@@ -585,9 +604,23 @@ export default function LoopsWorkspace() {
     if (climb.isClimbing) return;
     setSelectedVariantByLoop((prev) => {
       const next = { ...prev, [selectedLoop.id]: variantId };
-      try {
-        localStorage.setItem(SELECTED_LOOP_VARIANTS_KEY, JSON.stringify(next));
-      } catch {}
+      saveStoredStringMap(SELECTED_LOOP_VARIANTS_KEY, next);
+      return next;
+    });
+  };
+
+  const selectGoal = (nextGoalId: LoopGoalId) => {
+    setSelectedGoalByLoop((prev) => {
+      const next = { ...prev, [selectedLoop.id]: nextGoalId };
+      saveStoredStringMap(SELECTED_LOOP_GOALS_KEY, next);
+      return next;
+    });
+  };
+
+  const selectShip = (nextShipId: string) => {
+    setSelectedShipByLoop((prev) => {
+      const next = { ...prev, [selectedLoop.id]: nextShipId };
+      saveStoredStringMap(SELECTED_LOOP_SHIPS_KEY, next);
       return next;
     });
   };
@@ -857,7 +890,7 @@ export default function LoopsWorkspace() {
                 <select
                   value={goalId}
                   onChange={(event) =>
-                    setGoalId(event.target.value as LoopGoalId)
+                    selectGoal(event.target.value as LoopGoalId)
                   }
                 >
                   {availableGoals.map((goal) => (
@@ -873,7 +906,7 @@ export default function LoopsWorkspace() {
                 <select
                   value={selectedShipId}
                   disabled={selectedLoop.shipPolicy === "required"}
-                  onChange={(event) => setSelectedShipId(event.target.value)}
+                  onChange={(event) => selectShip(event.target.value)}
                 >
                   {requiredShip &&
                     !ships.some((ship) => ship.id === requiredShip) && (
