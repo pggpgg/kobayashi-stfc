@@ -438,10 +438,13 @@
       "ignore_upstream_value_is_percentage": true
     },
     "1465044910": {
-      "timing": "receive_damage",
-      "effect_type": "combat_noop",
-      "value_override": 0,
-      "unsupported_reason": "Unfettered Revenge requires a five-round cumulative Weapon Damage bonus per incoming Armada weapon attack, once per volley even with multiple shots."
+      "timing": "defense_phase",
+      "effect_type": "reactive_weapon_damage_stack",
+      "value_is_percentage": false,
+      "ignore_upstream_value_is_percentage": true,
+      "duration_rounds": 5,
+      "condition_opponent_ship_class": "armada",
+      "values_scale_with_ship_level": true
     },
     "1492898704": {
       "timing": "combat_begin",

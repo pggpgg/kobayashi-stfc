@@ -355,7 +355,19 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   `1567481980`). Canary at exercises `OnHitHostileAllDefensesFlatSub`,
 ///   `DefenderHullMaxDrainPerRound` with effective-max-hull Burning scaling, and `CombatBegin`
 ///   chance-gated defense modifiers.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 71;
+/// * 71 → 72: Live-verified Revenant vs Borg Type 03.2 Solo Armada fixes & N1–N8 validation
+///   unquarantines — round-end Burning bypasses Apex Barrier (`bonus_damage * round_end_apex_factor +
+///   burning_damage`), `HitTaken` `CritDamage` `Add` stacks per enemy weapon volley (Byr
+///   Ch'Kelrer `2757146314`, Tom Paris `2246984954`), Borg Nanoplating (`3044733190`) exact
+///   60-level tier-gated Solo-Armada seats, chance-synergy resolution (`ranked_is_value_chance=1`),
+///   Harcourt Fenton Mudd (`2186472721`, `ChanceAttackerShieldMitigationBonus`), Arix (`2603504550`,
+///   Energy-only per-shot Burning), Bones (`1520108895`, `BridgeOfficerDefenseFlat` +
+///   `ReactiveDefenseDelta`), The Vindicator (*Unfettered Revenge* `1465044910`, 5-round Armada
+///   `ReactiveDamageTaken` weapon-damage stacking), Serene Squall Automated Defenses uncapped
+///   RoundStart `+5,000%` SHP repair (`ShieldRegenMaxFraction(50.0)`), and Qa'Ug (`4197012360`,
+///   `CumulativeHostileBaseDefenseStatsReduction`). Canary `au_revenant_n1_n8_mechanics` covers
+///   the new engine paths while this bump invalidates catalog- and profile-resolved observations.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 72;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -2056,6 +2068,135 @@ fn canary_fight_summaries() -> Vec<String> {
         at_res.defender_hull_remaining,
         at_res.attacker_hull_remaining,
         at_res.rounds_simulated
+    ));
+
+    // Canary `au`: Burning bypassing Apex Barrier, ChanceAttackerShieldMitigationBonus (Mudd),
+    // Energy-only per-shot Burning (Arix), CumulativeHostileBaseDefenseStatsReduction (Qa'Ug),
+    // and BridgeOfficerDefenseFlat + ReactiveDefenseDelta (Bones + Six of Eleven).
+    let mut au_att = canary_combatant("canary_au_attacker");
+    au_att.hull_health = 50_000.0;
+    au_att.shield_health = 40_000.0;
+    au_att.shield_mitigation = 0.80;
+    au_att.weapons = vec![
+        crate::combat::WeaponStats {
+            attack: 200.0,
+            shots: Some(1),
+            crit_chance: Some(0.0),
+            crit_multiplier: Some(1.5),
+            weapon_type: crate::combat::WeaponType::Kinetic,
+            ..Default::default()
+        },
+        crate::combat::WeaponStats {
+            attack: 200.0,
+            shots: Some(1),
+            crit_chance: Some(0.0),
+            crit_multiplier: Some(1.5),
+            weapon_type: crate::combat::WeaponType::Energy,
+            ..Default::default()
+        },
+    ];
+    let mut au_def = canary_combatant("canary_au_defender");
+    au_def.attack = 1_000.0;
+    au_def.hull_health = 100_000.0;
+    au_def.shield_health = 50_000.0;
+    au_def.apex_barrier = 30_000.0;
+    au_def.hostile_mitigation_params = Some(crate::combat::HostileMitigationParams {
+        defender_stats: crate::combat::DefenderStats {
+            armor: 5_000.0,
+            shield_deflection: 5_000.0,
+            dodge: 5_000.0,
+        },
+        weapon_pierce_defender_stats: None,
+        base_attacker_stats: crate::combat::AttackerStats {
+            armor_piercing: 2_500.0,
+            shield_piercing: 2_500.0,
+            accuracy: 2_500.0,
+        },
+        profile_piercing_fractions: None,
+        base_attacker_weapon_stats: Vec::new(),
+        ship_type: crate::combat::ShipType::Survey,
+        mystery_mitigation_factor: 0.0,
+        floor: 0.0,
+        ceiling: 1.0,
+        round_native_defense_stats: false,
+    });
+    let au_crew = CrewConfiguration {
+        seats: vec![
+            canary_seat(
+                CrewSeat::Captain,
+                AbilityClass::CaptainManeuver,
+                TimingWindow::CombatBegin,
+                AbilityEffect::ChanceAttackerShieldMitigationBonus {
+                    bonus: 0.18,
+                    chance: 1.0,
+                    duration_rounds: 2,
+                },
+            ),
+            CrewSeatContext::legacy(
+                CrewSeat::Captain,
+                Ability {
+                    name: "canary_au_energy_burn".to_string(),
+                    class: AbilityClass::CaptainManeuver,
+                    timing: TimingWindow::AttackPhase,
+                    boostable: false,
+                    effect: AbilityEffect::Burning {
+                        chance: 1.0,
+                        duration_rounds: 1,
+                    },
+                    condition: None,
+                    weapon_scope: crate::combat::WeaponTypeScope::EnergyOnly,
+                },
+                false,
+            ),
+            canary_seat(
+                CrewSeat::Captain,
+                AbilityClass::CaptainManeuver,
+                TimingWindow::RoundStart,
+                AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(0.35),
+            ),
+            canary_seat(
+                CrewSeat::Bridge,
+                AbilityClass::BridgeAbility,
+                TimingWindow::DefensePhase,
+                AbilityEffect::ReactiveDamageTaken {
+                    trigger: crate::combat::DamageTakenTrigger::AnyDamage,
+                    kind: crate::combat::ReactiveDamageTakenKind::BridgeOfficerDefenseFlat(500.0),
+                    chance: 1.0,
+                    duration_rounds: 0,
+                },
+            ),
+            canary_seat(
+                CrewSeat::Captain,
+                AbilityClass::CaptainManeuver,
+                TimingWindow::AttackPhase,
+                AbilityEffect::ReactiveDefenseDelta {
+                    target: crate::combat::CrewStatScaledTarget::DefenderShieldDrainFlat,
+                    coefficient: 0.20,
+                    cumulative: false,
+                    on_hit: true,
+                },
+            ),
+        ],
+    };
+    let au_res = crate::combat::simulate_combat_with_defender_faction_and_defender_crew(
+        &au_att,
+        &au_def,
+        &canary_config(3, 137),
+        &au_crew,
+        crate::combat::OpponentFactionTag::Unknown,
+        crate::combat::ShipType::Survey,
+        crate::combat::ShipType::Battleship,
+        true,
+        false,
+        &CrewConfiguration::default(),
+    );
+    summaries.push(format!(
+        "au_revenant_n1_n8_mechanics:dmg={:.6};dhull={:.6};dshield={:.6};ahull={:.6};rounds={};",
+        au_res.total_damage,
+        au_res.defender_hull_remaining,
+        au_res.defender_shield_remaining,
+        au_res.attacker_hull_remaining,
+        au_res.rounds_simulated
     ));
     summaries
 }
@@ -4267,7 +4408,10 @@ mod tests {
     #[test]
     fn canary_fights_are_not_degenerate() {
         let summaries = canary_fight_summaries();
-        assert_eq!(summaries.len(), 56);
+        assert_eq!(summaries.len(), 57);
+        assert!(summaries
+            .iter()
+            .any(|s| s.starts_with("au_revenant_n1_n8_mechanics:")));
         assert!(summaries
             .iter()
             .any(|s| s.starts_with("at_kira_tal_chance_defenses:")));

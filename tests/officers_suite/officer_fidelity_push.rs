@@ -1,8 +1,11 @@
+use std::collections::HashMap;
+
 use kobayashi::combat::{
-    simulate_combat_with_defender_faction_and_defender_crew, Ability, AbilityClass,
-    AbilityCondition, AbilityEffect, AttackerStats, Combatant, CrewConfiguration, CrewSeat,
-    CrewSeatContext, DefenderStats, HostileMitigationParams, OpponentFactionTag, ShipType,
-    SimulationConfig, TimingWindow, TraceMode, WeaponStats, NO_EXPLICIT_CONTRIBUTION_BATCH,
+    simulate_combat, simulate_combat_with_defender_faction_and_defender_crew, Ability,
+    AbilityClass, AbilityCondition, AbilityEffect, AttackerStats, Combatant, CrewConfiguration,
+    CrewSeat, CrewSeatContext, DefenderStats, HostileMitigationParams, OpponentFactionTag,
+    ShipType, SimulationConfig, TimingWindow, TraceMode, WeaponStats,
+    NO_EXPLICIT_CONTRIBUTION_BATCH,
 };
 use kobayashi::lcars::{
     build_officer_model_file_default, index_lcars_officers_by_id, resolve_crew_to_buff_set,
@@ -696,13 +699,32 @@ fn badgey_all_defenses_reduction_and_self_all_piercing_scale_outbound_mitigation
         ahvix.seats
     );
 
-    // Remaining quarantined AllDefenses rows (Joachim captain, Khan captain, Qa'Ug captain)
+    // Qa'Ug captain (4197012360) now compiles to CumulativeHostileBaseDefenseStatsReduction
+    // at RoundStart (verified 2026-12-29 N8a/b captures #47-#49 vs Mirror Universe hostiles).
+    let qaug = resolve_crew_to_buff_set(
+        "qa-ug-a165bf",
+        &[],
+        &[],
+        &officers,
+        &ResolveOptions::default(),
+    )
+    .crew;
+    assert!(
+        qaug.seats.iter().any(|s| {
+            s.ability.timing == TimingWindow::RoundStart
+                && matches!(
+                    s.ability.effect,
+                    AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(v)
+                        if (v - 0.35).abs() < 1e-12
+                )
+        }),
+        "expected Qa'Ug captain to compile to CumulativeHostileBaseDefenseStatsReduction(0.35): {:?}",
+        qaug.seats
+    );
+
+    // Remaining quarantined AllDefenses rows (Joachim captain, Khan captain)
     // must remain UnsupportedOfficerEffect.
-    for (cap, br) in [
-        ("joachim-03587e", vec![]),
-        ("khan-3f1d1e", vec![]),
-        ("qa-ug-a165bf", vec![]),
-    ] {
+    for (cap, br) in [("joachim-03587e", vec![]), ("khan-3f1d1e", vec![])] {
         let crew =
             resolve_crew_to_buff_set(cap, &br, &[], &officers, &ResolveOptions::default()).crew;
         assert!(
@@ -1418,4 +1440,760 @@ fn chance_base_mitigation_and_hostile_defense_reduction_roll_once_at_combat_begi
         (25..=80).contains(&opp_procs),
         "expected ~50/200 procs for 25% chance, got {opp_procs}"
     );
+}
+
+#[test]
+fn burning_bypasses_defender_apex_barrier() {
+    // Live Borg Type 03.2 Solo Armada logs (#2, #3, #29-#32, Apex Barrier 27,273-30,000) confirm
+    // Burning removes exact 1.000% of effective max hull per round with zero Apex reduction.
+    let attacker = Combatant {
+        id: "attacker".into(),
+        hull_health: 100_000.0,
+        shield_health: 0.0,
+        weapons: vec![WeaponStats {
+            attack: 0.0,
+            shots: Some(1),
+            crit_chance: Some(0.0),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let defender = Combatant {
+        id: "borg_032".into(),
+        attack: 0.0,
+        hull_health: 100_000.0,
+        shield_health: 0.0,
+        apex_barrier: 30_000.0, // round_end_apex_factor = 0.25 if wrongly applied
+        ..Default::default()
+    };
+    let crew = CrewConfiguration {
+        seats: vec![CrewSeatContext {
+            seat: CrewSeat::BelowDeck,
+            ability: Ability {
+                name: "burning".into(),
+                class: AbilityClass::BelowDeck,
+                timing: TimingWindow::RoundStart,
+                boostable: false,
+                effect: AbilityEffect::Burning {
+                    chance: 1.0,
+                    duration_rounds: 3,
+                },
+                condition: None,
+                weapon_scope: Default::default(),
+            },
+            boosted: false,
+            officer_id: None,
+            contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+        }],
+    };
+    let config = SimulationConfig {
+        rounds: 3,
+        seed: 7,
+        trace_mode: TraceMode::Events,
+        ..Default::default()
+    };
+    let res = simulate_combat(&attacker, &defender, &config, &crew);
+    assert!(
+        (res.defender_hull_remaining - 97_000.0).abs() < 1e-6,
+        "expected exact 3 * 1% = 3,000 burn hull damage bypassing 30,000 Apex Barrier, got rem={}",
+        res.defender_hull_remaining
+    );
+}
+
+#[test]
+fn byr_ch_kelrer_and_tom_paris_hit_taken_crit_damage_stack_per_volley() {
+    let officers = index_lcars_officers_by_id(build_officer_model_file_default().unwrap().officers);
+    let byr = resolve_crew_to_buff_set(
+        "",
+        &["byr-ch-kelrer-090eff".into()],
+        &[],
+        &officers,
+        &ResolveOptions {
+            tier: Some(1),
+            ..Default::default()
+        },
+    )
+    .crew;
+    let byr_seat = byr
+        .seats
+        .iter()
+        .find(|s| {
+            s.ability.timing == TimingWindow::DefensePhase
+                && matches!(
+                    s.ability.effect,
+                    AbilityEffect::DamageTakenCritStack {
+                        duration_rounds: 4,
+                        reduce_opponent: false,
+                        ..
+                    }
+                )
+        })
+        .expect("Byr Ch'Kelrer bridge must resolve to 4-round DamageTakenCritStack");
+    assert!(matches!(
+        byr_seat.ability.effect,
+        AbilityEffect::DamageTakenCritStack { amount, .. } if (amount - 0.05).abs() < 1e-12
+    ));
+
+    let paris = resolve_crew_to_buff_set(
+        "",
+        &["tom-paris-3640cc".into()],
+        &[],
+        &officers,
+        &ResolveOptions {
+            tier: Some(1),
+            ..Default::default()
+        },
+    )
+    .crew;
+    assert!(
+        paris.seats.iter().any(|s| {
+            s.ability.timing == TimingWindow::DefensePhase
+                && matches!(
+                    s.ability.effect,
+                    AbilityEffect::DamageTakenCritStack {
+                        duration_rounds: 1,
+                        reduce_opponent: false,
+                        ..
+                    }
+                )
+        }),
+        "Tom Paris officer ability must resolve to 1-round DamageTakenCritStack: {:?}",
+        paris.seats
+    );
+
+    // 2-weapon attacker (guaranteed crit, 2.0x base) vs 2-weapon enemy:
+    // Each enemy volley adds +0.05 crit damage lasting 4 rounds (inclusive of granting round):
+    //   R1: sub0=2.00 (0), sub1=2.05 (1)
+    //   R2: sub0=2.10 (2), sub1=2.15 (3)
+    //   R3: sub0=2.20 (4), sub1=2.25 (5)
+    //   R4: sub0=2.30 (6), sub1=2.35 (7)
+    //   R5: R1's 2 stacks expire -> plateau at sub0=2.30 (6), sub1=2.35 (7)
+    let attacker = Combatant {
+        id: "revenant".into(),
+        hull_health: 1_000_000.0,
+        shield_health: 0.0,
+        crit_chance: 1.0,
+        crit_multiplier: 2.0,
+        weapons: vec![
+            WeaponStats {
+                attack: 100.0,
+                shots: Some(1),
+                crit_chance: Some(1.0),
+                crit_multiplier: Some(2.0),
+                ..Default::default()
+            };
+            2
+        ],
+        ..Default::default()
+    };
+    let defender = Combatant {
+        id: "armada".into(),
+        hull_health: 1_000_000.0,
+        shield_health: 0.0,
+        mitigation: 0.0,
+        weapons: vec![
+            WeaponStats {
+                attack: 10.0,
+                shots: Some(1),
+                crit_chance: Some(0.0),
+                ..Default::default()
+            };
+            2
+        ],
+        ..Default::default()
+    };
+    let config = SimulationConfig {
+        rounds: 5,
+        seed: 11,
+        trace_mode: TraceMode::Events,
+        ..Default::default()
+    };
+    let res = simulate_combat(&attacker, &defender, &config, &byr);
+    let mults: Vec<f64> = res
+        .events
+        .iter()
+        .filter(|e| e.event_type == "crit_resolution" && e.phase == "attack")
+        .map(|e| e.values["multiplier"].as_f64().unwrap())
+        .collect();
+    let expected: [f64; 10] = [2.0, 2.05, 2.10, 2.15, 2.20, 2.25, 2.30, 2.35, 2.30, 2.35];
+    assert_eq!(mults.len(), expected.len(), "mults={mults:?}");
+    for (idx, (got, want)) in mults.iter().zip(expected.iter()).enumerate() {
+        assert!(
+            (got - want).abs() < 1e-6,
+            "shot {}: expected {want}, got {got} (all={mults:?})",
+            idx + 1
+        );
+    }
+}
+
+#[test]
+fn harcourt_fenton_mudd_synergy_chance_and_two_round_shield_mitigation() {
+    let officers = index_lcars_officers_by_id(build_officer_model_file_default().unwrap().officers);
+    let mudd_chance = |bridge: &[&str]| -> (f64, f64, u32) {
+        let br: Vec<String> = bridge.iter().map(|s| (*s).to_string()).collect();
+        let buff = resolve_crew_to_buff_set(
+            "harry-mudd-374d5f",
+            &br,
+            &[],
+            &officers,
+            &ResolveOptions::default(),
+        );
+        buff.crew
+            .seats
+            .iter()
+            .find_map(|s| match s.ability.effect {
+                AbilityEffect::ChanceAttackerShieldMitigationBonus {
+                    bonus,
+                    chance,
+                    duration_rounds,
+                } => Some((bonus, chance, duration_rounds)),
+                _ => None,
+            })
+            .expect("Mudd captain must produce ChanceAttackerShieldMitigationBonus")
+    };
+    let (b0, c0, d0) = mudd_chance(&[]);
+    let (_, c1_same, _) = mudd_chance(&["sesha-631428"]);
+    let (_, c1_diff, _) = mudd_chance(&["mudd-32546a"]);
+    let (_, c2_diff, _) = mudd_chance(&["mudd-32546a", "eurydice-18b643"]);
+    assert!((b0 - 0.18).abs() < 1e-12 && d0 == 2);
+    assert!((c0 - 0.40).abs() < 1e-12, "solo chance={c0}");
+    assert!((c1_same - 0.50).abs() < 1e-12, "+1 same-class={c1_same}");
+    assert!((c1_diff - 0.60).abs() < 1e-12, "+1 diff-class={c1_diff}");
+    assert!((c2_diff - 0.80).abs() < 1e-12, "+2 diff-class={c2_diff}");
+
+    // Combat check: deterministic +0.18 shield mitigation (0.80 -> 0.98) for R1-R2, 0.80 in R3,
+    // gated on defender_level <= 70.
+    let attacker = Combatant {
+        id: "player".into(),
+        hull_health: 100_000.0,
+        shield_health: 100_000.0,
+        shield_mitigation: 0.80,
+        weapons: vec![WeaponStats {
+            attack: 1.0,
+            shots: Some(1),
+            crit_chance: Some(0.0),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let defender = Combatant {
+        id: "hostile".into(),
+        attack: 1_000.0,
+        hull_health: 100_000.0,
+        shield_health: 0.0,
+        mitigation: 0.0,
+        ..Default::default()
+    };
+    let seat = CrewSeatContext::legacy(
+        CrewSeat::Captain,
+        Ability {
+            name: "mudd_cap".into(),
+            class: AbilityClass::CaptainManeuver,
+            timing: TimingWindow::CombatBegin,
+            boostable: false,
+            effect: AbilityEffect::ChanceAttackerShieldMitigationBonus {
+                bonus: 0.18,
+                chance: 1.0,
+                duration_rounds: 2,
+            },
+            condition: Some(AbilityCondition::DefenderLevelAtMost(70)),
+            weapon_scope: Default::default(),
+        },
+        false,
+    );
+    let crew = CrewConfiguration { seats: vec![seat] };
+    // L60 hostile: R1 & R2 hull damage = 20 each (98% to shield); R3 hull damage = 200 (80% to shield).
+    let res_l60 = simulate_combat(
+        &attacker,
+        &defender,
+        &SimulationConfig {
+            rounds: 3,
+            seed: 5,
+            defender_level: Some(60),
+            ..Default::default()
+        },
+        &crew,
+    );
+    assert!(
+        (res_l60.attacker_hull_remaining - (100_000.0 - 240.0)).abs() < 1e-6,
+        "expected 20 + 20 + 200 = 240 hull loss, got {}",
+        100_000.0 - res_l60.attacker_hull_remaining
+    );
+    // L71 hostile: gate fails -> 200 * 3 = 600 hull loss.
+    let res_l71 = simulate_combat(
+        &attacker,
+        &defender,
+        &SimulationConfig {
+            rounds: 3,
+            seed: 5,
+            defender_level: Some(71),
+            ..Default::default()
+        },
+        &crew,
+    );
+    assert!(
+        (res_l71.attacker_hull_remaining - (100_000.0 - 600.0)).abs() < 1e-6,
+        "expected 600 hull loss vs L71, got {}",
+        100_000.0 - res_l71.attacker_hull_remaining
+    );
+}
+
+#[test]
+fn arix_chance_synergy_and_energy_only_per_shot_burning() {
+    let officers = index_lcars_officers_by_id(build_officer_model_file_default().unwrap().officers);
+    let arix_chance = |bridge: &[&str]| -> f64 {
+        let br: Vec<String> = bridge.iter().map(|s| (*s).to_string()).collect();
+        let buff = resolve_crew_to_buff_set(
+            "arix-b3d602",
+            &br,
+            &[],
+            &officers,
+            &ResolveOptions::default(),
+        );
+        buff.crew
+            .seats
+            .iter()
+            .find_map(|s| match s.ability.effect {
+                AbilityEffect::Burning {
+                    chance,
+                    duration_rounds: 1,
+                } if s.ability.class == AbilityClass::CaptainManeuver
+                    && s.ability.weapon_scope == kobayashi::combat::WeaponTypeScope::EnergyOnly =>
+                {
+                    Some(chance)
+                }
+                _ => None,
+            })
+            .expect("Arix captain must resolve to EnergyOnly 1R Burning")
+    };
+    assert!((arix_chance(&[]) - 0.10).abs() < 1e-12);
+    assert!((arix_chance(&["vemet-00a218"]) - 0.12).abs() < 1e-12);
+    assert!((arix_chance(&["kumak-c5b0db"]) - 0.15).abs() < 1e-12);
+    assert!((arix_chance(&["kumak-c5b0db", "nero-1aeca9"]) - 0.20).abs() < 1e-12);
+
+    // Per-shot empirical proc rate on a 6-shot Energy weapon at p=0.20:
+    // P(at least 1 proc in 6 shots) = 1 - 0.8^6 = 0.7379 (vs 0.20 if rolled once per attack).
+    let buff = resolve_crew_to_buff_set(
+        "arix-b3d602",
+        &["kumak-c5b0db".into(), "nero-1aeca9".into()],
+        &[],
+        &officers,
+        &ResolveOptions::default(),
+    );
+    let cap_seat = buff
+        .crew
+        .seats
+        .into_iter()
+        .find(|s| s.ability.class == AbilityClass::CaptainManeuver)
+        .unwrap();
+    let crew = CrewConfiguration {
+        seats: vec![cap_seat],
+    };
+    let energy_att = Combatant {
+        id: "energy".into(),
+        hull_health: 100_000.0,
+        weapons: vec![WeaponStats {
+            attack: 10.0,
+            shots: Some(6),
+            crit_chance: Some(0.0),
+            weapon_type: kobayashi::combat::WeaponType::Energy,
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let defender = Combatant {
+        id: "target".into(),
+        hull_health: 100_000.0,
+        ..Default::default()
+    };
+    let mut burned_trials = 0usize;
+    for seed in 1..=200 {
+        let res = simulate_combat(
+            &energy_att,
+            &defender,
+            &SimulationConfig {
+                rounds: 1,
+                seed,
+                ..Default::default()
+            },
+            &crew,
+        );
+        // 60 weapon damage; +1,000 burn damage if Burning triggered.
+        if (defender.hull_health - res.defender_hull_remaining) > 500.0 {
+            burned_trials += 1;
+        }
+    }
+    assert!(
+        (120..=175).contains(&burned_trials),
+        "expected ~148/200 (73.8%) per-shot Burning procs on 6-shot Energy weapon, got {burned_trials}"
+    );
+}
+
+#[test]
+fn bones_oa_dynamically_scales_six_of_eleven_shield_drain_exact_n5() {
+    // Reproduces live N5 capture #43: Six of Eleven L15 (585.2) + Bones T5 L30 (658.17) +
+    // Stonn L30 (585.04) => raw_bridge_defense = 1,828.41; Bones tier 5 (0.30) adds
+    // +548.523 Defense per enemy weapon attack -> Six of Eleven (0.20) drains
+    // +109.7046 extra SHP per accumulated Bones stack:
+    //   R1 (0 stacks): 29,179.20
+    //   R2 (2 stacks after 2 enemy weapons in R1): 29,398.61
+    //   R3 (3 stacks after 1 enemy weapon in R2): 29,508.31
+    let officers = index_lcars_officers_by_id(build_officer_model_file_default().unwrap().officers);
+    let buff = resolve_crew_to_buff_set(
+        "six-of-eleven-20cbe8",
+        &["bones-ddc8a9".into()],
+        &[],
+        &officers,
+        &ResolveOptions {
+            officer_tiers: Some(HashMap::from([
+                ("six-of-eleven-20cbe8".into(), 1),
+                ("bones-ddc8a9".into(), 5),
+            ])),
+            ..Default::default()
+        },
+    );
+    assert!(
+        buff.crew.seats.iter().any(|s| {
+            s.ability.timing == TimingWindow::DefensePhase
+                && matches!(
+                    s.ability.effect,
+                    AbilityEffect::CrewStatScaledDeferred {
+                        target: kobayashi::combat::CrewStatScaledTarget::BridgeOfficerDefense,
+                        coefficient,
+                        ..
+                    } if (coefficient - 0.30).abs() < 1e-12
+                )
+        }),
+        "Bones tier 5 must compile to BridgeOfficerDefense(0.30): {:?}",
+        buff.crew.seats
+    );
+
+    let raw_bridge_def = 1_828.41_f64;
+    let bones_delta_per_hit = 0.30 * raw_bridge_def; // 548.523
+    let base_drain = 29_179.20_f64;
+    let attacker = Combatant {
+        id: "player".into(),
+        hull_health: 1_000_000.0,
+        shield_health: 0.0,
+        weapons: vec![WeaponStats {
+            attack: 0.0,
+            shots: Some(1),
+            crit_chance: Some(0.0),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    // Enemy fires 2 weapons in R1 (w0 every round, w1 every 2 rounds starting R1) ->
+    // 2 incoming volleys in R1, 1 incoming volley in R2.
+    let defender = Combatant {
+        id: "hostile".into(),
+        hull_health: 1_000_000.0,
+        shield_health: 200_000.0,
+        weapons: vec![
+            WeaponStats {
+                attack: 10.0,
+                shots: Some(1),
+                crit_chance: Some(0.0),
+                ..Default::default()
+            },
+            WeaponStats {
+                attack: 10.0,
+                shots: Some(1),
+                crit_chance: Some(0.0),
+                firing_schedule: Some(kobayashi::combat::WeaponFiringSchedule {
+                    first_round: 1,
+                    interval_rounds: 2,
+                }),
+                ..Default::default()
+            },
+        ],
+        ..Default::default()
+    };
+    let crew = CrewConfiguration {
+        seats: vec![
+            CrewSeatContext::legacy(
+                CrewSeat::Captain,
+                Ability {
+                    name: "six_drain".into(),
+                    class: AbilityClass::CaptainManeuver,
+                    timing: TimingWindow::AttackPhase,
+                    boostable: false,
+                    effect: AbilityEffect::OnHitDefenderShieldDrainFlat(base_drain),
+                    condition: None,
+                    weapon_scope: Default::default(),
+                },
+                false,
+            ),
+            CrewSeatContext::legacy(
+                CrewSeat::Captain,
+                Ability {
+                    name: "six_drain_reactive_defense_delta".into(),
+                    class: AbilityClass::CaptainManeuver,
+                    timing: TimingWindow::AttackPhase,
+                    boostable: false,
+                    effect: AbilityEffect::ReactiveDefenseDelta {
+                        target: kobayashi::combat::CrewStatScaledTarget::DefenderShieldDrainFlat,
+                        coefficient: 0.20,
+                        cumulative: false,
+                        on_hit: true,
+                    },
+                    condition: None,
+                    weapon_scope: Default::default(),
+                },
+                false,
+            ),
+            CrewSeatContext::legacy(
+                CrewSeat::Bridge,
+                Ability {
+                    name: "bones_def".into(),
+                    class: AbilityClass::BridgeAbility,
+                    timing: TimingWindow::DefensePhase,
+                    boostable: false,
+                    effect: AbilityEffect::ReactiveDamageTaken {
+                        trigger: kobayashi::combat::DamageTakenTrigger::AnyDamage,
+                        kind: kobayashi::combat::ReactiveDamageTakenKind::BridgeOfficerDefenseFlat(
+                            bones_delta_per_hit,
+                        ),
+                        chance: 1.0,
+                        duration_rounds: 0,
+                    },
+                    condition: Some(AbilityCondition::DefenderLevelAtMost(70)),
+                    weapon_scope: Default::default(),
+                },
+                false,
+            ),
+        ],
+    };
+    let res = simulate_combat(
+        &attacker,
+        &defender,
+        &SimulationConfig {
+            rounds: 3,
+            seed: 13,
+            defender_level: Some(36),
+            ..Default::default()
+        },
+        &crew,
+    );
+    let expected_total_drain = base_drain
+        + (base_drain + 0.20 * 2.0 * bones_delta_per_hit)
+        + (base_drain + 0.20 * 3.0 * bones_delta_per_hit);
+    let actual_total_drain = defender.shield_health - res.defender_shield_remaining;
+    assert!(
+        (actual_total_drain - expected_total_drain).abs() < 0.01,
+        "expected exact N5 drain {expected_total_drain:.4}, got {actual_total_drain:.4}"
+    );
+}
+
+#[test]
+fn qaug_captain_cumulatively_reduces_hostile_defenses_while_self_hull_breached() {
+    let officers = index_lcars_officers_by_id(build_officer_model_file_default().unwrap().officers);
+    let qaug_crew = resolve_crew_to_buff_set(
+        "qa-ug-a165bf",
+        &[],
+        &[],
+        &officers,
+        &ResolveOptions::default(),
+    )
+    .crew;
+    let attacker = Combatant {
+        id: "player".into(),
+        hull_health: 500_000.0,
+        shield_health: 0.0,
+        weapons: vec![WeaponStats {
+            attack: 100.0,
+            shots: Some(1),
+            crit_chance: Some(0.0),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let defender = Combatant {
+        id: "mu_hostile".into(),
+        attack: 10.0,
+        hull_health: 500_000.0,
+        shield_health: 0.0,
+        hostile_mitigation_params: Some(HostileMitigationParams {
+            defender_stats: DefenderStats {
+                armor: 2_000.0,
+                shield_deflection: 2_000.0,
+                dodge: 2_000.0,
+            },
+            weapon_pierce_defender_stats: None,
+            base_attacker_stats: AttackerStats {
+                armor_piercing: 500.0,
+                shield_piercing: 500.0,
+                accuracy: 500.0,
+            },
+            profile_piercing_fractions: None,
+            base_attacker_weapon_stats: Vec::new(),
+            ship_type: ShipType::Explorer,
+            mystery_mitigation_factor: 0.0,
+            floor: 0.16,
+            ceiling: 0.712,
+            round_native_defense_stats: false,
+        }),
+        ..Default::default()
+    };
+    let mu_breach_defender_crew = CrewConfiguration {
+        seats: vec![CrewSeatContext::legacy(
+            CrewSeat::Ship,
+            Ability {
+                name: "deadlock_hull_breach".into(),
+                class: AbilityClass::ShipAbility,
+                timing: TimingWindow::CombatBegin,
+                boostable: false,
+                effect: AbilityEffect::HullBreach {
+                    chance: 1.0,
+                    duration_rounds: 10,
+                    requires_critical: false,
+                },
+                condition: None,
+                weapon_scope: Default::default(),
+            },
+            false,
+        )],
+    };
+    let config = SimulationConfig {
+        rounds: 3,
+        seed: 19,
+        trace_mode: TraceMode::Events,
+        ..Default::default()
+    };
+    // With self Hull Breach (N8a): mitigation drops cumulatively R1 -> R2 -> R3.
+    let res_breached = simulate_combat_with_defender_faction_and_defender_crew(
+        &attacker,
+        &defender,
+        &config,
+        &qaug_crew,
+        OpponentFactionTag::Unknown,
+        ShipType::Explorer,
+        ShipType::Battleship,
+        true,
+        false,
+        &mu_breach_defender_crew,
+    );
+    let mits_breached = outbound_mitigation_by_round(&res_breached);
+    // Without Hull Breach (N8b control): Qa'Ug must not fire -> mitigation stays constant.
+    let res_control = simulate_combat_with_defender_faction_and_defender_crew(
+        &attacker,
+        &defender,
+        &config,
+        &qaug_crew,
+        OpponentFactionTag::Unknown,
+        ShipType::Explorer,
+        ShipType::Battleship,
+        true,
+        false,
+        &CrewConfiguration::default(),
+    );
+    let mits_control = outbound_mitigation_by_round(&res_control);
+    assert!(
+        (mits_control[0] - mits_control[1]).abs() < 1e-9
+            && (mits_control[1] - mits_control[2]).abs() < 1e-9,
+        "Qa'Ug must stay inert without SelfHasHullBreach: {mits_control:?}"
+    );
+    assert!(
+        mits_breached[0] < mits_control[0] && mits_breached[1] < mits_breached[0],
+        "Qa'Ug must cumulatively reduce enemy defenses across rounds while self Hull Breached: breached={mits_breached:?} control={mits_control:?}"
+    );
+}
+
+#[test]
+fn borg_nanoplating_tier_gated_curves_and_solo_armada_gate() {
+    use kobayashi::combat::EnemyType;
+    use kobayashi::data::forbidden_chaos::{
+        load_forbidden_chaos, BORG_NANOPLATING_FORBIDDEN_TECH_FID, DEFAULT_FORBIDDEN_CHAOS_PATH,
+    };
+    use kobayashi::data::import::ForbiddenTechEntry;
+    use kobayashi::data::profile::{
+        borg_nanoplating_forbidden_tech_seats, merge_tech_fids_into_profile_with_level_tier,
+        PlayerProfile,
+    };
+
+    let catalog = load_forbidden_chaos(DEFAULT_FORBIDDEN_CHAOS_PATH)
+        .expect("load data/forbidden_chaos_tech.json");
+
+    // Must never merge flat into unconditional PlayerProfile bonuses.
+    let t2_l10 = vec![ForbiddenTechEntry {
+        fid: BORG_NANOPLATING_FORBIDDEN_TECH_FID,
+        tier: 2,
+        level: 10,
+        shard_count: 0,
+    }];
+    let mut profile = PlayerProfile::default();
+    merge_tech_fids_into_profile_with_level_tier(
+        &mut profile,
+        &[BORG_NANOPLATING_FORBIDDEN_TECH_FID],
+        &t2_l10,
+        &catalog,
+        false,
+    );
+    assert!(
+        profile.bonuses.is_empty(),
+        "Borg Nanoplating must not merge flat into PlayerProfile::bonuses: {:?}",
+        profile.bonuses
+    );
+
+    // Tier 2 Level 10 (live Revenant logs #29-#32): ONLY +14% crit chance unlocked.
+    let seats_t2_l10 = borg_nanoplating_forbidden_tech_seats(
+        &t2_l10,
+        &[BORG_NANOPLATING_FORBIDDEN_TECH_FID],
+        &catalog,
+    );
+    assert_eq!(seats_t2_l10.len(), 1, "seats={seats_t2_l10:?}");
+    assert!(matches!(
+        seats_t2_l10[0].ability.effect,
+        AbilityEffect::CritChanceBonus(v) if (v - 0.14).abs() < 1e-12
+    ));
+    assert_eq!(
+        seats_t2_l10[0].ability.condition,
+        Some(AbilityCondition::And(vec![
+            AbilityCondition::DefenderIsNpcHostile,
+            AbilityCondition::EngagementIncludes(EnemyType::SoloArmadas),
+        ]))
+    );
+
+    // Tier 3 Level 10: unlocks +100% (1.0) All Piercing alongside +14% crit chance.
+    let t3_l10 = vec![ForbiddenTechEntry {
+        fid: BORG_NANOPLATING_FORBIDDEN_TECH_FID,
+        tier: 3,
+        level: 10,
+        shard_count: 0,
+    }];
+    let seats_t3_l10 = borg_nanoplating_forbidden_tech_seats(
+        &t3_l10,
+        &[BORG_NANOPLATING_FORBIDDEN_TECH_FID],
+        &catalog,
+    );
+    assert_eq!(seats_t3_l10.len(), 2, "seats={seats_t3_l10:?}");
+    assert!(seats_t3_l10
+        .iter()
+        .any(|s| matches!(s.ability.effect, AbilityEffect::BasePiercingStatsBonus(v) if (v - 1.0).abs() < 1e-12)));
+
+    // Tier 12 Level 60: all 4 Solo Armada buffs at max (0.25, 14.0, 18.0, 2.65).
+    let t12_l60 = vec![ForbiddenTechEntry {
+        fid: BORG_NANOPLATING_FORBIDDEN_TECH_FID,
+        tier: 12,
+        level: 60,
+        shard_count: 0,
+    }];
+    let seats_max = borg_nanoplating_forbidden_tech_seats(
+        &t12_l60,
+        &[BORG_NANOPLATING_FORBIDDEN_TECH_FID],
+        &catalog,
+    );
+    assert_eq!(seats_max.len(), 4, "seats={seats_max:?}");
+    assert!(seats_max
+        .iter()
+        .any(|s| matches!(s.ability.effect, AbilityEffect::CritChanceBonus(v) if (v - 0.25).abs() < 1e-12)));
+    assert!(seats_max
+        .iter()
+        .any(|s| matches!(s.ability.effect, AbilityEffect::BasePiercingStatsBonus(v) if (v - 14.0).abs() < 1e-12)));
+    assert!(seats_max
+        .iter()
+        .any(|s| matches!(s.ability.effect, AbilityEffect::BaseMitigationStatsBonus(v) if (v - 18.0).abs() < 1e-12)));
+    assert!(seats_max
+        .iter()
+        .any(|s| matches!(s.ability.effect, AbilityEffect::BaseCritDamageBonus(v) if (v - 2.65).abs() < 1e-12)));
 }

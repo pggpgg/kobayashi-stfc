@@ -104,6 +104,10 @@ pub enum CrewStatScaledTarget {
     /// `coefficient * effective_crew_stat` from defender Armor, Shield Deflection, and Dodge
     /// (e.g. Toli RoundStart cumulative Defense debuff vs Armadas & Invading Entities).
     DefenderAllDefensesFlatSub,
+    /// Reactive `HitTaken` bridge officer Defense bonus (e.g. Bones OA `1520108895`): scenario
+    /// setup resolves `coefficient * raw_bridge_defense` into a permanent per-attack
+    /// [`ReactiveDamageTakenKind::BridgeOfficerDefenseFlat`] stack.
+    BridgeOfficerDefense,
 }
 
 /// Effect granted once per qualifying incoming weapon volley by [`AbilityEffect::ReactiveDamageTaken`].
@@ -127,6 +131,10 @@ pub enum ReactiveDamageTakenKind {
     /// PRE_ALL base piercing points added to AP, SP, and Accuracy before `(1 + piercing_pool)`
     /// (e.g. B'Elanna Torres `HitTaken`, `num_rounds=1`).
     PreAllAllPiercingAdd(f64),
+    /// Flat crew Defense points added permanently to the bridge Defense pool once per qualifying
+    /// incoming weapon attack (e.g. Bones OA `1520108895`, `+X% * raw_bridge_defense`), feeding
+    /// dynamic crew-Defense-scaled abilities in combat (e.g. Six Of Eleven shield drain).
+    BridgeOfficerDefenseFlat(f64),
     ApplyDefenderBurning,
     ApplyDefenderHullBreach,
     ApplyAttackerMorale,
@@ -232,6 +240,15 @@ pub enum AbilityEffect {
     /// [`crate::combat::engine`]'s `effective_incoming_shield_mitigation` helper. Multiple
     /// sources sum additively; the result is clamped to `[0, 1]` at the apply site.
     AttackerShieldMitigationBonus(f64),
+    /// Chance-gated combat-begin additive shield mitigation on the **attacker's own** counter-fire
+    /// defense (e.g. Harcourt Fenton Mudd `2186472721`: `+0.18` for the first 2 rounds vs `<= L70`
+    /// hostiles). Rolled once at `CombatBegin`; `duration_rounds == 0` means permanent, otherwise
+    /// active for rounds `1..=duration_rounds`. Zero RNG draw when absent.
+    ChanceAttackerShieldMitigationBonus {
+        bonus: f64,
+        chance: f64,
+        duration_rounds: u32,
+    },
     /// Officer-granted accuracy bonus; additive fraction (e.g. 0.05 = +5% accuracy). Applied to attacker accuracy for mitigation calculations.
     AccuracyBonus(f64),
     /// Additive fraction merged into the **player** ship’s mitigation when the hostile returns fire
@@ -254,6 +271,10 @@ pub enum AbilityEffect {
     /// Native `ModAllDefenses` / `MultiplySub` on enemy ship: reduces enemy raw Armor, Shield
     /// Deflection and Dodge before mitigation (e.g. Badgey officer).
     HostileBaseDefenseStatsReduction(f64),
+    /// Cumulative round-start `ModAllDefenses` / `MultiplySub` on enemy ship (e.g. Qa'Ug captain
+    /// maneuver `4197012360` while `SelfHasHullBreach` holds): each eligible round adds `v` to the
+    /// enemy's cumulative defense-reduction pool.
+    CumulativeHostileBaseDefenseStatsReduction(f64),
     /// Chance-gated combat-begin `ModAllDefenses` / `MultiplySub` on enemy ship
     /// (e.g. Ahvix `3792739416` vs Eclipse). Rolled once at `CombatBegin`; zero RNG draw when absent.
     ChanceHostileBaseDefenseStatsReduction {
@@ -323,6 +344,15 @@ pub enum AbilityEffect {
         cumulative: bool,
         duration_rounds: u32,
         reactive_trigger: Option<DamageTakenTrigger>,
+        on_hit: bool,
+    },
+    /// Companion dynamic delta for a crew-Defense-scaled ability when the crew also contains a
+    /// reactive in-combat bridge-Defense generator (e.g. Bones OA `1520108895`). At each trigger
+    /// site, adds `coefficient * reactive_bridge_defense_bonus` on top of the static setup base.
+    ReactiveDefenseDelta {
+        target: CrewStatScaledTarget,
+        coefficient: f64,
+        cumulative: bool,
         on_hit: bool,
     },
     /// PRE_ALL base defensive stat points added to raw ship Armor, Shield Deflection, and/or Dodge
@@ -1896,7 +1926,8 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
                 | ReactiveDamageTakenKind::ApexBarrierMultiplierBonus(v)
                 | ReactiveDamageTakenKind::DrainOpponentShieldFlat(v)
                 | ReactiveDamageTakenKind::PreAllAllDefensesAdd(v)
-                | ReactiveDamageTakenKind::PreAllAllPiercingAdd(v) => *v = scale(*v),
+                | ReactiveDamageTakenKind::PreAllAllPiercingAdd(v)
+                | ReactiveDamageTakenKind::BridgeOfficerDefenseFlat(v) => *v = scale(*v),
                 ReactiveDamageTakenKind::ApplyDefenderBurning
                 | ReactiveDamageTakenKind::ApplyDefenderHullBreach
                 | ReactiveDamageTakenKind::ApplyAttackerMorale => {}
@@ -1904,10 +1935,15 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
         }
         AbilityEffect::ShieldMitigationBonus(v) => *v = scale(*v),
         AbilityEffect::AttackerShieldMitigationBonus(v) => *v = scale(*v),
+        AbilityEffect::ChanceAttackerShieldMitigationBonus { bonus, chance, .. } => {
+            *bonus = scale(*bonus);
+            *chance = cap_one(*chance);
+        }
         AbilityEffect::MitigationAdditive(v) => *v = scale(*v),
         AbilityEffect::BaseMitigationStatsBonus(v)
         | AbilityEffect::CumulativeBaseMitigationStatsBonus(v)
         | AbilityEffect::HostileBaseDefenseStatsReduction(v)
+        | AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(v)
         | AbilityEffect::HostileAllDefensesFlatSub { amount: v, .. }
         | AbilityEffect::OnHitHostileAllDefensesFlatSub(v)
         | AbilityEffect::BasePiercingStatsBonus(v)
@@ -1941,6 +1977,9 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
         } => {
             *coefficient = scale(*coefficient);
             *chance = cap_one(*chance);
+        }
+        AbilityEffect::ReactiveDefenseDelta { coefficient, .. } => {
+            *coefficient = scale(*coefficient);
         }
         AbilityEffect::PreAllDefenseAdd {
             armor,
@@ -2117,6 +2156,7 @@ pub fn scale_crew_captain_maneuver_effects(crew: &mut CrewConfiguration, multipl
             AbilityEffect::BaseMitigationStatsBonus(v)
             | AbilityEffect::CumulativeBaseMitigationStatsBonus(v)
             | AbilityEffect::HostileBaseDefenseStatsReduction(v)
+            | AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(v)
             | AbilityEffect::HostileAllDefensesFlatSub { amount: v, .. }
             | AbilityEffect::OnHitHostileAllDefensesFlatSub(v)
             | AbilityEffect::FlatShotsBonus(v)
@@ -2127,7 +2167,10 @@ pub fn scale_crew_captain_maneuver_effects(crew: &mut CrewConfiguration, multipl
             | AbilityEffect::OnHitBaseArmorPiercingBonus(v)
             | AbilityEffect::HostileBaseArmorPiercingReduction(v)
             | AbilityEffect::CumulativeBasePiercingStatsBonus(v) => *v *= multiplier,
-            AbilityEffect::ChanceBaseMitigationStatsBonus { bonus, .. } => *bonus *= multiplier,
+            AbilityEffect::ChanceBaseMitigationStatsBonus { bonus, .. }
+            | AbilityEffect::ChanceAttackerShieldMitigationBonus { bonus, .. } => {
+                *bonus *= multiplier
+            }
             AbilityEffect::ChanceHostileBaseDefenseStatsReduction { reduction, .. } => {
                 *reduction *= multiplier
             }
@@ -2148,7 +2191,8 @@ pub fn scale_crew_captain_maneuver_effects(crew: &mut CrewConfiguration, multipl
                 | ReactiveDamageTakenKind::ApexBarrierMultiplierBonus(v)
                 | ReactiveDamageTakenKind::DrainOpponentShieldFlat(v)
                 | ReactiveDamageTakenKind::PreAllAllDefensesAdd(v)
-                | ReactiveDamageTakenKind::PreAllAllPiercingAdd(v) => *v *= multiplier,
+                | ReactiveDamageTakenKind::PreAllAllPiercingAdd(v)
+                | ReactiveDamageTakenKind::BridgeOfficerDefenseFlat(v) => *v *= multiplier,
                 ReactiveDamageTakenKind::ApplyDefenderBurning
                 | ReactiveDamageTakenKind::ApplyDefenderHullBreach
                 | ReactiveDamageTakenKind::ApplyAttackerMorale => {
@@ -2157,7 +2201,8 @@ pub fn scale_crew_captain_maneuver_effects(crew: &mut CrewConfiguration, multipl
             },
             AbilityEffect::DefenderShieldDrainFlat(v)
             | AbilityEffect::OnHitDefenderShieldDrainFlat(v) => *v *= multiplier,
-            AbilityEffect::CrewStatScaledDeferred { coefficient, .. } => *coefficient *= multiplier,
+            AbilityEffect::CrewStatScaledDeferred { coefficient, .. }
+            | AbilityEffect::ReactiveDefenseDelta { coefficient, .. } => *coefficient *= multiplier,
             AbilityEffect::PreAllDefenseAdd {
                 armor,
                 shield_deflection,

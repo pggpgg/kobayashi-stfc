@@ -316,7 +316,7 @@ pub fn map_canonical_condition_token(token: &str) -> Option<LcarsCondition> {
             c.weapon_scope = Some("kinetic".to_string());
             return Some(c);
         }
-        "ModuleEnergy" => {
+        "ModuleEnergy" | "HitEnemyWithEnergy" => {
             let mut c = lcars_cond_base("attacker_weapon_scope");
             c.weapon_scope = Some("energy".to_string());
             return Some(c);
@@ -325,7 +325,7 @@ pub fn map_canonical_condition_token(token: &str) -> Option<LcarsCondition> {
         "SelfStateNone" => return Some(lcars_self_state_none_attacker_debuffs()),
         "SelfCloaked" | "SelfMining" => return Some(lcars_cond_base("literal_false")),
         "CargoEmpty" | "EnemyNotToaTrialHostile" => return Some(lcars_cond_base("literal_true")),
-        "CargoFull" | "EnemyStronger" | "HitEnemyWithEnergy" | "HitEnemyWithKinetic" => {
+        "CargoFull" | "EnemyStronger" | "HitEnemyWithKinetic" => {
             return Some(lcars_cond_base("literal_false"));
         }
         _ => {}

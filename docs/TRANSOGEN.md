@@ -23,7 +23,7 @@ Hull `697653604` is an Epic G3 survey ship with 18 tiers and 90 levels. The cach
 | --- | --- | --- |
 | Transogen Haul, ability 2686586954 | Raw Epic mining | Shows the ship-level bonus to base speed. It has no combat or loot effect. |
 | Black Flag, ability 2520552521 | Squall kills a Stealth Cruiser | Adds the ship-level bonus only to Manipulators, resource 2810892605, before the cargo cap. |
-| Automated Defenses, ability 3488429048 | Squall defending a mining node from a Suliban chaser | +150,000% base weapon damage, +4,000 flat Apex Barrier, +4,000% Isolytic Defense |
+| Automated Defenses, ability 3488429048 | Squall defending a mining node from a Suliban chaser | +150,000% base weapon damage, +4,000 flat Apex Barrier, +4,000% Isolytic Defense, +5,000% base SHP repair uncapped at round start |
 | Same ability, player branch | Selected Squall defending a mining node from a player ship | +250,000% base weapon damage and +400,000 flat Apex Barrier |
 | Research 2659367229, buff 2600848580 | Squall defending against a chaser away from the station | +7,000 to +95,000 flat Apex Barrier |
 | Research 875080799, buff 888837465 | Same defense condition, independent of the ability | +200% to +475% Isolytic Damage |
@@ -45,7 +45,7 @@ The activation text in `translations-hud.json` entry 81001 distinguishes the two
 
 ## Limits and verification
 
-The tooltip lists +5,000% shield repair. Its base and timing are unverified, so the model omits the effect and leaves shield capacity unchanged. A run assumes the ability remains active for the requested fights. It does not simulate cooldowns, chaser arrival times, environmental ticks, travel, depletion, mined cargo already aboard or a shared mining and battle clock. The planner omits variable pricing, claim limits, speed-ups and random Strongbox drops. Published rewards are a reference and can differ from live offers.
+Live captures verify the +5,000% shield repair triggers uncapped at round start (`+50` times base max SHP) and resets between fights. A run assumes the ability remains active for the requested fights. It does not simulate cooldowns, chaser arrival times, environmental ticks, travel, depletion, mined cargo already aboard or a shared mining and battle clock. The planner omits variable pricing, claim limits, speed-ups and random Strongbox drops. Published rewards are a reference and can differ from live offers.
 
 The simulator reads the three combat projects directly. The profile research summary can still list them as unmapped. The planner does not calculate the Squall's Warp Range, Jump Drive access, Common, Uncommon or Rare Transogen mining bonuses, or the prerequisites for each research rank. The effective rate you enter accounts for any mining bonuses already active in the game.
 

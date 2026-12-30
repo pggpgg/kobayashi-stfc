@@ -1179,13 +1179,16 @@ impl EffectAccumulator {
                 | AbilityEffect::BaseArmorPiercingPerCrewHealth(_)
                 | AbilityEffect::BaseMitigationStatsPerCrewHealth(_)
                 | AbilityEffect::CrewStatScaledDeferred { .. }
+                | AbilityEffect::ReactiveDefenseDelta { .. }
                 | AbilityEffect::PreAllDefenseAdd { .. }
                 | AbilityEffect::PreAllPiercingAdd { .. }
                 | AbilityEffect::OnHitPreAllPiercingAdd { .. }
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(_)
                 | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
+                | AbilityEffect::ChanceAttackerShieldMitigationBonus { .. }
                 | AbilityEffect::HostileAllDefensesFlatSub { .. }
                 | AbilityEffect::OnHitHostileAllDefensesFlatSub(_)
                 | AbilityEffect::FlatShotsBonus(_)
@@ -1419,13 +1422,16 @@ impl EffectAccumulator {
                 | AbilityEffect::BaseArmorPiercingPerCrewHealth(_)
                 | AbilityEffect::BaseMitigationStatsPerCrewHealth(_)
                 | AbilityEffect::CrewStatScaledDeferred { .. }
+                | AbilityEffect::ReactiveDefenseDelta { .. }
                 | AbilityEffect::PreAllDefenseAdd { .. }
                 | AbilityEffect::PreAllPiercingAdd { .. }
                 | AbilityEffect::OnHitPreAllPiercingAdd { .. }
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(_)
                 | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
+                | AbilityEffect::ChanceAttackerShieldMitigationBonus { .. }
                 | AbilityEffect::HostileAllDefensesFlatSub { .. }
                 | AbilityEffect::OnHitHostileAllDefensesFlatSub(_)
                 | AbilityEffect::FlatShotsBonus(_)
@@ -1641,13 +1647,16 @@ impl EffectAccumulator {
                 | AbilityEffect::BaseArmorPiercingPerCrewHealth(_)
                 | AbilityEffect::BaseMitigationStatsPerCrewHealth(_)
                 | AbilityEffect::CrewStatScaledDeferred { .. }
+                | AbilityEffect::ReactiveDefenseDelta { .. }
                 | AbilityEffect::PreAllDefenseAdd { .. }
                 | AbilityEffect::PreAllPiercingAdd { .. }
                 | AbilityEffect::OnHitPreAllPiercingAdd { .. }
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(_)
                 | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
+                | AbilityEffect::ChanceAttackerShieldMitigationBonus { .. }
                 | AbilityEffect::HostileAllDefensesFlatSub { .. }
                 | AbilityEffect::OnHitHostileAllDefensesFlatSub(_)
                 | AbilityEffect::FlatShotsBonus(_)
@@ -1927,13 +1936,16 @@ impl EffectAccumulator {
                 | AbilityEffect::BaseArmorPiercingPerCrewHealth(_)
                 | AbilityEffect::BaseMitigationStatsPerCrewHealth(_)
                 | AbilityEffect::CrewStatScaledDeferred { .. }
+                | AbilityEffect::ReactiveDefenseDelta { .. }
                 | AbilityEffect::PreAllDefenseAdd { .. }
                 | AbilityEffect::PreAllPiercingAdd { .. }
                 | AbilityEffect::OnHitPreAllPiercingAdd { .. }
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(_)
                 | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
+                | AbilityEffect::ChanceAttackerShieldMitigationBonus { .. }
                 | AbilityEffect::HostileAllDefensesFlatSub { .. }
                 | AbilityEffect::OnHitHostileAllDefensesFlatSub(_)
                 | AbilityEffect::FlatShotsBonus(_)
@@ -2095,13 +2107,16 @@ impl EffectAccumulator {
                 | AbilityEffect::BaseArmorPiercingPerCrewHealth(_)
                 | AbilityEffect::BaseMitigationStatsPerCrewHealth(_)
                 | AbilityEffect::CrewStatScaledDeferred { .. }
+                | AbilityEffect::ReactiveDefenseDelta { .. }
                 | AbilityEffect::PreAllDefenseAdd { .. }
                 | AbilityEffect::PreAllPiercingAdd { .. }
                 | AbilityEffect::OnHitPreAllPiercingAdd { .. }
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(_)
                 | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
+                | AbilityEffect::ChanceAttackerShieldMitigationBonus { .. }
                 | AbilityEffect::HostileAllDefensesFlatSub { .. }
                 | AbilityEffect::OnHitHostileAllDefensesFlatSub(_)
                 | AbilityEffect::FlatShotsBonus(_)
@@ -2361,13 +2376,16 @@ impl EffectAccumulator {
                 | AbilityEffect::BaseArmorPiercingPerCrewHealth(_)
                 | AbilityEffect::BaseMitigationStatsPerCrewHealth(_)
                 | AbilityEffect::CrewStatScaledDeferred { .. }
+                | AbilityEffect::ReactiveDefenseDelta { .. }
                 | AbilityEffect::PreAllDefenseAdd { .. }
                 | AbilityEffect::PreAllPiercingAdd { .. }
                 | AbilityEffect::OnHitPreAllPiercingAdd { .. }
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(_)
                 | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
+                | AbilityEffect::ChanceAttackerShieldMitigationBonus { .. }
                 | AbilityEffect::HostileAllDefensesFlatSub { .. }
                 | AbilityEffect::OnHitHostileAllDefensesFlatSub(_)
                 | AbilityEffect::FlatShotsBonus(_)
@@ -2855,6 +2873,12 @@ pub(crate) fn scale_effect(effect: AbilityEffect, assimilated_active: bool) -> A
                     ),
                     chance,
                 ),
+                ReactiveDamageTakenKind::BridgeOfficerDefenseFlat(v) => (
+                    ReactiveDamageTakenKind::BridgeOfficerDefenseFlat(
+                        v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
+                    ),
+                    chance,
+                ),
                 ReactiveDamageTakenKind::ApplyDefenderBurning
                 | ReactiveDamageTakenKind::ApplyDefenderHullBreach
                 | ReactiveDamageTakenKind::ApplyAttackerMorale => {
@@ -2926,6 +2950,17 @@ pub(crate) fn scale_effect(effect: AbilityEffect, assimilated_active: bool) -> A
             reactive_trigger,
             on_hit,
         },
+        AbilityEffect::ReactiveDefenseDelta {
+            target,
+            coefficient,
+            cumulative,
+            on_hit,
+        } => AbilityEffect::ReactiveDefenseDelta {
+            target,
+            coefficient: coefficient * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
+            cumulative,
+            on_hit,
+        },
         AbilityEffect::PreAllDefenseAdd {
             armor,
             shield_deflection,
@@ -2993,12 +3028,26 @@ pub(crate) fn scale_effect(effect: AbilityEffect, assimilated_active: bool) -> A
                 v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
             )
         }
+        AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(v) => {
+            AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(
+                v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
+            )
+        }
         AbilityEffect::ChanceHostileBaseDefenseStatsReduction { reduction, chance } => {
             AbilityEffect::ChanceHostileBaseDefenseStatsReduction {
                 reduction: reduction * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
                 chance,
             }
         }
+        AbilityEffect::ChanceAttackerShieldMitigationBonus {
+            bonus,
+            chance,
+            duration_rounds,
+        } => AbilityEffect::ChanceAttackerShieldMitigationBonus {
+            bonus: bonus * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
+            chance,
+            duration_rounds,
+        },
         AbilityEffect::HostileAllDefensesFlatSub { amount, cumulative } => {
             AbilityEffect::HostileAllDefensesFlatSub {
                 amount: amount * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,

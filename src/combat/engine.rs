@@ -31,8 +31,8 @@ use crate::combat::abilities::{
     sum_breach_cumulative_crit_chance_per_hit, sum_breach_cumulative_crit_damage_per_crit,
     sum_dodge_bonus, sum_hostile_engagement_defensive_bonus, sum_mitigation_additive,
     AbilityEffect, ActiveAbilityEffect, ActiveHostileCritReduction, ActiveMask, CombatContext,
-    CrewConfiguration, DamageTakenTrigger, DefenderOnHitGate, DefenderOnHitStat,
-    ReactiveDamageTakenKind, TimingWindow, WeaponTypeScope,
+    CrewConfiguration, CrewStatScaledTarget, DamageTakenTrigger, DefenderOnHitGate,
+    DefenderOnHitStat, ReactiveDamageTakenKind, TimingWindow, WeaponTypeScope,
 };
 use crate::combat::condition::{condition_depends_on_post_proc_status, round_in_inclusive_first_n};
 use crate::combat::conqueror_borg_beams::{
@@ -270,6 +270,8 @@ pub struct PreCombatSetup {
     attack_phase_has_on_hit_base_armor_piercing: bool,
     attack_phase_has_on_hit_shield_drain: bool,
     attack_phase_has_on_hit_hostile_all_defenses_flat_sub: bool,
+    attack_phase_has_on_hit_reactive_defense_delta: bool,
+    attacker_has_round_start_reactive_defense_delta: bool,
     attacker_has_flat_weapon_damage_pre_crit: bool,
     attacker_has_combat_begin_chance_defenses: bool,
     defender_has_combat_begin_chance_defenses: bool,
@@ -627,6 +629,7 @@ pub fn build_combat_setup_with_officer_stat(
                     | AbilityEffect::ChanceBaseMitigationStatsBonus { .. }
                     | AbilityEffect::CumulativeBaseMitigationStatsBonus(_)
                     | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                    | AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(_)
                     | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
                     | AbilityEffect::HostileAllDefensesFlatSub { .. }
                     | AbilityEffect::BasePiercingStatsBonus(_)
@@ -641,6 +644,19 @@ pub fn build_combat_setup_with_officer_stat(
                     | AbilityEffect::BaseArmorPiercingAdd(_)
                     | AbilityEffect::PreAllDefenseAdd { .. }
                     | AbilityEffect::PreAllPiercingAdd { .. }
+                    | AbilityEffect::ReactiveDefenseDelta {
+                        target: CrewStatScaledTarget::AllDefensesPreAll
+                            | CrewStatScaledTarget::BaseArmorPreAll
+                            | CrewStatScaledTarget::BaseShieldDeflectionPreAll
+                            | CrewStatScaledTarget::BaseDodgePreAll
+                            | CrewStatScaledTarget::AllPiercingPreAll
+                            | CrewStatScaledTarget::BaseArmorPiercingPreAll
+                            | CrewStatScaledTarget::BaseShieldPiercingPreAll
+                            | CrewStatScaledTarget::BaseAccuracyPreAll
+                            | CrewStatScaledTarget::DefenderAllDefensesFlatSub,
+                        on_hit: false,
+                        ..
+                    }
             )
         });
     let defender_has_round_base_defense_or_pierce_rows = defender_combat_begin_effects
@@ -650,6 +666,7 @@ pub fn build_combat_setup_with_officer_stat(
             matches!(
                 e.effect,
                 AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                    | AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(_)
                     | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
                     | AbilityEffect::BasePiercingStatsBonus(_)
                     | AbilityEffect::BaseArmorPiercingBonus(_)
@@ -712,26 +729,58 @@ pub fn build_combat_setup_with_officer_stat(
     let attack_phase_has_on_hit_hostile_all_defenses_flat_sub = attack_phase_effects
         .iter()
         .any(|e| matches!(e.effect, AbilityEffect::OnHitHostileAllDefensesFlatSub(_)));
+    let attack_phase_has_on_hit_reactive_defense_delta = attack_phase_effects.iter().any(|e| {
+        matches!(
+            e.effect,
+            AbilityEffect::ReactiveDefenseDelta { on_hit: true, .. }
+        )
+    });
+    let attacker_has_round_start_reactive_defense_delta = round_start_effects.iter().any(|e| {
+        matches!(
+            e.effect,
+            AbilityEffect::ReactiveDefenseDelta { on_hit: false, .. }
+        )
+    });
     let attacker_has_flat_weapon_damage_pre_crit = combat_begin_effects
         .iter()
         .chain(round_start_effects.iter())
-        .any(|e| matches!(e.effect, AbilityEffect::FlatWeaponDamagePreCrit { .. }));
+        .any(|e| {
+            matches!(
+                e.effect,
+                AbilityEffect::FlatWeaponDamagePreCrit { .. }
+                    | AbilityEffect::ReactiveDefenseDelta {
+                        target: CrewStatScaledTarget::WeaponDamageFlatPreCrit,
+                        on_hit: false,
+                        ..
+                    }
+            )
+        });
     let attacker_has_combat_begin_chance_defenses = combat_begin_effects.iter().any(|e| {
         matches!(
             e.effect,
             AbilityEffect::ChanceBaseMitigationStatsBonus { .. }
                 | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
+                | AbilityEffect::ChanceAttackerShieldMitigationBonus { .. }
         )
     });
     let defender_has_combat_begin_chance_defenses = defender_combat_begin_effects.iter().any(|e| {
         matches!(
             e.effect,
             AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
+                | AbilityEffect::ChanceAttackerShieldMitigationBonus { .. }
         )
     });
-    let attacker_has_round_start_flat_shield_drain = round_start_effects
-        .iter()
-        .any(|e| matches!(e.effect, AbilityEffect::DefenderShieldDrainFlat(_)));
+    let attacker_has_round_start_flat_shield_drain = round_start_effects.iter().any(|e| {
+        matches!(
+            e.effect,
+            AbilityEffect::DefenderShieldDrainFlat(_)
+                | AbilityEffect::ReactiveDefenseDelta {
+                    target: CrewStatScaledTarget::DefenderShieldDrainFlat,
+                    on_hit: false,
+                    ..
+                }
+        )
+    });
     let defender_has_round_start_flat_shield_drain = defender_round_start_effects
         .iter()
         .any(|e| matches!(e.effect, AbilityEffect::DefenderShieldDrainFlat(_)));
@@ -1030,6 +1079,8 @@ pub fn build_combat_setup_with_officer_stat(
         attack_phase_has_on_hit_base_armor_piercing,
         attack_phase_has_on_hit_shield_drain,
         attack_phase_has_on_hit_hostile_all_defenses_flat_sub,
+        attack_phase_has_on_hit_reactive_defense_delta,
+        attacker_has_round_start_reactive_defense_delta,
         attacker_has_flat_weapon_damage_pre_crit,
         attacker_has_combat_begin_chance_defenses,
         defender_has_combat_begin_chance_defenses,
@@ -1091,6 +1142,8 @@ pub(crate) struct CombatTrialScratch {
     defender_reactive_stacks: Vec<ReactiveDamageTakenStack>,
     attacker_timed_crit_red: Vec<TimedCritChanceReduction>,
     defender_timed_crit_red: Vec<TimedCritChanceReduction>,
+    attacker_cb_chance_shield_mit: Vec<(f64, u32)>,
+    defender_cb_chance_shield_mit: Vec<(f64, u32)>,
     defender_shield_break_carry: Vec<usize>,
     galaxy_growth_by_source: Vec<f64>,
     combat_ctx: CombatContext,
@@ -1123,6 +1176,8 @@ impl CombatTrialScratch {
             defender_reactive_stacks: Vec::new(),
             attacker_timed_crit_red: Vec::new(),
             defender_timed_crit_red: Vec::new(),
+            attacker_cb_chance_shield_mit: Vec::new(),
+            defender_cb_chance_shield_mit: Vec::new(),
             defender_shield_break_carry: Vec::new(),
             galaxy_growth_by_source,
             combat_ctx: setup.combat_begin_ctx.clone(),
@@ -1154,6 +1209,8 @@ impl CombatTrialScratch {
         self.defender_reactive_stacks.clear();
         self.attacker_timed_crit_red.clear();
         self.defender_timed_crit_red.clear();
+        self.attacker_cb_chance_shield_mit.clear();
+        self.defender_cb_chance_shield_mit.clear();
         self.defender_shield_break_carry.clear();
         if setup.has_galaxy_growth {
             if self.galaxy_growth_by_source.len() != setup.round_start_effects.len() {
@@ -1266,8 +1323,10 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
         attacker_cum_base_mitigation_bonus: 0.0,
         attacker_cum_base_piercing_bonus: 0.0,
         attacker_cum_base_armor_piercing_bonus: 0.0,
+        attacker_cum_hostile_base_defense_reduction: 0.0,
         attacker_cum_hostile_all_defenses_flat_sub: 0.0,
         defender_cum_base_piercing_bonus: 0.0,
+        defender_cum_hostile_base_defense_reduction: 0.0,
         attacker_cum_pre_all_def: DefenderStats::default(),
         attacker_cum_pre_all_pierce: AttackerStats::default(),
         attacker_cb_flat_weapon_damage: ShotsBonusSums::default(),
@@ -1277,6 +1336,8 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
         attacker_cb_chance_base_mitigation_bonus: 0.0,
         attacker_cb_chance_hostile_base_defense_reduction: 0.0,
         defender_cb_chance_hostile_base_defense_reduction: 0.0,
+        attacker_cb_chance_shield_mit: std::mem::take(&mut scratch.attacker_cb_chance_shield_mit),
+        defender_cb_chance_shield_mit: std::mem::take(&mut scratch.defender_cb_chance_shield_mit),
         defender_effective_max_hull: defender.hull_health.max(0.0),
         attacker_effective_max_hull: attacker.hull_health.max(0.0),
     };
@@ -1327,6 +1388,8 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
             scratch.defender_reactive_stacks = st.defender_reactive_stacks;
             scratch.attacker_timed_crit_red = st.attacker_timed_crit_red;
             scratch.defender_timed_crit_red = st.defender_timed_crit_red;
+            scratch.attacker_cb_chance_shield_mit = st.attacker_cb_chance_shield_mit;
+            scratch.defender_cb_chance_shield_mit = st.defender_cb_chance_shield_mit;
         };
     }
 
@@ -1570,6 +1633,29 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                         st.attacker_cb_chance_hostile_base_defense_reduction += reduction;
                     }
                 }
+                AbilityEffect::ChanceAttackerShieldMitigationBonus {
+                    bonus,
+                    chance,
+                    duration_rounds,
+                } if bonus.is_finite() && bonus != 0.0 => {
+                    let c = chance.clamp(0.0, 1.0);
+                    let triggered = if c >= 1.0 {
+                        true
+                    } else if c <= 0.0 {
+                        false
+                    } else {
+                        ((rng.next_u64() as f64) / (u64::MAX as f64)) < c
+                    };
+                    if triggered {
+                        let expires_round = if duration_rounds == 0 {
+                            u32::MAX
+                        } else {
+                            duration_rounds
+                        };
+                        st.attacker_cb_chance_shield_mit
+                            .push((bonus, expires_round));
+                    }
+                }
                 _ => {}
             }
         }
@@ -1584,10 +1670,10 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
             {
                 continue;
             }
-            if let AbilityEffect::ChanceHostileBaseDefenseStatsReduction { reduction, chance } =
-                effect.effect
-            {
-                if reduction.is_finite() && reduction > 0.0 {
+            match effect.effect {
+                AbilityEffect::ChanceHostileBaseDefenseStatsReduction { reduction, chance }
+                    if reduction.is_finite() && reduction > 0.0 =>
+                {
                     let c = chance.clamp(0.0, 1.0);
                     let triggered = if c >= 1.0 {
                         true
@@ -1600,6 +1686,30 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                         st.defender_cb_chance_hostile_base_defense_reduction += reduction;
                     }
                 }
+                AbilityEffect::ChanceAttackerShieldMitigationBonus {
+                    bonus,
+                    chance,
+                    duration_rounds,
+                } if bonus.is_finite() && bonus != 0.0 => {
+                    let c = chance.clamp(0.0, 1.0);
+                    let triggered = if c >= 1.0 {
+                        true
+                    } else if c <= 0.0 {
+                        false
+                    } else {
+                        ((rng.next_u64() as f64) / (u64::MAX as f64)) < c
+                    };
+                    if triggered {
+                        let expires_round = if duration_rounds == 0 {
+                            u32::MAX
+                        } else {
+                            duration_rounds
+                        };
+                        st.defender_cb_chance_shield_mit
+                            .push((bonus, expires_round));
+                    }
+                }
+                _ => {}
             }
         }
     }
@@ -1731,6 +1841,28 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
             combat_begin_assimilated_this_round,
             round_index,
         );
+        if !st.attacker_cb_chance_shield_mit.is_empty() {
+            let cb_assim_mult = if combat_begin_assimilated_this_round {
+                ASSIMILATED_EFFECTIVENESS_MULTIPLIER
+            } else {
+                1.0
+            };
+            let bonus: f64 = st
+                .attacker_cb_chance_shield_mit
+                .iter()
+                .filter(|&&(_, expires)| round_index <= expires)
+                .map(|&(b, _)| b * cb_assim_mult)
+                .sum();
+            if bonus != 0.0 {
+                phase_effects.add_effect(
+                    TimingWindow::CombatBegin,
+                    AbilityEffect::AttackerShieldMitigationBonus(bonus),
+                    attacker.attack,
+                    round_index,
+                    Some(("chance_attacker_shield_mitigation", None)),
+                );
+            }
+        }
 
         trace.record_if(|| CombatEvent {
             event_type: "round_start".to_string(),
@@ -1879,6 +2011,21 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
         } else {
             bench.clone()
         };
+        let round_start_bridge_def_bonus: f64 = if setup
+            .attacker_has_round_start_reactive_defense_delta
+            && !st.attacker_reactive_stacks.is_empty()
+        {
+            st.attacker_reactive_stacks
+                .iter()
+                .filter(|s| s.expires_round >= round_index)
+                .filter_map(|s| match s.kind {
+                    ReactiveDamageTakenKind::BridgeOfficerDefenseFlat(v) => Some(v),
+                    _ => None,
+                })
+                .sum()
+        } else {
+            0.0
+        };
         let (
             attacker_base_mitigation_bonus,
             attacker_base_armor_bonus,
@@ -1942,6 +2089,9 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                     AbilityEffect::CumulativeBasePiercingStatsBonus(v) => {
                         st.attacker_cum_base_piercing_bonus += v;
                     }
+                    AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(v) => {
+                        st.attacker_cum_hostile_base_defense_reduction += v;
+                    }
                     AbilityEffect::BaseArmorPiercingBonus(v) => base_ap_bonus += v,
                     AbilityEffect::BaseShieldPiercingBonus(v) => base_sp_bonus += v,
                     AbilityEffect::BaseAccuracyBonus(v) => base_acc_bonus += v,
@@ -1983,6 +2133,90 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                             pre_pierce.armor_piercing += armor_piercing;
                             pre_pierce.shield_piercing += shield_piercing;
                             pre_pierce.accuracy += accuracy;
+                        }
+                    }
+                    AbilityEffect::ReactiveDefenseDelta {
+                        target,
+                        coefficient,
+                        cumulative,
+                        on_hit: false,
+                    } if round_start_bridge_def_bonus > 0.0 => {
+                        let amount = coefficient * round_start_bridge_def_bonus;
+                        if amount.is_finite() && amount > 0.0 {
+                            match target {
+                                CrewStatScaledTarget::AllDefensesPreAll => {
+                                    if cumulative {
+                                        st.attacker_cum_pre_all_def.armor += amount;
+                                        st.attacker_cum_pre_all_def.shield_deflection += amount;
+                                        st.attacker_cum_pre_all_def.dodge += amount;
+                                    } else {
+                                        pre_def.armor += amount;
+                                        pre_def.shield_deflection += amount;
+                                        pre_def.dodge += amount;
+                                    }
+                                }
+                                CrewStatScaledTarget::BaseArmorPreAll => {
+                                    if cumulative {
+                                        st.attacker_cum_pre_all_def.armor += amount;
+                                    } else {
+                                        pre_def.armor += amount;
+                                    }
+                                }
+                                CrewStatScaledTarget::BaseShieldDeflectionPreAll => {
+                                    if cumulative {
+                                        st.attacker_cum_pre_all_def.shield_deflection += amount;
+                                    } else {
+                                        pre_def.shield_deflection += amount;
+                                    }
+                                }
+                                CrewStatScaledTarget::BaseDodgePreAll => {
+                                    if cumulative {
+                                        st.attacker_cum_pre_all_def.dodge += amount;
+                                    } else {
+                                        pre_def.dodge += amount;
+                                    }
+                                }
+                                CrewStatScaledTarget::AllPiercingPreAll => {
+                                    if cumulative {
+                                        st.attacker_cum_pre_all_pierce.armor_piercing += amount;
+                                        st.attacker_cum_pre_all_pierce.shield_piercing += amount;
+                                        st.attacker_cum_pre_all_pierce.accuracy += amount;
+                                    } else {
+                                        pre_pierce.armor_piercing += amount;
+                                        pre_pierce.shield_piercing += amount;
+                                        pre_pierce.accuracy += amount;
+                                    }
+                                }
+                                CrewStatScaledTarget::BaseArmorPiercingPreAll => {
+                                    if cumulative {
+                                        st.attacker_cum_pre_all_pierce.armor_piercing += amount;
+                                    } else {
+                                        pre_pierce.armor_piercing += amount;
+                                    }
+                                }
+                                CrewStatScaledTarget::BaseShieldPiercingPreAll => {
+                                    if cumulative {
+                                        st.attacker_cum_pre_all_pierce.shield_piercing += amount;
+                                    } else {
+                                        pre_pierce.shield_piercing += amount;
+                                    }
+                                }
+                                CrewStatScaledTarget::BaseAccuracyPreAll => {
+                                    if cumulative {
+                                        st.attacker_cum_pre_all_pierce.accuracy += amount;
+                                    } else {
+                                        pre_pierce.accuracy += amount;
+                                    }
+                                }
+                                CrewStatScaledTarget::DefenderAllDefensesFlatSub => {
+                                    if cumulative {
+                                        st.attacker_cum_hostile_all_defenses_flat_sub += amount;
+                                    } else {
+                                        hostile_def_flat_sub += amount;
+                                    }
+                                }
+                                _ => {}
+                            }
                         }
                     }
                     _ => {}
@@ -2088,7 +2322,9 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                 base_ap_bonus,
                 base_sp_bonus,
                 base_acc_bonus,
-                def_red + st.attacker_cb_chance_hostile_base_defense_reduction * cb_assim_mult,
+                def_red
+                    + st.attacker_cum_hostile_base_defense_reduction
+                    + st.attacker_cb_chance_hostile_base_defense_reduction * cb_assim_mult,
                 hostile_def_flat_sub,
                 DefenderStats {
                     armor: pre_def.armor + st.attacker_cum_pre_all_def.armor,
@@ -2123,6 +2359,15 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                     |effect| match scale_active_effect(effect, round_start_assimilated) {
                         AbilityEffect::DefenderShieldDrainFlat(v) if v.is_finite() && v > 0.0 => {
                             Some(v)
+                        }
+                        AbilityEffect::ReactiveDefenseDelta {
+                            target: CrewStatScaledTarget::DefenderShieldDrainFlat,
+                            coefficient,
+                            on_hit: false,
+                            ..
+                        } if round_start_bridge_def_bonus > 0.0 => {
+                            let v = coefficient * round_start_bridge_def_bonus;
+                            (v.is_finite() && v > 0.0).then_some(v)
                         }
                         _ => None,
                     },
@@ -2258,13 +2503,12 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                     };
                 }
                 for effect in full_round_start.iter() {
-                    if let AbilityEffect::FlatWeaponDamagePreCrit {
-                        amount,
-                        chance,
-                        cumulative,
-                    } = scale_active_effect(effect, round_start_assimilated)
-                    {
-                        if amount.is_finite() && amount > 0.0 {
+                    match scale_active_effect(effect, round_start_assimilated) {
+                        AbilityEffect::FlatWeaponDamagePreCrit {
+                            amount,
+                            chance,
+                            cumulative,
+                        } if amount.is_finite() && amount > 0.0 => {
                             let c = chance.clamp(0.0, 1.0);
                             let triggered = if c >= 1.0 {
                                 true
@@ -2282,6 +2526,23 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                                 }
                             }
                         }
+                        AbilityEffect::ReactiveDefenseDelta {
+                            target: CrewStatScaledTarget::WeaponDamageFlatPreCrit,
+                            coefficient,
+                            cumulative,
+                            on_hit: false,
+                        } if round_start_bridge_def_bonus > 0.0 => {
+                            let amount = coefficient * round_start_bridge_def_bonus;
+                            if amount.is_finite() && amount > 0.0 {
+                                if cumulative {
+                                    st.attacker_cum_flat_weapon_damage
+                                        .add(effect.weapon_scope, amount);
+                                } else {
+                                    sums.add(effect.weapon_scope, amount);
+                                }
+                            }
+                        }
+                        _ => {}
                     }
                 }
                 sums.all += st.attacker_cum_flat_weapon_damage.all;
@@ -2312,6 +2573,7 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                 &def_persp_ctx,
                 def_assim,
                 &mut st.defender_cum_base_piercing_bonus,
+                &mut st.defender_cum_hostile_base_defense_reduction,
             );
             let def_cb_assim_mult = if def_assim {
                 ASSIMILATED_EFFECTIVENESS_MULTIPLIER
@@ -2459,6 +2721,35 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
             {
                 st.osr_health_base_max_hull = base_max;
                 st.osr_health_mult_applied = osr_round_delta.health_max_mult;
+            }
+        }
+
+        if round_start_bridge_def_bonus > 0.0 {
+            let shield_delta: f64 = full_round_start
+                .iter()
+                .filter_map(
+                    |effect| match scale_active_effect(effect, round_start_assimilated) {
+                        AbilityEffect::ReactiveDefenseDelta {
+                            target: CrewStatScaledTarget::ShieldRepairFlat,
+                            coefficient,
+                            on_hit: false,
+                            ..
+                        } => {
+                            let v = coefficient * round_start_bridge_def_bonus;
+                            (v.is_finite() && v > 0.0).then_some(v)
+                        }
+                        _ => None,
+                    },
+                )
+                .sum();
+            if shield_delta > 0.0 {
+                phase_effects.add_effect(
+                    TimingWindow::RoundStart,
+                    AbilityEffect::ShieldRegen(shield_delta),
+                    attacker.attack,
+                    round_index,
+                    Some(("reactive_defense_delta_shield_repair", None)),
+                );
             }
         }
 
@@ -3169,6 +3460,21 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                 let attacker_hostile_all_defenses_flat_sub =
                     attacker_hostile_all_defenses_flat_sub_round
                         + st.attacker_cum_hostile_all_defenses_flat_sub;
+                let defender_cb_chance_shield_mit_bonus =
+                    if st.defender_cb_chance_shield_mit.is_empty() {
+                        0.0
+                    } else {
+                        let def_cb_assim = if st.defender_assimilated_rounds_remaining > 0 {
+                            ASSIMILATED_EFFECTIVENESS_MULTIPLIER
+                        } else {
+                            1.0
+                        };
+                        st.defender_cb_chance_shield_mit
+                            .iter()
+                            .filter(|&&(_, expires)| round_index <= expires)
+                            .map(|&(b, _)| b * def_cb_assim)
+                            .sum::<f64>()
+                    };
                 fire_attacker_weapon(FireAttackerWeapon {
                     st: &mut st,
                     phase_effects_round: &mut phase_effects_round,
@@ -3227,7 +3533,8 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                         + def_reactive.opp_weapon_damage_reduction,
                     outbound_reactive_crit_chance_reduction,
                     defender_reactive_shield_mitigation_bonus: def_reactive
-                        .attacker_shield_mitigation,
+                        .attacker_shield_mitigation
+                        + defender_cb_chance_shield_mit_bonus,
                     outbound_crit_hit_this_subround: &mut outbound_crit_hit_this_subround,
                 });
             }
@@ -3537,6 +3844,65 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                                 std::slice::from_ref(effect),
                                 attack_phase_assimilated,
                             );
+                        }
+                    }
+                }
+            }
+            if setup.attack_phase_has_on_hit_reactive_defense_delta
+                && att_reactive.bridge_officer_defense > 0.0
+                && defender_alive_before_shot
+                && st.total_hull_damage < defender.hull_health
+                && effective_shots > 0
+                && attacker.weapon_attack(weapon_index).is_some()
+            {
+                let weapon_type = attacker.weapon_type(weapon_index);
+                for effect in attack_phase_filtered.iter() {
+                    if !effect.weapon_scope.matches(weapon_type) {
+                        continue;
+                    }
+                    if let AbilityEffect::ReactiveDefenseDelta {
+                        target,
+                        coefficient,
+                        on_hit: true,
+                        ..
+                    } = scale_active_effect(effect, attack_phase_assimilated)
+                    {
+                        let delta = coefficient * att_reactive.bridge_officer_defense;
+                        if delta.is_finite() && delta > 0.0 {
+                            match target {
+                                CrewStatScaledTarget::DefenderShieldDrainFlat
+                                    if defender.shield_health > 0.0 =>
+                                {
+                                    let shield_before_drain = st.defender_shield_remaining;
+                                    st.defender_shield_remaining =
+                                        (st.defender_shield_remaining - delta).max(0.0);
+                                    if setup.defender_shield_restore_on_deplete
+                                        && shield_before_drain > 0.0
+                                        && st.defender_shield_remaining <= 0.0
+                                    {
+                                        st.defender_shield_remaining =
+                                            defender.shield_health.max(0.0);
+                                    }
+                                }
+                                CrewStatScaledTarget::DefenderAllDefensesFlatSub => {
+                                    st.attacker_cum_hostile_all_defenses_flat_sub += delta;
+                                }
+                                CrewStatScaledTarget::AllPiercingPreAll => {
+                                    st.attacker_cum_pre_all_pierce.armor_piercing += delta;
+                                    st.attacker_cum_pre_all_pierce.shield_piercing += delta;
+                                    st.attacker_cum_pre_all_pierce.accuracy += delta;
+                                }
+                                CrewStatScaledTarget::BaseArmorPiercingPreAll => {
+                                    st.attacker_cum_pre_all_pierce.armor_piercing += delta;
+                                }
+                                CrewStatScaledTarget::BaseShieldPiercingPreAll => {
+                                    st.attacker_cum_pre_all_pierce.shield_piercing += delta;
+                                }
+                                CrewStatScaledTarget::BaseAccuracyPreAll => {
+                                    st.attacker_cum_pre_all_pierce.accuracy += delta;
+                                }
+                                _ => {}
+                            }
                         }
                     }
                 }
@@ -4328,7 +4694,9 @@ fn apply_round_end_phase(
     // Breen shield-damage routing, where ALL incoming damage is directed into the shield pool
     // (overflow past remaining SHP spills to hull; the designed-counter bypass is a weapon-fire
     // mechanic and does not apply to these non-weapon terms).
-    let round_end_defender_damage = (bonus_damage + burning_damage) * round_end_apex_factor;
+    // Live Borg Type 03.2 Solo Armada logs (Apex Barrier 27,273-30,000) confirm Burning removes
+    // exact 1.000% of effective max hull per round with zero Apex Barrier reduction.
+    let round_end_defender_damage = bonus_damage * round_end_apex_factor + burning_damage;
     if shield_routing_active {
         let (re_to_shield, re_to_hull) =
             apply_shield_hull_split(round_end_defender_damage, 1.0, *defender_shield_remaining);
@@ -5676,7 +6044,11 @@ fn fire_attacker_weapon(p: FireAttackerWeapon) {
             });
 
             if attack_phase_has_per_shot_triggers {
+                let weapon_type = attacker.weapon_type(weapon_index);
                 for effect in attack_phase_filtered.iter() {
+                    if !effect.weapon_scope.matches(weapon_type) {
+                        continue;
+                    }
                     let effective_effect = scale_effect(effect.effect, attack_phase_assimilated);
 
                     if let AbilityEffect::Assimilated {
@@ -7787,6 +8159,7 @@ fn resolve_defender_round_base_defense_and_pierce(
     def_persp_ctx: &CombatContext,
     assimilated: bool,
     cum_pierce: &mut f64,
+    cum_def_red: &mut f64,
 ) -> (f64, f64, f64, f64, f64, f64) {
     let mut pierce_bonus = 0.0_f64;
     let mut ap_bonus = 0.0_f64;
@@ -7812,6 +8185,7 @@ fn resolve_defender_round_base_defense_and_pierce(
             AbilityEffect::BaseAccuracyBonus(v) => acc_bonus += v,
             AbilityEffect::CumulativeBasePiercingStatsBonus(v) => *cum_pierce += v,
             AbilityEffect::HostileBaseDefenseStatsReduction(v) => def_red += v,
+            AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(v) => *cum_def_red += v,
             AbilityEffect::HostileBaseArmorPiercingReduction(v) => ap_red += v,
             _ => {}
         }
@@ -7821,7 +8195,7 @@ fn resolve_defender_round_base_defense_and_pierce(
         ap_bonus,
         sp_bonus,
         acc_bonus,
-        def_red,
+        def_red + *cum_def_red,
         ap_red,
     )
 }
@@ -7914,6 +8288,7 @@ struct ReactiveStackTotals {
     apex_barrier_multiplier: f64,
     pre_all_def_add: f64,
     pre_all_pierce_add: f64,
+    bridge_officer_defense: f64,
 }
 
 struct ReactiveDamageTakenEvents {
@@ -7954,6 +8329,7 @@ fn sum_reactive_stacks(
             }
             ReactiveDamageTakenKind::PreAllAllDefensesAdd(v) => out.pre_all_def_add += v,
             ReactiveDamageTakenKind::PreAllAllPiercingAdd(v) => out.pre_all_pierce_add += v,
+            ReactiveDamageTakenKind::BridgeOfficerDefenseFlat(v) => out.bridge_officer_defense += v,
             ReactiveDamageTakenKind::DrainOpponentShieldFlat(_)
             | ReactiveDamageTakenKind::ApplyDefenderBurning
             | ReactiveDamageTakenKind::ApplyDefenderHullBreach
@@ -8157,8 +8533,10 @@ struct CombatRunState {
     attacker_cum_base_mitigation_bonus: f64,
     attacker_cum_base_piercing_bonus: f64,
     attacker_cum_base_armor_piercing_bonus: f64,
+    attacker_cum_hostile_base_defense_reduction: f64,
     attacker_cum_hostile_all_defenses_flat_sub: f64,
     defender_cum_base_piercing_bonus: f64,
+    defender_cum_hostile_base_defense_reduction: f64,
     /// Cumulative PRE_ALL base defense/piercing points (e.g. Cap. Tilly, Six of Eleven on-hit).
     attacker_cum_pre_all_def: DefenderStats,
     attacker_cum_pre_all_pierce: AttackerStats,
@@ -8172,6 +8550,10 @@ struct CombatRunState {
     attacker_cb_chance_base_mitigation_bonus: f64,
     attacker_cb_chance_hostile_base_defense_reduction: f64,
     defender_cb_chance_hostile_base_defense_reduction: f64,
+    /// Combat-begin chance-rolled self shield mitigation bonuses with inclusive expiry round
+    /// (e.g. Harcourt Fenton Mudd `+0.18` for rounds `1..=2`).
+    attacker_cb_chance_shield_mit: Vec<(f64, u32)>,
+    defender_cb_chance_shield_mit: Vec<(f64, u32)>,
     /// Effective max hull HP tracked across rounds when Tal/Severus (`DefenderHullMaxDrainPerRound`)
     /// cumulatively reduces max hull; round-end Burning ticks scale off this effective max hull.
     defender_effective_max_hull: f64,

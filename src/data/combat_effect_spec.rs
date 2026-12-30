@@ -174,6 +174,9 @@ pub enum AbilityModifierSpec {
     CumulativeBaseMitigationStatsBonus,
     /// Fraction subtracted from opponent raw armor, shield-deflection and dodge (e.g. Badgey).
     HostileBaseDefenseStatsReduction,
+    /// Cumulative round-start fraction subtracted from opponent raw armor, shield-deflection and
+    /// dodge (e.g. Qa'Ug captain maneuver while SelfHasHullBreach holds).
+    CumulativeHostileBaseDefenseStatsReduction,
     /// Fraction added to raw base armor-piercing, shield-piercing and accuracy in the shared
     /// native `MultVal` pool.
     BasePiercingStatsBonus,
@@ -215,6 +218,9 @@ pub enum AbilityModifierSpec {
     /// Unified `op 6` (`MultiplyBaseSub`) crew-stat-scaled flat reduction to enemy Armor,
     /// Shield Deflection, and Dodge (`AllDefenses`, e.g. Toli RoundStart vs Armadas & Invading Entities).
     CrewScaledEnemyAllDefensesSub,
+    /// Reactive HitTaken bridge officer Defense multiplier (e.g. Bones OA `1520108895`):
+    /// adds `multiplier * raw_bridge_defense` to crew Defense once per incoming enemy weapon attack.
+    ReactiveBridgeOfficerDefense,
     /// Research/catalog `shield_deflection`; compiles identically to [`MitigationAdditive`](AbilityModifierSpec::MitigationAdditive).
     ShieldDeflection,
     Dodge,

@@ -617,7 +617,13 @@ fn convert_officer(o: CanonicalOfficer, ctx: &NameResolveContext) -> (LcarsOffic
                                         + if left == 0 { 0.0 } else { pick(&captain.values[left]) }
                                         + if right == 0 { 0.0 } else { pick(&captain.values[right]) }
                                 };
-                                selected.value_by_rank = vec![sum(|v| v.value)];
+                                selected.value_by_rank = if captain.ranked_is_value_chance == Some(1) {
+                                    // Chance-scaled captain synergy (e.g. Harcourt Fenton Mudd, Arix):
+                                    // values[0].value is the fixed effect magnitude while synergy adds chance.
+                                    vec![captain.values[0].value]
+                                } else {
+                                    vec![sum(|v| v.value)]
+                                };
                                 selected.chance_by_rank = vec![sum(|v| v.chance).clamp(0.0, 1.0)];
                                 convert_ability_to_effect(&selected, &o.name)
                             } else {
@@ -668,7 +674,7 @@ fn convert_officer(o: CanonicalOfficer, ctx: &NameResolveContext) -> (LcarsOffic
 fn captain_source_matches(a: &CanonicalAbility, source: &UpstreamCaptainAbility) -> bool {
     if a.slot != "captain"
         || a.ability_id.as_deref().and_then(parse_numeric_id) != Some(source.id)
-        || source.ranked_is_value_chance != Some(0)
+        || !matches!(source.ranked_is_value_chance, Some(0 | 1))
         || source.values.len() < 3
         || a.value_by_rank.len() < 3
         || a.chance_by_rank.len() < 3
@@ -1169,6 +1175,8 @@ fn convert_ability_to_effect(a: &CanonicalAbility, officer_name: &str) -> Option
                             | "shield_hp_additive_pool"
                             | "weapon_damage_additive_pool"
                             | "hostile_base_defense_stats_reduction"
+                            | "cumulative_hostile_base_defense_stats_reduction"
+                            | "reactive_bridge_officer_defense"
                             | "hostile_crit_damage_reduction"
                     ) || stat.starts_with("crew_scaled_")
                     {
@@ -1523,12 +1531,25 @@ fn scaling_for_add_random_state(
 
 /// Parse `num_rounds=N` from canonical ability `attributes` (comma-separated `key=value` pairs).
 fn stacks_on_damage_taken(a: &CanonicalAbility) -> bool {
-    a.trigger.as_deref() == Some("HitTaken")
-        && a.attributes.as_deref().is_some_and(|attributes| {
-            attributes
-                .split(',')
-                .any(|attribute| attribute.trim() == "stack_on_damage_taken=1")
-        })
+    if a.trigger.as_deref() != Some("HitTaken") {
+        return false;
+    }
+    if a.attributes.as_deref().is_some_and(|attributes| {
+        attributes
+            .split(',')
+            .any(|attribute| attribute.trim() == "stack_on_damage_taken=1")
+    }) {
+        return true;
+    }
+    // Live-verified on Byr Ch'Kelrer (2757146314, num_rounds=4) in S.S. Revenant vs Borg Type
+    // 03.2 logs (12 active stacks = +0.60 crit dmg raising crit mult from 12.015x to 12.80x) and
+    // shared by Tom Paris OA (2246984954, num_rounds=1, explicit "(cumulative)").
+    a.modifier.as_deref() == Some("CritDamage")
+        && a.operation
+            .as_deref()
+            .is_some_and(|op| op.eq_ignore_ascii_case("Add"))
+        && a.target.as_deref() == Some("SelfShip")
+        && num_rounds_from_attributes(a.attributes.as_deref()).is_some()
 }
 
 fn num_rounds_from_attributes(raw: Option<&str>) -> Option<u32> {
@@ -1758,12 +1779,22 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
     let supported_enemy_all_defenses_reduction = modifier == "AllDefenses"
         && op.eq_ignore_ascii_case("MultiplySub")
         && a.target.as_deref() == Some("EnemyShip")
-        && a.trigger.as_deref() == Some("CombatStart")
         && !crew_scaled
         && !a.chance_by_rank.is_empty()
-        && a.chance_by_rank
-            .iter()
-            .all(|chance| *chance > 0.0 && *chance <= 1.0);
+        && ((a.trigger.as_deref() == Some("CombatStart")
+            && a.chance_by_rank
+                .iter()
+                .all(|chance| *chance > 0.0 && *chance <= 1.0))
+            || (a.trigger.as_deref() == Some("RoundStart")
+                && a.chance_by_rank.iter().all(|chance| *chance == 1.0)));
+    let supported_reactive_bridge_officer_defense = modifier == "OfficerStatDefense"
+        && op.eq_ignore_ascii_case("MultiplyAdd")
+        && a.target.as_deref() == Some("SelfBridge")
+        && a.trigger.as_deref() == Some("HitTaken")
+        && !crew_scaled
+        && !a.value_by_rank.is_empty()
+        && a.chance_by_rank.len() == a.value_by_rank.len()
+        && a.chance_by_rank.iter().all(|chance| *chance == 1.0);
     let supported_hendorff_hull_below_start = supported_self_all_defenses
         && a.ability_id.as_deref() == Some("1815450665")
         && a.trigger.as_deref() == Some("RoundStart")
@@ -1860,7 +1891,8 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
         && !(stacks_on_damage_taken(a) && op == "Sub")
         && !supported_enemy_crit_damage_reduction;
     let unsupported_source_pattern = (matches!(modifier, "OfficerStatAttack" | "OfficerStatDefense")
-        && !supported_launch_officer_stat)
+        && !supported_launch_officer_stat
+        && !supported_reactive_bridge_officer_defense)
         || unsupported_critical_shot_modifier
         || unsupported_enemy_crit_damage
         || (modifier == "ArmorPiercing"
@@ -1912,19 +1944,7 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
             && !supported_enemy_hull_max_drain
             && a.target.as_deref().is_some_and(|target| target.to_ascii_lowercase().contains("enemy"))
             && (op.eq_ignore_ascii_case("MultiplySub") || op.eq_ignore_ascii_case("MultiplyBaseSub")));
-    if unsupported_source_pattern
-        || matches!(
-            a.ability_id.as_deref(),
-            Some(
-                "4289717791"
-                    // Plasma Backlash needs a confirmed energy-hit event for multi-shot weapons.
-                    | "2603504550"
-                    // Mudd's source rank values conflict with the advertised
-                    // fixed mitigation and their rank encoding is unknown.
-                    | "2186472721"
-            )
-        )
-    {
+    if unsupported_source_pattern || matches!(a.ability_id.as_deref(), Some("4289717791")) {
         return Some(MappedEffect::StatModify(
             "unsupported_officer_effect".into(),
             "add".into(),
@@ -2013,6 +2033,9 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
         "OfficerStatDefense" if supported_launch_officer_stat => {
             MappedEffect::StatModify("officer_defense".into(), "add".into(), val)
         }
+        "OfficerStatDefense" if supported_reactive_bridge_officer_defense => {
+            MappedEffect::StatModify("reactive_bridge_officer_defense".into(), "add".into(), val)
+        }
         "ShipArmor" if supported_powered_armor => {
             MappedEffect::StatModify("base_armor_bonus".into(), "add".into(), val)
         }
@@ -2073,7 +2096,14 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
                 };
                 MappedEffect::StatModify(stat.into(), "add".into(), val)
             } else if supported_enemy_all_defenses_reduction {
-                MappedEffect::StatModify("hostile_base_defense_stats_reduction".into(), "add".into(), val)
+                let is_cumulative = a.trigger.as_deref() == Some("RoundStart")
+                    && num_rounds_from_attributes(a.attributes.as_deref()).is_none();
+                let stat = if is_cumulative {
+                    "cumulative_hostile_base_defense_stats_reduction"
+                } else {
+                    "hostile_base_defense_stats_reduction"
+                };
+                MappedEffect::StatModify(stat.into(), "add".into(), val)
             } else if op.eq_ignore_ascii_case("MultiplySub") || op.eq_ignore_ascii_case("MultiplyBaseSub")
             {
                 MappedEffect::StatModify("shield_mitigation".into(), "add".into(), -val)

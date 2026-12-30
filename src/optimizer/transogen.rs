@@ -3,7 +3,10 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use crate::combat::{CombatGameContext, EnemyType, OpponentKind};
+use crate::combat::{
+    Ability, AbilityClass, AbilityEffect, CombatGameContext, CrewSeat, CrewSeatContext, EnemyType,
+    OpponentKind, TimingWindow, NO_EXPLICIT_CONTRIBUTION_BATCH,
+};
 use crate::data::hostile::HostileRecord;
 use crate::data::import::{GlobalBuffEntry, ResearchEntry};
 use crate::data::officer_eligibility::ResolvedCombatContext;
@@ -172,14 +175,63 @@ pub(crate) fn catalog_digest() -> u64 {
 }
 
 /// translations-hud 81001. The active percentages refer to base damage and
-/// isolytic defense, not final damage or shield HP. No shield repair tick is
-/// inferred from the tooltip's +5000% SHP repair.
+/// isolytic defense, not final damage or shield HP. Live N7 captures (#45–#46)
+/// verify the `+5,000%` SHP repair triggers uncapped at `RoundStart` (`+50 × max_shield_hp`);
+/// emitted as a `RoundStart` `ShieldRegenMaxFraction(50.0)` combat seat via [`combat_seats`].
 pub(crate) fn apply_chaser_defenses(stats: &mut HashMap<String, f64>) {
     *stats
         .entry("weapon_damage_additive_pool".into())
         .or_default() += 1500.0;
     *stats.entry("apex_barrier".into()).or_default() += 4000.0;
     *stats.entry("isolytic_defense".into()).or_default() += 40.0;
+}
+
+fn is_transogen_chaser_defense(
+    ship: Option<&ShipRecord>,
+    target: Option<&HostileRecord>,
+    context: &ResolvedCombatContext,
+) -> bool {
+    ship.is_some_and(|s| s.id == SQUALL)
+        && context.attacker_is_defending
+        && !context.attacker_at_station
+        && context.combat_game_context != CombatGameContext::Station
+        && context.opponent_kind == OpponentKind::NpcHostile
+        && !context.defender_is_armada_hostile
+        && context.primary_enemy_type == EnemyType::RedMovingSpace
+        && context.combat_battle_type_id == Some(2)
+        && target.is_some_and(HostileRecord::is_transogen_chaser)
+}
+
+/// Active combat seats for Serene Squall Automated Defenses (mining vs Transogen Chasers):
+/// `+5,000%` of base max SHP (`ShieldRegenMaxFraction(50.0)`) restored uncapped at `RoundStart`
+/// (verified in live N7 captures `#45`–`#46`: `+822,779,000` SHP on `16,455,580` base max SHP).
+pub(super) fn combat_seats(
+    ship: Option<&ShipRecord>,
+    target: Option<&HostileRecord>,
+    context: &ResolvedCombatContext,
+    selected: &[String],
+) -> Vec<CrewSeatContext> {
+    if !is_transogen_chaser_defense(ship, target, context)
+        || context.combat_game_context != CombatGameContext::MiningNode
+        || !selected.iter().any(|id| id == AUTOMATED_DEFENSES)
+    {
+        return Vec::new();
+    }
+    vec![CrewSeatContext {
+        seat: CrewSeat::Ship,
+        ability: Ability {
+            weapon_scope: Default::default(),
+            name: "squall_automated_defenses_shield_repair".to_string(),
+            class: AbilityClass::ShipAbility,
+            timing: TimingWindow::RoundStart,
+            boostable: false,
+            effect: AbilityEffect::ShieldRegenMaxFraction(50.0),
+            condition: None,
+        },
+        boosted: false,
+        officer_id: None,
+        contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+    }]
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -519,13 +571,9 @@ mod tests {
             let baseline = PreparedTrials::new(&off, &base, TraceMode::Off)
                 .fight(42, 0.0)
                 .0;
-            if target == RUNNER && level == 1 {
-                // At this seed the L56 Runner destroys the T1 miner before it fires.
-                assert_eq!((baseline.total_damage, a.total_damage), (0.0, 0.0));
-                assert_eq!((a.rounds_simulated, a.attacker_hull_remaining), (1, 0.0));
-            } else {
-                assert!(a.total_damage > baseline.total_damage, "{target} L{level}");
-            }
+            // With +5,000% RoundStart SHP repair active, even a T1 L1 Squall survives
+            // long enough to fire back against the L56 Runner.
+            assert!(a.total_damage > baseline.total_damage, "{target} L{level}");
         }
         for (ship, target) in [(SQUALL, "678251772"), ("uss_saladin", CRUISER)] {
             let shared = scenario(&registry, ship, 1, target, true);
@@ -533,5 +581,33 @@ mod tests {
                 .support_static_buffs
                 .contains_key("weapon_damage_additive_pool"));
         }
+
+        // N7 live verification (#45–#46): Squall Automated Defenses emits RoundStart
+        // ShieldRegenMaxFraction(50.0), overfilling shields uncapped above base max SHP.
+        let squall_on = scenario(&registry, SQUALL, 30, CRUISER, true);
+        let squall_off = scenario(&registry, SQUALL, 30, CRUISER, false);
+        let input_on = scenario_to_combat_input_from_shared(&squall_on, &crew(), 42);
+        let input_off = scenario_to_combat_input_from_shared(&squall_off, &crew(), 42);
+        assert!(
+            input_on.crew.seats.iter().any(|s| {
+                s.ability.timing == TimingWindow::RoundStart
+                    && matches!(s.ability.effect, AbilityEffect::ShieldRegenMaxFraction(v) if (v - 50.0).abs() < 1e-9)
+            }),
+            "active Squall Automated Defenses must include RoundStart ShieldRegenMaxFraction(50.0)"
+        );
+        assert!(
+            !input_off.crew.seats.iter().any(|s| {
+                matches!(s.ability.effect, AbilityEffect::ShieldRegenMaxFraction(v) if (v - 50.0).abs() < 1e-9)
+            }),
+            "inactive Squall Automated Defenses must omit ShieldRegenMaxFraction(50.0)"
+        );
+        let mut trials = PreparedTrials::new(&squall_on, &input_on, TraceMode::Off);
+        let fight_res = trials.fight(42, 0.0).0;
+        assert!(
+            fight_res.attacker_shield_remaining > input_on.attacker.shield_health * 10.0,
+            "RoundStart +5000% SHP repair must overfill shields uncapped above base SHP: rem={} vs base={}",
+            fight_res.attacker_shield_remaining,
+            input_on.attacker.shield_health
+        );
     }
 }
