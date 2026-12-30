@@ -53,6 +53,7 @@ pub const DEFAULT_FORBIDDEN_CHAOS_PATH: &str = "data/forbidden_chaos_tech.json";
 
 pub const PROTOMORPHOSIS_T_CELL_FID: i64 = 3_441_389_908;
 pub const KLINGON_MIND_SCANNER_FID: i64 = 3_902_065_675;
+pub const BORG_NANOPLATING_FORBIDDEN_TECH_FID: i64 = 3_044_733_190;
 
 /// Reviewed (stat, buff id, unlock tier) bindings shared by the importer and combat.
 /// The detail tier groups and level arrays take precedence over the item description.
@@ -68,6 +69,19 @@ pub fn squadron_tech_buffs(fid: i64) -> &'static [(&'static str, u64, u32)] {
         ],
         _ => &[],
     }
+}
+
+/// Reviewed `(stat, buff_id, minimum_tier)` bindings for **Borg Nanoplating** (`3044733190`)
+/// against Solo Armadas (verified against upstream `forbidden_tech/3044733190.json` and live
+/// Borg Type 03.2 Solo Armada logs `#29`–`#32` where Tier 2 Level 10 emits `754343173 = +0.14`
+/// crit chance).
+pub fn borg_nanoplating_tech_buffs() -> &'static [(&'static str, u64, u32)] {
+    &[
+        ("crit_chance", 754_343_173, 1),
+        ("base_piercing_stats_bonus", 1_365_575_953, 3),
+        ("base_mitigation_stats_bonus", 773_118_145, 6),
+        ("crit_damage", 3_246_390_176, 8),
+    ]
 }
 
 pub fn load_forbidden_chaos(path: &str) -> Option<ForbiddenChaosList> {

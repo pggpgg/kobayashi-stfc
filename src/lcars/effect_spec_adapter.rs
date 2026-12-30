@@ -538,6 +538,12 @@ fn stat_to_officer_modifier(stat: &str) -> Option<AbilityModifierSpec> {
         "hostile_base_defense_stats_reduction" => {
             Some(AbilityModifierSpec::HostileBaseDefenseStatsReduction)
         }
+        "cumulative_hostile_base_defense_stats_reduction" => {
+            Some(AbilityModifierSpec::CumulativeHostileBaseDefenseStatsReduction)
+        }
+        "reactive_bridge_officer_defense" => {
+            Some(AbilityModifierSpec::ReactiveBridgeOfficerDefense)
+        }
         "base_piercing_stats_bonus" => Some(AbilityModifierSpec::BasePiercingStatsBonus),
         "base_armor_piercing_bonus" => Some(AbilityModifierSpec::BaseArmorPiercingBonus),
         "cumulative_base_piercing_stats_bonus" => {

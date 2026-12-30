@@ -15,10 +15,10 @@ Transphasic Torpedoes,forbidden,6,2788591552,crit_damage,0.16,add
 Subnucleonic Beam,forbidden,6,1151304323,shield_hp,0.02,add
 Subnucleonic Beam,forbidden,6,1151304323,crit_chance,0.08,add
 Subnucleonic Beam,forbidden,6,1151304323,crit_chance,0.05,add
-Borg Nanoplating,forbidden,12,3044733190,crit_chance,0.2,add
-Borg Nanoplating,forbidden,12,3044733190,accuracy,0.12,add
-Borg Nanoplating,forbidden,12,3044733190,shield_mitigation,0.1,add
-Borg Nanoplating,forbidden,12,3044733190,crit_damage,1.65,add
+Borg Nanoplating,forbidden,12,3044733190,crit_chance,0.25,add
+Borg Nanoplating,forbidden,12,3044733190,base_piercing_stats_bonus,14,add
+Borg Nanoplating,forbidden,12,3044733190,base_mitigation_stats_bonus,18,add
+Borg Nanoplating,forbidden,12,3044733190,crit_damage,2.65,add
 Romulan Mining Laser,forbidden,12,115391048,weapon_damage,0.11,add
 Malon Extractor,forbidden,12,2399101438,weapon_damage,0.11,add
 Klingon Mining Drill,forbidden,12,3510037081,weapon_damage,0.11,add

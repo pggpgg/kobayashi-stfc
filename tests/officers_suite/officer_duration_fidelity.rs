@@ -258,13 +258,14 @@ fn ro_mudd_preserves_ranked_proc_and_coefficient_as_unresolved() {
 }
 
 #[test]
-fn harry_mudd_shield_effect_remains_unsupported_while_eurydice_uses_chance_shield_break_regen() {
+fn harcourt_fenton_mudd_and_eurydice_resolve_chance_gated_shield_abilities() {
     let officers = index_lcars_officers_by_id(build_officer_model_file_default().unwrap().officers);
     let mudd_opts = ResolveOptions {
         tier: None,
         officer_tiers: Some(HashMap::from([("harry-mudd-374d5f".to_string(), 3)])),
         officer_levels: None,
     };
+    // Solo (0 synergy): base chance = 40%, +18% self shield mitigation for rounds 1..=2 (<= L70).
     let mudd = resolve_crew_to_buff_set("harry-mudd-374d5f", &[], &[], &officers, &mudd_opts);
     let mudd_ability = mudd
         .crew
@@ -272,17 +273,21 @@ fn harry_mudd_shield_effect_remains_unsupported_while_eurydice_uses_chance_shiel
         .iter()
         .find(|s| {
             s.ability.class == AbilityClass::CaptainManeuver
-                && matches!(
-                    s.ability.effect,
-                    AbilityEffect::UnsupportedOfficerEffect { .. }
-                )
+                && s.ability.timing == TimingWindow::CombatBegin
         })
-        .expect("Harry Mudd captain must remain visible and inert");
-    assert!(matches!(
-        mudd_ability.ability.effect,
-        AbilityEffect::UnsupportedOfficerEffect { coefficient, chance }
-            if coefficient.abs() < 1e-12 && (chance - 0.2).abs() < 1e-12
-    ));
+        .expect("Harcourt Fenton Mudd captain maneuver must resolve at CombatBegin");
+    assert!(
+        matches!(
+            mudd_ability.ability.effect,
+            AbilityEffect::ChanceAttackerShieldMitigationBonus {
+                bonus,
+                chance,
+                duration_rounds: 2,
+            } if (bonus - 0.18).abs() < 1e-12 && (chance - 0.40).abs() < 1e-12
+        ),
+        "expected solo ChanceAttackerShieldMitigationBonus(0.18, 0.40, 2R), got {:?}",
+        mudd_ability.ability.effect
+    );
 
     // Eurydice (tier 4 -> 65% chance to restore 5% max SHP on SelfShieldBreak, <= L70).
     let eurydice_opts = ResolveOptions {

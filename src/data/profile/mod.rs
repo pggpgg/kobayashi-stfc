@@ -49,10 +49,10 @@ pub use ship_loadouts::{
 };
 
 pub use forbidden_tech_special::{
-    borg_alcove_hull_hp_bonus_fraction, borg_operating_table_forbidden_tech_seats,
-    enaran_execution_post_chaos_tech_seats, forbidden_tech_bonus_combat_route,
-    forbidden_tech_derived_attack_phase_seats, infusion_modulator_forbidden_tech_seats,
-    quantum_slipstream_forbidden_tech_round_start_seats,
+    borg_alcove_hull_hp_bonus_fraction, borg_nanoplating_forbidden_tech_seats,
+    borg_operating_table_forbidden_tech_seats, enaran_execution_post_chaos_tech_seats,
+    forbidden_tech_bonus_combat_route, forbidden_tech_derived_attack_phase_seats,
+    infusion_modulator_forbidden_tech_seats, quantum_slipstream_forbidden_tech_round_start_seats,
     ship_class_gated_torpedo_family_attacker_ship_type,
     ship_class_gated_torpedo_family_derived_seats,
     ship_class_gated_torpedo_family_hostile_accuracy_sum_for_resolved_ship,

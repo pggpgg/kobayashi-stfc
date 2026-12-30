@@ -36,8 +36,8 @@
 //! The precise interaction with legacy officer and profile pools remains an approximation.
 
 use crate::combat::abilities::{
-    Ability, AbilityClass, AbilityEffect, CrewSeat, CrewSeatContext, TimingWindow,
-    NO_EXPLICIT_CONTRIBUTION_BATCH,
+    Ability, AbilityClass, AbilityEffect, CrewSeat, CrewSeatContext, DamageTakenTrigger,
+    ReactiveDamageTakenKind, TimingWindow, NO_EXPLICIT_CONTRIBUTION_BATCH,
 };
 use crate::combat::condition::ability_condition_from_ship_ability;
 use crate::combat::hostile_tags::hostile_tag_mask_for_slug;
@@ -184,6 +184,17 @@ pub fn ship_ability_effect_from_catalog(
 
         "attack_multiplier" | "weapon_damage" | "attack" => {
             Some(AbilityEffect::AttackMultiplier(value))
+        }
+
+        // The Vindicator "Unfettered Revenge" (1465044910): +X additive base weapon damage per
+        // incoming weapon volley (once per volley), lasting `duration_rounds` (5 rounds).
+        "reactive_weapon_damage_stack" if timing == TimingWindow::DefensePhase => {
+            Some(AbilityEffect::ReactiveDamageTaken {
+                trigger: DamageTakenTrigger::AnyDamage,
+                kind: ReactiveDamageTakenKind::BaseWeaponDamageBonus(value),
+                chance: 1.0,
+                duration_rounds: duration_rounds.unwrap_or(5).max(1),
+            })
         }
 
         // Per-round cumulative weapon damage (round n → additive modifier n * value on pre-attack multiplier).

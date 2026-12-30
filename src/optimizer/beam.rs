@@ -447,6 +447,7 @@ fn score_single_effect(
             scores[BEAM_ANTI_DODGE_PIERCE] += w * m * 1.2;
         }
         AbilityEffect::HostileBaseDefenseStatsReduction(v)
+        | AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(v)
         | AbilityEffect::BasePiercingStatsBonus(v)
         | AbilityEffect::BaseArmorPiercingBonus(v)
         | AbilityEffect::BaseShieldPiercingBonus(v)
@@ -463,6 +464,12 @@ fn score_single_effect(
             scores[BEAM_ANTI_DODGE_PIERCE] += w * m * 2.7;
             scores[BEAM_DAMAGE] += w * m * 1.6;
             scores[BEAM_R1_BURST] += w * m * 1.4 * early_mult;
+        }
+        AbilityEffect::ChanceAttackerShieldMitigationBonus { bonus, chance, .. } => {
+            let m = soft_mag(bonus * chance.clamp(0.0, 1.0), 0.15);
+            scores[BEAM_SURVIVABILITY] += w * m * 3.0;
+            scores[BEAM_SUSTAIN_CHAIN] += w * m * 2.4;
+            scores[BEAM_CAPTAIN_DIVERSITY] += w * m * 1.6;
         }
         AbilityEffect::HostileAllDefensesFlatSub { amount, .. }
         | AbilityEffect::OnHitHostileAllDefensesFlatSub(amount) => {
@@ -651,7 +658,17 @@ fn score_single_effect(
                     scores[BEAM_ANTI_DODGE_PIERCE] += w * m * 2.5;
                     scores[BEAM_DAMAGE] += w * m * 1.6;
                 }
+                crate::combat::ReactiveDamageTakenKind::BridgeOfficerDefenseFlat(v) => {
+                    let m = soft_mag(v * p, 500.0);
+                    scores[BEAM_SURVIVABILITY] += w * m * 1.6;
+                    scores[BEAM_SUSTAIN_CHAIN] += w * m * 1.4;
+                }
             }
+        }
+        AbilityEffect::ReactiveDefenseDelta { coefficient, .. } => {
+            let m = soft_mag(coefficient, 1.0);
+            scores[BEAM_SURVIVABILITY] += w * m * 0.5;
+            scores[BEAM_DAMAGE] += w * m * 0.5;
         }
         AbilityEffect::CrewStatScaledDeferred {
             target,
@@ -697,6 +714,10 @@ fn score_single_effect(
                 CrewStatScaledTarget::DefenderAllDefensesFlatSub => {
                     scores[BEAM_ANTI_DODGE_PIERCE] += w * m * 2.6;
                     scores[BEAM_DAMAGE] += w * m * 1.7;
+                    scores[BEAM_SUSTAIN_CHAIN] += w * m * 1.4;
+                }
+                CrewStatScaledTarget::BridgeOfficerDefense => {
+                    scores[BEAM_SURVIVABILITY] += w * m * 1.6;
                     scores[BEAM_SUSTAIN_CHAIN] += w * m * 1.4;
                 }
             }

@@ -93,6 +93,7 @@ fn all_target_self_shield_mitigation_officers_route_to_attacker_bonus() {
     };
 
     let mut checked = HashSet::new();
+    let mut chance_combat_begin = HashSet::new();
     let mut reactive_hull_damage = HashSet::new();
     let mut leaked: Vec<String> = Vec::new();
 
@@ -134,6 +135,9 @@ fn all_target_self_shield_mitigation_officers_route_to_attacker_bonus() {
                     AbilityEffect::AttackerShieldMitigationBonus(_) => {
                         checked.insert(officer.id.clone());
                     }
+                    AbilityEffect::ChanceAttackerShieldMitigationBonus { .. } => {
+                        chance_combat_begin.insert(officer.id.clone());
+                    }
                     AbilityEffect::ReactiveDamageTaken {
                         trigger: kobayashi::combat::DamageTakenTrigger::HullDamage,
                         kind:
@@ -167,6 +171,11 @@ fn all_target_self_shield_mitigation_officers_route_to_attacker_bonus() {
     assert_eq!(
         checked, expected_checked,
         "CombatBegin self shield-mitigation rows"
+    );
+    let expected_chance_combat_begin = HashSet::from(["harry-mudd-374d5f".to_string()]);
+    assert_eq!(
+        chance_combat_begin, expected_chance_combat_begin,
+        "CombatBegin chance-gated self shield-mitigation rows"
     );
     let expected_reactive = HashSet::from([
         "kathryn-janeway-bd4a19".to_string(),

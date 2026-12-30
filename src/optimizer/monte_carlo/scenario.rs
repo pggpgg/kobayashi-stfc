@@ -34,12 +34,12 @@ use crate::data::profile::{
     apply_profile_piercing_to_attacker_stats,
     apply_profile_to_attacker_with_health_pool_and_target_weapon_bonus,
     apply_static_buffs_to_combatant, borg_alcove_hull_hp_bonus_fraction,
-    borg_operating_table_forbidden_tech_seats, enaran_execution_post_chaos_tech_seats,
-    forbidden_tech_derived_attack_phase_seats, forbidden_tech_level_tier_scaling_enabled_from_env,
-    infusion_modulator_forbidden_tech_seats, load_profile, merge_building_bonuses_from_sources,
-    merge_research_bonuses_into_profile, merge_ship_setup_research_bonuses_into_profile,
-    merge_tech_fids_into_profile_with_level_tier, owned_ship_for_loadout,
-    quantum_slipstream_forbidden_tech_round_start_seats,
+    borg_nanoplating_forbidden_tech_seats, borg_operating_table_forbidden_tech_seats,
+    enaran_execution_post_chaos_tech_seats, forbidden_tech_derived_attack_phase_seats,
+    forbidden_tech_level_tier_scaling_enabled_from_env, infusion_modulator_forbidden_tech_seats,
+    load_profile, merge_building_bonuses_from_sources, merge_research_bonuses_into_profile,
+    merge_ship_setup_research_bonuses_into_profile, merge_tech_fids_into_profile_with_level_tier,
+    owned_ship_for_loadout, quantum_slipstream_forbidden_tech_round_start_seats,
     replace_research_setup_bonuses_with_native_snapshot, research_derived_attack_phase_seats,
     research_levels_by_rid_from_import, resolve_effective_tech_fids,
     ship_class_gated_torpedo_family_derived_seats,
@@ -1556,11 +1556,12 @@ pub(crate) fn scenario_to_combat_input_from_shared(
         } else {
             &[]
         };
-        let crew_stats = if candidate_officer_stats_complete(
+        let officer_stats_complete = candidate_officer_stats_complete(
             candidate,
             shared.lcars_data.as_deref(),
             &resolve_opts,
-        ) {
+        );
+        let crew_stats = if officer_stats_complete {
             crate::data::profile::effective_crew_stats_at_combat_start(
                 officer_stat_totals,
                 bridge_officer_stat_totals,
@@ -1575,8 +1576,22 @@ pub(crate) fn scenario_to_combat_input_from_shared(
         } else {
             (None, None, None)
         };
-        resolve_crew_stat_effects(&mut seats, crew_stats);
+        let raw_bridge_defense = if officer_stats_complete
+            && bridge_officer_stat_totals.defense.is_finite()
+            && bridge_officer_stat_totals.defense > 0.0
+        {
+            Some(bridge_officer_stat_totals.defense)
+        } else {
+            None
+        };
+        resolve_crew_stat_effects(&mut seats, crew_stats, raw_bridge_defense);
         extend_crew_with_ship_abilities(&mut seats, Some(ship_rec));
+        seats.extend(crate::optimizer::transogen::combat_seats(
+            Some(ship_rec),
+            shared.hostile_rec.as_ref(),
+            &shared.combat_context,
+            &shared.resolved_support_buffs,
+        ));
         extend_crew_with_research_derived_attack_phase_seats(
             &mut seats,
             &shared.research_derived_seats,
@@ -2254,16 +2269,35 @@ fn candidate_officer_stats_complete(
 /// Attack, Defense, and Health are known at combat start, preserving each ability's condition,
 /// timing, duration, chance, and weapon scope. Unsupported or missing crew-stat contexts stay
 /// deferred/inert with diagnostics.
+///
+/// When the crew also includes a reactive bridge-Defense generator (e.g. Bones OA `1520108895`),
+/// each Defense-scaled `RoundStart`/`AttackPhase` ability receives an adjacent companion
+/// [`AbilityEffect::ReactiveDefenseDelta`] seat so in-combat bridge Defense stacks dynamically
+/// scale its output (verified against live N5 capture `#43` with Bones + Six of Eleven).
 fn resolve_crew_stat_effects(
-    seats: &mut [CrewSeatContext],
+    seats: &mut Vec<CrewSeatContext>,
     crew_stats: (Option<f64>, Option<f64>, Option<f64>),
+    raw_bridge_defense: Option<f64>,
 ) {
     use crate::combat::{
-        AbilityEffect, CrewStatAxis, CrewStatScaledTarget, ReactiveDamageTakenKind,
+        AbilityEffect, CrewStatAxis, CrewStatScaledTarget, ReactiveDamageTakenKind, TimingWindow,
     };
     let (attack, defense, health) = crew_stats;
+    let valid_bridge_defense = raw_bridge_defense.filter(|v| v.is_finite() && *v > 0.0);
+    let has_reactive_bridge_defense = valid_bridge_defense.is_some()
+        && seats.iter().any(|s| {
+            matches!(
+                s.ability.effect,
+                AbilityEffect::CrewStatScaledDeferred {
+                    target: CrewStatScaledTarget::BridgeOfficerDefense,
+                    ..
+                }
+            )
+        });
     let mut missing = false;
-    for seat in seats {
+    let mut out: Vec<CrewSeatContext> = Vec::with_capacity(seats.len() + 2);
+    for mut seat in std::mem::take(seats) {
+        let mut companion: Option<CrewSeatContext> = None;
         let resolved = match seat.ability.effect {
             AbilityEffect::BaseArmorPiercingPerCrewHealth(coefficient) => {
                 health.map(|h| AbilityEffect::BaseArmorPiercingAdd(coefficient * h))
@@ -2271,6 +2305,23 @@ fn resolve_crew_stat_effects(
             AbilityEffect::BaseMitigationStatsPerCrewHealth(coefficient) => {
                 health.map(|h| AbilityEffect::BaseMitigationStatsAdd(coefficient * h))
             }
+            AbilityEffect::CrewStatScaledDeferred {
+                target: CrewStatScaledTarget::BridgeOfficerDefense,
+                coefficient,
+                chance,
+                duration_rounds,
+                reactive_trigger: Some(trigger),
+                ..
+            } => valid_bridge_defense.map(|bd| AbilityEffect::ReactiveDamageTaken {
+                trigger,
+                kind: ReactiveDamageTakenKind::BridgeOfficerDefenseFlat(coefficient * bd),
+                chance,
+                duration_rounds,
+            }),
+            AbilityEffect::CrewStatScaledDeferred {
+                target: CrewStatScaledTarget::BridgeOfficerDefense,
+                ..
+            } => None,
             AbilityEffect::CrewStatScaledDeferred {
                 target,
                 axis,
@@ -2286,6 +2337,26 @@ fn resolve_crew_stat_effects(
                     CrewStatAxis::Defense => defense,
                     CrewStatAxis::Health => health,
                 };
+                if has_reactive_bridge_defense
+                    && axis == CrewStatAxis::Defense
+                    && axis_val.is_some()
+                    && reactive_trigger.is_none()
+                    && matches!(
+                        seat.ability.timing,
+                        TimingWindow::RoundStart | TimingWindow::AttackPhase
+                    )
+                {
+                    let mut delta_seat = seat.clone();
+                    delta_seat.ability.name =
+                        format!("{}_reactive_defense_delta", seat.ability.name);
+                    delta_seat.ability.effect = AbilityEffect::ReactiveDefenseDelta {
+                        target,
+                        coefficient,
+                        cumulative,
+                        on_hit,
+                    };
+                    companion = Some(delta_seat);
+                }
                 axis_val.map(|stat_total| {
                     let amount = coefficient * stat_total;
                     if let Some(trigger) = reactive_trigger {
@@ -2300,7 +2371,7 @@ fn resolve_crew_stat_effects(
                                 ReactiveDamageTakenKind::DrainOpponentShieldFlat(amount)
                             }
                             _ => unreachable!(
-                                "reactive CrewStatScaledDeferred only supports AllDefenses/AllPiercing/DefenderShieldDrainFlat"
+                                "reactive CrewStatScaledDeferred only supports AllDefenses/AllPiercing/DefenderShieldDrainFlat/BridgeOfficerDefense"
                             ),
                         };
                         return AbilityEffect::ReactiveDamageTaken {
@@ -2400,17 +2471,26 @@ fn resolve_crew_stat_effects(
                         CrewStatScaledTarget::DefenderAllDefensesFlatSub => {
                             AbilityEffect::HostileAllDefensesFlatSub { amount, cumulative }
                         }
+                        CrewStatScaledTarget::BridgeOfficerDefense => unreachable!(),
                     }
                 })
             }
-            _ => continue,
+            _ => {
+                out.push(seat);
+                continue;
+            }
         };
         if let Some(effect) = resolved {
             seat.ability.effect = effect;
         } else {
             missing = true;
         }
+        out.push(seat);
+        if let Some(delta_seat) = companion {
+            out.push(delta_seat);
+        }
     }
+    *seats = out;
     if missing {
         static WARN_ONCE: std::sync::Once = std::sync::Once::new();
         WARN_ONCE.call_once(|| tracing::warn!("Crew-stat-scaled officer effects are unsupported when crew stats or combat-start stat conditions are unknown"));
@@ -3220,6 +3300,11 @@ fn build_shared_scenario_data_standalone_for_profile(
                 &effective_fids,
                 catalog,
                 scale_by_level_tier,
+            ));
+            forbidden_tech_derived_seats.extend(borg_nanoplating_forbidden_tech_seats(
+                &ft_entries,
+                &effective_fids,
+                catalog,
             ));
             borg_alcove_hull_hp_bonus = borg_alcove_hull_hp_bonus_fraction(
                 &ft_entries,
@@ -4168,6 +4253,11 @@ pub(crate) fn build_shared_scenario_data_from_registry_with_context(
                 catalog,
                 scale_by_level_tier,
             ));
+            forbidden_tech_derived_seats.extend(borg_nanoplating_forbidden_tech_seats(
+                &ft_entries,
+                &effective_fids,
+                catalog,
+            ));
             borg_alcove_hull_hp_bonus = borg_alcove_hull_hp_bonus_fraction(
                 &ft_entries,
                 &effective_fids,
@@ -5090,12 +5180,12 @@ mod tests {
             .condition
             .clone();
         let unchanged = seats.clone();
-        resolve_crew_stat_effects(&mut seats, (None, None, None));
+        resolve_crew_stat_effects(&mut seats, (None, None, None), None);
         assert_eq!(
             seats, unchanged,
             "unknown crew stats must not substitute a guessed value"
         );
-        resolve_crew_stat_effects(&mut seats, (Some(50.0), Some(75.0), Some(100.0)));
+        resolve_crew_stat_effects(&mut seats, (Some(50.0), Some(75.0), Some(100.0)), None);
         assert!(seats.iter().any(|s| {
             s.ability.effect
                 == AbilityEffect::PreAllPiercingAdd {

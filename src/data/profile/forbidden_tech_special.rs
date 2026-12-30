@@ -8,7 +8,8 @@ use crate::combat::{
     OpponentFactionTag, ShipType, TimingWindow, EPSILON, NO_EXPLICIT_CONTRIBUTION_BATCH,
 };
 use crate::data::forbidden_chaos::{
-    squadron_tech_buffs, ForbiddenChaosList, KLINGON_MIND_SCANNER_FID, PROTOMORPHOSIS_T_CELL_FID,
+    borg_nanoplating_tech_buffs, squadron_tech_buffs, ForbiddenChaosList,
+    BORG_NANOPLATING_FORBIDDEN_TECH_FID, KLINGON_MIND_SCANNER_FID, PROTOMORPHOSIS_T_CELL_FID,
 };
 use crate::data::import::ForbiddenTechEntry;
 use crate::data::ship::ShipRecord;
@@ -114,6 +115,7 @@ fn is_ship_class_gated_torpedo_family_forbidden_tech_fid(fid: i64) -> bool {
 pub(crate) fn skips_entire_flat_merge(fid: i64) -> bool {
     is_borg_alcove_forbidden_tech_fid(fid)
         || is_borg_operating_table_forbidden_tech_fid(fid)
+        || fid == BORG_NANOPLATING_FORBIDDEN_TECH_FID
         || is_ship_class_gated_torpedo_family_forbidden_tech_fid(fid)
         || fid == TEMPORAL_CONDUIT_FID
         || fid == SILICON_BASED_PARASITES_CHAOS_TECH_FID
@@ -195,6 +197,12 @@ pub fn forbidden_tech_bonus_combat_route(
             }
             _ => None,
         };
+    }
+    if fid == BORG_NANOPLATING_FORBIDDEN_TECH_FID {
+        return borg_nanoplating_tech_buffs()
+            .iter()
+            .any(|&(key, _, _)| key == stat)
+            .then_some(ForbiddenTechBonusCombatRoute::TimedSeat);
     }
     if is_quantum_slipstream_forbidden_tech_fid(fid) {
         return match stat {
@@ -777,6 +785,76 @@ pub fn squadron_forbidden_tech_seats(
                 false,
             ));
         }
+    }
+    seats
+}
+
+/// **Borg Nanoplating** (`3044733190`): Solo-Armada-gated CombatBegin ship seats using exact
+/// upstream tier-gated per-level curves (`T1: crit_chance`, `T3: base_piercing_stats_bonus`,
+/// `T6: base_mitigation_stats_bonus`, `T8: crit_damage`). Verified in live Borg Type 03.2 Solo
+/// Armada logs (`#29`–`#32`, Tier 2 Level 10 `+14%` crit chance).
+pub fn borg_nanoplating_forbidden_tech_seats(
+    imported: &[ForbiddenTechEntry],
+    effective_fids: &[i64],
+    catalog: &ForbiddenChaosList,
+) -> Vec<CrewSeatContext> {
+    if !effective_fids.contains(&BORG_NANOPLATING_FORBIDDEN_TECH_FID) {
+        return Vec::new();
+    }
+    let Some(record) = catalog
+        .items
+        .iter()
+        .find(|r| r.fid == Some(BORG_NANOPLATING_FORBIDDEN_TECH_FID))
+    else {
+        return Vec::new();
+    };
+    let equipped = imported
+        .iter()
+        .rev()
+        .find(|row| row.fid == BORG_NANOPLATING_FORBIDDEN_TECH_FID);
+    let gate = AbilityCondition::And(vec![
+        AbilityCondition::DefenderIsNpcHostile,
+        AbilityCondition::EngagementIncludes(EnemyType::SoloArmadas),
+    ]);
+    let mut seats = Vec::new();
+    for &(stat, buff_id, tier) in borg_nanoplating_tech_buffs() {
+        let Some(bonus) = record.bonuses.iter().find(|b| {
+            b.stat == stat
+                && b.rank_curve
+                    .as_ref()
+                    .is_some_and(|curve| curve.buff_id == buff_id && curve.minimum_tier == tier)
+        }) else {
+            continue;
+        };
+        let value = forbidden_tech_bonus_value_for_imported_entry(bonus, record, equipped, false);
+        if !value.is_finite() || value <= 0.0 {
+            continue;
+        }
+        let (label, effect) = match stat {
+            "crit_chance" => ("Critical Chance", AbilityEffect::CritChanceBonus(value)),
+            "base_piercing_stats_bonus" => {
+                ("All Piercing", AbilityEffect::BasePiercingStatsBonus(value))
+            }
+            "base_mitigation_stats_bonus" => (
+                "All Defenses",
+                AbilityEffect::BaseMitigationStatsBonus(value),
+            ),
+            "crit_damage" => ("Critical Damage", AbilityEffect::BaseCritDamageBonus(value)),
+            _ => continue,
+        };
+        seats.push(CrewSeatContext::legacy(
+            CrewSeat::Ship,
+            Ability {
+                name: format!("{}: {label}", record.name),
+                class: AbilityClass::ShipAbility,
+                timing: TimingWindow::CombatBegin,
+                boostable: false,
+                effect,
+                condition: Some(gate.clone()),
+                weapon_scope: Default::default(),
+            },
+            false,
+        ));
     }
     seats
 }

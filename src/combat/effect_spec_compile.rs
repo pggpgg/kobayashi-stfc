@@ -347,6 +347,7 @@ fn effect_has_intrinsic_duration(effect: &AbilityEffect) -> bool {
             | AbilityEffect::OnHitTimedBonus { .. }
             | AbilityEffect::DamageTakenCritStack { .. }
             | AbilityEffect::ReactiveDamageTaken { .. }
+            | AbilityEffect::ChanceAttackerShieldMitigationBonus { .. }
             | AbilityEffect::TimedHostileCritChanceReduction { .. }
             | AbilityEffect::DefenderOnHitStack { .. }
             | AbilityEffect::HostileCritDamageReduction { .. }
@@ -521,6 +522,7 @@ fn try_compile_reactive_damage_taken(
                 | AbilityModifierSpec::ApexBarrier
                 | AbilityModifierSpec::CrewScaledAllDefenses
                 | AbilityModifierSpec::CrewScaledAllPiercing
+                | AbilityModifierSpec::ReactiveBridgeOfficerDefense
         )
     {
         return None;
@@ -759,6 +761,41 @@ fn try_compile_reactive_damage_taken(
                 AbilityEffect::CrewStatScaledDeferred {
                     target,
                     axis,
+                    coefficient,
+                    chance: scalar_chance,
+                    cumulative: false,
+                    duration_rounds,
+                    reactive_trigger: Some(trigger),
+                    on_hit: false,
+                },
+                compiled_condition.clone(),
+            )));
+        }
+        AbilityModifierSpec::ReactiveBridgeOfficerDefense => {
+            if !matches!(
+                spec.target,
+                AbilityTargetSpec::SelfBridgeOfficers
+                    | AbilityTargetSpec::AttackerSelf
+                    | AbilityTargetSpec::SelfShip
+            ) || op != "add"
+            {
+                return Some(unsupported());
+            }
+            let coefficient = match spec
+                .value
+                .as_ref()
+                .ok_or(EffectSpecCompileError::MissingScalarValue)
+                .and_then(scalar_fraction)
+            {
+                Ok(v) if v.is_finite() && v >= 0.0 => v,
+                Ok(_) => return Some(unsupported()),
+                Err(e) => return Some(Err(e)),
+            };
+            return Some(Ok((
+                timing,
+                AbilityEffect::CrewStatScaledDeferred {
+                    target: crate::combat::abilities::CrewStatScaledTarget::BridgeOfficerDefense,
+                    axis: crate::combat::abilities::CrewStatAxis::Defense,
                     coefficient,
                     chance: scalar_chance,
                     cumulative: false,
@@ -1563,6 +1600,28 @@ fn compile_officer_combat_spec_impl(
             // and hurt the attacker. The default keeps emitting additive `ShieldMitigationBonus`;
             // multiplicative bypass is the separate `ShieldMitigationBypass` modifier above.
             if matches!(spec.target, AbilityTargetSpec::AttackerSelf) {
+                if timing == TimingWindow::CombatBegin {
+                    if let Some(chance) = spec
+                        .chance
+                        .as_ref()
+                        .and_then(|c| c.scalar)
+                        .filter(|c| c.is_finite() && *c < 1.0)
+                    {
+                        let duration_rounds = match spec.duration.as_ref() {
+                            Some(DurationSpec::Rounds { rounds }) => (*rounds).max(1),
+                            _ => 0,
+                        };
+                        return Ok((
+                            timing,
+                            AbilityEffect::ChanceAttackerShieldMitigationBonus {
+                                bonus: add,
+                                chance: chance.clamp(0.0, 1.0),
+                                duration_rounds,
+                            },
+                            compiled_condition.clone(),
+                        ));
+                    }
+                }
                 return Ok((
                     timing,
                     AbilityEffect::AttackerShieldMitigationBonus(add),
@@ -1959,6 +2018,29 @@ fn compile_officer_combat_spec_impl(
             Ok((
                 timing,
                 AbilityEffect::HostileBaseDefenseStatsReduction(fraction.max(0.0)),
+                compiled_condition.clone(),
+            ))
+        }
+        AbilityModifierSpec::CumulativeHostileBaseDefenseStatsReduction => {
+            if timing != TimingWindow::RoundStart {
+                return Err(EffectSpecCompileError::UnsupportedTrigger(spec.trigger));
+            }
+            if spec.target != AbilityTargetSpec::DefenderOpponent
+                || spec.operation != AbilityOperationSpec::Add
+            {
+                return Err(EffectSpecCompileError::UnsupportedModifierOperation {
+                    modifier: spec.modifier,
+                    operation: spec.operation,
+                });
+            }
+            let fraction = scalar_fraction(
+                spec.value
+                    .as_ref()
+                    .ok_or(EffectSpecCompileError::MissingScalarValue)?,
+            )?;
+            Ok((
+                timing,
+                AbilityEffect::CumulativeHostileBaseDefenseStatsReduction(fraction.max(0.0)),
                 compiled_condition.clone(),
             ))
         }

@@ -8,7 +8,8 @@ use std::fs;
 use std::path::Path;
 
 use kobayashi::data::forbidden_chaos::{
-    squadron_tech_buffs, ForbiddenChaosRecord, ForbiddenTechRankCurve,
+    borg_nanoplating_tech_buffs, squadron_tech_buffs, ForbiddenChaosRecord, ForbiddenTechRankCurve,
+    BORG_NANOPLATING_FORBIDDEN_TECH_FID,
 };
 use serde::Deserialize;
 
@@ -43,14 +44,21 @@ struct TechValue {
     chance: f64,
 }
 
+fn reviewed_rank_curve_bindings(fid: i64) -> &'static [(&'static str, u64, u32)] {
+    if fid == BORG_NANOPLATING_FORBIDDEN_TECH_FID {
+        return borg_nanoplating_tech_buffs();
+    }
+    squadron_tech_buffs(fid)
+}
+
 /// Rebuild reviewed curves even when no previous catalog exists. The upstream
 /// arrays are padded to 99 ranks. Only ship the actual levels for each item.
-fn import_squadron_curves(
+fn import_reviewed_curves(
     root: &Path,
     item: &mut ForbiddenChaosRecord,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let fid = item.fid.unwrap_or_default();
-    let bindings = squadron_tech_buffs(fid);
+    let bindings = reviewed_rank_curve_bindings(fid);
     if bindings.is_empty() {
         return Ok(());
     }
@@ -343,7 +351,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .and_then(kobayashi::data::forbidden_chaos::load_forbidden_chaos)
     {
         for item in &mut items {
-            if !squadron_tech_buffs(item.fid.unwrap_or_default()).is_empty() {
+            if !reviewed_rank_curve_bindings(item.fid.unwrap_or_default()).is_empty() {
                 continue;
             }
             let Some(old) = previous
@@ -367,7 +375,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     for item in &mut items {
-        import_squadron_curves(Path::new(&manifest_dir), item)?;
+        import_reviewed_curves(Path::new(&manifest_dir), item)?;
     }
     let list = kobayashi::data::forbidden_chaos::ForbiddenChaosList {
         source: Some("community_spreadsheet".to_string()),

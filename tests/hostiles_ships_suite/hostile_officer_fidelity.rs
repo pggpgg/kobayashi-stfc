@@ -409,25 +409,64 @@ fn unresolved_hit_mechanics_remain_inert_in_multishot_hostile_fights() {
         "Annorax reactive Apex Barrier must reduce incoming damage over multi-round fights"
     );
 
-    // Arix remains unresolved and inert.
-    let disabled = arix
+    // Arix captain (2603504550, verified 2026-12-29 N2 capture #36): resolves to Energy-only
+    // per-shot Burning (1R, 10% base chance without synergy) and never procs on Kinetic weapons.
+    let plasma = arix
         .crew
         .seats
         .into_iter()
         .find(|s| s.ability.class == AbilityClass::CaptainManeuver)
         .unwrap();
-    assert_eq!(disabled.ability.timing, TimingWindow::AttackPhase);
+    assert_eq!(plasma.ability.timing, TimingWindow::AttackPhase);
+    assert_eq!(
+        plasma.ability.weapon_scope,
+        kobayashi::combat::WeaponTypeScope::EnergyOnly
+    );
     assert!(matches!(
-        disabled.ability.effect,
-        AbilityEffect::UnsupportedOfficerEffect { .. }
+        plasma.ability.effect,
+        AbilityEffect::Burning {
+            chance,
+            duration_rounds: 1,
+        } if (chance - 0.10).abs() < 1e-12
     ));
-    let test_crew = CrewConfiguration {
-        seats: vec![disabled],
-    };
-    let result = simulate_combat(&player, &hostile, &config, &test_crew);
-    assert_eq!(result.attacker_hull_remaining, base.attacker_hull_remaining);
-    assert_eq!(result.total_damage, base.total_damage);
-    assert!(!result
+    let mut kinetic_player = player.clone();
+    kinetic_player.weapons = vec![kobayashi::combat::WeaponStats {
+        attack: 100.0,
+        shots: Some(6),
+        crit_chance: Some(0.0),
+        weapon_type: kobayashi::combat::WeaponType::Kinetic,
+        ..Default::default()
+    }];
+    let kinetic_res = simulate_combat(
+        &kinetic_player,
+        &hostile,
+        &config,
+        &CrewConfiguration {
+            seats: vec![plasma.clone()],
+        },
+    );
+    assert!(!kinetic_res
+        .events
+        .iter()
+        .any(|e| e.event_type == "burning_trigger"));
+
+    let mut energy_player = player.clone();
+    energy_player.weapons = vec![kobayashi::combat::WeaponStats {
+        attack: 100.0,
+        shots: Some(6),
+        crit_chance: Some(0.0),
+        weapon_type: kobayashi::combat::WeaponType::Energy,
+        ..Default::default()
+    }];
+    let energy_res = simulate_combat(
+        &energy_player,
+        &hostile,
+        &config,
+        &CrewConfiguration {
+            seats: vec![plasma],
+        },
+    );
+    assert!(energy_res
         .events
         .iter()
         .any(|e| e.event_type == "burning_trigger"));
