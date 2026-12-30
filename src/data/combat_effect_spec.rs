@@ -255,6 +255,9 @@ pub enum AbilityModifierSpec {
     OfficerHullRegenFlat,
     /// LCARS `hull_repair_max_fraction` / `hull_hp_repair_max_fraction` → restore a fraction of max hull HP.
     OfficerHullRegenMaxFraction,
+    /// LCARS `defender_hull_max_drain_per_round` (Tal / Severus RoundStart enemy `HullHPRepair MultiplySub`):
+    /// reduces opponent effective max hull HP and current hull HP by `fraction * base_max_hull`.
+    DefenderHullMaxDrainPerRound,
     /// LCARS `hull_hp_repair_prev_round` (engine timing: round start).
     OfficerHullRegenPrevRoundFraction,
     /// LCARS `shield_hp_repair_prev_round` (engine timing: round start).

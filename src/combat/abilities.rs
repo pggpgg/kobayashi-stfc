@@ -242,12 +242,24 @@ pub enum AbilityEffect {
     /// Additive fraction on all three raw base defensive stats, not mitigation probability.
     /// Supported at combat begin (including launch passives) and round start.
     BaseMitigationStatsBonus(f64),
+    /// Chance-gated combat-begin additive fraction on all three raw base defensive stats
+    /// (e.g. Tiza `780595425` vs Eclipse). Rolled once at `CombatBegin`; zero RNG draw when absent.
+    ChanceBaseMitigationStatsBonus {
+        bonus: f64,
+        chance: f64,
+    },
     /// Cumulative round-start additive fraction on all three raw base defensive stats
     /// (e.g. Gossa below-decks vs Assimilated players).
     CumulativeBaseMitigationStatsBonus(f64),
     /// Native `ModAllDefenses` / `MultiplySub` on enemy ship: reduces enemy raw Armor, Shield
     /// Deflection and Dodge before mitigation (e.g. Badgey officer).
     HostileBaseDefenseStatsReduction(f64),
+    /// Chance-gated combat-begin `ModAllDefenses` / `MultiplySub` on enemy ship
+    /// (e.g. Ahvix `3792739416` vs Eclipse). Rolled once at `CombatBegin`; zero RNG draw when absent.
+    ChanceHostileBaseDefenseStatsReduction {
+        reduction: f64,
+        chance: f64,
+    },
     /// Native `ModAllDefenses` / `MultiplyBaseSub` (`op 6`) on enemy ship: subtracts flat
     /// `amount` (`coefficient * effective_crew_stat`) from enemy raw Armor, Shield Deflection,
     /// and Dodge before mitigation (e.g. Toli cumulative RoundStart vs Armadas).
@@ -255,6 +267,11 @@ pub enum AbilityEffect {
         amount: f64,
         cumulative: bool,
     },
+    /// Native `ModAllDefenses` / `MultiplyBaseSub` (`op 6`) on enemy ship triggered once per
+    /// qualifying outbound weapon attack (`EnemyTakesHit`, e.g. Changeling Kira `2108234991`):
+    /// cumulatively subtracts flat `amount` (`coefficient * effective_crew_stat`) from enemy raw
+    /// Armor, Shield Deflection, and Dodge starting on the next sub-round attack.
+    OnHitHostileAllDefensesFlatSub(f64),
     /// Native `ModAllPiercing` / `MultiplyAdd` on self ship: adds to the shared native `MultVal`
     /// percentage pool for raw Armor Piercing, Shield Piercing and Accuracy.
     BasePiercingStatsBonus(f64),
@@ -532,6 +549,11 @@ pub enum AbilityEffect {
     /// Flat shield HP drained from opponent once per qualifying outbound weapon volley
     /// (`EnemyTakesHit`, e.g. Six Of Eleven captain).
     OnHitDefenderShieldDrainFlat(f64),
+    /// Round-start enemy `HullHPRepair` `MultiplySub` (e.g. Tal `3206018140` while defender
+    /// Burning, Severus `1133890335` while self Burning): cumulatively reduces opponent's
+    /// effective max hull HP and current hull HP by `fraction * base_max_hull` each round;
+    /// subsequent round-end Burning ticks scale off the reduced effective max hull HP.
+    DefenderHullMaxDrainPerRound(f64),
     /// Aggregation / psionic-style hostile ability: at round start, melt `fraction` of the **player
     /// ship's max hull** (0.50 = 50% of max HHP). Seat conditions control which rounds it applies.
     HostileHyperthermicDecay {
@@ -1887,6 +1909,7 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
         | AbilityEffect::CumulativeBaseMitigationStatsBonus(v)
         | AbilityEffect::HostileBaseDefenseStatsReduction(v)
         | AbilityEffect::HostileAllDefensesFlatSub { amount: v, .. }
+        | AbilityEffect::OnHitHostileAllDefensesFlatSub(v)
         | AbilityEffect::BasePiercingStatsBonus(v)
         | AbilityEffect::BaseArmorPiercingBonus(v)
         | AbilityEffect::BaseShieldPiercingBonus(v)
@@ -1894,6 +1917,14 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
         | AbilityEffect::OnHitBaseArmorPiercingBonus(v)
         | AbilityEffect::CumulativeBasePiercingStatsBonus(v)
         | AbilityEffect::BaseArmorBonus(v) => *v = scale(*v),
+        AbilityEffect::ChanceBaseMitigationStatsBonus { bonus, chance } => {
+            *bonus = scale(*bonus);
+            *chance = cap_one(*chance);
+        }
+        AbilityEffect::ChanceHostileBaseDefenseStatsReduction { reduction, chance } => {
+            *reduction = scale(*reduction);
+            *chance = cap_one(*chance);
+        }
         AbilityEffect::BaseMitigationStatsAdd(v) => *v = scale(*v),
         AbilityEffect::HostileBasePiercingStatsReduction(v)
         | AbilityEffect::HostileBaseArmorPiercingReduction(v) => *v = scale(*v),
@@ -2027,6 +2058,7 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
         } => *fraction = cap_one(*fraction),
         AbilityEffect::DefenderShieldDrainFlat(v)
         | AbilityEffect::OnHitDefenderShieldDrainFlat(v) => *v = scale(*v),
+        AbilityEffect::DefenderHullMaxDrainPerRound(v) => *v = cap_one(*v),
         AbilityEffect::HostileEngagementDefensiveBonus(v) => *v = cap_one(*v),
         AbilityEffect::CumulativeOpponentShieldMitigationDebuff { per_round, cap } => {
             *per_round = scale(*per_round);
@@ -2086,6 +2118,7 @@ pub fn scale_crew_captain_maneuver_effects(crew: &mut CrewConfiguration, multipl
             | AbilityEffect::CumulativeBaseMitigationStatsBonus(v)
             | AbilityEffect::HostileBaseDefenseStatsReduction(v)
             | AbilityEffect::HostileAllDefensesFlatSub { amount: v, .. }
+            | AbilityEffect::OnHitHostileAllDefensesFlatSub(v)
             | AbilityEffect::FlatShotsBonus(v)
             | AbilityEffect::BasePiercingStatsBonus(v)
             | AbilityEffect::BaseArmorPiercingBonus(v)
@@ -2094,6 +2127,13 @@ pub fn scale_crew_captain_maneuver_effects(crew: &mut CrewConfiguration, multipl
             | AbilityEffect::OnHitBaseArmorPiercingBonus(v)
             | AbilityEffect::HostileBaseArmorPiercingReduction(v)
             | AbilityEffect::CumulativeBasePiercingStatsBonus(v) => *v *= multiplier,
+            AbilityEffect::ChanceBaseMitigationStatsBonus { bonus, .. } => *bonus *= multiplier,
+            AbilityEffect::ChanceHostileBaseDefenseStatsReduction { reduction, .. } => {
+                *reduction *= multiplier
+            }
+            AbilityEffect::DefenderHullMaxDrainPerRound(v) => {
+                *v = (*v * multiplier).clamp(0.0, 1.0)
+            }
             AbilityEffect::OpponentWeaponDamageReduction { reduction, .. } => {
                 *reduction *= multiplier
             }

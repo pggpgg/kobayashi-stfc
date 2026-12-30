@@ -405,6 +405,11 @@ fn score_single_effect(
             scores[BEAM_SURVIVABILITY] += w * m * 2.4;
             scores[BEAM_SUSTAIN_CHAIN] += w * m * 1.8;
         }
+        AbilityEffect::ChanceBaseMitigationStatsBonus { bonus, chance } => {
+            let m = soft_mag(bonus * chance.clamp(0.0, 1.0), 0.25);
+            scores[BEAM_SURVIVABILITY] += w * m * 2.4;
+            scores[BEAM_SUSTAIN_CHAIN] += w * m * 1.8;
+        }
         AbilityEffect::BaseMitigationStatsAdd(v) => {
             let m = soft_mag(v, 500.0);
             scores[BEAM_SURVIVABILITY] += w * m * 2.0;
@@ -453,7 +458,14 @@ fn score_single_effect(
             scores[BEAM_DAMAGE] += w * m * 1.6;
             scores[BEAM_R1_BURST] += w * m * 1.4 * early_mult;
         }
-        AbilityEffect::HostileAllDefensesFlatSub { amount, .. } => {
+        AbilityEffect::ChanceHostileBaseDefenseStatsReduction { reduction, chance } => {
+            let m = soft_mag(reduction * chance.clamp(0.0, 1.0), 0.35);
+            scores[BEAM_ANTI_DODGE_PIERCE] += w * m * 2.7;
+            scores[BEAM_DAMAGE] += w * m * 1.6;
+            scores[BEAM_R1_BURST] += w * m * 1.4 * early_mult;
+        }
+        AbilityEffect::HostileAllDefensesFlatSub { amount, .. }
+        | AbilityEffect::OnHitHostileAllDefensesFlatSub(amount) => {
             let m = soft_mag(amount, 5_000.0);
             scores[BEAM_ANTI_DODGE_PIERCE] += w * m * 2.6;
             scores[BEAM_DAMAGE] += w * m * 1.6;
@@ -729,6 +741,11 @@ fn score_single_effect(
             let m = soft_mag(v, 50_000.0);
             scores[BEAM_DAMAGE] += w * m * 1.6;
             scores[BEAM_ANTI_DODGE_PIERCE] += w * m * 1.8;
+        }
+        AbilityEffect::DefenderHullMaxDrainPerRound(v) => {
+            let m = soft_mag(v, 0.08);
+            scores[BEAM_DAMAGE] += w * m * 3.0;
+            scores[BEAM_SUSTAIN_CHAIN] += w * m * 2.4;
         }
         AbilityEffect::AttackerShieldMitigationBonus(v) => {
             let m = soft_mag(v, 0.10);

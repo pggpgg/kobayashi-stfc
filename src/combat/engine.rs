@@ -269,9 +269,14 @@ pub struct PreCombatSetup {
     attack_phase_has_on_hit_pre_all_piercing: bool,
     attack_phase_has_on_hit_base_armor_piercing: bool,
     attack_phase_has_on_hit_shield_drain: bool,
+    attack_phase_has_on_hit_hostile_all_defenses_flat_sub: bool,
     attacker_has_flat_weapon_damage_pre_crit: bool,
+    attacker_has_combat_begin_chance_defenses: bool,
+    defender_has_combat_begin_chance_defenses: bool,
     attacker_has_round_start_flat_shield_drain: bool,
     defender_has_round_start_flat_shield_drain: bool,
+    attacker_has_round_start_hull_max_drain: bool,
+    defender_has_round_start_hull_max_drain: bool,
     attack_phase_has_on_hit_crit_stacks: bool,
     defense_phase_has_burning: bool,
     defender_inbound_defense_has_burning: bool,
@@ -619,8 +624,10 @@ pub fn build_combat_setup_with_officer_stat(
             matches!(
                 e.effect,
                 AbilityEffect::BaseMitigationStatsBonus(_)
+                    | AbilityEffect::ChanceBaseMitigationStatsBonus { .. }
                     | AbilityEffect::CumulativeBaseMitigationStatsBonus(_)
                     | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                    | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
                     | AbilityEffect::HostileAllDefensesFlatSub { .. }
                     | AbilityEffect::BasePiercingStatsBonus(_)
                     | AbilityEffect::BaseArmorPiercingBonus(_)
@@ -643,6 +650,7 @@ pub fn build_combat_setup_with_officer_stat(
             matches!(
                 e.effect,
                 AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                    | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
                     | AbilityEffect::BasePiercingStatsBonus(_)
                     | AbilityEffect::BaseArmorPiercingBonus(_)
                     | AbilityEffect::BaseShieldPiercingBonus(_)
@@ -701,16 +709,38 @@ pub fn build_combat_setup_with_officer_stat(
     let attack_phase_has_on_hit_shield_drain = attack_phase_effects
         .iter()
         .any(|e| matches!(e.effect, AbilityEffect::OnHitDefenderShieldDrainFlat(_)));
+    let attack_phase_has_on_hit_hostile_all_defenses_flat_sub = attack_phase_effects
+        .iter()
+        .any(|e| matches!(e.effect, AbilityEffect::OnHitHostileAllDefensesFlatSub(_)));
     let attacker_has_flat_weapon_damage_pre_crit = combat_begin_effects
         .iter()
         .chain(round_start_effects.iter())
         .any(|e| matches!(e.effect, AbilityEffect::FlatWeaponDamagePreCrit { .. }));
+    let attacker_has_combat_begin_chance_defenses = combat_begin_effects.iter().any(|e| {
+        matches!(
+            e.effect,
+            AbilityEffect::ChanceBaseMitigationStatsBonus { .. }
+                | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
+        )
+    });
+    let defender_has_combat_begin_chance_defenses = defender_combat_begin_effects.iter().any(|e| {
+        matches!(
+            e.effect,
+            AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
+        )
+    });
     let attacker_has_round_start_flat_shield_drain = round_start_effects
         .iter()
         .any(|e| matches!(e.effect, AbilityEffect::DefenderShieldDrainFlat(_)));
     let defender_has_round_start_flat_shield_drain = defender_round_start_effects
         .iter()
         .any(|e| matches!(e.effect, AbilityEffect::DefenderShieldDrainFlat(_)));
+    let attacker_has_round_start_hull_max_drain = round_start_effects
+        .iter()
+        .any(|e| matches!(e.effect, AbilityEffect::DefenderHullMaxDrainPerRound(_)));
+    let defender_has_round_start_hull_max_drain = defender_round_start_effects
+        .iter()
+        .any(|e| matches!(e.effect, AbilityEffect::DefenderHullMaxDrainPerRound(_)));
     let attack_phase_has_on_hit_crit_stacks = attack_phase_effects
         .iter()
         .any(|e| matches!(e.effect, AbilityEffect::OnHitCritDamageStack { .. }));
@@ -999,9 +1029,14 @@ pub fn build_combat_setup_with_officer_stat(
         attack_phase_has_on_hit_pre_all_piercing,
         attack_phase_has_on_hit_base_armor_piercing,
         attack_phase_has_on_hit_shield_drain,
+        attack_phase_has_on_hit_hostile_all_defenses_flat_sub,
         attacker_has_flat_weapon_damage_pre_crit,
+        attacker_has_combat_begin_chance_defenses,
+        defender_has_combat_begin_chance_defenses,
         attacker_has_round_start_flat_shield_drain,
         defender_has_round_start_flat_shield_drain,
+        attacker_has_round_start_hull_max_drain,
+        defender_has_round_start_hull_max_drain,
         attack_phase_has_on_hit_crit_stacks,
         defense_phase_has_burning,
         defender_inbound_defense_has_burning,
@@ -1239,6 +1274,11 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
         attacker_cum_flat_weapon_damage: ShotsBonusSums::default(),
         attacker_cum_hostile_crit_chance_reduction: 0.0,
         defender_cum_hostile_crit_chance_reduction: 0.0,
+        attacker_cb_chance_base_mitigation_bonus: 0.0,
+        attacker_cb_chance_hostile_base_defense_reduction: 0.0,
+        defender_cb_chance_hostile_base_defense_reduction: 0.0,
+        defender_effective_max_hull: defender.hull_health.max(0.0),
+        attacker_effective_max_hull: attacker.hull_health.max(0.0),
     };
 
     // Re-use precomputed effects from setup
@@ -1491,6 +1531,73 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                     if triggered {
                         st.attacker_cb_flat_weapon_damage
                             .add(effect.weapon_scope, amount);
+                    }
+                }
+            }
+        }
+    }
+
+    if setup.attacker_has_combat_begin_chance_defenses {
+        for effect in combat_begin_filtered.iter() {
+            match effect.effect {
+                AbilityEffect::ChanceBaseMitigationStatsBonus { bonus, chance }
+                    if bonus.is_finite() && bonus > 0.0 =>
+                {
+                    let c = chance.clamp(0.0, 1.0);
+                    let triggered = if c >= 1.0 {
+                        true
+                    } else if c <= 0.0 {
+                        false
+                    } else {
+                        ((rng.next_u64() as f64) / (u64::MAX as f64)) < c
+                    };
+                    if triggered {
+                        st.attacker_cb_chance_base_mitigation_bonus += bonus;
+                    }
+                }
+                AbilityEffect::ChanceHostileBaseDefenseStatsReduction { reduction, chance }
+                    if reduction.is_finite() && reduction > 0.0 =>
+                {
+                    let c = chance.clamp(0.0, 1.0);
+                    let triggered = if c >= 1.0 {
+                        true
+                    } else if c <= 0.0 {
+                        false
+                    } else {
+                        ((rng.next_u64() as f64) / (u64::MAX as f64)) < c
+                    };
+                    if triggered {
+                        st.attacker_cb_chance_hostile_base_defense_reduction += reduction;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    if setup.defender_has_combat_begin_chance_defenses {
+        for effect in setup.defender_combat_begin_effects.iter() {
+            if effect
+                .condition
+                .as_ref()
+                .is_some_and(|c| !c.evaluate(&setup.defender_begin_ctx))
+            {
+                continue;
+            }
+            if let AbilityEffect::ChanceHostileBaseDefenseStatsReduction { reduction, chance } =
+                effect.effect
+            {
+                if reduction.is_finite() && reduction > 0.0 {
+                    let c = chance.clamp(0.0, 1.0);
+                    let triggered = if c >= 1.0 {
+                        true
+                    } else if c <= 0.0 {
+                        false
+                    } else {
+                        ((rng.next_u64() as f64) / (u64::MAX as f64)) < c
+                    };
+                    if triggered {
+                        st.defender_cb_chance_hostile_base_defense_reduction += reduction;
                     }
                 }
             }
@@ -1784,7 +1891,7 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
             attacker_base_shield_piercing_bonus_round,
             attacker_base_accuracy_bonus_round,
             attacker_hostile_base_defense_reduction,
-            attacker_hostile_all_defenses_flat_sub,
+            attacker_hostile_all_defenses_flat_sub_round,
             attacker_pre_all_def_round,
             attacker_pre_all_pierce_round,
         ) = if setup.has_round_base_defense_or_pierce_rows {
@@ -1963,8 +2070,15 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                             }
                         },
                     );
+            let cb_assim_mult = if combat_begin_assimilated_this_round {
+                ASSIMILATED_EFFECTIVENESS_MULTIPLIER
+            } else {
+                1.0
+            };
             (
-                mit_b + st.attacker_cum_base_mitigation_bonus,
+                mit_b
+                    + st.attacker_cum_base_mitigation_bonus
+                    + st.attacker_cb_chance_base_mitigation_bonus * cb_assim_mult,
                 arm_b,
                 mit_add,
                 pierce_red,
@@ -1974,8 +2088,8 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                 base_ap_bonus,
                 base_sp_bonus,
                 base_acc_bonus,
-                def_red,
-                hostile_def_flat_sub + st.attacker_cum_hostile_all_defenses_flat_sub,
+                def_red + st.attacker_cb_chance_hostile_base_defense_reduction * cb_assim_mult,
+                hostile_def_flat_sub,
                 DefenderStats {
                     armor: pre_def.armor + st.attacker_cum_pre_all_def.armor,
                     shield_deflection: pre_def.shield_deflection
@@ -2056,6 +2170,83 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                     st.attacker_shield_remaining / attacker.shield_health;
             }
         }
+        if setup.attacker_has_round_start_hull_max_drain && defender.hull_health > 0.0 {
+            let mut total_frac = 0.0_f64;
+            for effect in full_round_start.iter() {
+                if let AbilityEffect::DefenderHullMaxDrainPerRound(frac) =
+                    scale_active_effect(effect, round_start_assimilated)
+                {
+                    if frac.is_finite() && frac > 0.0 {
+                        total_frac += frac;
+                        record_ability_activations(
+                            &mut trace,
+                            round_index,
+                            "round_start",
+                            &attacker,
+                            std::slice::from_ref(effect),
+                            round_start_assimilated,
+                        );
+                    }
+                }
+            }
+            if total_frac > 0.0 {
+                let delta = (defender.hull_health.max(0.0) * total_frac)
+                    .min(st.defender_effective_max_hull);
+                if delta > 0.0 {
+                    st.defender_effective_max_hull =
+                        (st.defender_effective_max_hull - delta).max(0.0);
+                    st.total_hull_damage += delta;
+                    combat_ctx.defender_hull_pct = ((defender.hull_health - st.total_hull_damage)
+                        .max(0.0)
+                        / defender.hull_health.max(EPSILON))
+                    .clamp(0.0, 1.0);
+                }
+            }
+        }
+        if setup.defender_has_round_start_hull_max_drain && attacker.hull_health > 0.0 {
+            let def_persp_ctx = defender_perspective_context(
+                &setup.defender_begin_ctx,
+                combat_ctx,
+                &st,
+                setup.defender_is_player_ship,
+            );
+            let def_assim = st.defender_assimilated_rounds_remaining > 0;
+            let total_frac: f64 = defender_round_start_effects
+                .iter()
+                .filter(|effect| {
+                    effect
+                        .condition
+                        .as_ref()
+                        .is_none_or(|c| c.evaluate(&def_persp_ctx))
+                })
+                .filter_map(|effect| match scale_active_effect(effect, def_assim) {
+                    AbilityEffect::DefenderHullMaxDrainPerRound(frac)
+                        if frac.is_finite() && frac > 0.0 =>
+                    {
+                        Some(frac)
+                    }
+                    _ => None,
+                })
+                .sum();
+            if total_frac > 0.0 {
+                let delta = (attacker.hull_health.max(0.0) * total_frac)
+                    .min(st.attacker_effective_max_hull);
+                if delta > 0.0 {
+                    st.attacker_effective_max_hull =
+                        (st.attacker_effective_max_hull - delta).max(0.0);
+                    st.total_attacker_hull_damage += delta;
+                    combat_ctx.attacker_hull_pct =
+                        ((attacker.hull_health - st.total_attacker_hull_damage).max(0.0)
+                            / attacker.hull_health.max(EPSILON))
+                        .clamp(0.0, 1.0);
+                }
+            }
+        }
+        if st.total_hull_damage >= defender.hull_health
+            || st.total_attacker_hull_damage >= attacker.hull_health
+        {
+            break;
+        }
         let attacker_flat_weapon_damage_this_round =
             if setup.attacker_has_flat_weapon_damage_pre_crit {
                 let mut sums = st.attacker_cb_flat_weapon_damage;
@@ -2115,12 +2306,25 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                 setup.defender_is_player_ship,
             );
             let def_assim = st.defender_assimilated_rounds_remaining > 0;
-            resolve_defender_round_base_defense_and_pierce(
+            let (pb, apb, spb, accb, dr, apr) = resolve_defender_round_base_defense_and_pierce(
                 defender_combat_begin_effects,
                 defender_round_start_effects,
                 &def_persp_ctx,
                 def_assim,
                 &mut st.defender_cum_base_piercing_bonus,
+            );
+            let def_cb_assim_mult = if def_assim {
+                ASSIMILATED_EFFECTIVENESS_MULTIPLIER
+            } else {
+                1.0
+            };
+            (
+                pb,
+                apb,
+                spb,
+                accb,
+                dr + st.defender_cb_chance_hostile_base_defense_reduction * def_cb_assim_mult,
+                apr,
             )
         } else {
             (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
@@ -2962,6 +3166,9 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                         + st.attacker_cum_pre_all_pierce.accuracy
                         + att_reactive.pre_all_pierce_add,
                 };
+                let attacker_hostile_all_defenses_flat_sub =
+                    attacker_hostile_all_defenses_flat_sub_round
+                        + st.attacker_cum_hostile_all_defenses_flat_sub;
                 fire_attacker_weapon(FireAttackerWeapon {
                     st: &mut st,
                     phase_effects_round: &mut phase_effects_round,
@@ -3306,6 +3513,34 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                     }
                 }
             }
+            if setup.attack_phase_has_on_hit_hostile_all_defenses_flat_sub
+                && defender_alive_before_shot
+                && st.total_hull_damage < defender.hull_health
+                && effective_shots > 0
+                && attacker.weapon_attack(weapon_index).is_some()
+            {
+                let weapon_type = attacker.weapon_type(weapon_index);
+                for effect in attack_phase_filtered.iter() {
+                    if !effect.weapon_scope.matches(weapon_type) {
+                        continue;
+                    }
+                    if let AbilityEffect::OnHitHostileAllDefensesFlatSub(v) =
+                        scale_active_effect(effect, attack_phase_assimilated)
+                    {
+                        if v.is_finite() && v > 0.0 {
+                            st.attacker_cum_hostile_all_defenses_flat_sub += v;
+                            record_ability_activations(
+                                &mut trace,
+                                round_index,
+                                "after_hit",
+                                &attacker,
+                                std::slice::from_ref(effect),
+                                attack_phase_assimilated,
+                            );
+                        }
+                    }
+                }
+            }
             if setup.defender_attack_phase_has_on_hit_crit_chance_reduction
                 && !skip_defender_weapon
                 && defender_weapon.is_some()
@@ -3503,6 +3738,8 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
             st.defender_assimilated_rounds_remaining,
             &mut st.total_hull_damage,
             &mut st.total_attacker_hull_damage,
+            st.defender_effective_max_hull,
+            st.attacker_effective_max_hull,
             &mut st.attacker_hull_gross_damage_this_round,
             &mut st.attacker_shield_remaining,
             &mut st.defender_shield_remaining,
@@ -3964,6 +4201,8 @@ fn apply_round_end_phase(
     defender_assimilated_rounds_remaining: u32,
     total_hull_damage: &mut f64,
     total_attacker_hull_damage: &mut f64,
+    defender_effective_max_hull: f64,
+    attacker_effective_max_hull: f64,
     attacker_hull_gross_damage_this_round: &mut f64,
     attacker_shield_remaining: &mut f64,
     defender_shield_remaining: &mut f64,
@@ -4073,14 +4312,15 @@ fn apply_round_end_phase(
     let round_end_apex_factor =
         10000.0 / (10000.0 + round_end_apex_barrier / (1.0 + round_end_apex_shred).max(EPSILON));
     let bonus_damage = phase_effects_round.compose_round_end_damage(attacker.end_of_round_damage);
-    // Burning: binary per-round tick — 1% of defender max hull while state active (Δ HHP_burn = 0.01 × HHP_max); no officer/research scaling of that rate.
+    // Burning: binary per-round tick — 1% of effective max hull while state active
+    // (Δ HHP_burn = 0.01 × HHP_max_eff; shrinks linearly when Tal/Severus reduces max hull).
     let burning_damage = if *defender_burning_rounds > 0 {
-        defender.hull_health.max(0.0) * BURNING_HULL_DAMAGE_PER_ROUND
+        defender_effective_max_hull.max(0.0) * BURNING_HULL_DAMAGE_PER_ROUND
     } else {
         0.0
     };
     let attacker_burning_damage = if attacker_burning_rounds > 0 {
-        attacker.hull_health.max(0.0) * BURNING_HULL_DAMAGE_PER_ROUND
+        attacker_effective_max_hull.max(0.0) * BURNING_HULL_DAMAGE_PER_ROUND
     } else {
         0.0
     };
@@ -7928,6 +8168,14 @@ struct CombatRunState {
     /// Cumulative opponent crit-chance reductions (e.g. Changeling Kira RoundStart, Sela on-hit).
     attacker_cum_hostile_crit_chance_reduction: f64,
     defender_cum_hostile_crit_chance_reduction: f64,
+    /// Combat-begin chance-rolled base defense bonus / reduction (e.g. Tiza, Ahvix).
+    attacker_cb_chance_base_mitigation_bonus: f64,
+    attacker_cb_chance_hostile_base_defense_reduction: f64,
+    defender_cb_chance_hostile_base_defense_reduction: f64,
+    /// Effective max hull HP tracked across rounds when Tal/Severus (`DefenderHullMaxDrainPerRound`)
+    /// cumulatively reduces max hull; round-end Burning ticks scale off this effective max hull.
+    defender_effective_max_hull: f64,
+    attacker_effective_max_hull: f64,
 }
 
 /// Sync dynamic vitals and status flags onto a pre-initialized `defender_aux_ctx`.

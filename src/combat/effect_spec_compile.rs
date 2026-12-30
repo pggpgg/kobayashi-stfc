@@ -436,6 +436,7 @@ pub fn compile_officer_combat_spec_full(
                 | AbilityEffect::OnHitPreAllPiercingAdd { .. }
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
                 | AbilityEffect::OnHitDefenderShieldDrainFlat(_)
+                | AbilityEffect::OnHitHostileAllDefensesFlatSub(_)
         )
         || matches!(
             effect,
@@ -1420,6 +1421,35 @@ fn compile_officer_combat_spec_impl(
                 compiled_condition.clone(),
             ))
         }
+        AbilityModifierSpec::DefenderHullMaxDrainPerRound => {
+            if timing != TimingWindow::RoundStart {
+                return Err(EffectSpecCompileError::UnsupportedTrigger(spec.trigger));
+            }
+            if spec.target != AbilityTargetSpec::DefenderOpponent
+                || spec.operation != AbilityOperationSpec::Add
+            {
+                return Err(EffectSpecCompileError::UnsupportedModifierOperation {
+                    modifier: spec.modifier,
+                    operation: spec.operation,
+                });
+            }
+            let v = scalar_fraction(
+                spec.value
+                    .as_ref()
+                    .ok_or(EffectSpecCompileError::MissingScalarValue)?,
+            )?;
+            if !v.is_finite() || v < 0.0 {
+                return Err(EffectSpecCompileError::UnsupportedModifierOperation {
+                    modifier: spec.modifier,
+                    operation: spec.operation,
+                });
+            }
+            Ok((
+                timing,
+                AbilityEffect::DefenderHullMaxDrainPerRound(v.clamp(0.0, 1.0)),
+                compiled_condition.clone(),
+            ))
+        }
         AbilityModifierSpec::OfficerHullRegenPrevRoundFraction => {
             if timing != TimingWindow::RoundStart {
                 return Err(EffectSpecCompileError::UnsupportedTrigger(spec.trigger));
@@ -1641,11 +1671,9 @@ fn compile_officer_combat_spec_impl(
                 .clamp(0.0, 1.0);
             let on_hit = timing == TimingWindow::AttackPhase && spec.officer.post_weapon_grant;
             let allowed_timing = match spec.modifier {
-                AbilityModifierSpec::CrewScaledShieldRepair
+                AbilityModifierSpec::CrewScaledShieldRepair => timing == TimingWindow::RoundStart,
+                AbilityModifierSpec::CrewScaledEnemyShieldDrain
                 | AbilityModifierSpec::CrewScaledEnemyAllDefensesSub => {
-                    timing == TimingWindow::RoundStart
-                }
-                AbilityModifierSpec::CrewScaledEnemyShieldDrain => {
                     timing == TimingWindow::RoundStart || on_hit
                 }
                 AbilityModifierSpec::CrewScaledAllPiercing => {
@@ -1839,13 +1867,33 @@ fn compile_officer_combat_spec_impl(
                     .as_ref()
                     .ok_or(EffectSpecCompileError::MissingScalarValue)?,
             )?;
+            if spec.modifier == AbilityModifierSpec::BaseArmorBonus {
+                return Ok((
+                    timing,
+                    AbilityEffect::BaseArmorBonus(fraction),
+                    compiled_condition.clone(),
+                ));
+            }
+            if timing == TimingWindow::CombatBegin {
+                if let Some(chance) = spec
+                    .chance
+                    .as_ref()
+                    .and_then(|c| c.scalar)
+                    .filter(|c| c.is_finite() && *c < 1.0)
+                {
+                    return Ok((
+                        timing,
+                        AbilityEffect::ChanceBaseMitigationStatsBonus {
+                            bonus: fraction,
+                            chance: chance.clamp(0.0, 1.0),
+                        },
+                        compiled_condition.clone(),
+                    ));
+                }
+            }
             Ok((
                 timing,
-                if spec.modifier == AbilityModifierSpec::BaseArmorBonus {
-                    AbilityEffect::BaseArmorBonus(fraction)
-                } else {
-                    AbilityEffect::BaseMitigationStatsBonus(fraction)
-                },
+                AbilityEffect::BaseMitigationStatsBonus(fraction),
                 compiled_condition.clone(),
             ))
         }
@@ -1891,6 +1939,23 @@ fn compile_officer_combat_spec_impl(
                     .as_ref()
                     .ok_or(EffectSpecCompileError::MissingScalarValue)?,
             )?;
+            if timing == TimingWindow::CombatBegin {
+                if let Some(chance) = spec
+                    .chance
+                    .as_ref()
+                    .and_then(|c| c.scalar)
+                    .filter(|c| c.is_finite() && *c < 1.0)
+                {
+                    return Ok((
+                        timing,
+                        AbilityEffect::ChanceHostileBaseDefenseStatsReduction {
+                            reduction: fraction.max(0.0),
+                            chance: chance.clamp(0.0, 1.0),
+                        },
+                        compiled_condition.clone(),
+                    ));
+                }
+            }
             Ok((
                 timing,
                 AbilityEffect::HostileBaseDefenseStatsReduction(fraction.max(0.0)),

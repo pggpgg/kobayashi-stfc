@@ -1185,7 +1185,9 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
                 | AbilityEffect::HostileAllDefensesFlatSub { .. }
+                | AbilityEffect::OnHitHostileAllDefensesFlatSub(_)
                 | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
@@ -1196,8 +1198,10 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
                 | AbilityEffect::DefenderShieldDrainFlat(_)
                 | AbilityEffect::OnHitDefenderShieldDrainFlat(_)
+                | AbilityEffect::DefenderHullMaxDrainPerRound(_)
                 | AbilityEffect::BaseArmorBonus(_)
                 | AbilityEffect::BaseMitigationStatsBonus(_)
+                | AbilityEffect::ChanceBaseMitigationStatsBonus { .. }
                 | AbilityEffect::CumulativeBaseMitigationStatsBonus(_)
                 | AbilityEffect::ChanceShieldRegenMaxFraction { .. } => {}
                 AbilityEffect::DodgeBonus(_) => {}
@@ -1421,7 +1425,9 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
                 | AbilityEffect::HostileAllDefensesFlatSub { .. }
+                | AbilityEffect::OnHitHostileAllDefensesFlatSub(_)
                 | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
@@ -1432,8 +1438,10 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
                 | AbilityEffect::DefenderShieldDrainFlat(_)
                 | AbilityEffect::OnHitDefenderShieldDrainFlat(_)
+                | AbilityEffect::DefenderHullMaxDrainPerRound(_)
                 | AbilityEffect::BaseArmorBonus(_)
                 | AbilityEffect::BaseMitigationStatsBonus(_)
+                | AbilityEffect::ChanceBaseMitigationStatsBonus { .. }
                 | AbilityEffect::CumulativeBaseMitigationStatsBonus(_)
                 | AbilityEffect::ChanceShieldRegenMaxFraction { .. } => {}
                 AbilityEffect::DodgeBonus(_) => {}
@@ -1639,7 +1647,9 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
                 | AbilityEffect::HostileAllDefensesFlatSub { .. }
+                | AbilityEffect::OnHitHostileAllDefensesFlatSub(_)
                 | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
@@ -1650,8 +1660,10 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
                 | AbilityEffect::DefenderShieldDrainFlat(_)
                 | AbilityEffect::OnHitDefenderShieldDrainFlat(_)
+                | AbilityEffect::DefenderHullMaxDrainPerRound(_)
                 | AbilityEffect::BaseArmorBonus(_)
                 | AbilityEffect::BaseMitigationStatsBonus(_)
+                | AbilityEffect::ChanceBaseMitigationStatsBonus { .. }
                 | AbilityEffect::CumulativeBaseMitigationStatsBonus(_)
                 | AbilityEffect::ChanceShieldRegenMaxFraction { .. } => {}
                 AbilityEffect::DodgeBonus(_) => {}
@@ -1921,7 +1933,9 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
                 | AbilityEffect::HostileAllDefensesFlatSub { .. }
+                | AbilityEffect::OnHitHostileAllDefensesFlatSub(_)
                 | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
@@ -1932,8 +1946,10 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
                 | AbilityEffect::DefenderShieldDrainFlat(_)
                 | AbilityEffect::OnHitDefenderShieldDrainFlat(_)
+                | AbilityEffect::DefenderHullMaxDrainPerRound(_)
                 | AbilityEffect::BaseArmorBonus(_)
                 | AbilityEffect::BaseMitigationStatsBonus(_)
+                | AbilityEffect::ChanceBaseMitigationStatsBonus { .. }
                 | AbilityEffect::CumulativeBaseMitigationStatsBonus(_)
                 | AbilityEffect::ChanceShieldRegenMaxFraction { .. }
                 | AbilityEffect::DodgeBonus(_)
@@ -2085,7 +2101,9 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
                 | AbilityEffect::HostileAllDefensesFlatSub { .. }
+                | AbilityEffect::OnHitHostileAllDefensesFlatSub(_)
                 | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
@@ -2096,8 +2114,10 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
                 | AbilityEffect::DefenderShieldDrainFlat(_)
                 | AbilityEffect::OnHitDefenderShieldDrainFlat(_)
+                | AbilityEffect::DefenderHullMaxDrainPerRound(_)
                 | AbilityEffect::BaseArmorBonus(_)
                 | AbilityEffect::BaseMitigationStatsBonus(_)
+                | AbilityEffect::ChanceBaseMitigationStatsBonus { .. }
                 | AbilityEffect::CumulativeBaseMitigationStatsBonus(_)
                 | AbilityEffect::ChanceShieldRegenMaxFraction { .. } => {}
                 AbilityEffect::DodgeBonus(_) => {}
@@ -2347,7 +2367,9 @@ impl EffectAccumulator {
                 | AbilityEffect::FlatWeaponDamagePreCrit { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
                 | AbilityEffect::HostileAllDefensesFlatSub { .. }
+                | AbilityEffect::OnHitHostileAllDefensesFlatSub(_)
                 | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
@@ -2358,8 +2380,10 @@ impl EffectAccumulator {
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
                 | AbilityEffect::DefenderShieldDrainFlat(_)
                 | AbilityEffect::OnHitDefenderShieldDrainFlat(_)
+                | AbilityEffect::DefenderHullMaxDrainPerRound(_)
                 | AbilityEffect::BaseArmorBonus(_)
                 | AbilityEffect::BaseMitigationStatsBonus(_)
+                | AbilityEffect::ChanceBaseMitigationStatsBonus { .. }
                 | AbilityEffect::CumulativeBaseMitigationStatsBonus(_)
                 | AbilityEffect::ChanceShieldRegenMaxFraction { .. } => {}
                 AbilityEffect::DodgeBonus(_) => {}
@@ -2529,7 +2553,9 @@ fn preserves_non_officer_research_value(effect: &ActiveAbilityEffect) -> bool {
             AbilityEffect::GalaxyAdditiveWeaponDamageGrowth { .. }
                 | AbilityEffect::HostileBasePiercingStatsReduction(_)
                 | AbilityEffect::HostileBaseDefenseStatsReduction(_)
+                | AbilityEffect::ChanceHostileBaseDefenseStatsReduction { .. }
                 | AbilityEffect::HostileAllDefensesFlatSub { .. }
+                | AbilityEffect::OnHitHostileAllDefensesFlatSub(_)
                 | AbilityEffect::FlatShotsBonus(_)
                 | AbilityEffect::BasePiercingStatsBonus(_)
                 | AbilityEffect::BaseArmorPiercingBonus(_)
@@ -2540,8 +2566,10 @@ fn preserves_non_officer_research_value(effect: &ActiveAbilityEffect) -> bool {
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
                 | AbilityEffect::DefenderShieldDrainFlat(_)
                 | AbilityEffect::OnHitDefenderShieldDrainFlat(_)
+                | AbilityEffect::DefenderHullMaxDrainPerRound(_)
                 | AbilityEffect::BaseArmorBonus(_)
                 | AbilityEffect::BaseMitigationStatsBonus(_)
+                | AbilityEffect::ChanceBaseMitigationStatsBonus { .. }
                 | AbilityEffect::CumulativeBaseMitigationStatsBonus(_)
                 | AbilityEffect::ShieldRegenMaxFraction(_)
                 | AbilityEffect::BaseWeaponDamageBonus(_)
@@ -2949,6 +2977,12 @@ pub(crate) fn scale_effect(effect: AbilityEffect, assimilated_active: bool) -> A
         AbilityEffect::BaseMitigationStatsBonus(v) => {
             AbilityEffect::BaseMitigationStatsBonus(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
         }
+        AbilityEffect::ChanceBaseMitigationStatsBonus { bonus, chance } => {
+            AbilityEffect::ChanceBaseMitigationStatsBonus {
+                bonus: bonus * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
+                chance,
+            }
+        }
         AbilityEffect::CumulativeBaseMitigationStatsBonus(v) => {
             AbilityEffect::CumulativeBaseMitigationStatsBonus(
                 v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
@@ -2959,11 +2993,20 @@ pub(crate) fn scale_effect(effect: AbilityEffect, assimilated_active: bool) -> A
                 v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
             )
         }
+        AbilityEffect::ChanceHostileBaseDefenseStatsReduction { reduction, chance } => {
+            AbilityEffect::ChanceHostileBaseDefenseStatsReduction {
+                reduction: reduction * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
+                chance,
+            }
+        }
         AbilityEffect::HostileAllDefensesFlatSub { amount, cumulative } => {
             AbilityEffect::HostileAllDefensesFlatSub {
                 amount: amount * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
                 cumulative,
             }
+        }
+        AbilityEffect::OnHitHostileAllDefensesFlatSub(v) => {
+            AbilityEffect::OnHitHostileAllDefensesFlatSub(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
         }
         AbilityEffect::BasePiercingStatsBonus(v) => {
             AbilityEffect::BasePiercingStatsBonus(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
@@ -2990,6 +3033,11 @@ pub(crate) fn scale_effect(effect: AbilityEffect, assimilated_active: bool) -> A
         }
         AbilityEffect::OnHitDefenderShieldDrainFlat(v) => {
             AbilityEffect::OnHitDefenderShieldDrainFlat(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
+        }
+        AbilityEffect::DefenderHullMaxDrainPerRound(v) => {
+            AbilityEffect::DefenderHullMaxDrainPerRound(
+                (v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER).clamp(0.0, 1.0),
+            )
         }
         AbilityEffect::CumulativeBasePiercingStatsBonus(v) => {
             AbilityEffect::CumulativeBasePiercingStatsBonus(
