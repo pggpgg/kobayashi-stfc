@@ -8,8 +8,9 @@
 //!   and Borg Type 03 Solo Armadas (`loca_id 73050..=73052`, resource `201289239`).
 //! - `Prime El-Aurian Revenge Strategies` (`rid 268439356`, `bid 1329672204`):
 //!   same 15-level curve and gates, stacking additively with the non-prime project.
-//! - `Armada Pillager` (`rid 2567132534`, `bid 1058042623`):
-//!   `+30%` to all base loot dropped by defeated Armadas (`ShipType::Armada`).
+//! - `Armada Pillager` (`rid 2567132534`, `bid 1058042623`, native `flag: 62`):
+//!   `+30%` to all base loot dropped by defeated Armadas and Invading Entities / Solo Squadrons
+//!   (same `flag: 62` armada loot pool as `ArmadaLoot` officers).
 //! - `Phantom's Tithe` (ship ability `2539194335` on `ss_revenant`):
 //!   level-indexed curve (`+500%..+14,000%`, L50 = `+6,000%`) gated on `ss_revenant`
 //!   and Q-Continuum hostiles dropping `Chaos Module` (`resource_id 3253304179`).
@@ -299,7 +300,8 @@ impl RevenantLootBonuses {
 }
 
 /// Resolves `Armada Pillager` (`rid 2567132534`, `bid 1058042623`, `+30%` to all
-/// base loot from defeated Armadas). Gated on `ShipType::Armada` at evaluation time.
+/// base loot from defeated Armadas and Invading Entities). Gated on the armada loot
+/// pool (`ShipType::Armada` or `EnemyType::InvadingEntities`) at evaluation time.
 pub(crate) fn resolve_armada_pillager_bonus(
     research: &[ResearchEntry],
     buffs: &[GlobalBuffEntry],

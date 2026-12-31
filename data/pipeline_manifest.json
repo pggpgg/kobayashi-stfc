@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "combined_sha256": "07c9ea9f6953c566d28484dd43a6b073f9a1064d533b0c14f1f28bfbf69e5ba3",
+  "combined_sha256": "5896dc5a7e3a42e7d008f6790a78f290cfb5edb10565d47bb0f3fc2e95cdb2eb",
   "upstream": {
     "details_forbidden_tech": {
       "path": "data/upstream/data-stfc-space/forbidden_tech",
@@ -135,8 +135,8 @@
       "path": "data/hostiles",
       "present": true,
       "file_count": 6498,
-      "sha256": "2264e8066e5faf8fd97c10b29b02825ba2f4000bccacfbab45768590ec3e59a9",
-      "data_version": "stfcspace-hostiles-2026-12-29+native-vger-gorn-l62-2026-11-10"
+      "sha256": "26ad89c5f223c060d5c096d5d40a3d44d73c6392addcca466bfeb2df6f0335bb",
+      "data_version": "stfcspace-hostiles-2026-12-31+native-vger-gorn-l62-2026-11-10"
     },
     "hull_id_registry": {
       "path": "data/hull_id_registry.json",
@@ -186,7 +186,7 @@
     "support_buffs": {
       "path": "data/support_buffs.json",
       "present": true,
-      "sha256": "df65700a643293439bcc90a78931e503347445a5b9515654ce6cf33aea545f2e",
+      "sha256": "bd2579ad7632a7fd5b40966c6f367aac6b0e09d203c62e82ec907a3db4dbc295",
       "records": 1
     },
     "syndicate_reputation": {

@@ -17,7 +17,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::combat::{OpponentFactionTag, ShipType};
+use crate::combat::{EnemyType, OpponentFactionTag, ShipType};
 use crate::data::hostile::HostileRecord;
 use crate::data::hostile_loca::{is_basic_currency_name, is_faction_point_resource};
 use crate::data::officer::{normalize_officer_lookup_key, Officer, OfficerAbility};
@@ -333,20 +333,36 @@ fn hostile_is_hirogen_or_8472(hostile: &HostileRecord) -> bool {
     name.contains("hirogen") || name.contains("species 8472") || name.contains("8472")
 }
 
+/// True when the encounter draws from STFC's armada loot pool (`flag: 62` `ArmadaLoot`
+/// officers — FCM Data, WOK Scotty, Geordi La Forge — and `Armada Pillager` `1058042623`,
+/// which shares `flag: 62`; `HostileLoot` does not apply).
+///
+/// Matches `data/officers/eligibility_matrix.json`: Group/Solo/Outpost Armadas
+/// (`ShipType::Armada`) and Invading Entities / Solo Squadrons (`EnemyType::InvadingEntities`,
+/// e.g. Static/Charged Krenim Warships and Polaron Solo Squadrons), which resolve to
+/// `ShipType::Survey` (non-Armada) for combat `TargetNotArmada` gates while still paying out
+/// from the armada loot pool on victory.
+fn defender_uses_armada_loot_pool(shared: &SharedScenarioData) -> bool {
+    shared.defender_ship_type_for_combat() == ShipType::Armada
+        || shared
+            .engagement_enemy_types
+            .contains(EnemyType::InvadingEntities)
+}
+
 /// Determine whether a canonical loot modifier applies to this hostile encounter and resource.
 fn loot_modifier_applies(
     modifier: &str,
     hostile: &HostileRecord,
     defender_faction: OpponentFactionTag,
-    defender_is_armada: bool,
+    uses_armada_loot_pool: bool,
     resource_name: &str,
 ) -> bool {
     let res_lower = resource_name.to_ascii_lowercase();
     match modifier {
         "CombatPveRewards" => true,
-        "HostileLoot" => !defender_is_armada,
+        "HostileLoot" => !uses_armada_loot_pool,
         "XindiHostileLoot" => defender_faction == OpponentFactionTag::Xindi,
-        "ArmadaLoot" => defender_is_armada,
+        "ArmadaLoot" => uses_armada_loot_pool,
         "GornHostileVolatileLoot" => defender_faction == OpponentFactionTag::GornHuntingPack,
         "HirogenRelicAndBiotoxinLoot" => hostile_is_hirogen_or_8472(hostile),
         "ActianVenomAndNanoprobeLoot" => {
@@ -438,6 +454,7 @@ pub(crate) fn ability_applies_to_scenario_loot(
         return false;
     };
     let defender_is_armada = shared.defender_ship_type_for_combat() == ShipType::Armada;
+    let uses_armada_loot_pool = defender_uses_armada_loot_pool(shared);
     let ship_id = shared
         .ship_rec
         .as_ref()
@@ -457,7 +474,7 @@ pub(crate) fn ability_applies_to_scenario_loot(
         modifier,
         hostile,
         defender_faction,
-        defender_is_armada,
+        uses_armada_loot_pool,
         &resource_name,
     )
 }
@@ -477,6 +494,7 @@ pub(crate) fn resolve_crew_loot_profile(
 
     let defender_faction = hostile.opponent_faction_tag();
     let defender_is_armada = shared.defender_ship_type_for_combat() == ShipType::Armada;
+    let uses_armada_loot_pool = defender_uses_armada_loot_pool(shared);
     let ship_id = shared
         .ship_rec
         .as_ref()
@@ -521,7 +539,7 @@ pub(crate) fn resolve_crew_loot_profile(
     );
     primary_loot_bonus += primary;
     other_loot_bonus += other;
-    if defender_is_armada && shared.armada_pillager_bonus > 0.0 {
+    if uses_armada_loot_pool && shared.armada_pillager_bonus > 0.0 {
         primary_loot_bonus += shared.armada_pillager_bonus;
         other_loot_bonus += shared.armada_pillager_bonus;
         loot_sources.push(format!(
@@ -568,7 +586,7 @@ pub(crate) fn resolve_crew_loot_profile(
                     modifier,
                     hostile,
                     defender_faction,
-                    defender_is_armada,
+                    uses_armada_loot_pool,
                     &resource_name,
                 ) {
                     primary_loot_bonus += val;
@@ -646,7 +664,8 @@ pub(crate) fn resolve_crew_loot_profile_for_objective(
 
     if shared.defender_opponent.defender_is_npc_hostile() {
         let defender_is_armada = shared.defender_ship_type_for_combat() == ShipType::Armada;
-        if defender_is_armada && shared.armada_pillager_bonus > 0.0 {
+        let uses_armada_loot_pool = defender_uses_armada_loot_pool(shared);
+        if uses_armada_loot_pool && shared.armada_pillager_bonus > 0.0 {
             primary_loot_bonus += shared.armada_pillager_bonus;
             loot_sources.push(format!(
                 "Armada Pillager (+{}% armada loot)",
@@ -694,13 +713,13 @@ pub(crate) fn resolve_crew_loot_profile_for_objective(
                         modifier,
                         hostile,
                         defender_faction,
-                        defender_is_armada,
+                        uses_armada_loot_pool,
                         "",
                     ),
                     None => {
                         matches!(modifier, "CombatPveRewards")
-                            || (modifier == "HostileLoot" && !defender_is_armada)
-                            || (modifier == "ArmadaLoot" && defender_is_armada)
+                            || (modifier == "HostileLoot" && !uses_armada_loot_pool)
+                            || (modifier == "ArmadaLoot" && uses_armada_loot_pool)
                     }
                 };
                 if !applies {
@@ -1377,5 +1396,59 @@ mod tests {
         assert!(s.normalized_score > 0.0 && s.normalized_score < 1.0);
         assert!(s.normalized_score_ci_low <= s.normalized_score);
         assert!(s.normalized_score <= s.normalized_score_ci_high);
+    }
+
+    #[test]
+    fn invading_entities_use_armada_loot_pool_while_staying_non_armada_in_combat() {
+        use crate::data::data_registry::DataRegistry;
+        use crate::optimizer::monte_carlo::scenario::{
+            build_shared_scenario_data_from_registry, DefenderOpponent,
+        };
+        let registry = DataRegistry::load().unwrap();
+
+        // Both Polaron Solo Squadrons (3798667077) and Krenim Solo Squadrons (2083082037) are
+        // `InvadingEntities`: combat class is Survey (non-Armada for TargetNotArmada gates), but
+        // loot draws from the armada loot pool (`ArmadaLoot` + `Armada Pillager` apply;
+        // `HostileLoot` does not).
+        for target_id in ["3798667077", "2083082037"] {
+            let shared = build_shared_scenario_data_from_registry(
+                &registry,
+                "enterprise_nx_01",
+                target_id,
+                Some(12),
+                Some(60),
+                Some("demo"),
+                Default::default(),
+                DefenderOpponent::Hostile,
+                None,
+                None,
+            );
+            assert_eq!(
+                shared.defender_ship_type_for_combat(),
+                ShipType::Survey,
+                "{target_id} stays non-Armada in combat"
+            );
+            assert!(
+                shared
+                    .engagement_enemy_types
+                    .contains(EnemyType::InvadingEntities),
+                "{target_id} resolves as InvadingEntities"
+            );
+
+            // FCM Data T5 (+1.5 ArmadaLoot) + demo Armada Pillager (+0.3) = 2.8;
+            // Rachel Garrett (HostileLoot) and Byr Ch'Kelrer (HostileLoot) must not add loot.
+            let crew = CrewCandidate {
+                captain: "Kang".into(),
+                bridge: vec!["FCM Data (T5)".into(), "Rachel Garrett (T5)".into()],
+                below_decks: vec!["Byr Ch'Kelrer (T5)".into()],
+            };
+            let profile = resolve_crew_loot_profile_for_objective(&shared, &crew);
+            assert!(
+                (profile.primary_loot_multiplier - 2.8).abs() < 1e-12,
+                "{target_id} expected 2.8x (1.0 + 1.5 FCM Data + 0.3 Armada Pillager), got {}: {:?}",
+                profile.primary_loot_multiplier,
+                profile.loot_sources
+            );
+        }
     }
 }

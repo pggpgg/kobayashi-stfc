@@ -2416,8 +2416,9 @@ mod tests {
             bridge: vec!["FCM Data (T5)".into(), "Spock".into()],
             below_decks: vec![],
         };
-        // Armada target `3798667077`: base 1.0 + FCM Data T5 (+1.5 ArmadaLoot) + demo Armada Pillager (+0.3) = 2.8.
-        // Patrol target `1284290168` is non-armada so neither ArmadaLoot nor Armada Pillager applies (= 1.0).
+        // InvadingEntities / Solo Squadron target `3798667077` uses the armada loot pool (`flag: 62`):
+        // base 1.0 + FCM Data T5 (+1.5 ArmadaLoot) + demo Armada Pillager (+0.3) = 2.8.
+        // Patrol target `1284290168` is neither Armada nor InvadingEntities (= 1.0).
         for (target, multiplier) in [("3798667077", 2.8), ("1284290168", 1.)] {
             let mut shared = build_shared_scenario_data_from_registry(
                 &registry,
