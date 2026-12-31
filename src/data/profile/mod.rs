@@ -52,7 +52,8 @@ pub use forbidden_tech_special::{
     borg_alcove_hull_hp_bonus_fraction, borg_nanoplating_forbidden_tech_seats,
     borg_operating_table_forbidden_tech_seats, enaran_execution_post_chaos_tech_seats,
     forbidden_tech_bonus_combat_route, forbidden_tech_derived_attack_phase_seats,
-    infusion_modulator_forbidden_tech_seats, quantum_slipstream_forbidden_tech_round_start_seats,
+    galactic_anomaly_squadron_support_seats, infusion_modulator_forbidden_tech_seats,
+    quantum_slipstream_forbidden_tech_round_start_seats,
     ship_class_gated_torpedo_family_attacker_ship_type,
     ship_class_gated_torpedo_family_derived_seats,
     ship_class_gated_torpedo_family_hostile_accuracy_sum_for_resolved_ship,
@@ -774,6 +775,12 @@ pub const DEFIANT_REINFORCE_BUFF_ID: &str = "defiant_reinforce";
 /// `data/support_buffs.json` key for The Vindicator's Taunt ship ability (web UI + API).
 /// Keep in sync with `VINDICATOR_TAUNT_BUFF_ID` in `frontend/src/lib/supportBuffs.ts`.
 pub const VINDICATOR_TAUNT_BUFF_ID: &str = "vindicator_taunt";
+
+/// `data/support_buffs.json` key for the Galactic Anomaly *Squadron Support* system buff
+/// (`buff_id 1444834117`, rank 10 → +10,000 base Infusion Capacitors on FKR ships and the
+/// U.S.S. Vengeance vs level 50–53 FKR Polaron Solo Squadrons).
+/// Keep in sync with `GALACTIC_ANOMALY_SQUADRON_SUPPORT_BUFF_ID` in `frontend/src/lib/supportBuffs.ts`.
+pub const GALACTIC_ANOMALY_SQUADRON_SUPPORT_BUFF_ID: &str = "galactic_anomaly_squadron_support";
 
 /// Ship id of The Vindicator (`data/ships_extended/the_vindicator.json`).
 pub const VINDICATOR_SHIP_ID: &str = "the_vindicator";

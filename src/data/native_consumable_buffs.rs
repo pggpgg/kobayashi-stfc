@@ -1101,6 +1101,18 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
                         )),
                         WeaponTypeScope::KineticOnly,
                     ),
+                    [39, 176] if expected_group == 66 => (
+                        Some(AbilityCondition::LiteralBool(
+                            ship_grade.is_some_and(|g| g >= 5),
+                        )),
+                        WeaponTypeScope::EnergyOnly,
+                    ),
+                    [40, 176] if expected_group == 66 => (
+                        Some(AbilityCondition::LiteralBool(
+                            ship_grade.is_some_and(|g| g >= 5),
+                        )),
+                        WeaponTypeScope::KineticOnly,
+                    ),
                     [27, 131, 240] if expected_group == 66 => (
                         Some(AbilityCondition::And(vec![
                             fkr_owner(),
@@ -1108,6 +1120,15 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
                             AbilityCondition::Not(Box::new(AbilityCondition::DefenderShipTypeIs(
                                 ShipType::Armada,
                             ))),
+                        ])),
+                        WeaponTypeScope::All,
+                    ),
+                    // G5+ FKR PvE Damage vs Hostiles and Armadas (bid 1271469369, rid 3499520673).
+                    [27, 176, 240] if expected_group == 66 => (
+                        Some(AbilityCondition::And(vec![
+                            fkr_owner(),
+                            AbilityCondition::DefenderIsNpcHostile,
+                            AbilityCondition::LiteralBool(ship_grade.is_some_and(|g| g >= 5)),
                         ])),
                         WeaponTypeScope::All,
                     ),
@@ -1137,6 +1158,15 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
                         Some(AbilityCondition::EngagementIncludes(
                             EnemyType::InvadingEntities,
                         )),
+                        WeaponTypeScope::All,
+                    ),
+                    // Group 66 Weapon Damage vs Armadas & Invading Entities / Squadrons (`cond 69003`:
+                    // DTI Plaque bid 1732846278, Armada Annihilation bid 3274904128).
+                    [69003] if expected_group == 66 => (
+                        Some(AbilityCondition::Or(vec![
+                            AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                            AbilityCondition::EngagementIncludes(EnemyType::InvadingEntities),
+                        ])),
                         WeaponTypeScope::All,
                     ),
                     _ => return None,
@@ -1210,8 +1240,9 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
                         ));
                     }
                 }
-                // All Defenses vs Armadas (mod=73): Armada Defenses / Obviate Armadas / Adaptive
-                // Armada Defense [129], plus Explorer / Interceptor / Battleship Counterpoint [0..=2, 129].
+                // All Defenses vs Armadas & G5+ FKR PvE (mod=73): Armada Defenses / Obviate
+                // Armadas / Adaptive Armada Defense [129], Explorer / Interceptor / Battleship
+                // Counterpoint [0..=2, 129], and G5+ FKR PvE Mitigation [27, 176, 240] (4113185067).
                 if spec.modifier_code == 73 {
                     let condition = match conds.as_slice() {
                         [129] => Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
@@ -1220,6 +1251,11 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
                                 *c,
                             )),
                             AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                        ])),
+                        [27, 176, 240] => Some(AbilityCondition::And(vec![
+                            fkr_owner(),
+                            AbilityCondition::DefenderIsNpcHostile,
+                            AbilityCondition::LiteralBool(ship_grade.is_some_and(|g| g >= 5)),
                         ])),
                         _ => None,
                     };
@@ -1299,21 +1335,37 @@ pub(crate) fn combat_start_research_and_building_seats_from_catalog_for_group_wi
                 ));
             }
 
-            // 5. Verified CombatStart Isolytic Damage vs Armadas (group 66, mod=707, op=1,
-            //    conds=[129]: bids 499314272, 1559503198, 3882034536). Live-verified alongside
-            //    group 116 Armada isolytic buffs against L42 Borg Type 03.0 and L58 Borg Type 03.2.
-            if expected_group == 66
-                && spec.modifier_code == 707
-                && spec.operation_code == 1
-                && conds == [129]
-            {
-                return Some(make_seat(
-                    bid,
-                    TimingWindow::CombatBegin,
-                    AbilityEffect::IsolyticDamageBonus(value),
-                    Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
-                    WeaponTypeScope::All,
-                ));
+            // 5. Verified CombatStart Isolytic Damage (group 66, mod=707, op=1):
+            //    - Armada targets (`conds=[129]`: bids 499314272, 1559503198, 3882034536), live-
+            //      verified against L42 Borg Type 03.0 and L58 Borg Type 03.2;
+            //    - FKR ships vs NPC hostiles (`conds=[27, 240]`: Tachyon Hostile Eruption
+            //      2621674186) and G5+ FKR ships vs NPC hostiles (`conds=[27, 176, 240]`:
+            //      G5+ FKR PvE Isolytic Damage 3087616214), live-verified to 6 decimal places
+            //      across 94 shots on T12 L60 U.S.S. Enterprise-D vs L53 Federation Polaron
+            //      Solo Squadron (observed 4.790000 = 2.59 + 0.30 Baleful Tactics + 1.80 + 0.10).
+            if expected_group == 66 && spec.modifier_code == 707 && spec.operation_code == 1 {
+                let condition = match conds.as_slice() {
+                    [129] => Some(AbilityCondition::DefenderShipTypeIs(ShipType::Armada)),
+                    [27, 240] => Some(AbilityCondition::And(vec![
+                        fkr_owner(),
+                        AbilityCondition::DefenderIsNpcHostile,
+                    ])),
+                    [27, 176, 240] => Some(AbilityCondition::And(vec![
+                        fkr_owner(),
+                        AbilityCondition::DefenderIsNpcHostile,
+                        AbilityCondition::LiteralBool(ship_grade.is_some_and(|g| g >= 5)),
+                    ])),
+                    _ => None,
+                };
+                if let Some(cond) = condition {
+                    return Some(make_seat(
+                        bid,
+                        TimingWindow::CombatBegin,
+                        AbilityEffect::IsolyticDamageBonus(value),
+                        Some(cond),
+                        WeaponTypeScope::All,
+                    ));
+                }
             }
 
             // 6. Verified CombatStart Outbound Crit Chance vs Armadas (group 66, mod=9, op=1):
@@ -3393,11 +3445,15 @@ fn ship_gated_setup_bonuses_from_catalogs(
         }
         let rank = usize::try_from(level - 1).unwrap_or(usize::MAX);
         let is_surge_crit_damage = spec.modifier_code == 10 && spec.operation_code == 1;
+        // Faction-gated setup Isolytic Damage (Baleful Tactics 613511856 [124] Fed,
+        // Tan Qalanq's Edge 4206468573 [125] Rom, De-lak DOH! 369533179 [126] Klg).
+        // Live-verified on T12 L60 Enterprise-D (`INITIATOR stats["707"] = 2.71 = 1 + 1.41 + 0.30`).
+        let is_faction_isolytic_damage = spec.modifier_code == 707 && spec.operation_code == 1;
         let is_op3_setup_modifier = matches!(
             spec.modifier_code,
             2 | 6 | 7 | 8 | 11 | 12 | 13 | 60 | 61 | 73
         ) && spec.operation_code == 3;
-        if (!is_surge_crit_damage && !is_op3_setup_modifier)
+        if (!is_surge_crit_damage && !is_faction_isolytic_damage && !is_op3_setup_modifier)
             || spec.target_code != 1
             || spec.trigger_code != 24
             || spec.num_rounds != 0
@@ -3420,6 +3476,13 @@ fn ship_gated_setup_bonuses_from_catalogs(
         // and class predicates are separate from the opponent's class/faction.
         let matches_scope = if is_surge_crit_damage {
             spec.condition_codes.as_slice() == [251] && ship_grade.is_some_and(|grade| grade >= 6)
+        } else if is_faction_isolytic_damage {
+            match spec.condition_codes.as_slice() {
+                [124] => owner.as_deref() == Some("federation"),
+                [125] => owner.as_deref() == Some("romulan"),
+                [126] => owner.as_deref() == Some("klingon"),
+                _ => false,
+            }
         } else {
             match spec.condition_codes.as_slice() {
                 [123] => ship_grade.is_some_and(|grade| grade >= 4),
@@ -3457,6 +3520,7 @@ fn ship_gated_setup_bonuses_from_catalogs(
                 12 => &["armor"],
                 13 => &["shield_deflection"],
                 73 => &["armor", "shield_deflection", "dodge"],
+                707 => &["isolytic_damage"],
                 _ => unreachable!(),
             };
             let value = spec.ranked_values[rank.min(spec.ranked_values.len() - 1)];
@@ -6514,5 +6578,197 @@ mod tests {
                 "expected {bid} to be marked compiled conditional apex research"
             );
         }
+    }
+
+    #[test]
+    fn polaron_calibration_group66_fkr_pve_dti_plaque_and_g5_weapon_seats_compile() {
+        let res_catalog = crate::data::native_research_buffs::embedded_catalog();
+        let active = [
+            entry(1_271_469_369, 2, None), // G5+ FKR PvE Damage [27, 176, 240] -> +14.0
+            entry(1_732_846_278, 3, None), // DTI Plaque [69003] -> +15.0
+            entry(2_833_953_031, 10, None), // 5★ Energy Blast [39, 176] -> +1.5 Energy
+            entry(3_489_358_748, 10, None), // 5★ Kinetic Shockwave [40, 176] -> +1.5 Kinetic
+            entry(4_113_185_067, 4, None), // G5+ FKR PvE Mitigation [27, 176, 240] -> +10.0
+            entry(3_087_616_214, 4, None), // G5+ FKR PvE Isolytic Damage [27, 176, 240] -> +1.80
+            entry(2_621_674_186, 15, None), // Tachyon Hostile Eruption [27, 240] -> +0.10
+        ];
+        let seats_g5 = combat_start_research_and_building_seats_from_catalog_for_group(
+            res_catalog,
+            66,
+            &active,
+            Some(5),
+            Some("uss_enterprise_d"),
+            0,
+        );
+        assert_eq!(seats_g5.len(), 7);
+
+        let mut fkr_squadron = combat_context();
+        fkr_squadron.attacker_owner_faction = OpponentFactionTag::Federation;
+        fkr_squadron.defender_is_npc_hostile = true;
+        fkr_squadron.defender_ship_type = ShipType::Survey;
+        fkr_squadron.engagement_enemy_types =
+            EnemyTypes::single(EnemyType::InvadingEntities).into();
+
+        // All 7 seats evaluate true for G5 Federation ship vs InvadingEntities Solo Squadron.
+        for seat in &seats_g5 {
+            assert!(
+                seat.ability
+                    .condition
+                    .as_ref()
+                    .is_none_or(|c| c.evaluate(&fkr_squadron)),
+                "expected {} to activate for G5 FKR vs Solo Squadron",
+                seat.ability.name
+            );
+        }
+
+        // Verify exact effects & scopes.
+        let find = |name: &str| {
+            seats_g5
+                .iter()
+                .find(|s| s.ability.name == name)
+                .unwrap_or_else(|| panic!("missing {name}"))
+        };
+        assert_eq!(
+            find("native_66_1271469369").ability.effect,
+            AbilityEffect::BaseWeaponDamageBonus(14.0)
+        );
+        assert_eq!(
+            find("native_66_1732846278").ability.effect,
+            AbilityEffect::BaseWeaponDamageBonus(15.0)
+        );
+        assert_eq!(
+            find("native_66_2833953031").ability.weapon_scope,
+            WeaponTypeScope::EnergyOnly
+        );
+        assert_eq!(
+            find("native_66_3489358748").ability.weapon_scope,
+            WeaponTypeScope::KineticOnly
+        );
+        assert_eq!(
+            find("native_66_4113185067").ability.effect,
+            AbilityEffect::BaseMitigationStatsBonus(10.0)
+        );
+        assert_eq!(
+            find("native_66_3087616214").ability.effect,
+            AbilityEffect::IsolyticDamageBonus(1.8)
+        );
+        assert_eq!(
+            find("native_66_2621674186").ability.effect,
+            AbilityEffect::IsolyticDamageBonus(0.1)
+        );
+
+        // DTI Plaque [69003] must NOT fire against a regular non-Armada moving red hostile.
+        let mut red_ctx = fkr_squadron.clone();
+        red_ctx.engagement_enemy_types = EnemyTypes::single(EnemyType::RedMovingSpace).into();
+        assert!(!find("native_66_1732846278")
+            .ability
+            .condition
+            .as_ref()
+            .unwrap()
+            .evaluate(&red_ctx));
+
+        // Grade 4 ship must fail the G5+ [176] seats while still activating Tachyon Hostile Eruption [27, 240].
+        let seats_g4 = combat_start_research_and_building_seats_from_catalog_for_group(
+            res_catalog,
+            66,
+            &active,
+            Some(4),
+            Some("uss_enterprise"),
+            0,
+        );
+        let eval_g4 = |name: &str| {
+            seats_g4
+                .iter()
+                .find(|s| s.ability.name == name)
+                .unwrap()
+                .ability
+                .condition
+                .as_ref()
+                .unwrap()
+                .evaluate(&fkr_squadron)
+        };
+        assert!(!eval_g4("native_66_1271469369"));
+        assert!(!eval_g4("native_66_2833953031"));
+        assert!(!eval_g4("native_66_3489358748"));
+        assert!(!eval_g4("native_66_4113185067"));
+        assert!(!eval_g4("native_66_3087616214"));
+        assert!(eval_g4("native_66_2621674186"));
+        assert!(eval_g4("native_66_1732846278"));
+
+        // Non-FKR ship must fail the [240] seats.
+        let mut non_fkr = fkr_squadron.clone();
+        non_fkr.attacker_owner_faction = OpponentFactionTag::Borg;
+        assert!(!find("native_66_1271469369")
+            .ability
+            .condition
+            .as_ref()
+            .unwrap()
+            .evaluate(&non_fkr));
+        assert!(!find("native_66_3087616214")
+            .ability
+            .condition
+            .as_ref()
+            .unwrap()
+            .evaluate(&non_fkr));
+        assert!(!find("native_66_2621674186")
+            .ability
+            .condition
+            .as_ref()
+            .unwrap()
+            .evaluate(&non_fkr));
+        assert!(!find("native_66_4113185067")
+            .ability
+            .condition
+            .as_ref()
+            .unwrap()
+            .evaluate(&non_fkr));
+    }
+
+    #[test]
+    fn ship_gated_setup_bonuses_includes_faction_isolytic_damage_research() {
+        let active = [
+            entry(613_511_856, 10, None),  // Baleful Tactics [124] Federation +0.30
+            entry(4_206_468_573, 5, None), // Tan Qalanq's Edge [125] Romulan +0.13
+            entry(369_533_179, 2, None),   // De-lak DOH! [126] Klingon +0.07
+        ];
+        let fed = ship_gated_setup_bonuses_for_imported_buffs(
+            &active,
+            Some(5),
+            Some("federation"),
+            "uss_enterprise_d",
+            Some("explorer"),
+            0,
+        );
+        assert!((fed["isolytic_damage"] - 0.30).abs() < 1e-12);
+
+        let rom = ship_gated_setup_bonuses_for_imported_buffs(
+            &active,
+            Some(5),
+            Some("romulan"),
+            "augur",
+            Some("battleship"),
+            0,
+        );
+        assert!((rom["isolytic_damage"] - 0.13).abs() < 1e-12);
+
+        let klg = ship_gated_setup_bonuses_for_imported_buffs(
+            &active,
+            Some(5),
+            Some("klingon"),
+            "d4",
+            Some("interceptor"),
+            0,
+        );
+        assert!((klg["isolytic_damage"] - 0.07).abs() < 1e-12);
+
+        let borg = ship_gated_setup_bonuses_for_imported_buffs(
+            &active,
+            Some(5),
+            Some("borg"),
+            "borg_cube",
+            Some("battleship"),
+            0,
+        );
+        assert!(!borg.contains_key("isolytic_damage"));
     }
 }

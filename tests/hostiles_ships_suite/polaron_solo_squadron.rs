@@ -1,5 +1,6 @@
 //! Polaron Solo Squadron hostiles (`loca_id` 97100..=97102, levels 51-79):
-//! - engagement classification (one player's ships, so Solo Armada and not Group Armada);
+//! - engagement classification (`InvadingEntities` / non-Armada Solo Squadrons, live-verified
+//!   across 6 fights on L53 Federation Polaron Solo Squadron `3231977959`);
 //! - *Experimental Defense Array* (`431997058`, translation `97002`): Inertial Diverters,
 //!   Isolytic Dampeners and Shield Sweep, and none of the extra Polaron Prototype clauses;
 //! - *Polaron Weaponry ∃* (`435761413`, translation `97001`): Bane of the Enemy destroys a ship
@@ -29,9 +30,9 @@ use kobayashi::data::officer_eligibility::{
     derive_combat_battle_type_id, infer_base_hostile_enemy_type,
 };
 use kobayashi::data::profile::{
-    infusion_modulator_forbidden_tech_seats, merge_tech_fids_into_profile_with_level_tier,
-    squadron_forbidden_tech_seats, PlayerProfile,
-    INFUSION_MODULATOR_FORBIDDEN_TECH_FID as MODULATOR,
+    galactic_anomaly_squadron_support_seats, infusion_modulator_forbidden_tech_seats,
+    merge_tech_fids_into_profile_with_level_tier, squadron_forbidden_tech_seats, PlayerProfile,
+    GALACTIC_ANOMALY_SQUADRON_SUPPORT_BUFF_ID, INFUSION_MODULATOR_FORBIDDEN_TECH_FID as MODULATOR,
 };
 use kobayashi::lcars::{
     build_officer_model_default, index_lcars_officers_by_id, resolve_crew_to_buff_set,
@@ -292,7 +293,7 @@ fn squadron_tech_respects_ship_target_and_inertial_diverters() {
 }
 
 #[test]
-fn every_solo_squadron_is_a_solo_armada_target() {
+fn every_solo_squadron_is_an_invading_entity_target() {
     let index = load_hostile_index(DEFAULT_HOSTILES_INDEX_PATH).expect("hostile index");
     let squadrons: Vec<_> = index
         .hostiles
@@ -303,7 +304,7 @@ fn every_solo_squadron_is_a_solo_armada_target() {
     for entry in squadrons {
         assert_eq!(
             entry.inferred_enemy_type.as_deref(),
-            Some("solo_armadas"),
+            Some("invading_entities"),
             "{} L{}",
             entry.hostile_name,
             entry.level
@@ -320,16 +321,163 @@ fn every_solo_squadron_is_a_solo_armada_target() {
     for (id, faction) in SQUADRONS {
         let hostile = squadron(id);
         assert_eq!(hostile.opponent_faction_tag(), faction);
-        // `hull_type` 5 is the armada-target hull. `survey` is only its catalog label; combat uses
-        // `ShipType::Armada` for solo, group and outpost armadas.
+        // `hull_type` 5 is the squadron/armada hull, but Solo Squadrons are non-Armada
+        // `InvadingEntities` (live-verified: TargetNotArmada buffs fire, Armada buffs do not).
         assert_eq!(hostile.hull_type_raw, 5);
+        assert_eq!(hostile.ship_type_for_combat(), ShipType::Survey);
         let enemy_type = infer_base_hostile_enemy_type(Some(&hostile));
-        assert_eq!(enemy_type, EnemyType::SoloArmadas);
+        assert_eq!(enemy_type, EnemyType::InvadingEntities);
         assert_eq!(
             hostile.engagement_enemy_types,
-            Some(EnemyType::SoloArmadas.into())
+            Some(EnemyType::InvadingEntities.into())
         );
     }
+}
+
+#[test]
+fn galactic_anomaly_squadron_support_gates_to_fkr_ships_and_level_53_or_lower_solo_squadrons() {
+    use OpponentFactionTag::{Borg, Federation, Klingon, Romulan, Unknown};
+    let defense = defender_crew(&squadron(SQUADRONS[0].0));
+    let defender = mock_defender(polaron_weapon(100., 1, 1));
+    let active_buffs = vec![GALACTIC_ANOMALY_SQUADRON_SUPPORT_BUFF_ID.to_string()];
+    assert!(galactic_anomaly_squadron_support_seats(&[]).is_empty());
+
+    let run = |buffs: &[String], ship, owner, faction, npc, loca_id, level| {
+        let seats = galactic_anomaly_squadron_support_seats(buffs);
+        let mut target = squadron(SQUADRONS[0].0);
+        target.loca_id = Some(loca_id);
+        let cfg = SimulationConfig {
+            rounds: 1,
+            attacker_owner_faction: owner,
+            defender_hostile_tag_mask: target.hostile_tag_mask(),
+            engagement_enemy_types: target.engagement_enemy_types_for_combat(),
+            defender_level: level,
+            ..Default::default()
+        };
+        let result = simulate_combat_with_defender_faction_and_defender_crew(
+            &combatant(ship),
+            &defender,
+            &cfg,
+            &CrewConfiguration { seats },
+            faction,
+            ShipType::Survey,
+            ShipType::Explorer,
+            npc,
+            !npc,
+            &defense,
+        );
+        defender.hull_health - result.defender_hull_remaining
+    };
+
+    // +10,000 Infusion Capacitors converts 10% of 10,000 standard damage = 1,000 direct hull damage.
+    for (ship, owner) in [
+        ("uss_enterprise_d", Federation),
+        ("d4", Klingon),
+        ("augur", Romulan),
+        ("uss_vengeance", Unknown),
+    ] {
+        assert_eq!(
+            run(
+                &active_buffs,
+                ship,
+                owner,
+                Federation,
+                true,
+                97_100,
+                Some(51)
+            ),
+            1_000.0
+        );
+        assert_eq!(
+            run(&active_buffs, ship, owner, Klingon, true, 97_101, Some(53)),
+            1_000.0
+        );
+    }
+    // Level 55+ Squadrons, missing level, Raid Squadrons, non-FKR ships/targets, PvP, or toggle off: 0.
+    assert_eq!(
+        run(
+            &active_buffs,
+            "uss_enterprise_d",
+            Federation,
+            Federation,
+            true,
+            97_100,
+            Some(55)
+        ),
+        0.0
+    );
+    assert_eq!(
+        run(
+            &active_buffs,
+            "uss_enterprise_d",
+            Federation,
+            Federation,
+            true,
+            97_100,
+            None
+        ),
+        0.0
+    );
+    assert_eq!(
+        run(
+            &active_buffs,
+            "uss_enterprise_d",
+            Federation,
+            Federation,
+            true,
+            97_200,
+            Some(53)
+        ),
+        0.0
+    );
+    assert_eq!(
+        run(
+            &active_buffs,
+            "borg_cube",
+            Borg,
+            Federation,
+            true,
+            97_100,
+            Some(53)
+        ),
+        0.0
+    );
+    assert_eq!(
+        run(
+            &active_buffs,
+            "uss_enterprise_d",
+            Federation,
+            Borg,
+            true,
+            97_100,
+            Some(53)
+        ),
+        0.0
+    );
+    assert_eq!(
+        run(
+            &active_buffs,
+            "uss_enterprise_d",
+            Federation,
+            Federation,
+            false,
+            97_100,
+            Some(53)
+        ),
+        0.0
+    );
+    assert_eq!(
+        run(
+            &[],
+            "uss_enterprise_d",
+            Federation,
+            Federation,
+            true,
+            97_100,
+            Some(53)
+        ),
+        0.0
+    );
 }
 
 #[test]

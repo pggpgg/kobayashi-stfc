@@ -543,7 +543,7 @@ describe("loops catalog liveness against the installed hostile catalog", () => {
       ]);
       for (const row of ladder) {
         expect(hostileLabel(row)).toBe(`${faction} Polaron Solo Squadron`);
-        expect(row.inferred_enemy_type).toBe("solo_armadas");
+        expect(row.inferred_enemy_type).toBe("invading_entities");
         expect(row.has_loot).toBe(true);
         expect(row.system_names?.length).toBeGreaterThan(0);
         ids.add(row.id);

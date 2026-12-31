@@ -67,6 +67,13 @@ export const DEFIANT_REINFORCE_BUFF_ID = "defiant_reinforce" as const;
  */
 export const VINDICATOR_TAUNT_BUFF_ID = "vindicator_taunt" as const;
 export const SQUALL_DEFENSES_ID = "squall_automated_defenses" as const;
+/**
+ * Galactic Anomaly *Squadron Support* system buff (`data/support_buffs.json`, buff 1444834117).
+ * +10,000 base Infusion Capacitors on FKR ships and U.S.S. Vengeance vs level 50–53 FKR Polaron
+ * Solo Squadrons. Sync with `GALACTIC_ANOMALY_SQUADRON_SUPPORT_BUFF_ID` in `src/data/profile/mod.rs`.
+ */
+export const GALACTIC_ANOMALY_SQUADRON_SUPPORT_BUFF_ID =
+  "galactic_anomaly_squadron_support" as const;
 
 export function miningDefenseFields(defending?: boolean) {
   return defending
@@ -153,8 +160,11 @@ export function supportBuffOptionsForSide(
   side: SupportBuffSide,
 ): readonly SupportBuffOption[] {
   return SUPPORT_BUFF_OPTIONS.filter((option) => {
-    // Ship abilities are selected separately from alliance buffs.
-    if (option.shipIds.length > 0) {
+    // Ship abilities and PvE-only system anomalies are excluded from PvP sides.
+    if (
+      option.shipIds.length > 0 ||
+      option.id === GALACTIC_ANOMALY_SQUADRON_SUPPORT_BUFF_ID
+    ) {
       return false;
     }
     const target = staticBonusTargetFor(option.id);
@@ -178,6 +188,7 @@ export const SUPPORT_BUFF_OPTION_IDS = [
   MANTIS_STING_BUFF_ID,
   VINDICATOR_TAUNT_BUFF_ID,
   SQUALL_DEFENSES_ID,
+  GALACTIC_ANOMALY_SQUADRON_SUPPORT_BUFF_ID,
 ] as const;
 
 export type SupportBuffId = (typeof SUPPORT_BUFF_OPTION_IDS)[number];

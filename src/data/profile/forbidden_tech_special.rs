@@ -789,6 +789,41 @@ pub fn squadron_forbidden_tech_seats(
     seats
 }
 
+/// Galactic Anomaly *Squadron Support* (`buff_id 1444834117`, rank 10):
+/// +10,000 base Infusion Capacitors on FKR ships and the U.S.S. Vengeance against level 50–53
+/// FKR Polaron Solo Squadrons. Active only when the `galactic_anomaly_squadron_support` support
+/// buff is selected in the scenario.
+pub fn galactic_anomaly_squadron_support_seats(
+    resolved_support_buffs: &[String],
+) -> Vec<CrewSeatContext> {
+    if !resolved_support_buffs
+        .iter()
+        .any(|id| id == super::GALACTIC_ANOMALY_SQUADRON_SUPPORT_BUFF_ID)
+    {
+        return Vec::new();
+    }
+    let gate = AbilityCondition::And(vec![
+        fkr_or_vengeance_condition(),
+        AbilityCondition::DefenderIsNpcHostile,
+        fkr_defender_condition(),
+        polaron_squadron_condition(false),
+        AbilityCondition::DefenderLevelAtMost(53),
+    ]);
+    vec![CrewSeatContext::legacy(
+        CrewSeat::Ship,
+        Ability {
+            name: "Galactic Anomaly: Squadron Support".to_string(),
+            class: AbilityClass::ShipAbility,
+            timing: TimingWindow::CombatBegin,
+            boostable: false,
+            effect: AbilityEffect::InfusionCapacitors(10_000.0),
+            condition: Some(gate),
+            weapon_scope: Default::default(),
+        },
+        false,
+    )]
+}
+
 /// **Borg Nanoplating** (`3044733190`): Solo-Armada-gated CombatBegin ship seats using exact
 /// upstream tier-gated per-level curves (`T1: crit_chance`, `T3: base_piercing_stats_bonus`,
 /// `T6: base_mitigation_stats_bonus`, `T8: crit_damage`). Verified in live Borg Type 03.2 Solo

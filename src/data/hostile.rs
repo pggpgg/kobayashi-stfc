@@ -79,23 +79,24 @@ pub fn is_verified_solo_armada_target(
                 | Some(88_050..=88_052)
                 // Arena Solo Armada (71952 Arena Armada stays GroupArmadas)
                 | Some(71_953)
-                // Federation / Klingon / Romulan Polaron Solo Squadron. The Raid Squadrons
-                // (97200..=97302) are the multi-player counterpart and stay GroupArmadas.
-                | Some(97_100..=97_102)
         )
 }
 
 /// Upstream Krenim faction id (`loca_id: 74000`; Krenim Solo Squadrons & Temporal Dreadnoughts).
 pub const KRENIM_FACTION_ID: i64 = 3_522_167_047;
 
-/// True when upstream hostile metadata identifies a curated Krenim Solo Squadron target
-/// (`Static Krenim Warships` `74101`, `Charged Krenim Warships` `74102`).
+/// True when upstream hostile metadata identifies a curated Invading Entity / Solo Squadron target:
+/// - Krenim Solo Squadrons (`Static Krenim Warships` `74101`, `Charged Krenim Warships` `74102`)
+/// - Federation / Klingon / Romulan Polaron Solo Squadrons (`97100..=97102`); the multi-player
+///   Polaron Raid Squadrons (`97200..=97302`) stay Group Armadas.
 ///
-/// Live-verified on L50 *Static Krenim Warships* (`2083082037`) + in-game Squadron tooltip:
-/// Squadrons fire `cond 69001` (`InvadingEntities`, e.g. `3611224086` +8,000 Apex Barrier) and
-/// `TargetNotArmada` buffs (`1238401736` +800, `3539049959` +300 → total `9,100.0` observed),
-/// and are NOT affected by Armada-specific buffs. Temporal Dreadnoughts (`75201..=75203`) remain
-/// Group Armadas.
+/// Live-verified on L50 *Static Krenim Warships* (`2083082037`) and 6 fights on L53 *Federation
+/// Polaron Solo Squadron* (`3231977959`): Solo Squadrons fire `cond 69001` (`InvadingEntities`),
+/// `cond 69003` (`Armadas & Squadrons`), and `TargetNotArmada` buffs (`1238401736` +800 and
+/// `3539049959` +300 Apex Barrier, `Defensive Tactics` -30% kinetic damage, `Premium Hostile
+/// Combat Hull Repair` +8%), and are NOT affected by Armada-specific buffs (`Deanna Troi` captain,
+/// `Zefram Cochrane` below decks, `Combat Hull Repair vs Solo Armadas`). Temporal Dreadnoughts
+/// (`75201..=75203`) remain Group Armadas.
 pub fn is_verified_invading_entity_target(
     upstream_ship_type: u32,
     is_outpost: bool,
@@ -104,8 +105,8 @@ pub fn is_verified_invading_entity_target(
 ) -> bool {
     !is_outpost
         && upstream_hostile_ship_type_profile(upstream_ship_type).is_armada_target
-        && faction_id == Some(KRENIM_FACTION_ID)
-        && matches!(loca_id, Some(74_101 | 74_102))
+        && ((faction_id == Some(KRENIM_FACTION_ID) && matches!(loca_id, Some(74_101 | 74_102)))
+            || matches!(loca_id, Some(97_100..=97_102)))
 }
 
 /// True when upstream hostile metadata identifies a curated Q-Continuum Group Armada target:
@@ -130,8 +131,8 @@ pub fn is_verified_q_continuum_group_armada_target(
 /// 2. Verified Outpost Retaliation Attackers → [`EnemyType::OutpostRetaliationAttackers`]
 /// 3. Verified Curated Solo Armadas → [`EnemyType::SoloArmadas`] (includes Borg Type 03.0–03.2)
 /// 4. Verified Q-Continuum Group Armadas → [`EnemyType::GroupArmadas`] (Borg Polygon 1.0–1.2)
-/// 5. Verified Invading Entities / Krenim Solo Squadrons → [`EnemyType::InvadingEntities`]
-///    (Static / Charged Krenim Warships `74101..=74102`)
+/// 5. Verified Invading Entities / Solo Squadrons → [`EnemyType::InvadingEntities`]
+///    (Static / Charged Krenim Warships `74101..=74102`, Polaron Solo Squadrons `97100..=97102`)
 /// 6. Remaining Q-Continuum faction (`4145760809`) → [`EnemyType::QTrial`]
 /// 7. Remaining armada targets (`upstream_ship_type == 1`) → [`EnemyType::GroupArmadas`]
 /// 8. `upstream_ship_type` in `{3, 6}` (Separatist mission bosses) → [`EnemyType::MissionBosses`]
@@ -608,8 +609,8 @@ impl HostileRecord {
     }
 
     /// True when this hostile is a curated Invading Entity / Solo Squadron target
-    /// (e.g. Static / Charged Krenim Warships `74101..=74102`), which uses hull class `Survey`
-    /// rather than `ShipType::Armada`.
+    /// (Static / Charged Krenim Warships `74101..=74102` and Polaron Solo Squadrons
+    /// `97100..=97102`), which uses hull class `Survey` rather than `ShipType::Armada`.
     pub fn is_verified_invading_entity(&self) -> bool {
         is_verified_invading_entity_target(
             self.upstream_ship_type,
@@ -1128,9 +1129,6 @@ mod tests {
             (356_485_724, 88_050),            // Conqueror Borg Solo Armada
             (356_485_724, 88_052),            // Rare Conqueror Borg Solo Armada
             (-1, 71_953),                     // Arena Solo Armada
-            (2_064_723_306, 97_100),          // Federation Polaron Solo Squadron
-            (4_153_667_145, 97_101),          // Klingon Polaron Solo Squadron
-            (669_838_839, 97_102),            // Romulan Polaron Solo Squadron
         ] {
             assert_eq!(
                 infer_hostile_engagement_enemy_type_from_fields(1, false, Some(fid), Some(loca)),
@@ -1157,18 +1155,21 @@ mod tests {
                 "group fid={fid} loca={loca}"
             );
         }
-        // 5b. Verified Krenim Invading Entities (Static & Charged Krenim Warships, loca 74101/74102)
-        // infer InvadingEntities, while Krenim Temporal Dreadnoughts (75201..=75203) remain GroupArmadas.
-        for loca in [74_101, 74_102] {
+        // 5b. Verified Invading Entities / Solo Squadrons (Static & Charged Krenim Warships
+        // 74101/74102 and Polaron Solo Squadrons 97100..=97102) infer InvadingEntities, while
+        // Krenim Temporal Dreadnoughts (75201..=75203) and Polaron Raid Squadrons (97200..=97302)
+        // remain GroupArmadas.
+        for (fid, loca) in [
+            (KRENIM_FACTION_ID, 74_101),
+            (KRENIM_FACTION_ID, 74_102),
+            (2_064_723_306, 97_100), // Federation Polaron Solo Squadron
+            (4_153_667_145, 97_101), // Klingon Polaron Solo Squadron
+            (669_838_839, 97_102),   // Romulan Polaron Solo Squadron
+        ] {
             assert_eq!(
-                infer_hostile_engagement_enemy_type_from_fields(
-                    1,
-                    false,
-                    Some(KRENIM_FACTION_ID),
-                    Some(loca)
-                ),
+                infer_hostile_engagement_enemy_type_from_fields(1, false, Some(fid), Some(loca)),
                 EnemyType::InvadingEntities,
-                "krenim invading entity loca={loca}"
+                "invading entity fid={fid} loca={loca}"
             );
         }
         for loca in [75_201, 75_202, 75_203] {
