@@ -186,10 +186,40 @@ vi.mock("../lib/api", async (importOriginal) => {
         ship_class: "interceptor",
       },
       {
+        id: "agg-extractor-47",
+        hostile_name: "Aggregation Extractor ★",
+        level: 47,
+        ship_class: "survey",
+      },
+      {
         id: "agg-capo-int",
         hostile_name: "Aggregation Capo",
         level: 51,
         ship_class: "interceptor",
+      },
+      {
+        id: "agg-exploiter-exp",
+        hostile_name: "Aggregation Exploiter",
+        level: 61,
+        ship_class: "explorer",
+      },
+      {
+        id: "acad-space-bs",
+        hostile_name: "Academy Training Drone",
+        level: 61,
+        ship_class: "battleship",
+      },
+      {
+        id: "acad-wave-training",
+        hostile_name: "Academy Training Drone ↿",
+        level: 61,
+        ship_class: "battleship",
+      },
+      {
+        id: "acad-wave-combat",
+        hostile_name: "Academy Combat Drone ⇆ ↿↿",
+        level: 61,
+        ship_class: "battleship",
       },
       {
         id: "3479229573",
@@ -1198,7 +1228,7 @@ describe("LoopsWorkspace", () => {
     expect(screen.getByText("Hijacked D3 Class")).toBeTruthy();
   });
 
-  it("targets one Aggregation hostile at a time from the Target hostile drop-down", async () => {
+  it("filters AGG Recon Locus by grade band and ship class from the Target hostile drop-down", async () => {
     render(
       <MemoryRouter initialEntries={["/loops"]}>
         <ProfileProvider>
@@ -1215,25 +1245,43 @@ describe("LoopsWorkspace", () => {
 
     const targetSelect =
       screen.getByLabelText<HTMLSelectElement>("Target hostile");
-    expect(targetSelect.value).toBe("pawn-battleship");
+    expect(targetSelect.value).toBe("all");
     const options = [...targetSelect.options].map((option) => option.text);
-    expect(options).toHaveLength(13);
-    expect(options[0]).toBe("Aggregation Pawn — Battleship (L45–49)");
-    expect(options.some((label) => /^all\b/i.test(label))).toBe(false);
-    // Same name, other class: not on the battleship ladder.
-    expect(screen.queryByText("Interceptor · agg-pawn-int")).toBeNull();
-    expect(screen.queryByText("Aggregation Capo")).toBeNull();
+    expect(options).toEqual([
+      "All Aggregation Hostiles (L45–70)",
+      "All G4 Hostiles (L45–49)",
+      "All G5 Hostiles (L51–59)",
+      "All G6 Hostiles (L61–70)",
+      "Battleships (L45–70)",
+      "Interceptors (L45–70)",
+      "Explorers (L45–70)",
+      "Aggregation Extractor ★ — Survey (L47–70)",
+    ]);
+    // Combined default shows all grade bands and classes.
+    expect(screen.getByText("Interceptor · agg-pawn-int")).toBeTruthy();
+    expect(screen.getByText("Survey · agg-extractor-47")).toBeTruthy();
+    expect(screen.getByText("Interceptor · agg-capo-int")).toBeTruthy();
+    expect(screen.getByText("Explorer · agg-exploiter-exp")).toBeTruthy();
 
-    fireEvent.change(targetSelect, { target: { value: "capo-interceptor" } });
+    // Grade band filter isolates G4 (including the L47 Extractor).
+    fireEvent.change(targetSelect, { target: { value: "g4" } });
+    expect(screen.getByText("Battleship · agg-pawn-bs")).toBeTruthy();
+    expect(screen.getByText("Survey · agg-extractor-47")).toBeTruthy();
+    expect(screen.queryByText("Interceptor · agg-capo-int")).toBeNull();
+    expect(screen.queryByText("Explorer · agg-exploiter-exp")).toBeNull();
+
+    // Grade band filter isolates G5 and climbs only that subset.
+    fireEvent.change(targetSelect, { target: { value: "g5" } });
     await screen.findByText("Interceptor · agg-capo-int");
-    expect(screen.queryByText("Aggregation Pawn")).toBeNull();
+    expect(screen.queryByText("Battleship · agg-pawn-bs")).toBeNull();
+    expect(screen.queryByText("Explorer · agg-exploiter-exp")).toBeNull();
     expect(
       JSON.parse(
         localStorage.getItem("kobayashi_loops_selected_variants") ?? "{}",
       ),
-    ).toEqual({ aggregation: "capo-interceptor" });
+    ).toEqual({ aggregation: "g5" });
 
-    // The climb simulates the chosen hostile, not the whole Aggregation family.
+    // The climb simulates the chosen filter, not the whole Aggregation family.
     const climbButton = screen.getByRole("button", { name: "Climb this loop" });
     await waitFor(() =>
       expect(climbButton.hasAttribute("disabled")).toBe(false),
@@ -1245,10 +1293,10 @@ describe("LoopsWorkspace", () => {
     });
   });
 
-  it("hands the selected Aggregation target to the optimizer", async () => {
+  it("hands the selected Aggregation filter target to the optimizer", async () => {
     localStorage.setItem(
       "kobayashi_loops_selected_variants",
-      JSON.stringify({ aggregation: "pawn-interceptor" }),
+      JSON.stringify({ aggregation: "extractor-survey" }),
     );
     render(
       <MemoryRouter initialEntries={["/loops"]}>
@@ -1262,15 +1310,85 @@ describe("LoopsWorkspace", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "AGG Recon Locus" }));
-    await screen.findByText("Interceptor · agg-pawn-int");
+    await screen.findByText("Survey · agg-extractor-47");
     expect(
       screen.getByLabelText<HTMLSelectElement>("Target hostile").value,
-    ).toBe("pawn-interceptor");
+    ).toBe("extractor-survey");
 
     fireEvent.click(screen.getByRole("button", { name: "Optimize" }));
     expect(
-      await screen.findByText("handoff:aggregation:agg-pawn-int"),
+      await screen.findByText("handoff:aggregation:agg-extractor-47"),
     ).toBeTruthy();
+  });
+
+  it("filters ACT Venom Mantis targets from the Target hostile drop-down", async () => {
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <Routes>
+            <Route path="/loops" element={<LoopsWorkspace />} />
+            <Route path="/" element={<WorkspaceStateProbe />} />
+          </Routes>
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "ACT Venom Mantis" }));
+    await screen.findByText("Actian Apex");
+    expect(screen.getByText("Actian Instigator")).toBeTruthy();
+
+    const targetSelect =
+      screen.getByLabelText<HTMLSelectElement>("Target hostile");
+    expect(targetSelect.value).toBe("all");
+    expect([...targetSelect.options].map((option) => option.value)).toEqual([
+      "all",
+      "chrysalis",
+      "apex",
+      "instigator",
+    ]);
+
+    fireEvent.change(targetSelect, { target: { value: "apex" } });
+    expect(screen.getByText("Actian Apex")).toBeTruthy();
+    expect(screen.queryByText("Actian Instigator")).toBeNull();
+
+    fireEvent.change(targetSelect, { target: { value: "instigator" } });
+    expect(screen.getByText("Actian Instigator")).toBeTruthy();
+    expect(screen.queryByText("Actian Apex")).toBeNull();
+  });
+
+  it("excludes Duo Wave Defense drones and filters from ACAD Training Drones", async () => {
+    render(
+      <MemoryRouter initialEntries={["/loops"]}>
+        <ProfileProvider>
+          <Routes>
+            <Route path="/loops" element={<LoopsWorkspace />} />
+            <Route path="/" element={<WorkspaceStateProbe />} />
+          </Routes>
+        </ProfileProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "ACAD Training Drones" }),
+    );
+    await screen.findByText("Battleship · acad-space-bs");
+    expect(screen.queryByText("Battleship · acad-wave-training")).toBeNull();
+    expect(screen.queryByText("Battleship · acad-wave-combat")).toBeNull();
+
+    const targetSelect =
+      screen.getByLabelText<HTMLSelectElement>("Target hostile");
+    expect([...targetSelect.options].map((option) => option.value)).toEqual([
+      "all",
+      "battleship",
+      "explorer",
+      "interceptor",
+      "survey",
+    ]);
+    expect(
+      [...targetSelect.options].some((option) =>
+        /duo wave defense/i.test(option.text),
+      ),
+    ).toBe(false);
   });
 
   it("sends the per-kill objective without starting a chain for token-limited climbs", async () => {
@@ -1593,6 +1711,10 @@ describe("LoopsWorkspace", () => {
       screen.getByText(/18\.50M Tech Module \/ hull \(cargo full\)/),
     ).toBeTruthy();
     expect(screen.getByTitle(/Est\. kills \/ hull: 12\.00/)).toBeTruthy();
+    const killsBadge = screen.getByText("~9.3 kills");
+    expect(killsBadge.getAttribute("title")).toBe(
+      "Estimated hostile kills required to reach 18.50M Tech Module (2.00M / kill) · Hull survives ~12 kills",
+    );
   });
 
   it("defaults QC Continuum Solo Armadas to SS Revenant, filters Borg Type 03 variants, and excludes them from BRG Solo Armadas", async () => {

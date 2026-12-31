@@ -120,6 +120,8 @@ export interface LoopHostileVariant {
   hostilePatterns: readonly RegExp[];
   excludePatterns?: readonly RegExp[];
   shipClasses?: readonly string[];
+  minLevel?: number;
+  maxLevel?: number;
 }
 
 export type LoopDefinition = {
@@ -146,6 +148,8 @@ export type LoopDefinition = {
   /** Require a tagged, spawned target with positive catalog drops in every variant. */
   farmingHostileTag?: string;
   shipClasses?: readonly string[];
+  minLevel?: number;
+  maxLevel?: number;
   hostileVariants?: readonly LoopHostileVariant[];
 } & (
   | {
@@ -538,51 +542,113 @@ const POLARON_ARMADA_VARIANTS: LoopHostileVariant[] = [
   },
 ];
 
-/**
- * Aggregation hostiles, in Ops progression order. Each family spawns as a
- * Battleship, an Explorer and an Interceptor at the same levels, so the combat
- * triangle decides which crew wins. Each variant is one hostile and one class;
- * there is deliberately no combined ladder.
- */
-const AGGREGATION_FAMILIES = [
+const ACTIAN_CHRYSALIS_PATTERN = /^actian chrysalis\b/i;
+const ACTIAN_APEX_PATTERN = /^actian apex\b/i;
+const ACTIAN_INSTIGATOR_PATTERN = /^actian instigator\b/i;
+const ACTIAN_PATTERNS: readonly RegExp[] = [
+  ACTIAN_CHRYSALIS_PATTERN,
+  ACTIAN_APEX_PATTERN,
+  ACTIAN_INSTIGATOR_PATTERN,
+];
+
+const ACTIAN_VARIANTS: LoopHostileVariant[] = [
   {
-    id: "pawn",
-    label: "Aggregation Pawn",
-    levels: "L45–49",
-    pattern: /^aggregation pawn\b/i,
+    id: "all",
+    label: "All Actian Hostiles (L28–52)",
+    description:
+      "Combined ladder across Actian Chrysalis (L33–49), Actian Apex (L33–49), and Actian Instigator (L28–52).",
+    hostilePatterns: ACTIAN_PATTERNS,
   },
   {
-    id: "capo",
-    label: "Aggregation Capo",
-    levels: "L51–59",
-    pattern: /^aggregation capo\b/i,
+    id: "chrysalis",
+    label: "Actian Chrysalis — Explorer (L33–49)",
+    description:
+      "Actian Chrysalis Explorers across levels 33–49; standard roaming Actian Venom targets.",
+    hostilePatterns: [ACTIAN_CHRYSALIS_PATTERN],
+    shipClasses: ["explorer"],
   },
   {
-    id: "exploiter",
-    label: "Aggregation Exploiter",
-    levels: "L61–66",
-    pattern: /^aggregation exploiter\b/i,
+    id: "apex",
+    label: "Actian Apex — Interceptor (L33–49)",
+    description:
+      "Actian Apex Interceptors across levels 33–49; higher Actian Venom payout.",
+    hostilePatterns: [ACTIAN_APEX_PATTERN],
+    shipClasses: ["interceptor"],
   },
   {
-    id: "underboss",
-    label: "Aggregation Underboss",
-    levels: "L67–70",
-    pattern: /^aggregation underboss\b/i,
+    id: "instigator",
+    label: "Actian Instigator — Explorer (L28–52)",
+    description: "Actian Instigator Explorers across levels 28–52.",
+    hostilePatterns: [ACTIAN_INSTIGATOR_PATTERN],
+    shipClasses: ["explorer"],
   },
-] as const;
+];
+
+const AGGREGATION_PATTERNS: readonly RegExp[] = [/^aggregation\b/i];
 
 const AGGREGATION_VARIANTS: LoopHostileVariant[] = [
-  ...AGGREGATION_FAMILIES.flatMap((family) =>
-    COMBAT_TRIANGLE_CLASSES.map((shipClass) => ({
-      id: `${family.id}-${shipClass.id}`,
-      label: `${family.label} — ${shipClass.label} (${family.levels})`,
-      hostilePatterns: [family.pattern],
-      shipClasses: [shipClass.id],
-    })),
-  ),
+  {
+    id: "all",
+    label: "All Aggregation Hostiles (L45–70)",
+    description:
+      "Combined ladder across all Aggregation hostiles (Pawns, Capos, Exploiters, Underbosses, and Extractors ★ across levels 45–70).",
+    hostilePatterns: AGGREGATION_PATTERNS,
+  },
+  {
+    id: "g4",
+    label: "All G4 Hostiles (L45–49)",
+    description:
+      "G4 Aggregation hostiles across levels 45–49 (Aggregation Pawns and Extractors ★).",
+    hostilePatterns: AGGREGATION_PATTERNS,
+    minLevel: 45,
+    maxLevel: 49,
+  },
+  {
+    id: "g5",
+    label: "All G5 Hostiles (L51–59)",
+    description:
+      "G5 Aggregation hostiles across levels 51–59 (Aggregation Capos and Extractors ★).",
+    hostilePatterns: AGGREGATION_PATTERNS,
+    minLevel: 51,
+    maxLevel: 59,
+  },
+  {
+    id: "g6",
+    label: "All G6 Hostiles (L61–70)",
+    description:
+      "G6 Aggregation hostiles across levels 61–70 (Aggregation Exploiters, Underbosses, and Extractors ★).",
+    hostilePatterns: AGGREGATION_PATTERNS,
+    minLevel: 61,
+    maxLevel: 70,
+  },
+  {
+    id: "battleship",
+    label: "Battleships (L45–70)",
+    description:
+      "Aggregation Battleships across levels 45–70 (Pawns, Capos, Exploiters, and Underbosses).",
+    hostilePatterns: AGGREGATION_PATTERNS,
+    shipClasses: ["battleship"],
+  },
+  {
+    id: "interceptor",
+    label: "Interceptors (L45–70)",
+    description:
+      "Aggregation Interceptors across levels 45–70 (Pawns, Capos, Exploiters, and Underbosses).",
+    hostilePatterns: AGGREGATION_PATTERNS,
+    shipClasses: ["interceptor"],
+  },
+  {
+    id: "explorer",
+    label: "Explorers (L45–70)",
+    description:
+      "Aggregation Explorers across levels 45–70 (Pawns, Capos, Exploiters, and Underbosses).",
+    hostilePatterns: AGGREGATION_PATTERNS,
+    shipClasses: ["explorer"],
+  },
   {
     id: "extractor-survey",
     label: "Aggregation Extractor ★ — Survey (L47–70)",
+    description: "Aggregation Extractor ★ Surveys across levels 47–70.",
     hostilePatterns: [/^aggregation extractor\b/i],
     shipClasses: ["survey"],
   },
@@ -631,20 +697,6 @@ const ACADEMY_DRONE_VARIANTS: LoopHostileVariant[] = [
       "Academy Training Drone ⇔ (Survey): Critical Training (+5,000% Crit Damage/Floor), +1,000% Isolytic Defense, 50,000 Critical Mitigation against player crits, and 2× Training Merits.",
     hostilePatterns: [/^academy training drone\s*⇔$/i],
     shipClasses: ["survey"],
-  },
-  {
-    id: "wave-training",
-    label: "Duo Wave Defense — Training Drones ↿ (L61–82)",
-    description:
-      "Duo Wave Defense Training Drones (Battleship, Explorer, Interceptor; levels 61–82).",
-    hostilePatterns: [/^academy training drone\s*↿$/i],
-  },
-  {
-    id: "wave-combat",
-    label: "Duo Wave Defense — Combat Drones ⇆ ↿↿ (L61–82, Hull Decay)",
-    description:
-      "Duo Wave Defense Combat Drones (Battleship, Explorer, Interceptor; levels 61–82) adding 8% Round-1 Hyperthermic Decay.",
-    hostilePatterns: [/^academy combat drone\b/i],
   },
 ];
 
@@ -790,7 +842,8 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
     progression: "Actian Venom, Syndicate XP, and SNW officer sourcing",
     engagement: "hostile",
     minOps: 33,
-    hostilePatterns: [/actian (chrysalis|instigator|apex)/i],
+    hostilePatterns: ACTIAN_PATTERNS,
+    hostileVariants: ACTIAN_VARIANTS,
     shipPolicy: "recommended",
     specialtyShipIds: ["mantis"],
     specialtyShipLabel: "Mantis",
@@ -1101,7 +1154,7 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
     progression: "Recon Locus, Aggregation research, and Prototype Tech",
     engagement: "hostile",
     minOps: 45,
-    hostilePatterns: [/aggregation/i],
+    hostilePatterns: AGGREGATION_PATTERNS,
     hostileVariants: AGGREGATION_VARIANTS,
     shipPolicy: "open",
     specialtyShipIds: ["uss_dauntless"],
@@ -1300,7 +1353,7 @@ export const LOOP_CATALOG: readonly LoopDefinition[] = [
     speciesTag: "ACAD",
     name: "ACAD Training Drones",
     summary:
-      "Hunt Academy Training Drones across 20 Academy Space systems (Itraneia L61 to Yirohef L80) or Duo Wave Defense (L61–82). All drones open with Critical Training (+1,000% Crit Chance, +5,000% Crit Damage & Floor) and +1,000% Isolytic Defense.",
+      "Hunt Academy Training Drones across 20 Academy Space systems (Itraneia L61 to Yirohef L80). All drones open with Critical Training (+1,000% Crit Chance, +5,000% Crit Damage & Floor) and +1,000% Isolytic Defense.",
     progression:
       "6★ (L61–70) and 7★ (L71–80) Training Merits for Academy Refinery Engineering, Science, and Command Credits, Remote Campus upgrades, Academy officers, and Officer Laurels.",
     research:
@@ -1440,6 +1493,8 @@ export function hostileMatchesLoop(
     !loop.shipClasses.includes(hostile.ship_class.toLocaleLowerCase())
   )
     return false;
+  if (loop.minLevel != null && hostile.level < loop.minLevel) return false;
+  if (loop.maxLevel != null && hostile.level > loop.maxLevel) return false;
   const label = hostileLabel(hostile);
   if (loop.excludePatterns?.some((pattern) => pattern.test(label)))
     return false;
@@ -1556,6 +1611,8 @@ function loopWithVariant(
     hostilePatterns: variant.hostilePatterns,
     excludePatterns: variant.excludePatterns,
     shipClasses: variant.shipClasses ?? loop.shipClasses,
+    minLevel: variant.minLevel ?? loop.minLevel,
+    maxLevel: variant.maxLevel ?? loop.maxLevel,
   } as LoopDefinition;
 }
 

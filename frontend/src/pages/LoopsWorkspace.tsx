@@ -41,7 +41,10 @@ import {
   savePendingLoopRun,
 } from "../lib/loopsWorkspaceStorage";
 import {
+  estimateKillsForClaimedLoot,
   formatCompactLoot,
+  formatKillsForClaimedLoot,
+  formatKillsForClaimedLootTooltip,
   formatLootPerHullTooltip,
   formatLootPerHullValue,
 } from "../lib/lootPerHull";
@@ -138,6 +141,9 @@ function BestCrewSummary({
 }) {
   const payout = record.lootPerKill;
   const lootPerHull = record.lootPerHull;
+  const lootPerHullKills = lootPerHull
+    ? estimateKillsForClaimedLoot(lootPerHull)
+    : null;
   const isChain = record.chainSuccessRate != null;
   const hasFarmingLoot =
     isChain &&
@@ -224,11 +230,23 @@ function BestCrewSummary({
               </span>
             )}
             {lootPerHull && (
-              <span title={formatLootPerHullTooltip(lootPerHull)}>
-                {formatLootPerHullValue(lootPerHull)}{" "}
-                {lootPerHull.resource_name ?? "base loot"} / hull
-                {lootPerHull.cargo_capped ? " (cargo full)" : ""}
-              </span>
+              <>
+                <span title={formatLootPerHullTooltip(lootPerHull)}>
+                  {formatLootPerHullValue(lootPerHull)}{" "}
+                  {lootPerHull.resource_name ?? "base loot"} / hull
+                  {lootPerHull.cargo_capped ? " (cargo full)" : ""}
+                </span>
+                {lootPerHullKills != null && (
+                  <span
+                    title={formatKillsForClaimedLootTooltip(
+                      lootPerHull,
+                      lootPerHullKills,
+                    )}
+                  >
+                    {formatKillsForClaimedLoot(lootPerHullKills)}
+                  </span>
+                )}
+              </>
             )}
             {record.goalId === "damage_dealt" && (
               <span title="Mean defender hull removed per solo fight">

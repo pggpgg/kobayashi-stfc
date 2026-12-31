@@ -1015,69 +1015,140 @@ describe("loops catalog liveness against the installed hostile catalog", () => {
     }
   });
 
-  it("splits Aggregation into one target per hostile and class, defaulting to the Pawn battleship", () => {
-    const loop = findLoop("aggregation");
-    expect(defaultLoopVariantId(loop)).toBe("pawn-battleship");
+  it("filters ACT Venom Mantis across Chrysalis, Apex, and Instigator variants", () => {
+    const loop = findLoop("actian");
+    expect(defaultLoopVariantId(loop)).toBe("all");
+    expect(loop.hostileVariants?.map((variant) => variant.id)).toEqual([
+      "all",
+      "chrysalis",
+      "apex",
+      "instigator",
+    ]);
 
-    const families = [
-      ["pawn", "Aggregation Pawn", [45, 47, 49]],
-      ["capo", "Aggregation Capo", [51, 53, 56, 59]],
-      ["exploiter", "Aggregation Exploiter", [61, 63, 65, 66]],
-      ["underboss", "Aggregation Underboss", [67, 68, 69, 70]],
-    ] as const;
-    const specs = [
-      ...families.flatMap(([familyId, name, levels]) =>
-        (["battleship", "explorer", "interceptor"] as const).map(
-          (shipClass) =>
-            [`${familyId}-${shipClass}`, name, shipClass, levels] as const,
-        ),
-      ),
-      [
-        "extractor-survey",
-        "Aggregation Extractor ★",
-        "survey",
-        [47, 49, 56, 59, 65, 66, 69, 70],
-      ] as const,
-    ];
-    // No combined "all" option: every choice is a single hostile.
-    expect(loop.hostileVariants?.map((variant) => variant.id)).toEqual(
-      specs.map(([id]) => id),
+    const allActian = resolveLoopHostilesForVariant(
+      installedHostiles,
+      loop,
+      "all",
     );
+    expect(allActian).toHaveLength(45);
+    expect(
+      resolveLoopHostiles(installedHostiles, loop).map((row) => row.id),
+    ).toEqual(allActian.map((row) => row.id));
 
+    const broodLevels = Array.from({ length: 17 }, (_, idx) => 33 + idx);
     const seen = new Set<string>();
-    for (const [variantId, name, shipClass, levels] of specs) {
+    for (const [variantId, expectedName, shipClass, levels] of [
+      ["chrysalis", "Actian Chrysalis", "explorer", broodLevels],
+      ["apex", "Actian Apex", "interceptor", broodLevels],
+      [
+        "instigator",
+        "Actian Instigator",
+        "explorer",
+        [28, 30, 32, 35, 38, 40, 42, 45, 48, 50, 52],
+      ],
+    ] as const) {
       const ladder = resolveLoopHostilesAscendingForVariant(
         installedHostiles,
         loop,
         variantId,
       );
       expect(ladder.map((row) => row.level)).toEqual(levels);
-      expect(
-        ladder.every(
-          (row) =>
-            hostileLabel(row) === name &&
-            row.ship_class === shipClass &&
-            row.has_loot === true,
-        ),
-      ).toBe(true);
       for (const row of ladder) {
+        expect(hostileLabel(row)).toBe(expectedName);
+        expect(row.ship_class).toBe(shipClass);
         expect(seen.has(row.id)).toBe(false);
         seen.add(row.id);
       }
     }
-
-    // Together the targets cover exactly the hostiles the loop used to mix.
-    expect([...seen].sort()).toEqual(
-      resolveLoopHostiles(installedHostiles, loop)
-        .map((row) => row.id)
-        .sort(),
-    );
-    expect(seen.size).toBe(53);
+    expect([...seen].sort()).toEqual(allActian.map((row) => row.id).sort());
   });
 
-  it("resolves Academy Drones across all 20 spawned Academy Space systems (L61–80) and separates Duo Wave Defense variants", () => {
+  it("filters AGG Recon Locus by grade band (G4/G5/G6) and ship class with standardized labels", () => {
+    const loop = findLoop("aggregation");
+    expect(defaultLoopVariantId(loop)).toBe("all");
+    expect(
+      loop.hostileVariants?.map((variant) => [variant.id, variant.label]),
+    ).toEqual([
+      ["all", "All Aggregation Hostiles (L45–70)"],
+      ["g4", "All G4 Hostiles (L45–49)"],
+      ["g5", "All G5 Hostiles (L51–59)"],
+      ["g6", "All G6 Hostiles (L61–70)"],
+      ["battleship", "Battleships (L45–70)"],
+      ["interceptor", "Interceptors (L45–70)"],
+      ["explorer", "Explorers (L45–70)"],
+      ["extractor-survey", "Aggregation Extractor ★ — Survey (L47–70)"],
+    ]);
+
+    const all = resolveLoopHostilesForVariant(installedHostiles, loop, "all");
+    expect(all).toHaveLength(53);
+    expect(
+      resolveLoopHostiles(installedHostiles, loop).map((row) => row.id),
+    ).toEqual(all.map((row) => row.id));
+
+    // Grade bands partition all 53 Aggregation hostiles (including Extractors at each grade).
+    const gradeSeen = new Set<string>();
+    for (const [variantId, minLevel, maxLevel, expectedCount] of [
+      ["g4", 45, 49, 11],
+      ["g5", 51, 59, 14],
+      ["g6", 61, 70, 28],
+    ] as const) {
+      const ladder = resolveLoopHostilesAscendingForVariant(
+        installedHostiles,
+        loop,
+        variantId,
+      );
+      expect(ladder).toHaveLength(expectedCount);
+      for (const row of ladder) {
+        expect(row.level).toBeGreaterThanOrEqual(minLevel);
+        expect(row.level).toBeLessThanOrEqual(maxLevel);
+        expect(row.has_loot).toBe(true);
+        expect(gradeSeen.has(row.id)).toBe(false);
+        gradeSeen.add(row.id);
+      }
+    }
+    expect([...gradeSeen].sort()).toEqual(all.map((row) => row.id).sort());
+
+    // Ship-class filters also partition all 53 Aggregation hostiles.
+    const combatLevels = [
+      45, 47, 49, 51, 53, 56, 59, 61, 63, 65, 66, 67, 68, 69, 70,
+    ];
+    const classSeen = new Set<string>();
+    for (const [variantId, shipClass, expectedLevels] of [
+      ["battleship", "battleship", combatLevels],
+      ["interceptor", "interceptor", combatLevels],
+      ["explorer", "explorer", combatLevels],
+      ["extractor-survey", "survey", [47, 49, 56, 59, 65, 66, 69, 70]],
+    ] as const) {
+      const ladder = resolveLoopHostilesAscendingForVariant(
+        installedHostiles,
+        loop,
+        variantId,
+      );
+      expect(ladder.map((row) => row.level)).toEqual(expectedLevels);
+      for (const row of ladder) {
+        expect(row.ship_class).toBe(shipClass);
+        expect(row.has_loot).toBe(true);
+        if (variantId === "extractor-survey") {
+          expect(hostileLabel(row)).toBe("Aggregation Extractor ★");
+        }
+        expect(classSeen.has(row.id)).toBe(false);
+        classSeen.add(row.id);
+      }
+    }
+    expect([...classSeen].sort()).toEqual(all.map((row) => row.id).sort());
+  });
+
+  it("resolves Academy Drones across all 20 spawned Academy Space systems (L61–80) and excludes Duo Wave Defense", () => {
     const loop = findLoop("academy-drones");
     expect(defaultLoopVariantId(loop)).toBe("all");
+    expect(loop.hostileVariants?.map((variant) => variant.id)).toEqual([
+      "all",
+      "battleship",
+      "explorer",
+      "interceptor",
+      "survey",
+    ]);
+    expect(loop.summary).not.toMatch(/duo wave defense/i);
 
     const expectedLevels = Array.from({ length: 20 }, (_, idx) => 61 + idx);
 
@@ -1098,7 +1169,8 @@ describe("loops catalog liveness against the installed hostile catalog", () => {
           row.level <= 80 &&
           row.has_loot === true &&
           (row.system_names?.length ?? 0) > 0 &&
-          !/combat drone/i.test(hostileLabel(row)),
+          !/combat drone/i.test(hostileLabel(row)) &&
+          !/↿/.test(hostileLabel(row)),
       ),
     ).toBe(true);
 
@@ -1116,37 +1188,27 @@ describe("loops catalog liveness against the installed hostile catalog", () => {
       expect(ladder.map((row) => row.level)).toEqual(expectedLevels);
       expect(
         ladder.every(
-          (row) => row.ship_class === shipClass && row.has_loot === true,
+          (row) =>
+            row.ship_class === shipClass &&
+            row.has_loot === true &&
+            !/combat drone/i.test(hostileLabel(row)) &&
+            !/↿/.test(hostileLabel(row)),
         ),
       ).toBe(true);
     }
 
-    const waveTraining = resolveLoopHostilesForVariant(
-      installedHostiles,
-      loop,
-      "wave-training",
-    );
-    expect(waveTraining).toHaveLength(66);
-    expect(Math.min(...waveTraining.map((row) => row.level))).toBe(61);
-    expect(Math.max(...waveTraining.map((row) => row.level))).toBe(82);
+    // Duo Wave Defense drones must not match the loop or any variant.
     expect(
-      waveTraining.every((row) =>
-        /academy training drone\s*↿$/i.test(hostileLabel(row)),
+      hostileMatchesLoop(
+        hostile("wd-train", "Academy Training Drone ↿", 65, "battleship"),
+        loop,
       ),
-    ).toBe(true);
-
-    const waveCombat = resolveLoopHostilesForVariant(
-      installedHostiles,
-      loop,
-      "wave-combat",
-    );
-    expect(waveCombat).toHaveLength(66);
-    expect(Math.min(...waveCombat.map((row) => row.level))).toBe(61);
-    expect(Math.max(...waveCombat.map((row) => row.level))).toBe(82);
+    ).toBe(false);
     expect(
-      waveCombat.every((row) =>
-        /academy combat drone/i.test(hostileLabel(row)),
+      hostileMatchesLoop(
+        hostile("wd-combat", "Academy Combat Drone ⇆ ↿↿", 65, "battleship"),
+        loop,
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
 });
