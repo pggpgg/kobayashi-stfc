@@ -371,7 +371,18 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   Strategies` (`3861543327`), `Prime El-Aurian Revenge Strategies` (`268439356`), SS Revenant
 ///   `Phantom's Tithe` (`2539194335`, Chaos Modules), and `Armada Pillager` (`2567132534`, `+30%`
 ///   all Armada loot). Post-fight payouts are outside the synthetic combat canaries.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 73;
+/// * 73 → 74: Live-verified L53 Federation Polaron Solo Squadron calibration (`3231977959`, 6
+///   fights in Inmeritum ∃) — reclassify Polaron Solo Squadrons (`loca_id` 97100..=97102) as
+///   `InvadingEntities` (non-Armada, `ShipType::Survey`), include faction-gated setup Isolytic
+///   Damage (`mod=707, op=1, trig=24, cond 124`/`125`/`126`: *Baleful Tactics* / *Tan Qalanq's
+///   Edge* / *De-lak DOH!*), compile Group 66 G5+ FKR PvE (`[27, 176, 240]` WD/Mitigation/Isolytic),
+///   `[27, 240]` Isolytic (*Tachyon Hostile Eruption*), `[69003]` Armada/Squadron WD (*DTI Plaque* /
+///   *Armada Annihilation*), and G5+ Energy/Kinetic WD (`[39/40, 176]`), and add the
+///   `galactic_anomaly_squadron_support` support buff (+10,000 base Infusion Capacitors vs level
+///   50–53 FKR Polaron Solo Squadrons). Canary `av_polaron_squadron_anomaly_and_non_armada`
+///   exercises the level-gated anomaly seat; catalog engagement inference and profile research
+///   compilation precede the synthetic canaries.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 74;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -2201,6 +2212,50 @@ fn canary_fight_summaries() -> Vec<String> {
         au_res.defender_shield_remaining,
         au_res.attacker_hull_remaining,
         au_res.rounds_simulated
+    ));
+
+    // Polaron Solo Squadron (`InvadingEntities`, non-Armada `ShipType::Survey`) + Galactic Anomaly
+    // Squadron Support (+10,000 Infusion Capacitors gated on level <= 53).
+    let av_seats = crate::data::profile::galactic_anomaly_squadron_support_seats(&[
+        crate::data::profile::GALACTIC_ANOMALY_SQUADRON_SUPPORT_BUFF_ID.to_string(),
+    ]);
+    let mut av_cfg_53 = canary_config(1, 138);
+    av_cfg_53.attacker_owner_faction = crate::combat::OpponentFactionTag::Federation;
+    av_cfg_53.engagement_enemy_types = crate::combat::EnemyType::InvadingEntities.into();
+    av_cfg_53.defender_hostile_tag_mask =
+        crate::combat::hostile_tags::HOSTILE_TAG_MASK_POLARON_SOLO_SQUADRON;
+    av_cfg_53.defender_level = Some(53);
+    let mut av_cfg_55 = av_cfg_53.clone();
+    av_cfg_55.defender_level = Some(55);
+    let av_53 = crate::combat::simulate_combat_with_defender_faction_and_defender_crew(
+        &inf_att,
+        &inf_def,
+        &av_cfg_53,
+        &CrewConfiguration {
+            seats: av_seats.clone(),
+        },
+        crate::combat::OpponentFactionTag::Federation,
+        crate::combat::ShipType::Survey,
+        crate::combat::ShipType::Explorer,
+        true,
+        false,
+        &inf_def_crew,
+    );
+    let av_55 = crate::combat::simulate_combat_with_defender_faction_and_defender_crew(
+        &inf_att,
+        &inf_def,
+        &av_cfg_55,
+        &CrewConfiguration { seats: av_seats },
+        crate::combat::OpponentFactionTag::Federation,
+        crate::combat::ShipType::Survey,
+        crate::combat::ShipType::Explorer,
+        true,
+        false,
+        &inf_def_crew,
+    );
+    summaries.push(format!(
+        "av_polaron_squadron_anomaly_and_non_armada:dhull53={:.6};dhull55={:.6};",
+        av_53.defender_hull_remaining, av_55.defender_hull_remaining
     ));
     summaries
 }
@@ -4416,7 +4471,10 @@ mod tests {
     #[test]
     fn canary_fights_are_not_degenerate() {
         let summaries = canary_fight_summaries();
-        assert_eq!(summaries.len(), 57);
+        assert_eq!(summaries.len(), 58);
+        assert!(summaries
+            .iter()
+            .any(|s| s == "av_polaron_squadron_anomaly_and_non_armada:dhull53=9900.000000;dhull55=10000.000000;"));
         assert!(summaries
             .iter()
             .any(|s| s.starts_with("au_revenant_n1_n8_mechanics:")));

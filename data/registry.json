@@ -1,8 +1,8 @@
 {
   "hostiles": {
     "source": "data-stfc-space+native-static-supplement",
-    "data_version": "stfcspace-hostiles-2026-12-29+native-vger-gorn-l62-2026-11-10",
-    "last_updated": "2026-12-29",
+    "data_version": "stfcspace-hostiles-2026-12-31+native-vger-gorn-l62-2026-11-10",
+    "last_updated": "2026-12-31",
     "path": "hostiles/index.json"
   },
   "officer_eligibility": {
@@ -14,7 +14,7 @@
   "ships": {
     "source": "data-stfc-space",
     "data_version": "stfcspace-ships-2026-12-28",
-    "last_updated": "2026-12-30",
+    "last_updated": "2026-12-31",
     "path": "ships_extended/index.json"
   },
   "syndicate_reputation": {

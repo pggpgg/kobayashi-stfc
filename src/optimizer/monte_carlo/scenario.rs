@@ -1594,6 +1594,11 @@ pub(crate) fn scenario_to_combat_input_from_shared(
             &shared.combat_context,
             &shared.resolved_support_buffs,
         ));
+        seats.extend(
+            crate::data::profile::galactic_anomaly_squadron_support_seats(
+                &shared.resolved_support_buffs,
+            ),
+        );
         extend_crew_with_research_derived_attack_phase_seats(
             &mut seats,
             &shared.research_derived_seats,
@@ -1760,6 +1765,11 @@ pub(crate) fn scenario_to_combat_input_from_shared(
 
     let mut seats = crew_seats;
     extend_crew_with_ship_abilities(&mut seats, shared.ship_rec.as_ref());
+    seats.extend(
+        crate::data::profile::galactic_anomaly_squadron_support_seats(
+            &shared.resolved_support_buffs,
+        ),
+    );
     extend_crew_with_research_derived_attack_phase_seats(
         &mut seats,
         &shared.research_derived_seats,

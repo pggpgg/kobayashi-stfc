@@ -8,6 +8,7 @@ import {
   useRef,
 } from "react";
 import {
+  GALACTIC_ANOMALY_SQUADRON_SUPPORT_BUFF_ID,
   normalizeSupportBuffSelection,
   SQUALL_DEFENSES_ID,
   SUPPORT_BUFF_OPTIONS,
@@ -130,6 +131,13 @@ function sourceGroupFor(
       sourceTag: "Ship ability",
     };
   }
+  if (option.id === GALACTIC_ANOMALY_SQUADRON_SUPPORT_BUFF_ID) {
+    return {
+      key: "galactic-anomaly",
+      label: "Galactic Anomaly",
+      sourceTag: "System buff",
+    };
+  }
   return {
     key: option.source,
     label: option.source,
@@ -164,6 +172,9 @@ function statCategoryLabels(option: SupportBuffOption): string[] {
       "Isolytic Defense",
       "Crit research",
     ];
+  }
+  if (option.id === GALACTIC_ANOMALY_SQUADRON_SUPPORT_BUFF_ID) {
+    return ["Infusion Capacitors", "FKR L50–53 Solo Squadrons"];
   }
   const statCategories = option.statTargets.map(
     (target) => statLabels[target.stat] ?? target.stat,

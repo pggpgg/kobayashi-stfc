@@ -32,6 +32,22 @@ describe("SupportBuffSelect", () => {
     expect(
       within(defiantGroup as HTMLElement).getByText("Research gate"),
     ).toBeTruthy();
+
+    const anomalyGroup = screen
+      .getByText("Galactic Anomaly")
+      .closest("section");
+    expect(anomalyGroup).toBeTruthy();
+    expect(
+      within(anomalyGroup as HTMLElement).getByText("System buff"),
+    ).toBeTruthy();
+    expect(
+      within(anomalyGroup as HTMLElement).getByText(
+        "Squadron Support (+10K Infusion, L50–53)",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(anomalyGroup as HTMLElement).getByText("Infusion Capacitors"),
+    ).toBeTruthy();
   });
 
   it("toggles selected support buff ids", () => {

@@ -34,7 +34,7 @@ const supportBuffCatalog = supportBuffCatalogJson as SupportBuffCatalog;
 
 describe("support buff catalog", () => {
   it("derives selectable options from shared catalog metadata", () => {
-    expect(SUPPORT_BUFF_OPTIONS).toHaveLength(7);
+    expect(SUPPORT_BUFF_OPTIONS).toHaveLength(8);
 
     for (const option of SUPPORT_BUFF_OPTIONS) {
       const catalogEntry = supportBuffCatalog.buffs[option.id];
@@ -148,11 +148,11 @@ describe("ship-restricted support buffs", () => {
     expect(ids("uss_saladin")).toContain("cerritos_support");
   });
 
-  it("excludes Taunt from every PvP side", () => {
+  it("excludes Taunt and PvE Galactic Anomaly from every PvP side", () => {
     for (const side of ["attacker", "defender", "debuff"] as const) {
-      expect(supportBuffOptionsForSide(side).map((o) => o.id)).not.toContain(
-        "vindicator_taunt",
-      );
+      const ids = supportBuffOptionsForSide(side).map((o) => o.id);
+      expect(ids).not.toContain("vindicator_taunt");
+      expect(ids).not.toContain("galactic_anomaly_squadron_support");
     }
   });
 

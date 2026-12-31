@@ -1,5 +1,5 @@
 {
-  "data_version": "stfcspace-hostiles-2026-12-29+native-vger-gorn-l62-2026-11-10",
+  "data_version": "stfcspace-hostiles-2026-12-31+native-vger-gorn-l62-2026-11-10",
   "source_note": "data.stfc.space hostile detail (cached under data/upstream/data-stfc-space/hostiles) Includes reviewed native-static L62 V'ger Gorn Hunter supplement; no data.stfc.space detail record is claimed.",
   "hostiles": [
     {
@@ -1352,7 +1352,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "klingon",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -3267,7 +3267,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "federation",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -5303,7 +5303,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "federation",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -6924,7 +6924,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "federation",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -7069,7 +7069,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "federation",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -7687,7 +7687,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "klingon",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -8151,7 +8151,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "klingon",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -9573,7 +9573,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "romulan",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -12393,7 +12393,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "romulan",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -12547,7 +12547,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "romulan",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -14614,7 +14614,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "klingon",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -14702,7 +14702,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "romulan",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -14891,7 +14891,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "klingon",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -16082,7 +16082,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "klingon",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -17715,7 +17715,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "klingon",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -18534,7 +18534,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "federation",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -21379,7 +21379,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "federation",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -21500,7 +21500,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "romulan",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -21535,7 +21535,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "klingon",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -23727,7 +23727,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "klingon",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -24060,7 +24060,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "klingon",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -26270,7 +26270,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "romulan",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -27734,7 +27734,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "klingon",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -28936,7 +28936,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "klingon",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -29004,7 +29004,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "federation",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -33636,7 +33636,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "romulan",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -33879,7 +33879,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "federation",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -34733,7 +34733,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "romulan",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -34980,7 +34980,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "romulan",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -35126,7 +35126,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "romulan",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -39702,7 +39702,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "federation",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -39988,7 +39988,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "romulan",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -40211,7 +40211,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "klingon",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -42466,7 +42466,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "romulan",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -46649,7 +46649,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "federation",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -49414,7 +49414,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "klingon",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -49943,7 +49943,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "klingon",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -51687,7 +51687,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "klingon",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -52316,7 +52316,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "romulan",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -53277,7 +53277,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "romulan",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -53479,7 +53479,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97101,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "klingon",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -54109,7 +54109,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "federation",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -54989,7 +54989,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "federation",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -57431,7 +57431,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "federation",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -59739,7 +59739,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "romulan",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -63433,7 +63433,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "federation",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -64797,7 +64797,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "romulan",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -66141,7 +66141,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "federation",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -67080,7 +67080,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97102,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "romulan",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -68770,7 +68770,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "federation",
       "hostile_tags": [
         "polaron_solo_squadron"
@@ -68872,7 +68872,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 97100,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "invading_entities",
       "faction_tag": "federation",
       "hostile_tags": [
         "polaron_solo_squadron"
