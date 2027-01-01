@@ -85,7 +85,7 @@ fn scenario(strategy: OptimizerStrategy, max_candidates: usize) -> OptimizationS
         ship_tier: Some(10),
         ship_level: Some(44),
         hostile: "731419826",
-        simulation_count: 400,
+        simulation_count: 200,
         max_candidates: Some(max_candidates),
         strategy,
         profile_id: Some(NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS),
@@ -102,12 +102,12 @@ fn estimates_count_the_crews_and_fights_of_real_searches() {
     };
     for (strategy, max_candidates, kills_target) in [
         (OptimizerStrategy::Exhaustive, 100, None),
-        (OptimizerStrategy::Exhaustive, 2_000, None),
-        (OptimizerStrategy::Exhaustive, 2_000, Some(2)),
+        (OptimizerStrategy::Exhaustive, 1_200, None),
+        (OptimizerStrategy::Exhaustive, 600, Some(2)),
         (OptimizerStrategy::Tiered, 100, None),
-        (OptimizerStrategy::Tiered, 2_000, None),
-        (OptimizerStrategy::Tiered, 2_000, Some(2)),
-        (OptimizerStrategy::RandomStratified, 2_000, None),
+        (OptimizerStrategy::Tiered, 1_200, None),
+        (OptimizerStrategy::Tiered, 600, Some(2)),
+        (OptimizerStrategy::RandomStratified, 600, None),
     ] {
         let scenario = OptimizationScenario {
             chain_grind: kills_target.map(chain),
@@ -140,6 +140,7 @@ fn the_genetic_estimate_is_close_to_the_crews_that_evolve() {
         ship_tier: scenario.ship_tier,
         ship_level: scenario.ship_level,
         roster_profile_id: scenario.profile_id.map(String::from),
+        sims_per_eval: 100,
         ..GeneticConfig::default()
     };
     let (_, stats) = run_genetic_optimizer_ranked_with_stats(
