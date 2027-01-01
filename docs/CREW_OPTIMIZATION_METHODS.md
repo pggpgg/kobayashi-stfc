@@ -60,40 +60,41 @@ Exhaustive search evaluates every valid crew. It is still useful when the post-f
 
 Use exhaustive search after strong scenario filters, owned-roster narrowing, and eligibility gates have already reduced the space. For broad PvP or catch-all PvE searches, exhaustive search should usually become a final confirmation tool rather than the first pass.
 
-### Budgeted truncation must be stratified
+### A budget must reach the whole pool
 
 Almost every Kobayashi search runs the generator with a `max_candidates` budget far below the legal
-space, so **which** crews the budget buys matters as much as how many. A nested captain → bridge →
-below-decks walk that simply stops at the budget is not a sample of the space; it is a prefix of
-one cell. One (captain, bridge pair) cell over a 51-officer below-decks pool offers thousands of
-combinations against a default budget of 128, so the walk never reaches a second captain. Measured
-on the demo profile against pools of 189 captains, 242 bridge officers, and 51 below-decks
-officers, the old walk returned crews for **exactly one captain** at every seed — 0.5% of the
-captain pool — and so did the benchmark's own reference sweep.
+space, so **which** crews the budget buys matters as much as how many. Two earlier generators show
+how that goes wrong on the demo profile:
 
-[`src/optimizer/crew_generator.rs`](../src/optimizer/crew_generator.rs) instead treats a
-(captain, bridge pair) as a *cell* and fills the budget round-robin:
+- A nested captain → bridge → below-decks walk that stops at the budget is a prefix of one cell, not
+  a sample of the space. It returned crews for **exactly one captain**.
+- A round-robin over the first 10 captains and 12 bridge officers, with a stride of 1–5 through the
+  below-decks pool, spread the budget evenly over those officers and never tried anyone else.
+  `uss_enterprise` tier 9 against `3388186365` was lost in every fight at 4,096 and at 65,536 crews,
+  while a random draw of 4,096 crews found one that always wins.
 
-- Cells are visited **bridge-pair-major, captain-minor**, so consecutive cells rotate captains and
-  a budget of N reaches `min(N, cells)` distinct cells before any cell yields a second crew.
-- Bridge pairs are enumerated in **colexicographic** order — (0,1), (0,2), (1,2), (0,3), … — which
-  grows both indices together. Lexicographic order would pin the first bridge slot to one officer
-  for the first `n - 1` pairs, re-creating the same bias one seat down.
-- Each cell's below-decks cursor **starts at a staggered rank** (cell ordinal times a golden-ratio
-  constant, modulo the cell's combination count). Without this a one-crew-per-cell pass hands every
-  cell its lowest-index tuple, and below-decks variety collapses even as captain variety improves.
-- Later passes take one more crew per still-productive cell, so the budget is still filled exactly,
-  and a budget past the size of the space still returns the whole space.
+Ranking the officers does not save a hard cut. In 74 winning crews of 32 PvE fights, only 30% of the
+captains stand among the ten best-ranked ones of their fight, and only 21% of the bridge officers
+among the best twelve: a ranking judges officers one by one, and winners live off combinations.
 
-The three callers share the ordering and differ only in the below-decks pool a cell is given: the
-whole pool (exhaustive), a stride subset (sampled), or the epsilon-greedy selection (learned
-sampling, which offers each cell exactly one combination). Uncapped generation keeps the plain
-nested walk — with no budget there is nothing to bias.
+[`src/optimizer/crew_draw.rs`](../src/optimizer/crew_draw.rs) therefore draws every seat from its
+whole pool:
 
-What this does **not** fix is how wide the pools are to begin with. `large_pool_captain_limit` and
-`large_pool_bridge_limit` still cut the pools to 10 captains and 12 bridge officers before any of
-this runs, and that ceiling is what keeps tiered behind the random control on the method benchmark
-— see §16 and roadmap §1.4.
+- Officers who cannot help in the fight leave the pools. The others are ranked for it with the
+  scorer of the diversity beam (`rank_officer_pools_for_scenario`).
+- The fourth power of a uniform number picks the place in the pool. Half of the draws go to the
+  first sixteenth, and the last officer keeps a quarter of an even share.
+- Captains follow a golden-ratio sequence instead of random numbers, so that a small budget covers
+  them evenly too.
+- In a fight with [learned scores](../src/optimizer/officer_learning.rs), four out of five crews
+  choose their below-decks officers by these scores instead.
+- Officers that the request asks for go to the front of their pools, and a crew that breaks a rule of
+  the request does not use up the budget.
+- If the whole space fits into the budget, the search gets every crew once.
+
+The power was compared on 22 PvE fights with 4,096 crews. Over eight seeds, the third, fourth and
+fifth powers led to equally strong crews. Over three seeds, an even draw and the second power led to
+weaker ones.
 
 ## 2. Exact pruning and constraint filtering
 
@@ -677,9 +678,9 @@ so both equal-budget modes report `budget.applied: false` with a reason instead 
 heuristic, giving recall and regret a ground truth. Two properties of it matter:
 
 - `covers_generator_space` says only that `--reference-max-crews` did not bind. It is **not**
-  exhaustiveness over the legal space: `CrewGenerator` narrows officer pools before enumerating, so
-  lanes that sample or evolve crews straight from the pools routinely propose crews the reference
-  never enumerated. `lane_best_crew_in_reference_set` reports that per lane.
+  exhaustiveness over the legal space. On a real roster the cap always binds, and then the reference
+  is a draw from `CrewGenerator`, so other lanes routinely propose crews that it never evaluated.
+  `lane_best_crew_in_reference_set` reports that per lane.
 - Regret is measured on an **independent confirmation seed** (`confirmation_seed`). Every winner —
   the reference's and each lane's — was chosen by maximizing a noisy score over many crews, so
   scoring them on the seed that selected them flatters whichever search looked at the most crews.
@@ -692,7 +693,7 @@ those cases. The ranking score still separates crews by hull remaining and round
 
 ### Prefilter false negatives
 
-`--prefilter-keep 64,128` runs the production analytical prefilter over the reference's evaluated
+`--prefilter-keep 64,128` runs the production prefilter over the reference's evaluated
 crews and counts how many reference top-K crews it deleted. The prefilter is a soft filter, so
 every top-K crew it drops before Monte Carlo is a crew the search can no longer find.
 `win_rate_loss_at_best` separates "dropped several good crews" from "dropped the winner".

@@ -143,7 +143,7 @@ export default function StarterCrewsSection({
                 text={
                   optimizerStrategy === "genetic"
                     ? "Not available with genetic strategy (use seeds without this option for seeded GA)."
-                    : "Seed crews are prepended to the optimizer warm-start list so they go through the same approximate analytical rank and Monte Carlo path as generated crews, instead of a separate full-sim pass on every seed combination first."
+                    : "Seed crews are prepended to the optimizer warm-start list so they go through the same prefilter and Monte Carlo path as generated crews, instead of a separate full-sim pass on every seed combination first."
                 }
               />
             </span>

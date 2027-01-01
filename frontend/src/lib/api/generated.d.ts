@@ -3454,7 +3454,7 @@ export interface components {
         OptimizeRequest: {
             /**
              * Format: uint32
-             * @description Keep only this many crews after approximate analytical ranking (closed-form expected hull damage) before Monte Carlo. Omitted = evaluate all generated candidates unless auto-cap applies. Ignored for genetic strategy.
+             * @description Keep only this many crews for the main Monte Carlo passes. A few fights of every crew decide which ones stay, and closed-form expected hull damage breaks ties. Omitted = automatic above 400 crews. Used by the tiered and exhaustive strategies, and not for a chain.
              */
             analytical_prefilter_keep?: number | null;
             /**
@@ -3515,7 +3515,7 @@ export interface components {
              */
             defender_support_buffs?: string[] | null;
             /**
-             * @description Analytical prefilter only. When false, disables learned pair co-occurrence prior from warm-start/history refs. Omitted defaults to enabled (backward compatible).
+             * @description Prefilter tie-breaker only. When false, disables learned pair co-occurrence prior from warm-start/history refs. Omitted defaults to enabled (backward compatible).
              * @default null
              */
             enable_learned_pair_prior?: boolean | null;
@@ -3526,7 +3526,7 @@ export interface components {
             enemy_type?: string | null;
             /**
              * Format: uint32
-             * @description Exhaustive strategy only; must be sent together with exhaustive_scout_top_keep. Scout-phase Monte Carlo trials per remaining candidate after analytical prefilter; then full `sims` run only on the top exhaustive_scout_top_keep crews by scout ranking.
+             * @description Exhaustive strategy only; must be sent together with exhaustive_scout_top_keep. Scout-phase Monte Carlo trials per remaining candidate after the prefilter; then full `sims` run only on the top exhaustive_scout_top_keep crews by scout ranking.
              * @default null
              */
             exhaustive_scout_sims?: number | null;
@@ -3537,7 +3537,7 @@ export interface components {
              */
             exhaustive_scout_top_keep?: number | null;
             /**
-             * @description When true with non-empty `heuristics_seeds`, expanded heuristic crews are merged into the optimizer warm-start list so they flow through analytical prefilter and tiered (or exhaustive) Monte Carlo instead of a separate full-sim pass on every seed crew first.
+             * @description When true with non-empty `heuristics_seeds`, expanded heuristic crews are merged into the optimizer warm-start list so they flow through the prefilter and tiered (or exhaustive) Monte Carlo instead of a separate full-sim pass on every seed crew first.
              * @default null
              */
             fast_discovery?: boolean | null;
@@ -3629,7 +3629,7 @@ export interface components {
             /** Format: uint32 */
             sims?: number | null;
             /**
-             * @description Optimizer strategy: `exhaustive` (full Monte Carlo on candidates), `genetic` (GA for huge spaces), `tiered` (scout then confirm with MC), `linear_eval` (closed-form expected hull damage only; no Monte Carlo), `random_stratified` (benchmark-control lane: legal crews sampled at random, stratified by captain faction/rarity and below-decks family, then scout → confirm; ignores warm-start and skips the analytical prefilter), or `portfolio` (multi-lane discovery portfolio combining 6-beam LCARS diversity beam search, stratified random exploration, multi-fidelity Hyperband CRN racing, a MAP-Elites QD archive, paired-CRN 1-slot elite neighborhood expansion, and independent-seed confirmation). When omitted, server auto-picks tiered vs exhaustive from candidate count.
+             * @description Optimizer strategy: `exhaustive` (full Monte Carlo on candidates), `genetic` (GA for huge spaces), `tiered` (scout then confirm with MC), `linear_eval` (closed-form expected hull damage only; no Monte Carlo), `random_stratified` (benchmark-control lane: legal crews sampled at random, stratified by captain faction/rarity and below-decks family, then scout → confirm; ignores warm-start and skips the prefilter), or `portfolio` (multi-lane discovery portfolio combining 6-beam LCARS diversity beam search, stratified random exploration, multi-fidelity Hyperband CRN racing, a MAP-Elites QD archive, paired-CRN 1-slot elite neighborhood expansion, and independent-seed confirmation). When omitted, server auto-picks tiered vs exhaustive from candidate count.
              * @enum {string|null}
              */
             strategy?: "exhaustive" | "genetic" | "tiered" | "linear_eval" | "random_stratified" | "portfolio" | null;
@@ -3643,7 +3643,7 @@ export interface components {
             tiered_confirm_budget_cap_mult?: number | null;
             /**
              * Format: double
-             * @description Tiered strategy only. Fraction of the scout candidate list — after warm-start, constraints, and analytical prefilter — replaced with stratified-random crews that bypass the analytical proxy (budget-neutral exploration slice). Injected crews are labeled `random_stratified` in `method_provenance` when they reach the results. Typical values 0.05–0.2. Omitted or 0 = off.
+             * @description Tiered strategy only. Fraction of the scout candidate list — after warm-start, constraints, and prefilter — replaced with stratified-random crews that bypass the prefilter (budget-neutral exploration slice). Injected crews are labeled `random_stratified` in `method_provenance` when they reach the results. Typical values 0.05–0.2. Omitted or 0 = off.
              * @default null
              */
             tiered_random_exploration_pct?: number | null;
@@ -3865,12 +3865,12 @@ export interface components {
             after_warm_start_dedupe?: number;
             /**
              * Format: uint32
-             * @description Analytical prefilter input count when truncation ran.
+             * @description Prefilter input count when truncation ran.
              */
             analytical_prefilter_from?: number;
             /**
              * Format: uint32
-             * @description Analytical prefilter kept count when truncation ran.
+             * @description Prefilter kept count when truncation ran.
              */
             analytical_prefilter_kept?: number;
             /** @description Full-catalog role pools after the curation ban list. */
@@ -3981,17 +3981,17 @@ export interface components {
         ScenarioSummary: {
             /**
              * Format: uint32
-             * @description Crew count before analytical truncation (only when truncation ran).
+             * @description Crew count before the prefilter (only when it dropped crews).
              */
             analytical_prefilter_from?: number;
             /**
              * Format: uint32
-             * @description Requested cap on crews after analytical ranking (if any).
+             * @description Requested number of crews that the prefilter keeps (if any).
              */
             analytical_prefilter_keep?: number;
             /**
              * Format: uint32
-             * @description Crew count after analytical truncation (only when truncation ran).
+             * @description Crew count after the prefilter (only when it dropped crews).
              */
             analytical_prefilter_kept?: number;
             /**

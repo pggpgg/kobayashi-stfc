@@ -10,16 +10,14 @@
 
 use super::{
     candidate_strategy_from_scenario, random_stratified_candidates_for_scenario,
-    resolved_analytical_prefilter_keep, scenario_support_buff_request, OptimizationScenario,
-    OptimizerStrategy, OPTIMIZE_PROGRESS_BATCH_COUNT,
+    resolved_analytical_prefilter_keep, shared_scenario_data, OptimizationScenario,
+    OptimizerStrategy, OPTIMIZE_PROGRESS_BATCH_COUNT, PREFILTER_FIGHTS,
 };
 use crate::combat::{EnemyType, TraceMode};
 use crate::data::data_registry::DataRegistry;
 use crate::optimizer::crew_generator::{build_officer_pools_from_registry_for_tags, CrewGenerator};
 use crate::optimizer::genetic::GeneticConfig;
-use crate::optimizer::monte_carlo::scenario::{
-    build_shared_scenario_data_from_registry_with_context, CrewInputs,
-};
+use crate::optimizer::monte_carlo::scenario::{CrewInputs, SharedScenarioData};
 use crate::optimizer::monte_carlo::PreparedTrials;
 use crate::optimizer::portfolio::{
     default_portfolio_scout_cap, default_portfolio_top_k, CrewPlan, DEFAULT_PORTFOLIO_CANDIDATES,
@@ -111,21 +109,20 @@ pub fn estimate_search(
         .chain_grind
         .as_ref()
         .map_or(1, |chain| chain.kills_target.max(1));
+    if scenario.strategy == OptimizerStrategy::Portfolio {
+        return portfolio_estimate(registry, scenario, fights_per_trial);
+    }
+    let shared = shared_scenario_data(registry, scenario);
     let work = match scenario.strategy {
-        OptimizerStrategy::Portfolio => {
-            return portfolio_estimate(registry, scenario, fights_per_trial)
-        }
         OptimizerStrategy::RandomStratified => random_work(registry, scenario),
         OptimizerStrategy::Genetic => genetic_work(scenario),
-        OptimizerStrategy::Exhaustive
-        | OptimizerStrategy::Tiered
-        | OptimizerStrategy::LinearEval => shortlist_work(registry, scenario),
+        _ => shortlist_work(registry, scenario, &shared),
     };
     let trials: u64 = work.phases.iter().map(FightPhase::trials).sum();
     let rounds_per_trial = if trials == 0 {
         0.0
     } else {
-        rounds_per_fight(registry, scenario) * f64::from(fights_per_trial)
+        rounds_per_fight(registry, scenario, &shared) * f64::from(fights_per_trial)
     };
     let threads = rayon::current_num_threads();
     let fighting: f64 = work
@@ -140,33 +137,52 @@ pub fn estimate_search(
     }
 }
 
-/// A search of the generator's shortlist. The analytical model scores every crew, and the weakest
-/// drop out before the first fight. A chain skips both steps, so there every crew fights.
-fn shortlist_work(registry: &DataRegistry, scenario: &OptimizationScenario<'_>) -> SearchWork {
+/// A search of the crews that the generator draws for the fight. The analytical model scores all of
+/// them, and a few fights decide which ones drop out. A chain skips both steps.
+fn shortlist_work(
+    registry: &DataRegistry,
+    scenario: &OptimizationScenario<'_>,
+    shared: &SharedScenarioData,
+) -> SearchWork {
     let crews = CrewGenerator::with_strategy(candidate_strategy_from_scenario(scenario))
-        .effective_run_candidate_count_from_registry(
-            registry,
-            scenario.ship,
-            scenario.hostile,
-            scenario.seed,
-            scenario.profile_id,
-        );
-    let fighting =
-        resolved_analytical_prefilter_keep(scenario, crews).map_or(crews, |keep| keep.min(crews));
-    let phases = match scenario.strategy {
-        OptimizerStrategy::LinearEval => Vec::new(),
-        OptimizerStrategy::Tiered => tiered_phases(scenario, fighting),
-        _ => vec![FightPhase {
-            crews: fighting,
+        .count_candidates_for_fight(registry, shared, scenario.profile_id);
+    if scenario.strategy == OptimizerStrategy::LinearEval {
+        return SearchWork {
+            crews,
+            scored_crews: crews,
+            phases: Vec::new(),
+        };
+    }
+    let mut phases = Vec::new();
+    let mut finalists = crews;
+    if scenario.chain_grind.is_none() {
+        if let Some(keep) = resolved_analytical_prefilter_keep(scenario, crews)
+            .filter(|&keep| keep > 0 && keep < crews)
+        {
+            phases.push(FightPhase {
+                crews,
+                fights_per_crew: PREFILTER_FIGHTS,
+                batches: 1,
+            });
+            finalists = keep;
+        }
+    }
+    if scenario.strategy == OptimizerStrategy::Tiered {
+        phases.extend(tiered_phases(scenario, finalists));
+    } else {
+        phases.push(FightPhase {
+            crews: finalists,
             fights_per_crew: scenario.simulation_count.max(1),
-            batches: OPTIMIZE_PROGRESS_BATCH_COUNT.min(fighting),
-        }],
-    };
-    let scores_crews =
-        scenario.chain_grind.is_none() || scenario.strategy == OptimizerStrategy::LinearEval;
+            batches: OPTIMIZE_PROGRESS_BATCH_COUNT.min(finalists),
+        });
+    }
     SearchWork {
         crews,
-        scored_crews: if scores_crews { crews } else { 0 },
+        scored_crews: if scenario.chain_grind.is_none() {
+            crews
+        } else {
+            0
+        },
         phases,
     }
 }
@@ -227,7 +243,11 @@ fn eligible_crews(
 }
 
 /// Mean rounds of a fight in this matchup, from a small fixed sample of random crews.
-fn rounds_per_fight(registry: &DataRegistry, scenario: &OptimizationScenario<'_>) -> f64 {
+fn rounds_per_fight(
+    registry: &DataRegistry,
+    scenario: &OptimizationScenario<'_>,
+    shared: &SharedScenarioData,
+) -> f64 {
     let crews = random_stratified_candidates_for_scenario(
         registry,
         &OptimizationScenario {
@@ -238,24 +258,11 @@ fn rounds_per_fight(registry: &DataRegistry, scenario: &OptimizationScenario<'_>
     if crews.is_empty() {
         return TYPICAL_ROUNDS_PER_FIGHT;
     }
-    let shared = build_shared_scenario_data_from_registry_with_context(
-        registry,
-        scenario.ship,
-        scenario.hostile,
-        scenario.ship_tier,
-        scenario.ship_level,
-        scenario.profile_id,
-        scenario_support_buff_request(scenario),
-        scenario.defender_opponent,
-        scenario.player_defender_officer_crew.clone(),
-        scenario.pvp.clone(),
-        scenario.effective_engagement_override(),
-    );
-    let inputs = CrewInputs::new(&shared, crews.len());
+    let inputs = CrewInputs::new(shared, crews.len());
     let mut rounds = 0;
     for crew in &crews {
         let input = inputs.combat_input(crew, scenario.seed);
-        let mut trials = PreparedTrials::new(&shared, &input, TraceMode::Off);
+        let mut trials = PreparedTrials::new(shared, &input, TraceMode::Off);
         for fight in 0..SAMPLE_FIGHTS_PER_CREW {
             let (result, _) = trials.fight(input.base_seed.wrapping_add(fight), 0.0);
             rounds += u64::from(result.rounds_simulated);

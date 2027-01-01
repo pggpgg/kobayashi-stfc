@@ -227,7 +227,7 @@ export function buildWorkspaceOptimizeStartBody(args: {
   noveltyHistoryAnchors?: boolean;
   /** Opaque key for server-side optimize history (`profiles/{id}/optimize_history.json`). */
   optimizeCacheKey?: string | null;
-  /** Analytical prefilter: learned pair co-occurrence prior toggle (default true). */
+  /** Prefilter: learned pair co-occurrence prior toggle (default true). */
   enableLearnedPairPrior?: boolean;
   /** Combat scenario for officer eligibility filtering (snake_case EnemyType). */
   enemyType?: string;

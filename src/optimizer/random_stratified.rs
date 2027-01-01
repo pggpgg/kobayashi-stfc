@@ -9,7 +9,7 @@
 //!   benchmark-control lane (scout → confirm on a pure random candidate set), and
 //! - as the tiered scout-phase exploration slice
 //!   (`tiered_random_exploration_pct`): a budget-neutral swap of part of the
-//!   scout candidate set for random crews that bypass the analytical prefilter.
+//!   scout candidate set for random crews that bypass the prefilter.
 //!
 //! Deterministic: same seed and same catalog produce the same sample.
 
@@ -145,15 +145,15 @@ fn rng_index(rng: &mut Rng, n: usize) -> usize {
 
 /// An officer of a pool. Entries whose names match ignoring ASCII case share a number, so a
 /// crew's duplicate check compares numbers instead of names.
-type NumberedOfficer<'p> = (&'p str, usize);
+pub(crate) type NumberedOfficer<'p> = (&'p str, usize);
 
 #[derive(Default)]
-struct OfficerNumbers {
+pub(crate) struct OfficerNumbers {
     by_name: HashMap<String, usize>,
 }
 
 impl OfficerNumbers {
-    fn number<'p>(&mut self, pool: &'p [String]) -> Vec<NumberedOfficer<'p>> {
+    pub(crate) fn number<'p>(&mut self, pool: &'p [String]) -> Vec<NumberedOfficer<'p>> {
         pool.iter()
             .map(|name| {
                 let next = self.by_name.len();
@@ -171,27 +171,41 @@ impl OfficerNumbers {
     }
 }
 
-/// Random distinct pick: bounded random probes, then a deterministic linear sweep
-/// so small pools cannot livelock.
-fn choose_distinct(
+/// Place of an officer who is not `used` yet: bounded random probes, then a deterministic linear
+/// sweep so small pools cannot livelock.
+pub(crate) fn choose_distinct(
     pool: &[NumberedOfficer<'_>],
     used: &mut Vec<usize>,
-    rng: &mut Rng,
-) -> Option<String> {
-    let mut take = |&(name, number): &NumberedOfficer<'_>| {
+    mut random_place: impl FnMut() -> usize,
+) -> Option<usize> {
+    if pool.is_empty() {
+        return None;
+    }
+    let mut take = |place: usize| {
+        let number = pool[place].1;
         let free = !used.contains(&number);
         if free {
             used.push(number);
         }
-        free.then(|| name.to_string())
+        free.then_some(place)
     };
     for _ in 0..32 {
-        let picked = take(pool.get(rng_index(rng, pool.len()))?);
+        let picked = take(random_place());
         if picked.is_some() {
             return picked;
         }
     }
-    pool.iter().find_map(take)
+    (0..pool.len()).find_map(take)
+}
+
+/// An officer who is not `used` yet, all of them equally likely.
+fn choose_evenly(
+    pool: &[NumberedOfficer<'_>],
+    used: &mut Vec<usize>,
+    rng: &mut Rng,
+) -> Option<String> {
+    choose_distinct(pool, used, || rng_index(rng, pool.len()))
+        .map(|place| pool[place].0.to_string())
 }
 
 /// Sample up to `params.count` distinct legal crews, stratified by captain
@@ -271,7 +285,7 @@ pub(crate) fn sample_stratified_random_crews_from_pools(
 
         let mut bridge = Vec::with_capacity(BRIDGE_SLOTS);
         for _ in 0..BRIDGE_SLOTS {
-            let Some(value) = choose_distinct(&bridge_pool, &mut used, &mut rng) else {
+            let Some(value) = choose_evenly(&bridge_pool, &mut used, &mut rng) else {
                 break;
             };
             bridge.push(value);
@@ -287,12 +301,12 @@ pub(crate) fn sample_stratified_random_crews_from_pools(
             // family-crossing picks.
             let family_pick = if slot % 2 == 0 && !bd_family_strata.is_empty() {
                 let family = &bd_family_strata[(attempt + slot) % bd_family_strata.len()];
-                choose_distinct(family, &mut used, &mut rng)
+                choose_evenly(family, &mut used, &mut rng)
             } else {
                 None
             };
             let Some(value) =
-                family_pick.or_else(|| choose_distinct(&below_decks_pool, &mut used, &mut rng))
+                family_pick.or_else(|| choose_evenly(&below_decks_pool, &mut used, &mut rng))
             else {
                 break;
             };

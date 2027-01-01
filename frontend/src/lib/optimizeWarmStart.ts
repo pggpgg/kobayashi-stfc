@@ -45,7 +45,7 @@ export function buildOptimizeWarmStartKey(args: {
   belowDecksSlots?: number;
   /** Fast discovery merges heuristic seeds into warm-start; affects which persisted wins apply. */
   fastDiscovery?: boolean;
-  /** Learned pair prior toggle affects analytical prefilter ranking. */
+  /** Learned pair prior toggle affects ties in the prefilter. */
   enableLearnedPairPrior?: boolean;
   /** Explicit combat engagement override (e.g. `"solo_armadas"`, `"waves"`; empty = Auto). */
   enemyType?: string;

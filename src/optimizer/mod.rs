@@ -4,6 +4,7 @@ pub mod budget_hints;
 pub mod chain;
 pub mod constraints;
 pub mod counterfactual;
+pub(crate) mod crew_draw;
 pub mod crew_generator;
 pub mod deep_polish;
 pub(crate) mod exhaustive_adaptive;
@@ -33,7 +34,7 @@ pub(crate) mod transogen;
 pub use chain::{ChainGrindParams, ChainSecondaryObjective, ChainSimulationSummary};
 pub use loot::{ChainLootSummary, LootPerHullSummary, LootPerKillSummary};
 
-use std::borrow::Cow;
+use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use tracing::info;
 
@@ -62,7 +63,8 @@ use crate::optimizer::monte_carlo::scenario::{
 };
 use crate::optimizer::monte_carlo::{
     crew_candidate_stable_hash, full_mc_early_stop_enabled,
-    run_monte_carlo_confirm_topk_with_shared, run_monte_carlo_with_shared, SimulationResult,
+    run_monte_carlo_confirm_topk_with_shared, run_monte_carlo_scout_phase_with_shared,
+    run_monte_carlo_with_shared, SimulationResult,
 };
 use crate::optimizer::random_stratified::{
     sample_stratified_random_crews, StratifiedSampleParams, DEFAULT_RANDOM_STRATIFIED_CANDIDATES,
@@ -80,7 +82,7 @@ use crate::perf_log;
 /// Reference full Monte Carlo count for auto prefilter scaling (matches [`OptimizationScenario`] default).
 const ANALYTICAL_PREFILTER_REF_FULL_SIMS: usize = 5000;
 
-/// Which per-crew simulation cost should shape automatic analytical prefilter keep.
+/// Which per-crew simulation cost should shape the number of crews that the prefilter keeps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AnalyticalPrefilterWorkload {
     /// Tiered strategy: scouting pass uses this many simulations per crew.
@@ -408,108 +410,16 @@ fn enforce_candidate_legality_inner(
     (accepted, summary)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn analytical_prefilter_unless_chain(
-    shared: &SharedScenarioData,
-    candidates: Vec<CrewCandidate>,
-    seed: u64,
-    keep: Option<usize>,
-    chain_grind: &Option<ChainGrindParams>,
-    warm_start: &[CrewCandidate],
-    prior_reference_crews: &[CrewCandidate],
-    enable_learned_pair_prior: bool,
-) -> (Vec<CrewCandidate>, Option<(usize, usize)>) {
-    if chain_grind.is_some() {
-        (candidates, None)
-    } else {
-        sort_and_analytical_prefilter(
-            shared,
-            candidates,
-            seed,
-            keep,
-            warm_start,
-            prior_reference_crews,
-            enable_learned_pair_prior,
-        )
-    }
-}
+/// Fights of every crew when [`prefilter_candidates`] has to drop some. Four to sixteen fights led
+/// to equally strong crews in 22 PvE fights.
+pub(crate) const PREFILTER_FIGHTS: usize = 6;
 
-#[derive(Debug)]
-struct AnalyticalScoredCandidate {
-    original_index: usize,
-    score: f64,
-    candidate: CrewCandidate,
-}
-
-#[inline]
-fn compare_analytical_scored_candidates(
-    a: &AnalyticalScoredCandidate,
-    b: &AnalyticalScoredCandidate,
-) -> std::cmp::Ordering {
-    b.score
-        .total_cmp(&a.score)
-        .then_with(|| a.original_index.cmp(&b.original_index))
-}
-
-/// Score candidates once, then retain them in descending analytical-score order.
+/// Put the most promising crews first, and keep only `keep` of them if it is given.
+/// Returns `(candidates, Some((generated, kept)))` when that drops crews.
 ///
-/// When `keep` is smaller than the input, partition around the top-K boundary and sort only the
-/// retained prefix. This avoids both a full O(N log N) sort and, more importantly, rebuilding a
-/// full [`CombatSimulationInput`] twice for every comparator invocation.
-fn score_and_select_candidates_by_analytical_expected_damage(
-    shared: &SharedScenarioData,
-    candidates: Vec<CrewCandidate>,
-    seed: u64,
-    keep: Option<usize>,
-    warm_start: &[CrewCandidate],
-    prior_reference_crews: &[CrewCandidate],
-    enable_learned_pair_prior: bool,
-) -> Vec<CrewCandidate> {
-    let rank_refs: Cow<'_, [CrewCandidate]> = if prior_reference_crews.is_empty() {
-        Cow::Borrowed(warm_start)
-    } else {
-        let mut m = Vec::with_capacity(warm_start.len() + prior_reference_crews.len());
-        m.extend_from_slice(warm_start);
-        m.extend_from_slice(prior_reference_crews);
-        Cow::Owned(m)
-    };
-    let refs = rank_refs.as_ref();
-    let score_started = perf_log::perf_start();
-    let crews = CrewInputs::new(shared, candidates.len());
-    let mut scored: Vec<AnalyticalScoredCandidate> = candidates
-        .into_iter()
-        .enumerate()
-        .map(|(original_index, candidate)| {
-            let input = crews.combat_input(&candidate, seed);
-            let score = analytical_prefilter_rank_score(
-                shared,
-                &input,
-                &candidate,
-                refs,
-                enable_learned_pair_prior,
-            );
-            AnalyticalScoredCandidate {
-                original_index,
-                score,
-                candidate,
-            }
-        })
-        .collect();
-    perf_log::log_duration("analytical_prefilter.score_once", score_started);
-
-    let select_started = perf_log::perf_start();
-    if let Some(k) = keep.filter(|&k| k > 0 && k < scored.len()) {
-        scored.select_nth_unstable_by(k, compare_analytical_scored_candidates);
-        scored.truncate(k);
-    }
-    scored.sort_unstable_by(compare_analytical_scored_candidates);
-    perf_log::log_duration("analytical_prefilter.select_topk", select_started);
-    scored.into_iter().map(|row| row.candidate).collect()
-}
-
-/// After analytical ranking, optionally keep only the top `keep` crews (approximate proxy; full MC still determines win rate).
-/// Returns `(candidates, Some((generated, kept)))` when truncation happened.
-pub(crate) fn sort_and_analytical_prefilter(
+/// The analytical model sorts the crews. It only estimates their damage and ranks many winners low,
+/// so a few fights of every crew decide who has to go. The model then breaks the ties.
+pub(crate) fn prefilter_candidates(
     shared: &SharedScenarioData,
     candidates: Vec<CrewCandidate>,
     seed: u64,
@@ -519,23 +429,144 @@ pub(crate) fn sort_and_analytical_prefilter(
     enable_learned_pair_prior: bool,
 ) -> (Vec<CrewCandidate>, Option<(usize, usize)>) {
     let generated = candidates.len();
-    let requested_keep = keep.filter(|n| *n > 0);
-    let sorted = score_and_select_candidates_by_analytical_expected_damage(
+    let mut candidates = sort_by_analytical_score(
         shared,
         candidates,
         seed,
-        requested_keep,
         warm_start,
         prior_reference_crews,
         enable_learned_pair_prior,
     );
-    let Some(k) = requested_keep else {
-        return (sorted, None);
+    let Some(keep) = keep.filter(|&keep| keep > 0 && keep < generated) else {
+        return (candidates, None);
     };
-    if generated > k {
-        (sorted, Some((generated, k)))
-    } else {
-        (sorted, None)
+    let started = perf_log::perf_start();
+    let objective = shared.single_fight_objective;
+    let results = run_monte_carlo_scout_phase_with_shared(
+        objective,
+        shared.clone(),
+        &candidates,
+        PREFILTER_FIGHTS,
+        seed,
+        true,
+        None,
+    );
+    let mut order: Vec<(f32, f64, usize)> = results
+        .iter()
+        .enumerate()
+        .map(|(index, r)| (objective.fitness(r), r.avg_defender_hull_remaining, index))
+        .collect();
+    order.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.total_cmp(&b.1)));
+    let kept = order[..keep]
+        .iter()
+        .map(|&(_, _, index)| std::mem::take(&mut candidates[index]))
+        .collect();
+    perf_log::log_duration("prefilter.fights", started);
+    (kept, Some((generated, keep)))
+}
+
+/// Highest score first. Crews with equal scores stay in their order.
+fn sort_by_analytical_score(
+    shared: &SharedScenarioData,
+    candidates: Vec<CrewCandidate>,
+    seed: u64,
+    warm_start: &[CrewCandidate],
+    prior_reference_crews: &[CrewCandidate],
+    enable_learned_pair_prior: bool,
+) -> Vec<CrewCandidate> {
+    let started = perf_log::perf_start();
+    let references = [warm_start, prior_reference_crews].concat();
+    let crews = CrewInputs::new(shared, candidates.len());
+    let mut scored: Vec<(f64, CrewCandidate)> = candidates
+        .into_par_iter()
+        .map(|candidate| {
+            let input = crews.combat_input(&candidate, seed);
+            let score = analytical_prefilter_rank_score(
+                shared,
+                &input,
+                &candidate,
+                &references,
+                enable_learned_pair_prior,
+            );
+            (score, candidate)
+        })
+        .collect();
+    scored.sort_by(|a, b| b.0.total_cmp(&a.0));
+    perf_log::log_duration("prefilter.analytical_score", started);
+    scored.into_iter().map(|(_, candidate)| candidate).collect()
+}
+
+/// [`prefilter_candidates`] as the request wants it. A chain keeps all crews in their order.
+fn prefilter_for_scenario(
+    shared: &SharedScenarioData,
+    candidates: Vec<CrewCandidate>,
+    scenario: &OptimizationScenario<'_>,
+) -> (Vec<CrewCandidate>, Option<(usize, usize)>) {
+    if scenario.chain_grind.is_some() {
+        return (candidates, None);
+    }
+    let keep = resolved_analytical_prefilter_keep(scenario, candidates.len());
+    prefilter_candidates(
+        shared,
+        candidates,
+        scenario.seed,
+        keep,
+        &scenario.warm_start,
+        &scenario.prior_reference_crews,
+        scenario.enable_learned_pair_prior,
+    )
+}
+
+/// What all crews of the scenario's fight have in common.
+fn shared_scenario_data(
+    registry: &DataRegistry,
+    scenario: &OptimizationScenario<'_>,
+) -> SharedScenarioData {
+    let mut shared = build_shared_scenario_data_from_registry_with_context(
+        registry,
+        scenario.ship,
+        scenario.hostile,
+        scenario.ship_tier,
+        scenario.ship_level,
+        scenario.profile_id,
+        scenario_support_buff_request(scenario),
+        scenario.defender_opponent,
+        scenario.player_defender_officer_crew.clone(),
+        scenario.pvp.clone(),
+        scenario.effective_engagement_override(),
+    );
+    shared.single_fight_objective = scenario.objective;
+    shared
+}
+
+/// The crews that a tiered or exhaustive search starts with, and how many each step left.
+struct Shortlist {
+    candidates: Vec<CrewCandidate>,
+    generated_candidates: usize,
+    after_warm_start_dedupe: usize,
+    after_constraints: usize,
+    analytical_prefilter: Option<(usize, usize)>,
+}
+
+fn shortlist_candidates(
+    registry: &DataRegistry,
+    scenario: &OptimizationScenario<'_>,
+    shared: &SharedScenarioData,
+) -> Shortlist {
+    let candidates = CrewGenerator::with_strategy(candidate_strategy_from_scenario(scenario))
+        .generate_candidates_for_fight(registry, shared, scenario.seed, scenario.profile_id);
+    let generated_candidates = candidates.len();
+    let candidates = prepend_warm_start_dedupe(&scenario.warm_start, candidates);
+    let after_warm_start_dedupe = candidates.len();
+    let candidates = apply_crew_constraints(candidates, scenario, Some(registry));
+    let after_constraints = candidates.len();
+    let (candidates, analytical_prefilter) = prefilter_for_scenario(shared, candidates, scenario);
+    Shortlist {
+        candidates,
+        generated_candidates,
+        after_warm_start_dedupe,
+        after_constraints,
+        analytical_prefilter,
     }
 }
 
@@ -550,9 +581,9 @@ pub struct OptimizeCandidateFunnel {
     pub after_warm_start_dedupe: Option<usize>,
     /// Candidate count after explicit optimize constraints are applied.
     pub after_constraints: Option<usize>,
-    /// Analytical prefilter input count, when that filter truncated the set.
+    /// Prefilter input count, when that filter truncated the set.
     pub analytical_prefilter_from: Option<usize>,
-    /// Analytical prefilter output count, when that filter truncated the set.
+    /// Prefilter output count, when that filter truncated the set.
     pub analytical_prefilter_kept: Option<usize>,
     /// Candidate count entering the scout / cheap-evaluation phase.
     pub scout_candidates: Option<usize>,
@@ -585,14 +616,19 @@ impl OptimizeCandidateFunnel {
             random_exploration_candidates: None,
         }
     }
+
+    /// Fights that [`prefilter_candidates`] ran to choose the crews it kept.
+    pub fn prefilter_fights(&self) -> u64 {
+        self.analytical_prefilter_from.unwrap_or(0) as u64 * PREFILTER_FIGHTS as u64
+    }
 }
 
-/// Result of [`optimize_scenario_with_progress_with_registry`] including optional analytical pre-filter stats.
+/// Result of [`optimize_scenario_with_progress_with_registry`] including optional prefilter stats.
 #[derive(Debug, Clone)]
 pub struct OptimizeRunOutcome {
     pub ranked: Vec<RankedCrewResult>,
     pub candidate_funnel: OptimizeCandidateFunnel,
-    /// `Some((generated, kept))` when crews were truncated after analytical ranking before Monte Carlo.
+    /// `Some((generated, kept))` when the prefilter dropped crews.
     pub analytical_prefilter: Option<(usize, usize)>,
     /// When tiered ran: `(n_candidates, resolved_scout_sims, resolved_top_k)` for cross-session cache metadata.
     pub tiered_resolved: Option<(usize, usize, usize)>,
@@ -650,7 +686,7 @@ pub enum OptimizerStrategy {
     LinearEval,
     /// Stratified random baseline (roadmap §1.1): sample legal crews stratified by
     /// captain faction/rarity and below-decks family, then scout → confirm.
-    /// Benchmark control; ignores warm-start and skips the analytical prefilter.
+    /// Benchmark control; ignores warm-start and skips the prefilter.
     RandomStratified,
     /// Multi-lane discovery portfolio: 6-beam LCARS diversity beam search + stratified random
     /// exploration + Hyperband CRN racing + MAP-Elites QD archive + paired-CRN elite neighborhood
@@ -736,7 +772,7 @@ pub struct OptimizationScenario<'a> {
     /// `(K-th lower - margin)`. When `None`, defaults to 0.05.
     pub tiered_pq_abandon_margin: Option<f64>,
     /// Tiered only (roadmap §1.1): replace this fraction (0, 0.5] of the scout candidate
-    /// list — after warm-start, constraints, and analytical prefilter — with stratified-random
+    /// list — after warm-start, constraints, and prefilter — with stratified-random
     /// crews that bypass the analytical proxy. Budget-neutral: the candidate count is unchanged;
     /// the analytically weakest tail is swapped out. Injected crews are provenance-labeled
     /// `random_stratified` when they reach the results. `None`/0 = off.
@@ -749,7 +785,7 @@ pub struct OptimizationScenario<'a> {
     pub analytical_prefilter_keep: Option<usize>,
     /// When set, drop candidates whose `expected_damage()` is less than `prune_analytical_hull_fraction × defender.hull_health`.
     /// These crews deal negligible damage and cannot kill the hostile in any realistic number of rounds.
-    /// Applied just before Monte Carlo simulation, after the analytical ranking/truncation step.
+    /// Applied just before the main Monte Carlo passes, after the prefilter.
     /// A conservative value like 0.05 drops only truly hopeless crews while avoiding false negatives.
     pub prune_analytical_hull_fraction: Option<f64>,
     /// When set, drop candidates whose fraction of statically-failing ability conditions exceeds this
@@ -767,7 +803,7 @@ pub struct OptimizationScenario<'a> {
     pub defender_support_buffs: Option<Vec<String>>,
     /// PvP: alliance debuffs on the attacker (`defender_alliance_debuffs` API field).
     pub defender_alliance_debuffs: Option<Vec<String>>,
-    /// Sequential chain grind (HHP carry-over, full SHP each link). When set, analytical prefilter is skipped.
+    /// Sequential chain grind (HHP carry-over, full SHP each link). When set, the prefilter is skipped.
     pub chain_grind: Option<ChainGrindParams>,
     /// Defender is NPC hostile vs player ship for canonical opponent-category conditions.
     pub defender_opponent: DefenderOpponent,
@@ -787,7 +823,7 @@ pub struct OptimizationScenario<'a> {
     pub engagement_enemy_types: Option<EnemyTypes>,
     /// Optional crews prepended before generated candidates (deduped by stable hash); e.g. warm-start from UI.
     pub warm_start: Vec<CrewCandidate>,
-    /// Crews used only for matchup priors in analytical ranking (not prepended to the candidate list).
+    /// Crews used only for matchup priors in the prefilter (not prepended to the candidate list).
     /// Typically populated from [`crate::data::optimize_history`] when `optimize_cache_key` matches.
     pub prior_reference_crews: Vec<CrewCandidate>,
     /// Opaque client fingerprint for [`crate::data::optimize_history`] when `profile_id` is set.
@@ -797,11 +833,11 @@ pub struct OptimizationScenario<'a> {
     /// `optimize_history`: `None` refuses reuse, so callers that never persist history (bench
     /// binaries, library users) fail closed without extra wiring.
     pub reuse_fingerprint: Option<String>,
-    /// Analytical prefilter only: include learned pair co-occurrence prior from warm-start/history refs.
+    /// Prefilter only: include learned pair co-occurrence prior from warm-start/history refs.
     pub enable_learned_pair_prior: bool,
     /// Optional per-officer performance scores loaded from optimize history.
-    /// When set, candidate generation uses epsilon-greedy weighted below-decks
-    /// officer sampling instead of stride-based sampling (closes the learning loop).
+    /// In a fight that has some, most generated crews choose their below-decks officers by these
+    /// scores (closes the learning loop).
     pub learned_officer_scores:
         Option<crate::optimizer::officer_learning::OfficerPerformanceScores>,
     /// Opt-in local-refinement hill-climb for tiered, genetic, and portfolio strategies: runs after
@@ -1028,11 +1064,12 @@ fn candidate_strategy_from_scenario(scenario: &OptimizationScenario<'_>) -> Cand
         constraints: scenario.constraints.clone(),
         roster_profile_id: scenario.profile_id.map(String::from),
         learned_officer_scores: scenario.learned_officer_scores.clone(),
-        ..CandidateStrategy::default()
+        loot_objective_active: scenario.optimizes_loot(),
     }
 }
 
-/// Counts candidates the optimizer will run after generation, warm-start prepend, and constraint filter.
+/// Counts the crews of the eligible officers after generation, warm-start prepend, and constraint
+/// filter. The search can run fewer, because it leaves out officers who cannot help in the fight.
 /// Used by the API when `strategy` is omitted to auto-pick tiered vs exhaustive.
 pub fn count_effective_optimize_candidates(
     registry: &DataRegistry,
@@ -1054,7 +1091,7 @@ pub fn count_effective_optimize_candidates(
     }
 }
 
-/// Automatic analytical prefilter cap when the client omitted `analytical_prefilter_keep`.
+/// How many crews the prefilter keeps when the client omitted `analytical_prefilter_keep`.
 /// Uses post-merge candidate count `n`, optional `max_candidates`, and per-crew sim workload
 /// (tiered scout sims vs exhaustive full sims) so expensive runs keep fewer crews before MC.
 pub(crate) fn analytical_prefilter_keep_auto(
@@ -1223,7 +1260,7 @@ pub fn optimize_scenario(scenario: &OptimizationScenario<'_>) -> Vec<RankedCrewR
 }
 
 /// Retain explicit warm starts first. Replace a share of the surviving
-/// enumerated crews after damage pruning, before exploration and scouting.
+/// generated crews after damage pruning, before exploration and scouting.
 fn include_tiered_loot_crews(
     registry: &DataRegistry,
     scenario: &OptimizationScenario<'_>,
@@ -1266,41 +1303,9 @@ fn optimize_scenario_tiered_with_registry(
     registry: &DataRegistry,
     scenario: &OptimizationScenario<'_>,
 ) -> Vec<RankedCrewResult> {
-    let generator = CrewGenerator::with_strategy(candidate_strategy_from_scenario(scenario));
-    let candidates = generator.generate_candidates_from_registry(
-        registry,
-        scenario.ship,
-        scenario.hostile,
-        scenario.seed,
-        scenario.profile_id,
-    );
-    let candidates = prepend_warm_start_dedupe(&scenario.warm_start, candidates);
-    let candidates = apply_crew_constraints(candidates, scenario, Some(registry));
-    let shared_tiered = build_shared_scenario_data_from_registry_with_context(
-        registry,
-        scenario.ship,
-        scenario.hostile,
-        scenario.ship_tier,
-        scenario.ship_level,
-        scenario.profile_id,
-        scenario_support_buff_request(scenario),
-        scenario.defender_opponent,
-        scenario.player_defender_officer_crew.clone(),
-        scenario.pvp.clone(),
-        scenario.effective_engagement_override(),
-    );
-    let keep = resolved_analytical_prefilter_keep(scenario, candidates.len());
-    let (candidates, _) = analytical_prefilter_unless_chain(
-        &shared_tiered,
-        candidates,
-        scenario.seed,
-        keep,
-        &scenario.chain_grind,
-        &scenario.warm_start,
-        &scenario.prior_reference_crews,
-        scenario.enable_learned_pair_prior,
-    );
-    let candidates = include_tiered_loot_crews(registry, scenario, &shared_tiered, candidates);
+    let shared = shared_scenario_data(registry, scenario);
+    let Shortlist { candidates, .. } = shortlist_candidates(registry, scenario, &shared);
+    let candidates = include_tiered_loot_crews(registry, scenario, &shared, candidates);
     let (candidates, _random_exploration_hashes) =
         inject_random_exploration(registry, scenario, candidates);
     let n_tiered = candidates.len();
@@ -1381,41 +1386,8 @@ fn optimize_scenario_exhaustive_with_registry(
     registry: &DataRegistry,
     scenario: &OptimizationScenario<'_>,
 ) -> Vec<RankedCrewResult> {
-    let generator = CrewGenerator::with_strategy(candidate_strategy_from_scenario(scenario));
-    let candidates = generator.generate_candidates_from_registry(
-        registry,
-        scenario.ship,
-        scenario.hostile,
-        scenario.seed,
-        scenario.profile_id,
-    );
-    let candidates = prepend_warm_start_dedupe(&scenario.warm_start, candidates);
-    let candidates = apply_crew_constraints(candidates, scenario, Some(registry));
-    let mut shared_ex = build_shared_scenario_data_from_registry_with_context(
-        registry,
-        scenario.ship,
-        scenario.hostile,
-        scenario.ship_tier,
-        scenario.ship_level,
-        scenario.profile_id,
-        scenario_support_buff_request(scenario),
-        scenario.defender_opponent,
-        scenario.player_defender_officer_crew.clone(),
-        scenario.pvp.clone(),
-        scenario.effective_engagement_override(),
-    );
-    shared_ex.single_fight_objective = scenario.objective;
-    let keep = resolved_analytical_prefilter_keep(scenario, candidates.len());
-    let (candidates, _) = analytical_prefilter_unless_chain(
-        &shared_ex,
-        candidates,
-        scenario.seed,
-        keep,
-        &scenario.chain_grind,
-        &scenario.warm_start,
-        &scenario.prior_reference_crews,
-        scenario.enable_learned_pair_prior,
-    );
+    let shared_ex = shared_scenario_data(registry, scenario);
+    let Shortlist { candidates, .. } = shortlist_candidates(registry, scenario, &shared_ex);
     if let Some((scout_s, top_keep)) = scenario
         .exhaustive_scout_sims
         .zip(scenario.exhaustive_scout_top_keep)
@@ -1506,17 +1478,7 @@ fn optimize_scenario_exhaustive(scenario: &OptimizationScenario<'_>) -> Vec<Rank
         scenario.effective_engagement_override(),
     );
     shared.single_fight_objective = scenario.objective;
-    let keep = resolved_analytical_prefilter_keep(scenario, candidates.len());
-    let (candidates, _) = analytical_prefilter_unless_chain(
-        &shared,
-        candidates,
-        scenario.seed,
-        keep,
-        &scenario.chain_grind,
-        &scenario.warm_start,
-        &scenario.prior_reference_crews,
-        scenario.enable_learned_pair_prior,
-    );
+    let (candidates, _) = prefilter_for_scenario(&shared, candidates, scenario);
     let simulation_results = run_monte_carlo_with_shared(
         shared,
         &candidates,
@@ -1644,17 +1606,7 @@ where
                 scenario.effective_engagement_override(),
             );
             shared.single_fight_objective = scenario.objective;
-            let keep = resolved_analytical_prefilter_keep(scenario, candidates.len());
-            let (candidates, _) = analytical_prefilter_unless_chain(
-                &shared,
-                candidates,
-                scenario.seed,
-                keep,
-                &scenario.chain_grind,
-                &scenario.warm_start,
-                &scenario.prior_reference_crews,
-                scenario.enable_learned_pair_prior,
-            );
+            let (candidates, _) = prefilter_for_scenario(&shared, candidates, scenario);
             let total = candidates.len();
             if total == 0 {
                 return Vec::new();
@@ -1771,20 +1723,7 @@ fn run_local_refinement_pass(
     if ranked.is_empty() {
         return LocalRefinementPassReport::default();
     }
-    let mut shared = build_shared_scenario_data_from_registry_with_context(
-        registry,
-        scenario.ship,
-        scenario.hostile,
-        scenario.ship_tier,
-        scenario.ship_level,
-        scenario.profile_id,
-        scenario_support_buff_request(scenario),
-        scenario.defender_opponent,
-        scenario.player_defender_officer_crew.clone(),
-        scenario.pvp.clone(),
-        scenario.effective_engagement_override(),
-    );
-    shared.single_fight_objective = scenario.objective;
+    let shared = shared_scenario_data(registry, scenario);
     let elig_tags = scenario.eligibility_enemy_types();
     let Some(raw_pools) = build_officer_pools_from_registry_for_tags(
         registry,
@@ -1796,14 +1735,15 @@ fn run_local_refinement_pass(
     ) else {
         return LocalRefinementPassReport::default();
     };
-    let loot_objective_active = scenario.optimizes_loot();
-    let pools = crate::optimizer::crew_generator::filter_officer_pools_for_scenario(
+    // Neighbors are capped per round, so each seat's best replacements must come first: rank the
+    // pools with the same scenario-folded LCARS scorer the beam and deep search use.
+    let pools = crate::optimizer::crew_generator::rank_officer_pools_for_scenario(
         registry,
         &shared,
         raw_pools,
         scenario.below_decks_pool_mode,
         scenario.below_decks_slots,
-        loot_objective_active,
+        scenario.optimizes_loot(),
         scenario.constraints.as_ref(),
     );
     // The climb starts from the leading seed_crews, but every already-ranked crew is
@@ -1821,17 +1761,6 @@ fn run_local_refinement_pass(
             )
         })
         .collect();
-    // Neighbors are capped per round, so each seat's best replacements must come first: rank the
-    // pools with the same scenario-folded LCARS scorer the beam and deep search use.
-    let pools = crate::optimizer::refinement::order_pools_by_rank(
-        &pools,
-        &crate::optimizer::beam::rank_officer_seats_from_pools(
-            registry,
-            &shared,
-            &pools,
-            loot_objective_active,
-        ),
-    );
     let ctx = RefinementContext {
         objective: scenario.objective,
         shared: &shared,
@@ -1920,48 +1849,18 @@ where
 {
     match scenario.strategy {
         OptimizerStrategy::Tiered => {
-            let generator =
-                CrewGenerator::with_strategy(candidate_strategy_from_scenario(scenario));
-            let candidates = generator.generate_candidates_from_registry(
-                registry,
-                scenario.ship,
-                scenario.hostile,
-                scenario.seed,
-                scenario.profile_id,
-            );
-            let generated_candidates = candidates.len();
-            let candidates = prepend_warm_start_dedupe(&scenario.warm_start, candidates);
-            let after_warm_start_dedupe = candidates.len();
-            let candidates = apply_crew_constraints(candidates, scenario, Some(registry));
-            let after_constraints = candidates.len();
-            let shared = build_shared_scenario_data_from_registry_with_context(
-                registry,
-                scenario.ship,
-                scenario.hostile,
-                scenario.ship_tier,
-                scenario.ship_level,
-                scenario.profile_id,
-                scenario_support_buff_request(scenario),
-                scenario.defender_opponent,
-                scenario.player_defender_officer_crew.clone(),
-                scenario.pvp.clone(),
-                scenario.effective_engagement_override(),
-            );
-            let keep = resolved_analytical_prefilter_keep(scenario, candidates.len());
-            let (candidates, analytical_prefilter) = analytical_prefilter_unless_chain(
-                &shared,
+            let shared = shared_scenario_data(registry, scenario);
+            let Shortlist {
                 candidates,
-                scenario.seed,
-                keep,
-                &scenario.chain_grind,
-                &scenario.warm_start,
-                &scenario.prior_reference_crews,
-                scenario.enable_learned_pair_prior,
-            );
+                generated_candidates,
+                after_warm_start_dedupe,
+                after_constraints,
+                analytical_prefilter,
+            } = shortlist_candidates(registry, scenario, &shared);
             // Prune crews whose analytical expected damage is below a configurable fraction
             // of the defender's hull — these crews cannot kill the hostile in any realistic
-            // number of rounds. Skipped when chain grind is active (analytical prefilter is
-            // also skipped for chain grind).
+            // number of rounds. Skipped when chain grind is active (the prefilter is also
+            // skipped for chain grind).
             let prune_frac = scenario
                 .prune_analytical_hull_fraction
                 .filter(|&f| f > 0.0 && scenario.chain_grind.is_none());
@@ -2116,45 +2015,14 @@ where
             }
         }
         OptimizerStrategy::Exhaustive => {
-            let generator =
-                CrewGenerator::with_strategy(candidate_strategy_from_scenario(scenario));
-            let candidates = generator.generate_candidates_from_registry(
-                registry,
-                scenario.ship,
-                scenario.hostile,
-                scenario.seed,
-                scenario.profile_id,
-            );
-            let generated_candidates = candidates.len();
-            let candidates = prepend_warm_start_dedupe(&scenario.warm_start, candidates);
-            let after_warm_start_dedupe = candidates.len();
-            let candidates = apply_crew_constraints(candidates, scenario, Some(registry));
-            let after_constraints = candidates.len();
-            let mut shared_ex = build_shared_scenario_data_from_registry_with_context(
-                registry,
-                scenario.ship,
-                scenario.hostile,
-                scenario.ship_tier,
-                scenario.ship_level,
-                scenario.profile_id,
-                scenario_support_buff_request(scenario),
-                scenario.defender_opponent,
-                scenario.player_defender_officer_crew.clone(),
-                scenario.pvp.clone(),
-                scenario.effective_engagement_override(),
-            );
-            shared_ex.single_fight_objective = scenario.objective;
-            let keep = resolved_analytical_prefilter_keep(scenario, candidates.len());
-            let (candidates, analytical_prefilter) = analytical_prefilter_unless_chain(
-                &shared_ex,
+            let shared_ex = shared_scenario_data(registry, scenario);
+            let Shortlist {
                 candidates,
-                scenario.seed,
-                keep,
-                &scenario.chain_grind,
-                &scenario.warm_start,
-                &scenario.prior_reference_crews,
-                scenario.enable_learned_pair_prior,
-            );
+                generated_candidates,
+                after_warm_start_dedupe,
+                after_constraints,
+                analytical_prefilter,
+            } = shortlist_candidates(registry, scenario, &shared_ex);
             // Prune hopeless crews (same logic as tiered path).
             let prune_frac = scenario
                 .prune_analytical_hull_fraction
@@ -2678,6 +2546,7 @@ mod tests {
     };
     use crate::combat::EnemyType;
     use crate::data::data_registry::DataRegistry;
+    use crate::data::profile_index::DEMO_PROFILE_ID;
     use crate::optimizer::constraints::CrewSearchConstraints;
     use crate::optimizer::crew_generator::CrewGenerator;
     use crate::optimizer::crew_generator::{
@@ -2691,10 +2560,20 @@ mod tests {
     };
     use crate::optimizer::monte_carlo::ScenarioEngagementOverride;
     use crate::optimizer::monte_carlo::{
-        run_monte_carlo_confirm_topk_with_shared,
+        crew_candidate_stable_hash, run_monte_carlo_confirm_topk_with_shared,
         run_monte_carlo_parallel_deduped_chunked_with_shared, run_monte_carlo_with_shared,
     };
     use crate::optimizer::ranking::rank_results;
+    use std::collections::HashSet;
+
+    fn demo_scenario<'a>(ship: &'a str, hostile: &'a str) -> OptimizationScenario<'a> {
+        OptimizationScenario {
+            ship,
+            hostile,
+            profile_id: Some(DEMO_PROFILE_ID),
+            ..OptimizationScenario::default()
+        }
+    }
 
     #[test]
     fn merging_refinement_results_does_not_repeat_an_existing_finalist() {
@@ -2924,114 +2803,75 @@ mod tests {
         );
     }
 
-    #[test]
-    fn sort_and_analytical_prefilter_prior_reference_changes_keep_one_winner() {
-        let registry = DataRegistry::load().expect("data registry");
-        let shared = build_shared_scenario_data_from_registry(
-            &registry,
-            "saladin",
-            "2918121098",
-            None,
-            None,
-            None,
-            crate::data::support_buffs::SupportBuffScenarioRequest::default(),
-            DefenderOpponent::Hostile,
-            None,
-            None,
-        );
-        let seed = 11u64;
-        let history_shape = CrewCandidate {
+    /// Two Starfleet crews that differ in one officer below decks.
+    fn similar_crews() -> [CrewCandidate; 2] {
+        ["Pavel Chekov", "Nyota Uhura"].map(|last| CrewCandidate {
             captain: "James T. Kirk".into(),
             bridge: vec!["Spock".into(), "Leonard McCoy".into()],
-            below_decks: vec![
-                "Montgomery Scott".into(),
-                "Hikaru Sulu".into(),
-                "Nyota Uhura".into(),
-            ],
-        };
-        let mut near_dup = history_shape.clone();
-        near_dup.below_decks[2] = "Pavel Chekov".into();
-
-        let candidates = vec![near_dup.clone(), history_shape.clone()];
-        let (keep_empty, _) = super::sort_and_analytical_prefilter(
-            &shared,
-            candidates.clone(),
-            seed,
-            Some(1),
-            &[],
-            &[],
-            true,
-        );
-        let (keep_prior, _) = super::sort_and_analytical_prefilter(
-            &shared,
-            candidates,
-            seed,
-            Some(1),
-            &[],
-            std::slice::from_ref(&history_shape),
-            true,
-        );
-        assert_eq!(keep_empty.len(), 1);
-        assert_eq!(keep_prior.len(), 1);
-        assert_eq!(
-            keep_empty[0].below_decks.last().map(String::as_str),
-            Some("Pavel Chekov")
-        );
-        assert_eq!(
-            keep_prior[0].below_decks.last().map(String::as_str),
-            Some("Nyota Uhura")
-        );
+            below_decks: vec!["Montgomery Scott".into(), "Hikaru Sulu".into(), last.into()],
+        })
     }
 
     #[test]
-    fn analytical_partial_topk_matches_full_ranking_prefix() {
+    fn prefilter_puts_the_crew_of_an_earlier_search_first() {
         let registry = DataRegistry::load().expect("data registry");
-        let ship = "saladin";
-        let hostile = "2918121098";
-        let seed = 19u64;
-        // Top-K equivalence needs a broad fixed pool, independent of the user's active roster.
-        let profile_id = Some(NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS);
-        let candidates = CrewGenerator::new()
-            .generate_candidates_from_registry(&registry, ship, hostile, seed, profile_id);
-        assert!(
-            candidates.len() >= 32,
-            "fixture needs enough candidates to exercise partial selection; got {}",
-            candidates.len()
-        );
-        let shared = build_shared_scenario_data_from_registry(
-            &registry,
-            ship,
-            hostile,
-            None,
-            None,
-            profile_id,
-            crate::data::support_buffs::SupportBuffScenarioRequest::default(),
-            DefenderOpponent::Hostile,
-            None,
-            None,
-        );
-        let keep = 17;
-        let (full, full_stats) = super::sort_and_analytical_prefilter(
-            &shared,
-            candidates.clone(),
-            seed,
-            None,
-            &[],
-            &[],
-            true,
-        );
-        let (partial, partial_stats) = super::sort_and_analytical_prefilter(
-            &shared,
-            candidates,
-            seed,
-            Some(keep),
-            &[],
-            &[],
-            true,
-        );
-        assert_eq!(full_stats, None);
-        assert_eq!(partial_stats, Some((full.len(), keep)));
-        assert_eq!(partial, full[..keep]);
+        let shared =
+            super::shared_scenario_data(&registry, &demo_scenario("saladin", "2918121098"));
+        let [chekov, uhura] = similar_crews();
+        let first = |earlier: &[CrewCandidate]| {
+            let crews = vec![chekov.clone(), uhura.clone()];
+            let (sorted, cut) =
+                super::prefilter_candidates(&shared, crews, 11, None, &[], earlier, true);
+            assert_eq!((sorted.len(), cut), (2, None));
+            sorted[0].clone()
+        };
+        assert_eq!(first(&[]), chekov);
+        assert_eq!(first(std::slice::from_ref(&uhura)), uhura);
+    }
+
+    /// The analytical model ranks this winner in the weaker half of the crews. A cut by the model
+    /// would drop it before its first fight.
+    #[test]
+    fn prefilter_keeps_a_winner_that_the_model_underrates() {
+        let registry = DataRegistry::load().expect("data registry");
+        let scenario = OptimizationScenario {
+            ship_tier: Some(10),
+            ship_level: Some(44),
+            below_decks_slots: 4,
+            max_candidates: Some(500),
+            ..demo_scenario("uss_kelvin", "4129778299")
+        };
+        let shared = super::shared_scenario_data(&registry, &scenario);
+        let winner = CrewCandidate {
+            captain: "Annorax".into(),
+            bridge: vec!["Eurydice".into(), "Cadet Sulu".into()],
+            below_decks: vec![
+                "Zeph".into(),
+                "Wok Mccoy".into(),
+                "Byr Ch'Kelrer".into(),
+                "SNW Nurse Chapel".into(),
+            ],
+        };
+        let mut crews =
+            CrewGenerator::with_strategy(super::candidate_strategy_from_scenario(&scenario))
+                .generate_candidates_for_fight(&registry, &shared, 0, scenario.profile_id);
+        assert_eq!(crews.len(), 500);
+        crews.retain(|crew| *crew != winner);
+        crews.push(winner.clone());
+        let total = crews.len();
+        let prefilter =
+            |keep| super::prefilter_candidates(&shared, crews.clone(), 0, keep, &[], &[], true);
+
+        let (by_model, cut) = prefilter(None);
+        assert_eq!((by_model.len(), cut), (total, None));
+        let place = by_model.iter().position(|crew| *crew == winner).unwrap();
+        assert!(place > total / 2, "place {place} of {total}");
+
+        let (kept, cut) = prefilter(Some(50));
+        assert_eq!((kept.len(), cut), (50, Some((total, 50))));
+        assert!(kept.contains(&winner));
+        let kept_hashes: HashSet<u64> = kept.iter().map(crew_candidate_stable_hash).collect();
+        assert_eq!(kept_hashes.len(), 50);
     }
 
     fn zero_signal_topk_candidates() -> Vec<CrewCandidate> {

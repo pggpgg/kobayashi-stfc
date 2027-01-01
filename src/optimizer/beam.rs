@@ -1,9 +1,8 @@
 //! Slot-by-slot Diversity Beam Search over full legal officer pools (roadmap §2.1).
 //!
-//! Unlike the enumerative generator (which narrows large pools to ~10 captains and ~12 bridge
-//! officers before enumeration), diversity beam search scores **every** legal officer directly
-//! from their compiled LCARS abilities folded against the scenario's static combat gates
-//! ([`fold_static_condition`]), then expands 6 parallel tactical beams slot-by-slot:
+//! Diversity beam search scores **every** legal officer directly from their compiled LCARS
+//! abilities folded against the scenario's static combat gates ([`fold_static_condition`]), then
+//! expands 6 parallel tactical beams slot-by-slot:
 //!
 //! 0. `damage` — weapon/crit/isolytic/apex-shred/shots/proc offense
 //! 1. `survivability` — mitigation/dodge/armor/shield-deflection/enemy-crit-reduction/regen
