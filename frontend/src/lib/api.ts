@@ -947,6 +947,7 @@ export function formatOptimizePhaseLabel(
     linear_eval: "Linear evaluation",
     portfolio_race_coarse: "Portfolio screening",
     portfolio_race_refine: "Portfolio refinement",
+    portfolio_climb: "Improving the best crews",
     portfolio_deep_polish: "Testing crew variations",
     portfolio_confirm: "Confirming portfolio finalists",
   };

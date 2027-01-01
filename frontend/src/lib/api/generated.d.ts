@@ -1260,6 +1260,7 @@ export interface paths {
                     ship: string;
                     hostile: string;
                     sims?: number;
+                    /** @description Most crews the search tests. Omitted uses the default of the strategy, as on `POST /api/optimize`. */
                     max_candidates?: number;
                     /** @description Below-decks pool tier — `strict` (combat modifier only — default), `scored` (all below-decks-ability officers ranked by combat relevance with officer power as tiebreaker), or `relaxed` (all officers, ranked by power). Unknown values fall back to strict. */
                     below_decks_pool_mode?: "strict" | "scored" | "relaxed";
@@ -3565,7 +3566,10 @@ export interface components {
              * @default null
              */
             local_refinement_seeds?: number | null;
-            /** Format: uint32 */
+            /**
+             * Format: uint32
+             * @description Most crews the search tests. Portfolio tests this many in total, and 4,096 when omitted. The other strategies stop proposing crews at this number, or at 10,000 when omitted (`random_stratified`: 384). `genetic` ignores it.
+             */
             max_candidates?: number | null;
             /**
              * Format: uint32
@@ -3604,7 +3608,7 @@ export interface components {
              */
             result_limit?: number | null;
             /**
-             * @description Portfolio strategy only: `"standard"` (default, same as omitted) or `"deep"`. Deep search hill-climbs the top raced crews and the best crew of each captain group with single and paired officer swaps until no tested swap helps, accepting a swap only when it also wins on a fresh set of fights. Adds roughly 2-3 million simulated fights: about 5-10x a 10,000-candidate standard run, and a larger factor for smaller runs. Other strategies ignore it.
+             * @description Portfolio strategy only: `"standard"` (default, same as omitted) or `"deep"`. Deep search hill-climbs the top raced crews and the best crew of each captain group with single and paired officer swaps until no tested swap helps, accepting a swap only when it also wins on a fresh set of fights. Adds roughly 0.4-2.6 million simulated fights: a search with the default number of crews takes about 2-7x as long. Other strategies ignore it.
              * @default null
              */
             search_effort?: string | null;

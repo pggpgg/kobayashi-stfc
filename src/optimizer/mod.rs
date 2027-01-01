@@ -630,7 +630,7 @@ pub struct OptimizeRunOutcome {
 pub struct OptimizeProgressTick {
     pub crews_done: u32,
     pub total_crews: u32,
-    /// Stable labels: `heuristics`, `monte_carlo`, `genetic`, `tiered_scout`, `tiered_scout_refine`, `tiered_confirm`, `exhaustive_scout`, `exhaustive_confirm`, `linear_eval`, `portfolio_race_coarse`, `portfolio_race_refine`, `portfolio_deep_polish`, `portfolio_confirm`.
+    /// Stable labels: `heuristics`, `monte_carlo`, `genetic`, `tiered_scout`, `tiered_scout_refine`, `tiered_confirm`, `exhaustive_scout`, `exhaustive_confirm`, `linear_eval`, `portfolio_race_coarse`, `portfolio_race_refine`, `portfolio_climb`, `portfolio_deep_polish`, `portfolio_confirm`.
     pub phase: &'static str,
     pub partial_top: Option<Vec<RankedCrewResult>>,
 }

@@ -137,7 +137,7 @@ export default function StrategySection({
         <div className="strategy-group strategy-options-group">
           {optimizerStrategy === "portfolio" && (
             <div style={{ fontSize: "0.85rem" }}>
-              <FieldLabelWithHint hint="Deep search hill-climbs the top crews and the best crew of each captain group with single and paired officer swaps. It accepts a swap only when it wins on a fresh set of fights, and it marks crews where no tested swap helps. It adds a roughly fixed amount of work: about 5–10 times the time of a 10,000-crew standard search, and a larger factor for smaller searches.">
+              <FieldLabelWithHint hint="Deep search hill-climbs the top crews and the best crew of each captain group with single and paired officer swaps. It accepts a swap only when it wins on a fresh set of fights, and it marks crews where no tested swap helps. It usually takes 2 to 7 times as long as a standard search with the default number of crews.">
                 <span>Search effort</span>
               </FieldLabelWithHint>
               <select
@@ -152,7 +152,7 @@ export default function StrategySection({
               >
                 <option value="standard">Standard</option>
                 <option value="deep">
-                  Deep — polish top crews until no swap helps (about 5–10×
+                  Deep — polish top crews until no swap helps (about 2–7×
                   longer)
                 </option>
               </select>

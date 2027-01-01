@@ -12,6 +12,7 @@ import {
 } from "./loopClimbRunner";
 import type { LoopGoalId } from "./loopsCatalog";
 import type { LoopRunContext } from "./loopsWorkspaceStorage";
+import { DEFAULT_MAX_CREWS } from "./useOptimizerSettings";
 
 export interface LoopClimbProgress {
   targetId: string;
@@ -38,7 +39,7 @@ export interface StartClimbArgs {
 
 const DEFAULT_SETTINGS: LoopClimbSettings = {
   simsPerCrew: 1000,
-  maxCandidates: 256,
+  maxCandidates: DEFAULT_MAX_CREWS,
   strategy: "portfolio",
   stopCondition: { type: "first_failure" },
   perRungTimeoutMs: DEFAULT_PER_RUNG_TIMEOUT_MS,

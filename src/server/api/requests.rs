@@ -193,6 +193,9 @@ pub struct OptimizeRequest {
     pub ship_level: Option<u32>,
     pub sims: Option<u32>,
     pub seed: Option<u64>,
+    /// Most crews the search tests. Portfolio tests this many in total, and 4,096 when omitted.
+    /// The other strategies stop proposing crews at this number, or at 10,000 when omitted
+    /// (`random_stratified`: 384). `genetic` ignores it.
     pub max_candidates: Option<u32>,
     /// Maximum ranked rows to return after search, scoring and optional novelty ordering.
     /// Omit to return all rows. This does not reduce the search budget.
@@ -246,9 +249,8 @@ pub struct OptimizeRequest {
     /// Portfolio strategy only: `"standard"` (default, same as omitted) or `"deep"`. Deep search
     /// hill-climbs the top raced crews and the best crew of each captain group with single and
     /// paired officer swaps until no tested swap helps, accepting a swap only when it also wins on
-    /// a fresh set of fights. Adds roughly 2-3 million simulated fights: about 5-10x a
-    /// 10,000-candidate standard run, and a larger factor for smaller runs. Other strategies
-    /// ignore it.
+    /// a fresh set of fights. Adds roughly 0.4-2.6 million simulated fights: a search with the
+    /// default number of crews takes about 2-7x as long. Other strategies ignore it.
     #[serde(default)]
     pub search_effort: Option<String>,
     /// Exhaustive strategy only: scout-phase sims per crew before ranking (pair with `exhaustive_scout_top_keep`).

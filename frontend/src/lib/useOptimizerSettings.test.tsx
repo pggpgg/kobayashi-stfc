@@ -1,12 +1,15 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { useOptimizerSettings } from "./useOptimizerSettings";
+import {
+  DEFAULT_MAX_CREWS,
+  useOptimizerSettings,
+} from "./useOptimizerSettings";
 
 describe("#301 grouped optimizer settings", () => {
   it("preserves existing workspace defaults", () => {
     const { result } = renderHook(useOptimizerSettings);
     expect(result.current.settings).toMatchObject({
-      maxCandidates: 256,
+      maxCandidates: 4096,
       optimizerStrategy: "portfolio",
       belowDecksPoolMode: "strict",
       enableLearnedPairPrior: true,
@@ -48,7 +51,7 @@ describe("#301 grouped optimizer settings", () => {
       noveltyLambdaText: "0.6",
       noveltyHistoryAnchors: true,
       optimizeGroupsJson: '[{"officers":["A","B"],"min_count":2}]',
-      maxCandidates: 256,
+      maxCandidates: DEFAULT_MAX_CREWS,
     });
     expect(result.current.update).toBe(update);
   });

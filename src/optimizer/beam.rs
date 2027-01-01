@@ -977,8 +977,8 @@ fn build_role_profile(
 }
 
 /// Scenario-ranked officer lists per seat produced by the LCARS static-folded scorer.
-/// Reused by portfolio's elite neighborhood expansion so 1-slot mutations explore high-value
-/// officers first without recompiling LCARS profiles.
+/// Portfolio's climbing rounds and deep polish take their officer swaps from it, so they try
+/// high-value officers first without recompiling LCARS profiles.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct RankedOfficerSeats {
     pub captains: Vec<String>,

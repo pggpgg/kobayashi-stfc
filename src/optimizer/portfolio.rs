@@ -6,20 +6,20 @@
 //!    - 6-beam slot-by-slot LCARS Diversity Beam Search (`beam_diversity`)
 //!    - Stratified Random exploration across captain strata & below-decks families (`random_stratified`)
 //! 2. **Multi-fidelity Hyperband / Successive-Halving CRN Racing** (`racing.rs`):
-//!    - Screens wide candidate sets through incremental trial brackets (`16 -> 40 -> 80` or
-//!      `16 -> 48 -> 144`) with zero wasted trials, CI-overlap retention, and captain-stratum protection.
+//!    - Screens wide candidate sets through incremental trial brackets (`6 -> 18 -> 54 -> 144`)
+//!      with zero wasted trials, CI-overlap retention, and captain-stratum protection.
 //! 3. **Quality-Diversity (MAP-Elites) Archive** (`qd_archive.rs`):
 //!    - Maintains the best crew per `(captain_group, speed_bucket, survival_bucket)` cell.
-//! 4. **Paired-CRN 1-Slot Elite Neighborhood Expansion** (`portfolio_neighbor`):
-//!    - Generates high-leverage legal 1-slot substitutions around the top diverse Stage-2 racing
-//!      elites (using scenario-ranked LCARS seats plus strided full-pool backups) and races them on
-//!      the exact same CRN seed panel before promotion.
+//! 4. **Climbing rounds** (`portfolio_neighbor`):
+//!    - Half of the crews (see [`CrewPlan`]) go to rounds that swap one officer of the best crews
+//!      found so far. Any officer of the pool can take the seat. Every round races on the exact same
+//!      CRN seed panel, and the next round starts from its results.
 //! 5. **Diverse Archive Promotion + Independent-Seed Confirmation**:
 //!    - Promotes global leaders plus diverse QD archive elites (`qd_archive`), then confirms every
 //!      finalist on a decorrelated confirmation seed so racing selection noise never leaks into
 //!      reported win rates or rankings.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use tracing::info;
 
@@ -29,9 +29,7 @@ use crate::optimizer::beam::{
     propose_diversity_beam_crews_from_pools_with_seats, BeamSearchParams, RankedOfficerSeats,
     METHOD_BEAM_DIVERSITY,
 };
-use crate::optimizer::constraints::{
-    filter_candidates, normalize_officer_name, CrewSearchConstraints,
-};
+use crate::optimizer::constraints::{normalize_officer_name, CrewSearchConstraints};
 use crate::optimizer::crew_generator::{
     build_officer_pools_from_registry_for_tags, filter_officer_pools_for_scenario, CrewCandidate,
     BRIDGE_SLOTS,
@@ -50,7 +48,9 @@ use crate::optimizer::qd_archive::{
     captain_group_lookup_from_registry, resolve_captain_group, BehaviorCell,
     QualityDiversityArchive,
 };
-use crate::optimizer::racing::{run_hyperband_racing_with_shared, RacingConfig};
+use crate::optimizer::racing::{
+    run_hyperband_racing_with_shared, RacingConfig, RacingOutcome, PHASE_RACE_COARSE,
+};
 use crate::optimizer::random_stratified::{StratifiedSampleParams, METHOD_RANDOM_STRATIFIED};
 use crate::optimizer::ranking::{rank_order, RankedCrewResult};
 use crate::optimizer::tiered::{
@@ -67,20 +67,79 @@ pub const METHOD_PORTFOLIO_WARM_START: &str = "warm_start";
 pub const METHOD_PORTFOLIO_NEIGHBOR: &str = "portfolio_neighbor";
 pub const METHOD_QD_ARCHIVE: &str = "qd_archive";
 
-/// Default initial candidate pool size when `max_candidates` is omitted for Portfolio.
-pub const DEFAULT_PORTFOLIO_CANDIDATES: usize = 512;
+/// Progress label of the climbing rounds.
+pub const PHASE_PORTFOLIO_CLIMB: &str = "portfolio_climb";
+
+/// Crews a Portfolio search tests when `max_candidates` is omitted.
+pub const DEFAULT_PORTFOLIO_CANDIDATES: usize = 4_096;
 /// Default deepest racing bracket cap when `tiered_scout_sims` is omitted for Portfolio.
 pub const DEFAULT_PORTFOLIO_SCOUT_CAP: usize = 144;
 /// Maximum behavioral cells retained in the MAP-Elites archive.
 const DEFAULT_ARCHIVE_MAX_CELLS: usize = 128;
 
+/// Climbing rounds that share the climbing crews. Each round builds on the results of the one
+/// before, so more rounds climb further and fewer rounds look wider around each crew.
+const CLIMB_ROUNDS: usize = 12;
+/// Smallest climbing round. A small search runs fewer rounds instead of smaller ones.
+const MIN_CLIMB_ROUND: usize = 24;
+/// Crews that a climbing round builds on: the best one, and the best one whose captain belongs to
+/// another group.
+const CLIMB_ELITES: usize = 2;
+/// A climbing round looks this far down the ranking, in pairs of crews, for swaps nobody tried yet.
+const MAX_CLIMB_PAIRS: usize = 64;
+/// Crews that advance from each rung of a climbing race, and the borderline crews kept with them.
+/// Only the best swaps matter here because the next round starts from them.
+const CLIMB_SURVIVORS: usize = 4;
+
+/// How a search divides its crews. One half explores the whole pool. The other half climbs: round
+/// after round it swaps single officers of the best crews found so far.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CrewPlan {
+    pub explore: usize,
+    pub climb: usize,
+    /// Crews per climbing round.
+    pub climb_round: usize,
+}
+
+impl CrewPlan {
+    pub fn new(max_crews: usize) -> Self {
+        let climb = max_crews / 2;
+        Self {
+            explore: max_crews - climb,
+            climb,
+            climb_round: climb.div_ceil(CLIMB_ROUNDS).max(MIN_CLIMB_ROUND),
+        }
+    }
+
+    /// About how many trials the whole plan races, before confirmation.
+    pub fn expected_race_trials(&self, scout_cap: usize, top_k: usize) -> u64 {
+        let round = |crews: usize| climbing_race(crews, scout_cap, None).expected_trials(crews);
+        let full_rounds = (self.climb / self.climb_round) as u64;
+        RacingConfig::for_workload(self.explore, scout_cap, top_k, None)
+            .expected_trials(self.explore)
+            + full_rounds * round(self.climb_round)
+            + round(self.climb % self.climb_round)
+    }
+}
+
+/// Race settings of one climbing round.
+fn climbing_race(crews: usize, scout_cap: usize, trial_budget: Option<u64>) -> RacingConfig {
+    RacingConfig {
+        min_survivors: CLIMB_SURVIVORS.min(crews.max(1)),
+        max_ci_overlap_extra: CLIMB_SURVIVORS,
+        protect_captain_strata: false,
+        max_protected_strata: 0,
+        ..RacingConfig::for_workload(crews, scout_cap, CLIMB_SURVIVORS, trial_budget)
+    }
+}
+
 /// Workload-scaled deepest racing bracket cap when `tiered_scout_sims` is omitted.
 /// Always stays below `confirm_sims` (at most half when `confirm_sims > 16`) so small smoke runs
 /// never spend more trials racing than confirming.
-pub fn default_portfolio_scout_cap(n_initial: usize, confirm_sims: usize) -> usize {
-    let base = if n_initial <= 32 {
+pub fn default_portfolio_scout_cap(max_crews: usize, confirm_sims: usize) -> usize {
+    let base = if max_crews <= 32 {
         64
-    } else if n_initial <= 128 {
+    } else if max_crews <= 128 {
         96
     } else {
         DEFAULT_PORTFOLIO_SCOUT_CAP
@@ -93,16 +152,9 @@ pub fn default_portfolio_scout_cap(n_initial: usize, confirm_sims: usize) -> usi
 }
 
 /// Workload-scaled confirmation finalist count when `tiered_top_k` is omitted.
-/// Honors small candidate caps (`n_initial < 20`) instead of confirming beyond the requested scope.
-pub fn default_portfolio_top_k(n_initial: usize) -> usize {
-    tiered_top_k_for_workload(n_initial).min(n_initial.max(1))
-}
-
-/// Default Stage-3 1-slot elite neighborhood budget when no explicit racing trial cap is active.
-/// Scales proportionally with `target_total` so tiny smoke runs stay fast while default UI (`256`)
-/// and full (`512`) searches get deep local refinement around their top diverse elites.
-pub fn default_portfolio_neighbor_budget(target_total: usize) -> usize {
-    ((target_total.saturating_mul(3)) / 8).clamp(6, 180)
+/// Honors small candidate caps (`max_crews < 20`) instead of confirming beyond the requested scope.
+pub fn default_portfolio_top_k(max_crews: usize) -> usize {
+    tiered_top_k_for_workload(max_crews).min(max_crews.max(1))
 }
 
 /// Decorrelated confirmation seed for portfolio finalists so selection noise from racing
@@ -190,11 +242,18 @@ impl RacedCrews {
         self.hashes.extend(hashes);
     }
 
-    /// Results in the exact order of [`OptimizationObjective::rank`], one per crew.
-    fn ranked(&self, objective: OptimizationObjective) -> Vec<&SimulationResult> {
+    /// Hash and result of each crew, in the exact order of [`OptimizationObjective::rank`].
+    fn ranked_rows(&self, objective: OptimizationObjective) -> Vec<(u64, &SimulationResult)> {
         rank_order(objective, &self.results, &self.hashes)
             .into_iter()
-            .map(|idx| &self.results[idx])
+            .map(|idx| (self.hashes[idx], &self.results[idx]))
+            .collect()
+    }
+
+    fn ranked(&self, objective: OptimizationObjective) -> Vec<&SimulationResult> {
+        self.ranked_rows(objective)
+            .into_iter()
+            .map(|(_, result)| result)
             .collect()
     }
 }
@@ -223,228 +282,188 @@ impl<'a> CaptainGroups<'a> {
     }
 }
 
-/// Build an ordered list of replacement officer names for a seat: top `lead_n` scenario-ranked
-/// officers plus up to `tail_stride_n` deterministically strided officers from the remaining pool
-/// so officers with unmodeled or exotic mechanics remain reachable in 1-slot local neighborhoods.
-fn neighbor_replacement_pool(
-    ranked_seat: &[String],
-    lead_n: usize,
-    tail_stride_n: usize,
-) -> Vec<&str> {
-    let mut out: Vec<&str> = Vec::with_capacity(lead_n + tail_stride_n);
-    for name in ranked_seat.iter().take(lead_n) {
-        out.push(name.as_str());
-    }
-    if ranked_seat.len() > lead_n && tail_stride_n > 0 {
-        let rest = &ranked_seat[lead_n..];
-        let step = (rest.len() / tail_stride_n).max(1);
-        for name in rest.iter().step_by(step).take(tail_stride_n) {
-            out.push(name.as_str());
-        }
-    }
-    out
+/// An officer who can take a seat, with the name form that crews are compared by.
+struct Replacement<'a> {
+    name: &'a str,
+    normalized: String,
 }
 
-/// Generate high-leverage legal 1-slot neighbors (captain, bridge, below-decks swaps) around the
-/// top diverse Stage-2 racing elites, excluding any crew already in `already_seen`.
-fn generate_elite_neighbors(
-    seed_elites: &[CrewCandidate],
-    ranked_seats: &RankedOfficerSeats,
-    constraints: Option<&CrewSearchConstraints>,
-    already_seen: &mut HashSet<u64>,
-    max_neighbors: usize,
-) -> Vec<CrewCandidate> {
-    if seed_elites.is_empty() || max_neighbors == 0 {
-        return Vec::new();
+fn replacements<'a>(names: impl IntoIterator<Item = &'a String>) -> Vec<Replacement<'a>> {
+    let mut listed: HashSet<String> = HashSet::new();
+    names
+        .into_iter()
+        .map(|name| Replacement {
+            name,
+            normalized: normalize_officer_name(name),
+        })
+        .filter(|r| !r.normalized.is_empty() && listed.insert(r.normalized.clone()))
+        .collect()
+}
+
+#[derive(Clone, Copy)]
+enum Seat {
+    Captain,
+    Bridge(usize),
+    BelowDecks(usize),
+}
+
+/// Every one-officer swap of a crew, for any seat and any officer of the scenario's pools.
+struct SwapPool<'a> {
+    ranked_seats: &'a RankedOfficerSeats,
+    constraints: Option<&'a CrewSearchConstraints>,
+    captains: Vec<Replacement<'a>>,
+    bridge: Vec<Replacement<'a>>,
+    below_decks: Vec<Replacement<'a>>,
+}
+
+impl<'a> SwapPool<'a> {
+    /// Native synergy partners of a captain that come before the other bridge officers.
+    const SYNERGY_PARTNERS: usize = 6;
+
+    fn new(
+        ranked_seats: &'a RankedOfficerSeats,
+        constraints: Option<&'a CrewSearchConstraints>,
+    ) -> Self {
+        Self {
+            ranked_seats,
+            constraints: constraints.filter(|c| !c.is_empty()),
+            captains: replacements(&ranked_seats.captains),
+            bridge: replacements(&ranked_seats.bridge),
+            below_decks: replacements(&ranked_seats.below_decks),
+        }
     }
 
-    let cap_repl = neighbor_replacement_pool(&ranked_seats.captains, 14, 4);
-    let br_repl = neighbor_replacement_pool(&ranked_seats.bridge, 18, 4);
-    let bd_repl = neighbor_replacement_pool(&ranked_seats.below_decks, 16, 4);
-
-    let active_constraints = constraints.filter(|c| !c.is_empty());
-    let apply_constraints = |raw: Vec<CrewCandidate>| -> VecDeque<CrewCandidate> {
-        let filtered = match active_constraints {
-            Some(c) => filter_candidates(raw, c),
-            None => raw,
-        };
-        filtered.into()
-    };
-
-    let mut local_seen: HashSet<u64> = HashSet::new();
-    let mut queues: Vec<(
-        VecDeque<CrewCandidate>,
-        VecDeque<CrewCandidate>,
-        VecDeque<CrewCandidate>,
-    )> = Vec::with_capacity(seed_elites.len());
-
-    for elite in seed_elites {
-        let occupied: HashSet<String> = std::iter::once(&elite.captain)
-            .chain(elite.bridge.iter())
-            .chain(elite.below_decks.iter())
-            .map(|n| normalize_officer_name(n))
-            .filter(|n| !n.is_empty())
+    /// Swaps of one crew for bridge, below decks and captain. Each list starts with the officers
+    /// that the scenario ranks highest and offers every slot an officer before the next officer.
+    fn swaps_of(&self, crew: &CrewCandidate) -> [Vec<(Seat, &'a str)>; 3] {
+        let aboard: HashSet<String> = std::iter::once(&crew.captain)
+            .chain(&crew.bridge)
+            .chain(&crew.below_decks)
+            .map(|name| normalize_officer_name(name))
             .collect();
+        let partners = self
+            .ranked_seats
+            .captain_synergy_partners
+            .get(&normalize_officer_name(&crew.captain));
+        let partners = replacements(partners.into_iter().flatten().take(Self::SYNERGY_PARTNERS));
+        let is_partner = |r: &Replacement| partners.iter().any(|p| p.normalized == r.normalized);
 
-        // Put this captain's native synergy partners ahead of generic bridge replacements (deduped).
-        let cap_norm = normalize_officer_name(&elite.captain);
-        let mut elite_br_repl: Vec<&str> = Vec::with_capacity(6 + br_repl.len());
-        let mut seen_br_norms: HashSet<String> = HashSet::new();
-        if let Some(partners) = ranked_seats.captain_synergy_partners.get(&cap_norm) {
-            for name in partners.iter().take(6) {
-                let norm = normalize_officer_name(name);
-                if !norm.is_empty() && seen_br_norms.insert(norm) {
-                    elite_br_repl.push(name.as_str());
-                }
-            }
-        }
-        for &name in &br_repl {
-            let norm = normalize_officer_name(name);
-            if !norm.is_empty() && seen_br_norms.insert(norm) {
-                elite_br_repl.push(name);
-            }
-        }
-
-        // 1. Bridge 1-slot swaps: replacement rank outer, slot index inner so every slot gets top picks.
-        let bridge_slots = elite.bridge.len().min(BRIDGE_SLOTS);
-        let mut bridge_raw = Vec::new();
-        for &cand_name in &elite_br_repl {
-            let norm = normalize_officer_name(cand_name);
-            if norm.is_empty() || occupied.contains(&norm) {
-                continue;
-            }
-            for slot_idx in 0..bridge_slots {
-                let mut next = elite.clone();
-                next.bridge[slot_idx] = cand_name.to_string();
-                let h = crew_candidate_stable_hash(&next);
-                if !already_seen.contains(&h) && local_seen.insert(h) {
-                    bridge_raw.push(next);
-                }
-            }
-        }
-
-        // 2. Below-decks 1-slot swaps: replacement rank outer, slot index inner so later BD slots
-        //    (e.g., slots 4..7 on high-tier ships) receive top replacements before budget runs out.
-        let mut bd_raw = Vec::new();
-        for &cand_name in &bd_repl {
-            let norm = normalize_officer_name(cand_name);
-            if norm.is_empty() || occupied.contains(&norm) {
-                continue;
-            }
-            for slot_idx in 0..elite.below_decks.len() {
-                let mut next = elite.clone();
-                next.below_decks[slot_idx] = cand_name.to_string();
-                let h = crew_candidate_stable_hash(&next);
-                if !already_seen.contains(&h) && local_seen.insert(h) {
-                    bd_raw.push(next);
-                }
-            }
-        }
-
-        // 3. Captain 1-slot swaps (keeping proven bridge + below-decks core intact).
-        let mut cap_raw = Vec::new();
-        for &cand_name in &cap_repl {
-            let norm = normalize_officer_name(cand_name);
-            if norm.is_empty() || occupied.contains(&norm) {
-                continue;
-            }
-            let mut next = elite.clone();
-            next.captain = cand_name.to_string();
-            let h = crew_candidate_stable_hash(&next);
-            if !already_seen.contains(&h) && local_seen.insert(h) {
-                cap_raw.push(next);
-            }
-        }
-
-        queues.push((
-            apply_constraints(bridge_raw),
-            apply_constraints(bd_raw),
-            apply_constraints(cap_raw),
-        ));
+        let bridge = partners
+            .iter()
+            .chain(self.bridge.iter().filter(|r| !is_partner(r)))
+            .filter(|r| !aboard.contains(&r.normalized))
+            .flat_map(|r| {
+                (0..crew.bridge.len().min(BRIDGE_SLOTS)).map(|slot| (Seat::Bridge(slot), r.name))
+            })
+            .collect();
+        let below_decks = self
+            .below_decks
+            .iter()
+            .filter(|r| !aboard.contains(&r.normalized))
+            .flat_map(|r| (0..crew.below_decks.len()).map(|slot| (Seat::BelowDecks(slot), r.name)))
+            .collect();
+        let captains = self
+            .captains
+            .iter()
+            .filter(|r| !aboard.contains(&r.normalized))
+            .map(|r| (Seat::Captain, r.name))
+            .collect();
+        [bridge, below_decks, captains]
     }
 
-    // Round-robin interleave across seed elites (2 bridge, 2 below-decks, 1 captain per round)
-    // so every elite and every seat family receives neighborhood coverage under truncation.
-    let mut accepted = Vec::with_capacity(max_neighbors);
-    'outer: loop {
-        let mut progressed = false;
-        for (bridge_q, bd_q, cap_q) in &mut queues {
-            for (q, quota) in [(bridge_q, 2usize), (bd_q, 2usize), (cap_q, 1usize)] {
-                let mut taken = 0usize;
-                while taken < quota {
-                    let Some(crew) = q.pop_front() else {
-                        break;
-                    };
-                    let h = crew_candidate_stable_hash(&crew);
-                    if already_seen.insert(h) {
-                        accepted.push(crew);
-                        taken += 1;
-                        progressed = true;
-                        if accepted.len() >= max_neighbors {
-                            break 'outer;
+    /// Add swaps of `elites` that are not in `already_seen` to `round` until it holds `round_size`
+    /// crews. Crews and seats take turns (2 bridge, 2 below decks and 1 captain swap per crew), so a
+    /// small round still covers all of them. Returns whether any swap is left.
+    fn fill_round(
+        &self,
+        elites: &[&CrewCandidate],
+        already_seen: &mut HashSet<u64>,
+        round: &mut Vec<CrewCandidate>,
+        round_size: usize,
+    ) -> bool {
+        const SWAPS_PER_TURN: [usize; 3] = [2, 2, 1];
+        let mut queues: Vec<_> = elites
+            .iter()
+            .map(|&elite| (elite, self.swaps_of(elite).map(Vec::into_iter)))
+            .collect();
+        loop {
+            let mut progressed = false;
+            for (elite, seats) in &mut queues {
+                for (swaps, turn) in seats.iter_mut().zip(SWAPS_PER_TURN) {
+                    for _ in 0..turn {
+                        if round.len() >= round_size {
+                            return true;
                         }
+                        let fresh = swaps.find_map(|(seat, name)| {
+                            let crew = with_swap(elite, seat, name);
+                            let hash = crew_candidate_stable_hash(&crew);
+                            let allowed = !already_seen.contains(&hash)
+                                && self.constraints.is_none_or(|c| c.satisfies(&crew));
+                            allowed.then_some((hash, crew))
+                        });
+                        let Some((hash, crew)) = fresh else { break };
+                        already_seen.insert(hash);
+                        round.push(crew);
+                        progressed = true;
                     }
                 }
             }
-        }
-        if !progressed {
-            break;
-        }
-    }
-    accepted
-}
-
-/// Select up to `max_elites` diverse racing elites (top `leader_count` global + distinct
-/// captain-group leaders) as seeds for neighborhood expansion. Stage 3 uses 2 leaders.
-fn select_neighborhood_seed_elites(
-    sorted_raced: &[&SimulationResult],
-    group_lookup: &HashMap<String, String>,
-    max_elites: usize,
-    leader_count: usize,
-) -> Vec<CrewCandidate> {
-    if sorted_raced.is_empty() || max_elites == 0 {
-        return Vec::new();
-    }
-    let mut seeds: Vec<CrewCandidate> = Vec::with_capacity(max_elites);
-    let mut seen_hashes: HashSet<u64> = HashSet::new();
-    let mut seen_groups: HashSet<String> = HashSet::new();
-
-    // Always seed from the top overall Stage-2 leaders.
-    for row in sorted_raced.iter().take(leader_count.min(max_elites)) {
-        let h = crew_candidate_stable_hash(&row.candidate);
-        if seen_hashes.insert(h) {
-            seen_groups.insert(resolve_captain_group(&row.candidate.captain, group_lookup));
-            seeds.push(row.candidate.clone());
-        }
-    }
-
-    // Add leaders from distinct captain groups so neighborhood refinement explores multiple archetypes.
-    for row in sorted_raced.iter().skip(leader_count) {
-        if seeds.len() >= max_elites {
-            break;
-        }
-        let g = resolve_captain_group(&row.candidate.captain, group_lookup);
-        if !seen_groups.contains(&g) {
-            let h = crew_candidate_stable_hash(&row.candidate);
-            if seen_hashes.insert(h) {
-                seen_groups.insert(g);
-                seeds.push(row.candidate.clone());
+            if !progressed {
+                return false;
             }
         }
     }
+}
 
-    // Fill any remaining slots with next highest-ranked crews.
-    for row in sorted_raced {
-        if seeds.len() >= max_elites {
+fn with_swap(crew: &CrewCandidate, seat: Seat, name: &str) -> CrewCandidate {
+    let mut next = crew.clone();
+    *match seat {
+        Seat::Captain => &mut next.captain,
+        Seat::Bridge(slot) => &mut next.bridge[slot],
+        Seat::BelowDecks(slot) => &mut next.below_decks[slot],
+    } = name.to_string();
+    next
+}
+
+/// Positions of up to `max_elites` crews to build on, from a ranking given as its captains: the
+/// `leader_count` best crews, then the best crew of each further captain group, then the next best.
+fn select_diverse_elites<'a>(
+    ranked_captains: impl Iterator<Item = &'a str> + Clone,
+    captain_groups: &mut CaptainGroups,
+    max_elites: usize,
+    leader_count: usize,
+) -> Vec<usize> {
+    let mut picked: Vec<usize> = Vec::with_capacity(max_elites);
+    let mut groups: HashSet<Arc<str>> = HashSet::new();
+    for (position, captain) in ranked_captains.clone().enumerate() {
+        if picked.len() >= max_elites {
             break;
         }
-        let h = crew_candidate_stable_hash(&row.candidate);
-        if seen_hashes.insert(h) {
-            seeds.push(row.candidate.clone());
+        if groups.insert(captain_groups.of(captain)) || position < leader_count {
+            picked.push(position);
         }
     }
+    for position in 0..ranked_captains.count() {
+        if picked.len() >= max_elites {
+            break;
+        }
+        if !picked.contains(&position) {
+            picked.push(position);
+        }
+    }
+    picked
+}
 
-    seeds
+/// Add the trials of one race to the search's totals.
+fn record_race_trials(stats: &mut TieredScoutBudgetStats, race: &RacingOutcome) {
+    for (rung, bracket) in race.brackets.iter().enumerate() {
+        if rung == 0 {
+            stats.coarse_pass_trials += bracket.trials_executed;
+        } else {
+            stats.refine_pass_trials += bracket.trials_executed;
+        }
+    }
+    stats.scout_trials_executed_total += race.executed_trials;
 }
 
 /// Run the full multi-lane discovery portfolio using `DataRegistry` with cooperative progress and
@@ -474,16 +493,17 @@ where
     );
     shared.single_fight_objective = scenario.objective;
 
-    let target_total = scenario
+    let max_crews = scenario
         .max_candidates
         .unwrap_or(DEFAULT_PORTFOLIO_CANDIDATES)
         .max(1);
-    let beam_target = ((target_total as f64) * 0.55).round().max(1.0) as usize;
-    let random_target = target_total.saturating_sub(beam_target).max(1);
+    let plan = CrewPlan::new(max_crews);
+    let beam_target = ((plan.explore as f64) * 0.55).round().max(1.0) as usize;
+    let random_target = plan.explore.saturating_sub(beam_target);
 
     let mut lanes = LaneRecord::default();
-    let mut seen_hashes: HashSet<u64> = HashSet::with_capacity(target_total * 2);
-    let mut initial_candidates: Vec<CrewCandidate> = Vec::with_capacity(target_total + 32);
+    let mut seen_hashes: HashSet<u64> = HashSet::with_capacity(max_crews + 32);
+    let mut initial_candidates: Vec<CrewCandidate> = Vec::with_capacity(plan.explore + 32);
 
     // Lane 1: Warm-start crews (eligibility + constraints filtered).
     let crew_rules = CrewRules::new(scenario, Some(registry));
@@ -556,7 +576,8 @@ where
     // Lane 3: Stratified Random exploration over scenario-filtered legal pools (bypasses static bias).
     // If beam produced fewer crews than `beam_target` (e.g. tight constraints), hand leftover
     // candidate slots to stratified random so total breadth stays high.
-    let effective_random_target = target_total
+    let effective_random_target = plan
+        .explore
         .saturating_sub(initial_candidates.len())
         .max(random_target);
     let random_crews = match scenario_pools.as_ref() {
@@ -593,11 +614,11 @@ where
     let n_initial = initial_candidates.len();
     let scout_cap = scenario
         .tiered_scout_sims
-        .unwrap_or_else(|| default_portfolio_scout_cap(n_initial, scenario.simulation_count))
+        .unwrap_or_else(|| default_portfolio_scout_cap(max_crews, scenario.simulation_count))
         .max(1);
     let top_k = scenario
         .tiered_top_k
-        .unwrap_or_else(|| default_portfolio_top_k(n_initial))
+        .unwrap_or_else(|| default_portfolio_top_k(max_crews))
         .max(1);
 
     if n_initial == 0 || !eval_should_continue() {
@@ -625,15 +646,12 @@ where
     let group_lookup = captain_group_lookup_from_registry(registry);
     let total_racing_budget = scenario.portfolio_racing_trial_budget;
 
-    // Split optional racing trial budget: ~78% for initial multi-lane racing, ~22% reserved for
-    // Stage-3 1-slot elite neighborhood expansion (with any Stage-2 surplus carried forward).
-    let stage2_budget = total_racing_budget.map(|b| {
-        if b >= 4_000 {
-            (b.saturating_mul(78)) / 100
-        } else {
-            b
-        }
-    });
+    // Climbing tests whatever exploring left of the crew limit. That can differ from the plan by a
+    // few crews: warm-start crews come on top of the other lanes, and tight constraints leave gaps.
+    let climb_crews = max_crews.saturating_sub(n_initial);
+    // An optional racing trial budget is split like the crews. Climbing also gets what is left over.
+    let explore_budget =
+        total_racing_budget.map(|budget| budget.div_ceil(if climb_crews > 0 { 2 } else { 1 }));
 
     info!(
         strategy = "portfolio",
@@ -649,7 +667,7 @@ where
     );
 
     // Stage 2: Multi-fidelity Hyperband / Successive-Halving CRN racing on initial pool.
-    let mut stage2_cfg = RacingConfig::for_workload(n_initial, scout_cap, top_k, stage2_budget);
+    let mut stage2_cfg = RacingConfig::for_workload(n_initial, scout_cap, top_k, explore_budget);
     stage2_cfg.objective = scenario.objective;
     let stage2 = run_hyperband_racing_with_shared(
         &shared,
@@ -663,13 +681,7 @@ where
     );
 
     let mut budget_stats = TieredScoutBudgetStats::default();
-    if let Some(b0) = stage2.brackets.first() {
-        budget_stats.coarse_pass_trials += b0.trials_executed;
-    }
-    for b in stage2.brackets.iter().skip(1) {
-        budget_stats.refine_pass_trials += b.trials_executed;
-    }
-    budget_stats.scout_trials_executed_total += stage2.executed_trials;
+    record_race_trials(&mut budget_stats, &stage2);
 
     if stage2.cancelled || stage2.all_results.is_empty() {
         return PortfolioOutcome {
@@ -704,10 +716,11 @@ where
     // refinement may add to them after this search raced them without confirming.
     let refinement_follows = scenario.local_refinement.is_some();
     let mut qd_cells_by_hash: HashMap<u64, String> = HashMap::new();
-    let mut archive_raced = |archive: &mut QualityDiversityArchive,
-                             cells: &mut HashMap<u64, String>,
-                             results: &[SimulationResult],
-                             hashes: &[u64]| {
+    let archive_raced = |archive: &mut QualityDiversityArchive,
+                         cells: &mut HashMap<u64, String>,
+                         captain_groups: &mut CaptainGroups,
+                         results: &[SimulationResult],
+                         hashes: &[u64]| {
         for (sim, &hash) in results.iter().zip(hashes) {
             let group = captain_groups.of(&sim.candidate.captain);
             if refinement_follows {
@@ -720,84 +733,99 @@ where
     archive_raced(
         &mut archive,
         &mut qd_cells_by_hash,
+        &mut captain_groups,
         &raced.results,
         &raced.hashes,
     );
 
-    // Stage 3: Paired-CRN 1-slot elite neighborhood expansion around top diverse Stage-2 elites.
-    let remaining_racing_budget = total_racing_budget
-        .map(|total| total.saturating_sub(budget_stats.scout_trials_executed_total));
-    let can_expand_neighbors =
-        eval_should_continue() && remaining_racing_budget.is_none_or(|rem| rem >= 640);
+    // Stage 3: climbing rounds. Each one swaps single officers of the best crews so far.
+    let swaps = SwapPool::new(&ranked_seats, scenario.constraints.as_ref());
+    let mut climbed = 0usize;
+    // Crews whose swaps have all been tried.
+    let mut exhausted: HashSet<u64> = HashSet::new();
+    while climbed < climb_crews && eval_should_continue() {
+        let round_size = plan.climb_round.min(climb_crews - climbed);
+        let remaining_budget = total_racing_budget
+            .map(|total| total.saturating_sub(budget_stats.scout_trials_executed_total));
+        let mut round_cfg = climbing_race(round_size, scout_cap, remaining_budget);
+        round_cfg.objective = scenario.objective;
+        // A budget that cannot give every crew of the round its first fights counts as spent.
+        let first_fights = (round_size * round_cfg.brackets[0]) as u64;
+        if remaining_budget.is_some_and(|left| left < first_fights) {
+            break;
+        }
 
-    let mut neighbor_count = 0usize;
-    if can_expand_neighbors {
-        let sorted_stage2 = raced.ranked(scenario.objective);
-        let max_elites = if target_total <= 24 { 2 } else { 4 };
-        let seed_elites =
-            select_neighborhood_seed_elites(&sorted_stage2, &group_lookup, max_elites, 2);
-        let max_neighbors = match remaining_racing_budget {
-            Some(rem) => ((rem / 28).clamp(24, 240)) as usize,
-            None => default_portfolio_neighbor_budget(target_total),
-        };
-        let neighbors = generate_elite_neighbors(
-            &seed_elites,
-            &ranked_seats,
-            scenario.constraints.as_ref(),
-            &mut seen_hashes,
-            max_neighbors,
-        );
-        let neighbors = crew_rules.apply(neighbors);
-        neighbor_count = neighbors.len();
+        let mut open = raced.ranked_rows(scenario.objective);
+        let leaders = open.iter().take(5).map(|(_, r)| (*r).clone()).collect();
+        let mut leaders = Some(scenario.objective.rank(leaders));
+        open.retain(|(hash, _)| !exhausted.contains(hash));
 
-        if !neighbors.is_empty() {
-            for crew in &neighbors {
-                let h = crew_candidate_stable_hash(crew);
-                lanes.record(h, METHOD_PORTFOLIO_NEIGHBOR);
+        let mut neighbors: Vec<CrewCandidate> = Vec::with_capacity(round_size);
+        for _ in 0..MAX_CLIMB_PAIRS {
+            let captains = open.iter().map(|(_, r)| r.candidate.captain.as_str());
+            let elites = select_diverse_elites(captains, &mut captain_groups, CLIMB_ELITES, 1);
+            let crews: Vec<&CrewCandidate> = elites.iter().map(|&i| &open[i].1.candidate).collect();
+            if swaps.fill_round(&crews, &mut seen_hashes, &mut neighbors, round_size) {
+                break;
             }
-            let mut stage3_cfg = RacingConfig::for_workload(
-                neighbors.len(),
-                scout_cap,
-                top_k.min(8),
-                remaining_racing_budget,
-            );
-            // Neighbors are already focused around proven elites; concentrate depth quickly.
-            stage3_cfg.objective = scenario.objective;
-            stage3_cfg.protect_captain_strata = false;
-            stage3_cfg.max_protected_strata = 0;
-
-            let stage3 = run_hyperband_racing_with_shared(
-                &shared,
-                neighbors,
-                scenario.seed, // Same CRN seed panel as Stage 2 for paired comparisons!
-                scenario.chain_grind.as_ref(),
-                &stage3_cfg,
-                &group_lookup,
-                None,
-                |tick| eval_should_continue() && on_progress(tick),
-            );
-            if let Some(b0) = stage3.brackets.first() {
-                budget_stats.coarse_pass_trials += b0.trials_executed;
+            for &position in elites.iter().rev() {
+                exhausted.insert(open.remove(position).0);
             }
-            for b in stage3.brackets.iter().skip(1) {
-                budget_stats.refine_pass_trials += b.trials_executed;
-            }
-            budget_stats.scout_trials_executed_total += stage3.executed_trials;
-
-            if !stage3.cancelled {
-                archive_raced(
-                    &mut archive,
-                    &mut qd_cells_by_hash,
-                    &stage3.all_results,
-                    &stage3.result_hashes,
-                );
-                raced.extend(stage3.all_results, stage3.result_hashes);
+            if open.is_empty() {
+                break;
             }
         }
+        let neighbors = crew_rules.apply(neighbors);
+        if neighbors.is_empty() {
+            break;
+        }
+        for crew in &neighbors {
+            lanes.record(crew_candidate_stable_hash(crew), METHOD_PORTFOLIO_NEIGHBOR);
+        }
+
+        let n_round = neighbors.len();
+        let round = run_hyperband_racing_with_shared(
+            &shared,
+            neighbors,
+            scenario.seed, // Same CRN seed panel as Stage 2 for paired comparisons!
+            scenario.chain_grind.as_ref(),
+            &round_cfg,
+            &group_lookup,
+            None,
+            |tick| {
+                // One steady count for all rounds. The preview shows the best crews of the whole
+                // search, not those of the current round.
+                let tested = if tick.phase == PHASE_RACE_COARSE {
+                    tick.crews_done as usize
+                } else {
+                    n_round
+                };
+                eval_should_continue()
+                    && on_progress(OptimizeProgressTick {
+                        crews_done: (climbed + tested) as u32,
+                        total_crews: climb_crews as u32,
+                        phase: PHASE_PORTFOLIO_CLIMB,
+                        partial_top: leaders.take(),
+                    })
+            },
+        );
+        climbed += n_round;
+        record_race_trials(&mut budget_stats, &round);
+        if round.cancelled {
+            break;
+        }
+        archive_raced(
+            &mut archive,
+            &mut qd_cells_by_hash,
+            &mut captain_groups,
+            &round.all_results,
+            &round.result_hashes,
+        );
+        raced.extend(round.all_results, round.result_hashes);
     }
 
     budget_stats.scout_trials_final = raced.results.iter().map(|r| r.trials_run as u64).sum();
-    let total_screened = n_initial + neighbor_count;
+    let total_screened = n_initial + climbed;
 
     // Stage 3b (opt-in): deep polish of the top raced crews and each captain group's best crew.
     let mut deep_polish_report: Option<DeepPolishReport> = None;
@@ -806,24 +834,15 @@ where
     if let Some(deep_params) = scenario.deep_polish.as_ref() {
         if eval_should_continue() {
             let sorted_for_deep = raced.ranked(scenario.objective);
-            let seed_crews = select_neighborhood_seed_elites(
-                &sorted_for_deep,
-                &group_lookup,
+            let seed_sims: Vec<SimulationResult> = select_diverse_elites(
+                sorted_for_deep.iter().map(|r| r.candidate.captain.as_str()),
+                &mut captain_groups,
                 deep_params.max_seeds,
                 deep_params.leader_seeds,
-            );
-            let by_hash: HashMap<u64, &SimulationResult> = sorted_for_deep
-                .iter()
-                .map(|r| (crew_candidate_stable_hash(&r.candidate), *r))
-                .collect();
-            let seed_sims: Vec<SimulationResult> = seed_crews
-                .iter()
-                .filter_map(|c| {
-                    by_hash
-                        .get(&crew_candidate_stable_hash(c))
-                        .map(|r| (*r).clone())
-                })
-                .collect();
+            )
+            .into_iter()
+            .map(|position| sorted_for_deep[position].clone())
+            .collect();
             let polish = run_deep_polish(
                 &DeepPolishInputs {
                     objective: scenario.objective,
@@ -1005,7 +1024,7 @@ where
         seed = scenario.seed,
         confirm_seed,
         screened_crews = total_screened as u64,
-        neighbor_crews = neighbor_count as u64,
+        climbing_crews = climbed as u64,
         archive_cells = archive.len() as u64,
         confirmed_crews = ranked.len() as u64,
         scout_trials_executed = budget_stats.scout_trials_executed_total,
@@ -1382,9 +1401,6 @@ mod tests {
         assert_eq!(default_portfolio_scout_cap(256, 5_000), 144);
         assert_eq!(default_portfolio_top_k(12), 12);
         assert_eq!(default_portfolio_top_k(256), 20);
-        assert_eq!(default_portfolio_neighbor_budget(12), 6);
-        assert_eq!(default_portfolio_neighbor_budget(256), 96);
-        assert_eq!(default_portfolio_neighbor_budget(512), 180);
 
         let registry = DataRegistry::load().expect("registry loads");
         let mut scenario = sample_scenario(12, None);
@@ -1412,13 +1428,13 @@ mod tests {
     }
 
     #[test]
-    fn generate_elite_neighbors_interleaves_elites_bd_slots_and_synergy_partners() {
+    fn a_round_of_swaps_covers_every_elite_seat_and_synergy_partner() {
         let make_elite = |cap: &str, tag: &str| CrewCandidate {
             captain: cap.to_string(),
             bridge: vec![format!("B1_{tag}"), format!("B2_{tag}")],
             below_decks: (0..7).map(|i| format!("BD{i}_{tag}")).collect(),
         };
-        let elites = vec![
+        let elites = [
             make_elite("CapOne", "e0"),
             make_elite("CapTwo", "e1"),
             make_elite("CapThree", "e2"),
@@ -1431,8 +1447,11 @@ mod tests {
             below_decks: vec!["BDTop".to_string()],
             captain_synergy_partners: synergy_partners,
         };
+        let swaps = SwapPool::new(&ranked_seats, None);
+        let elites: Vec<&CrewCandidate> = elites.iter().collect();
         let mut seen = HashSet::new();
-        let neighbors = generate_elite_neighbors(&elites, &ranked_seats, None, &mut seen, 24);
+        let mut neighbors = Vec::new();
+        assert!(swaps.fill_round(&elites, &mut seen, &mut neighbors, 24));
         assert_eq!(neighbors.len(), 24);
 
         // Every seed elite receives neighbors despite tight max_neighbors=24.
@@ -1455,5 +1474,143 @@ mod tests {
                 .any(|c| c.captain == "CapOne" && c.below_decks[4..].iter().any(|b| b == "BDTop")),
             "expected BDTop replacement on below_decks[4..7]"
         );
+    }
+
+    #[test]
+    fn swaps_reach_every_officer_in_every_seat_and_then_run_out() {
+        let crew = CrewCandidate {
+            captain: "Cap".into(),
+            bridge: vec!["B1".into(), "B2".into()],
+            below_decks: vec!["D1".into(), "D2".into(), "D3".into()],
+        };
+        let officers = |prefix: &str, n: usize| (1..=n).map(|i| format!("{prefix}{i}")).collect();
+        let ranked_seats = RankedOfficerSeats {
+            captains: officers("C", 40),
+            // B1 and B2 are aboard already, so they cannot take another seat.
+            bridge: officers("B", 52),
+            below_decks: officers("D", 33),
+            captain_synergy_partners: HashMap::new(),
+        };
+        let swaps = SwapPool::new(&ranked_seats, None);
+        let mut seen = HashSet::from([crew_candidate_stable_hash(&crew)]);
+        let mut round = Vec::new();
+        assert!(!swaps.fill_round(&[&crew], &mut seen, &mut round, 10_000));
+        assert_eq!(round.len(), 40 + 2 * 50 + 3 * 30);
+        assert_eq!(seen.len(), round.len() + 1, "a swap was offered twice");
+
+        let before = round.len();
+        assert!(!swaps.fill_round(&[&crew], &mut seen, &mut round, 10_000));
+        assert_eq!(round.len(), before);
+
+        let only_c7 = CrewSearchConstraints {
+            captain_must_be: vec!["C7".into()],
+            ..CrewSearchConstraints::default()
+        };
+        let mut round = Vec::new();
+        SwapPool::new(&ranked_seats, Some(&only_c7)).fill_round(
+            &[&crew],
+            &mut HashSet::new(),
+            &mut round,
+            10_000,
+        );
+        assert_eq!(round.len(), 1);
+        assert_eq!(round[0].captain, "C7");
+    }
+
+    #[test]
+    fn a_search_climbs_within_its_crew_limit_and_reports_steady_progress() {
+        let registry = DataRegistry::load().expect("registry loads");
+        let mut remembered: Vec<CrewCandidate> = Vec::new();
+        for (max_crews, warm_crews) in [(1, 0), (2, 0), (31, 0), (150, 0), (150, 5), (256, 0)] {
+            let plan = CrewPlan::new(max_crews);
+            assert_eq!(plan.explore + plan.climb, max_crews);
+            let mut scenario = sample_scenario(max_crews, None);
+            scenario.warm_start = remembered.iter().take(warm_crews).cloned().collect();
+            assert_eq!(scenario.warm_start.len(), warm_crews);
+            let mut climbing: Vec<(u32, u32)> = Vec::new();
+            let mut previews = 0;
+            let out = run_portfolio_with_registry_with_progress(
+                &registry,
+                &scenario,
+                |tick| {
+                    if tick.phase == PHASE_PORTFOLIO_CLIMB {
+                        climbing.push((tick.crews_done, tick.total_crews));
+                        previews += usize::from(tick.partial_top.is_some());
+                    }
+                    true
+                },
+                || true,
+            );
+            assert_eq!(out.resolved_params.0, max_crews);
+            let climbed = out
+                .proposing_methods_by_hash
+                .values()
+                .any(|methods| methods.iter().any(|m| m == METHOD_PORTFOLIO_NEIGHBOR));
+            assert_eq!(climbed, plan.climb > 0, "{max_crews} crews");
+            assert!(
+                climbing.windows(2).all(|w| w[0].0 <= w[1].0),
+                "{climbing:?}"
+            );
+            let climb_crews = climbing.first().map_or(0, |t| t.1 as usize);
+            assert!(climb_crews.abs_diff(plan.climb) <= warm_crews + 2);
+            assert!(climbing.iter().all(|t| t.1 as usize == climb_crews));
+            assert_eq!(
+                climbing.last().map_or(0, |t| t.0 as usize),
+                climb_crews,
+                "every climbing crew is reported"
+            );
+            assert_eq!(previews, climb_crews.div_ceil(plan.climb_round));
+            // The forecast behind run time estimates and trial budgets stays close to the real cost.
+            let forecast = plan.expected_race_trials(48, 6) as f64;
+            let executed = out.scout_budget.scout_trials_executed_total as f64;
+            assert!(
+                (0.6..=1.05).contains(&(executed / forecast)),
+                "{max_crews} crews: {executed} trials, forecast {forecast}"
+            );
+            let finalists = out.ranked.into_iter().map(|row| CrewCandidate {
+                captain: row.captain,
+                bridge: row.bridge,
+                below_decks: row.below_decks,
+            });
+            remembered = finalists.collect();
+        }
+    }
+
+    #[test]
+    fn a_racing_budget_is_never_exceeded() {
+        let registry = DataRegistry::load().expect("registry loads");
+        for budget in [1_000, 1_500, 2_000, 3_500, 6_000] {
+            let out = run_portfolio_with_registry_with_progress(
+                &registry,
+                &sample_scenario(120, Some(budget)),
+                |_| true,
+                || true,
+            );
+            let executed = out.scout_budget.scout_trials_executed_total;
+            assert!(executed <= budget, "{executed} trials, budget {budget}");
+            assert!(executed * 2 > budget, "{executed} trials, budget {budget}");
+        }
+    }
+
+    #[test]
+    fn climbing_stops_when_no_swap_is_left() {
+        let registry = DataRegistry::load().expect("registry loads");
+        let mut scenario = sample_scenario(40, None);
+        scenario.below_decks_slots = 1;
+        let search = |scenario: &OptimizationScenario<'_>| {
+            run_portfolio_with_registry_with_progress(&registry, scenario, |_| true, || true)
+        };
+        // With this captain and bridge fixed, only the below-decks seat is left to choose.
+        let fixed = search(&scenario).ranked.remove(0);
+        scenario.max_candidates = Some(4_000);
+        scenario.constraints = Some(CrewSearchConstraints {
+            captain_must_be: vec![fixed.captain.clone()],
+            bridge_must_include: fixed.bridge.clone(),
+            ..CrewSearchConstraints::default()
+        });
+        let out = search(&scenario);
+        assert!(!out.ranked.is_empty());
+        assert!(out.resolved_params.0 < 400, "{:?}", out.resolved_params);
+        assert!(out.ranked.iter().all(|r| r.captain == fixed.captain));
     }
 }

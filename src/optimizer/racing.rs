@@ -1,7 +1,7 @@
 //! Multi-fidelity Hyperband / Successive Halving racing with Common Random Numbers (CRN).
 //!
 //! Instead of spending an equal flat scouting budget on every candidate, racing screens a wide
-//! candidate pool through geometrically increasing trial rungs (e.g. `16 -> 48 -> 144`) using
+//! candidate pool through geometrically increasing trial rungs (e.g. `6 -> 18 -> 54 -> 144`) using
 //! incremental [`CandidateTrialAccumulator`] advancement under the shared scenario seed panel.
 //!
 //! Properties:
@@ -38,12 +38,19 @@ const PARTIAL_TOP_MIN_INTERVAL: Duration = Duration::from_millis(200);
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(40);
 /// Best crews by racing score that a live preview ranks to find its top five.
 const PARTIAL_TOP_POOL: usize = 32;
+/// Label of a progress report from the first rung of a race, where every crew fights.
+pub(crate) const PHASE_RACE_COARSE: &str = "portfolio_race_coarse";
+/// Label of a progress report from a deeper rung.
+pub(crate) const PHASE_RACE_REFINE: &str = "portfolio_race_refine";
+/// Trials of the first rung. Every crew fights the same few fights, which is enough to drop the
+/// hopeless majority of a wide pool.
+const FIRST_RUNG: usize = 6;
 
 /// Configuration for multi-fidelity Successive Halving / Hyperband racing.
 #[derive(Debug, Clone)]
 pub struct RacingConfig {
     pub objective: OptimizationObjective,
-    /// Strictly increasing cumulative trial counts per bracket (e.g. `[16, 48, 144]`).
+    /// Strictly increasing cumulative trial counts per bracket (e.g. `[6, 18, 54, 144]`).
     pub brackets: Vec<usize>,
     /// Survival divisor between consecutive brackets (default `3`: keep ~1/3 per rung).
     pub halving_factor: usize,
@@ -84,43 +91,51 @@ impl RacingConfig {
             pinned_hashes: HashSet::new(),
         }
     }
+
+    /// Crews that leave a rung after `field` crews fought in it, counting every borderline and
+    /// protected crew that the configuration allows.
+    fn expected_survivors(&self, field: usize, bracket_index: usize) -> usize {
+        let protected = if self.protect_captain_strata && bracket_index == 0 {
+            self.max_protected_strata
+        } else {
+            0
+        };
+        let kept = (field / self.halving_factor.max(2)).max(self.min_survivors);
+        field.min(kept + self.max_ci_overlap_extra + protected)
+    }
+
+    /// About how many trials a race of `n_candidates` crews takes. Used to plan a trial budget and to
+    /// estimate run time.
+    pub fn expected_trials(&self, n_candidates: usize) -> u64 {
+        let mut field = n_candidates;
+        let mut done = 0usize;
+        let mut trials = 0u64;
+        for (bracket_index, &rung) in self.brackets.iter().enumerate() {
+            trials += (field * rung.saturating_sub(done)) as u64;
+            done = rung;
+            field = self.expected_survivors(field, bracket_index);
+        }
+        trials
+    }
 }
 
 /// Build a geometric progression of cumulative trial rungs ending at `scout_cap`.
 ///
 /// Examples:
-/// - `scout_cap = 20`  -> `[20]`
-/// - `scout_cap = 80`  -> `[16, 40, 80]`
-/// - `scout_cap = 144` -> `[16, 48, 144]`
-/// - `scout_cap = 500` -> `[24, 72, 216, 500]`
+/// - `scout_cap = 8`   -> `[8]`
+/// - `scout_cap = 80`  -> `[6, 18, 54, 80]`
+/// - `scout_cap = 144` -> `[6, 18, 54, 144]`
+/// - `scout_cap = 500` -> `[6, 18, 54, 162, 500]`
 pub fn default_racing_brackets(scout_cap: usize) -> Vec<usize> {
     let cap = scout_cap.max(1);
-    if cap <= 24 {
-        return vec![cap];
+    let mut rungs = Vec::new();
+    let mut rung = FIRST_RUNG;
+    // A last step of less than 1.4x would add trials without separating the crews any better.
+    while rung * 7 / 5 < cap {
+        rungs.push(rung);
+        rung *= 3;
     }
-    if cap <= 96 {
-        let r0 = (cap / 5).clamp(12, 20);
-        let r1 = (cap / 2).max(r0 + 8);
-        if r1 < cap {
-            return vec![r0, r1, cap];
-        }
-        return vec![r0, cap];
-    }
-    let r0: usize = if cap >= 300 { 24 } else { 16 };
-    let mut rungs = vec![r0];
-    let mut cur: usize = r0;
-    while cur.saturating_mul(3) < cap {
-        let next = cur.saturating_mul(3);
-        // Avoid leaving a tiny final step (< 1.4x) by jumping straight to `cap`.
-        if next.saturating_mul(7) / 5 >= cap {
-            break;
-        }
-        rungs.push(next);
-        cur = next;
-    }
-    if *rungs.last().unwrap_or(&0) < cap {
-        rungs.push(cap);
-    }
+    rungs.push(cap);
     rungs
 }
 
@@ -485,9 +500,9 @@ where
         let mut bracket_trials = 0u64;
         let mut evaluated_in_bracket = 0usize;
         let phase_label: &'static str = if bracket_index == 0 {
-            "portfolio_race_coarse"
+            PHASE_RACE_COARSE
         } else {
-            "portfolio_race_refine"
+            PHASE_RACE_REFINE
         };
 
         while evaluated_in_bracket < to_run.len() {
@@ -678,12 +693,28 @@ mod tests {
 
     #[test]
     fn default_racing_brackets_are_strictly_increasing_and_hit_cap() {
-        assert_eq!(default_racing_brackets(16), vec![16]);
-        assert_eq!(default_racing_brackets(80), vec![16, 40, 80]);
-        assert_eq!(default_racing_brackets(144), vec![16, 48, 144]);
-        let b500 = default_racing_brackets(500);
-        assert_eq!(*b500.last().unwrap(), 500);
-        assert!(b500.windows(2).all(|w| w[0] < w[1]));
+        assert_eq!(default_racing_brackets(8), vec![8]);
+        assert_eq!(default_racing_brackets(80), vec![6, 18, 54, 80]);
+        assert_eq!(default_racing_brackets(144), vec![6, 18, 54, 144]);
+        for cap in 1..=600 {
+            let rungs = default_racing_brackets(cap);
+            assert_eq!(rungs.last(), Some(&cap));
+            assert!(rungs.windows(2).all(|w| w[0] < w[1]), "{rungs:?}");
+        }
+    }
+
+    #[test]
+    fn expected_trials_follow_the_survivors_of_each_rung() {
+        let mut cfg = RacingConfig::for_workload(300, 144, 20, None);
+        cfg.brackets = vec![6, 18, 54];
+        cfg.min_survivors = 40;
+        cfg.max_ci_overlap_extra = 10;
+        cfg.max_protected_strata = 20;
+        // 300 crews fight 6 times, 100 + 10 + 20 of them 12 more, 43 + 10 of those 36 more.
+        assert_eq!(cfg.expected_trials(300), 300 * 6 + 130 * 12 + 53 * 36);
+        // A field that is smaller than the survivor floor loses nobody.
+        assert_eq!(cfg.expected_trials(30), 30 * 54);
+        assert_eq!(cfg.expected_trials(0), 0);
     }
 
     #[test]

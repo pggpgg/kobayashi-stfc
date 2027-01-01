@@ -67,9 +67,9 @@ pub struct DeepPolishParams {
 
 impl DeepPolishParams {
     /// The "deep" preset. Up to 15 accepted moves per seed lets nearly every seed reach a
-    /// certified local optimum. Measured on the method bench (demo roster, three loop fights):
-    /// it adds roughly 2-3 million trials, about 5-10x a 10,000-candidate standard run; the
-    /// added work is roughly fixed, so smaller searches slow down by a larger factor.
+    /// certified local optimum. Measured on 21-23 loop fights with the demo roster and 4,096
+    /// candidates: it adds 0.4-2.6 million trials (median 0.6 million), and the whole search
+    /// takes about 2-7 times as long (median 3).
     pub fn deep() -> Self {
         Self {
             max_seeds: 12,

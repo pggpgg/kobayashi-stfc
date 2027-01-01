@@ -1494,6 +1494,38 @@ async fn optimize_estimate_scales_with_chain_kills_target() {
 
 #[serial_test::serial]
 #[tokio::test]
+async fn portfolio_estimate_grows_with_the_crews_that_a_search_tests() {
+    let estimate = |cap: &'static str| async move {
+        let path = format!(
+            "/api/optimize/estimate?ship=saladin&hostile=2918121098&ship_tier=9&ship_level=45\
+             &sims=5000&strategy=portfolio{cap}"
+        );
+        let response =
+            route_request_ex("GET", &path, "", None, SERVER_API_TEST_PROFILE_HEADERS).await;
+        assert_eq!(response.status_code, 200);
+        let body: serde_json::Value = serde_json::from_str(&response.body).expect("json");
+        (
+            body["estimated_candidates"].as_u64().expect("crews"),
+            body["estimated_seconds"].as_f64().expect("seconds"),
+        )
+    };
+    let (crews, seconds) = estimate("").await;
+    assert_eq!(
+        crews, 4_096,
+        "the default of a Portfolio request without a limit"
+    );
+    assert!((0.3..3.0).contains(&seconds), "{seconds}");
+    assert_eq!(estimate("&max_candidates=4096").await, (crews, seconds));
+    let (crews, wide) = estimate("&max_candidates=262144").await;
+    assert_eq!(crews, 262_144);
+    assert!(
+        (5.0..60.0).contains(&wide),
+        "a very wide search takes many seconds, not {wide}"
+    );
+}
+
+#[serial_test::serial]
+#[tokio::test]
 async fn optimize_endpoint_rejects_out_of_range_local_refinement_seeds() {
     let response = route_request(
         "POST",
