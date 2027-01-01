@@ -1,6 +1,7 @@
-import type {
-  OptimizerSettings,
-  UpdateOptimizerSettings,
+import {
+  DEFAULT_MAX_CREWS,
+  type OptimizerSettings,
+  type UpdateOptimizerSettings,
 } from "../../lib/useOptimizerSettings";
 import {
   CollapsibleSection,
@@ -10,12 +11,17 @@ import {
 } from "./ui";
 
 interface Props {
-  settings: Pick<OptimizerSettings, "maxCandidates" | "belowDecksPoolMode">;
+  settings: Pick<
+    OptimizerSettings,
+    "maxCandidates" | "belowDecksPoolMode" | "optimizerStrategy"
+  >;
   onChange: UpdateOptimizerSettings;
 }
 export default function SearchScopeSection({ settings, onChange }: Props) {
-  const { maxCandidates, belowDecksPoolMode } = settings;
+  const { maxCandidates, belowDecksPoolMode, optimizerStrategy } = settings;
   const update = settingUpdater(onChange);
+  const portfolio = optimizerStrategy === "portfolio";
+  const portfolioDefault = DEFAULT_MAX_CREWS.toLocaleString("en-US");
 
   return (
     <CollapsibleSection title="Search scope">
@@ -26,7 +32,9 @@ export default function SearchScopeSection({ settings, onChange }: Props) {
           min={1}
           max={2_000_000}
           step={1}
-          placeholder="Auto limit (10,000)"
+          placeholder={
+            portfolio ? `Auto (${portfolioDefault})` : "Auto limit (10,000)"
+          }
           value={maxCandidates ?? ""}
           onChange={(e) => {
             const raw = e.target.value.trim();
@@ -44,9 +52,9 @@ export default function SearchScopeSection({ settings, onChange }: Props) {
       </label>
 
       <p style={{ fontSize: "0.75rem", color: "var(--text-muted)", margin: 0 }}>
-        Blank uses the server&apos;s 10,000-candidate safety limit. An explicit
-        value changes that limit; genetic search uses its own population
-        settings.
+        {portfolio
+          ? `Blank tests ${portfolioDefault} crews. Half of them cover the whole officer pool, the other half try officer swaps on the best crews found so far.`
+          : "Blank uses the server's 10,000-candidate safety limit. An explicit value changes that limit; genetic search uses its own population settings."}
       </p>
 
       <label style={{ fontSize: "0.85rem" }}>

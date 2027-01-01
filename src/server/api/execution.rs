@@ -558,6 +558,7 @@ fn progress_phase_method_provenance(phase: &str) -> &'static str {
         "linear_eval" => "linear_eval",
         "portfolio_race_coarse"
         | "portfolio_race_refine"
+        | "portfolio_climb"
         | "portfolio_deep_polish"
         | "portfolio_confirm" => "portfolio",
         _ => "monte_carlo",
@@ -3102,6 +3103,7 @@ impl OptimizeJobState {
                     | "exhaustive_confirm"
                     | "portfolio_race_coarse"
                     | "portfolio_race_refine"
+                    | "portfolio_climb"
                     | "portfolio_confirm"
                     | "linear_eval"
             )

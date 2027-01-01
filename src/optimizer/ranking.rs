@@ -4,6 +4,7 @@ use crate::optimizer::loot::{
     fallback_unit_loot_per_hull_estimate, LootPerHullSummary, LootPerKillSummary,
 };
 use crate::optimizer::monte_carlo::SimulationResult;
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 /// Search target for a single fight. Chain simulations have their own objectives.
@@ -96,6 +97,23 @@ macro_rules! estimate {
             ),
         };
         Estimate { value, low, high }
+    }};
+}
+
+macro_rules! strength {
+    ($objective:expr, $r:expr, $captain:expr, $score:expr) => {{
+        let r = $r;
+        Strength {
+            expected_hull_damage: r.expected_hull_damage,
+            captain: $captain,
+            chain_secondary: r.chain.as_ref().map(|c| c.secondary_mean_given_primary),
+            estimate: estimate!($objective, r).value,
+            score: $score,
+            win_rate: r.win_rate,
+            avg_hull_remaining: r.avg_hull_remaining,
+            r1_kill_rate: r.r1_kill_rate,
+            avg_defender_hull_remaining: r.avg_defender_hull_remaining,
+        }
     }};
 }
 
@@ -265,8 +283,8 @@ fn rank_for(
             RankedCrewResult {
                 unsupported_crew_health_effects: result.unsupported_crew_health_effects,
                 captain: result.candidate.captain,
-                bridge: result.candidate.bridge.clone(),
-                below_decks: result.candidate.below_decks.clone(),
+                bridge: result.candidate.bridge,
+                below_decks: result.candidate.below_decks,
                 trials_run: result.trials_run,
                 win_rate: result.win_rate,
                 win_rate_ci_low: result.win_rate_ci_low,
@@ -287,9 +305,9 @@ fn rank_for(
                 avg_defender_hull_remaining_ci_low: result.avg_defender_hull_remaining_ci_low,
                 avg_defender_hull_remaining_ci_high: result.avg_defender_hull_remaining_ci_high,
                 score: RankingScore { value: score },
-                chain: result.chain.clone(),
-                loot_per_hull: result.loot_per_hull.clone(),
-                loot_per_kill: result.loot_per_kill.clone(),
+                chain: result.chain,
+                loot_per_hull: result.loot_per_hull,
+                loot_per_kill: result.loot_per_kill,
                 expected_hull_damage: result.expected_hull_damage,
             }
         })
@@ -310,40 +328,95 @@ pub fn sort_ranked_rows(rows: &mut [RankedCrewResult]) {
 }
 
 pub(crate) fn sort_for(objective: OptimizationObjective, rows: &mut [RankedCrewResult]) {
-    rows.sort_by(
-        |left, right| match (left.expected_hull_damage, right.expected_hull_damage) {
-            (Some(l), Some(r)) => r
-                .total_cmp(&l)
-                .then_with(|| left.captain.cmp(&right.captain)),
-            _ => match (&left.chain, &right.chain) {
-                (Some(lc), Some(rc)) => right
-                    .win_rate
-                    .total_cmp(&left.win_rate)
-                    .then_with(|| {
-                        rc.secondary_mean_given_primary
-                            .total_cmp(&lc.secondary_mean_given_primary)
-                    })
-                    .then_with(|| right.avg_hull_remaining.total_cmp(&left.avg_hull_remaining)),
-                _ if objective != OptimizationObjective::Balanced => objective
-                    .ranked_estimate(right)
-                    .value
-                    .total_cmp(&objective.ranked_estimate(left).value)
-                    .then_with(|| right.win_rate.total_cmp(&left.win_rate))
-                    .then_with(|| right.avg_hull_remaining.total_cmp(&left.avg_hull_remaining))
-                    .then_with(|| right.r1_kill_rate.total_cmp(&left.r1_kill_rate)),
-                _ => right
-                    .score
-                    .value
-                    .total_cmp(&left.score.value)
-                    .then_with(|| right.win_rate.total_cmp(&left.win_rate))
-                    .then_with(|| right.avg_hull_remaining.total_cmp(&left.avg_hull_remaining))
-                    .then_with(|| {
-                        left.avg_defender_hull_remaining
-                            .total_cmp(&right.avg_defender_hull_remaining)
-                    }),
-            },
-        },
-    );
+    rows.sort_by(|left, right| {
+        compare_strength(
+            objective,
+            &strength!(objective, left, left.captain.as_str(), left.score.value),
+            &strength!(objective, right, right.captain.as_str(), right.score.value),
+        )
+    });
+}
+
+/// Positions of `results` in the order of [`OptimizationObjective::rank`], keeping the deepest
+/// evaluation per crew. `hashes` holds the stable hash of each crew; exact ties go to the lower
+/// one. Neither the crews nor their results are copied, so this stays cheap for wide pools.
+pub(crate) fn rank_order(
+    objective: OptimizationObjective,
+    results: &[SimulationResult],
+    hashes: &[u64],
+) -> Vec<usize> {
+    debug_assert_eq!(results.len(), hashes.len());
+    let mut by_hash: Vec<(u64, usize)> = hashes.iter().copied().zip(0..).collect();
+    by_hash.par_sort_unstable();
+    // Equal hashes are neighbors, in input order. At equal depth the later evaluation wins.
+    by_hash.dedup_by(|later, kept| {
+        let same_crew = later.0 == kept.0;
+        if same_crew && results[later.1].trials_run >= results[kept.1].trials_run {
+            kept.1 = later.1;
+        }
+        same_crew
+    });
+    let mut rows: Vec<(usize, Strength<'_>)> = by_hash
+        .into_par_iter()
+        .map(|(_, idx)| {
+            let r = &results[idx];
+            let captain = r.candidate.captain.as_str();
+            (idx, strength!(objective, r, captain, objective.fitness(r)))
+        })
+        .collect();
+    // A stable sort keeps the hash order of exact ties.
+    rows.par_sort_by(|left, right| compare_strength(objective, &left.1, &right.1));
+    rows.into_iter().map(|(idx, _)| idx).collect()
+}
+
+/// The measurements that decide the order of two crews.
+struct Strength<'a> {
+    expected_hull_damage: Option<f64>,
+    captain: &'a str,
+    chain_secondary: Option<f64>,
+    estimate: f64,
+    score: f32,
+    win_rate: f64,
+    avg_hull_remaining: f64,
+    r1_kill_rate: f64,
+    avg_defender_hull_remaining: f64,
+}
+
+/// [`std::cmp::Ordering::Less`] when `left` ranks before `right`.
+fn compare_strength(
+    objective: OptimizationObjective,
+    left: &Strength<'_>,
+    right: &Strength<'_>,
+) -> std::cmp::Ordering {
+    if let (Some(l), Some(r)) = (left.expected_hull_damage, right.expected_hull_damage) {
+        return r
+            .total_cmp(&l)
+            .then_with(|| left.captain.cmp(right.captain));
+    }
+    if let (Some(l), Some(r)) = (left.chain_secondary, right.chain_secondary) {
+        return right
+            .win_rate
+            .total_cmp(&left.win_rate)
+            .then_with(|| r.total_cmp(&l))
+            .then_with(|| right.avg_hull_remaining.total_cmp(&left.avg_hull_remaining));
+    }
+    if objective != OptimizationObjective::Balanced {
+        return right
+            .estimate
+            .total_cmp(&left.estimate)
+            .then_with(|| right.win_rate.total_cmp(&left.win_rate))
+            .then_with(|| right.avg_hull_remaining.total_cmp(&left.avg_hull_remaining))
+            .then_with(|| right.r1_kill_rate.total_cmp(&left.r1_kill_rate));
+    }
+    right
+        .score
+        .total_cmp(&left.score)
+        .then_with(|| right.win_rate.total_cmp(&left.win_rate))
+        .then_with(|| right.avg_hull_remaining.total_cmp(&left.avg_hull_remaining))
+        .then_with(|| {
+            left.avg_defender_hull_remaining
+                .total_cmp(&right.avg_defender_hull_remaining)
+        })
 }
 
 fn material_officer_set(r: &RankedCrewResult) -> HashSet<&str> {

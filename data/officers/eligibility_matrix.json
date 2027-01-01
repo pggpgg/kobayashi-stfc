@@ -2,7 +2,7 @@
   "data_version": "cheat-sheet-m90-17rc",
   "source": "community_spreadsheet",
   "source_note": "raw-officers-m90-17rc.csv",
-  "imported_at": "2026-06-23",
+  "imported_at": "2026-12-31",
   "abilities": {
     "1001707675": {
       "ability_id": "1001707675",
@@ -20,8 +20,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -273,8 +272,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -884,7 +882,7 @@
     "1091333371": {
       "ability_id": "1091333371",
       "source_officer_id": "497650232",
-      "canonical_officer_id": "neelix-c8a380",
+      "canonical_officer_id": "harry-kim-a79fdf",
       "ability_type": "BDA",
       "slot": "below_decks",
       "conditional_reason": "SelfOfficerTalNotOnBridge",
@@ -1028,8 +1026,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "SelfExplorer, EnemyInterceptor"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -1212,8 +1210,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -1341,8 +1338,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "SelfHasBurning"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -1407,8 +1404,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "SelfOfficerTalNotOnBridge"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -2211,8 +2208,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "TargetMaxLevel"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -3264,8 +3261,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -3408,8 +3404,7 @@
           "reason": "SelfDefending"
         },
         "outpost_retaliation_attackers": {
-          "verdict": "does_not_work",
-          "reason": "SelfDefending"
+          "verdict": "works"
         },
         "pvp_space": {
           "verdict": "works"
@@ -3520,8 +3515,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -3931,8 +3925,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -3989,8 +3982,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "SelfOfficerTalNotOnBridge, EnemyBattleship"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -4115,8 +4108,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "TargetMaxLevel"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -4665,8 +4658,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -5514,8 +5506,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "TargetMaxLevel, SelfOfficerTalNotOnBridge"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -5881,8 +5873,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -6266,8 +6257,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -6510,8 +6500,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -6689,8 +6678,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -6936,8 +6924,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -7363,8 +7350,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "TargetHasBurning"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -7560,8 +7547,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -8562,8 +8548,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -8947,8 +8932,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "TargetHasHullBreach"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -9574,8 +9559,7 @@
           "reason": "SelfDefending"
         },
         "outpost_retaliation_attackers": {
-          "verdict": "does_not_work",
-          "reason": "SelfDefending"
+          "verdict": "works"
         },
         "pvp_space": {
           "verdict": "works"
@@ -9621,8 +9605,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -10110,8 +10093,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -10410,8 +10392,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -10850,8 +10831,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "TargetMaxLevel"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -11411,8 +11392,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "TargetHasHullBreach"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -11542,8 +11523,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -12191,8 +12171,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -12559,8 +12538,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -12685,8 +12663,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "SelfOfficerTalNotOnBridge"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -13026,8 +13004,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -13777,7 +13754,7 @@
     "236960987": {
       "ability_id": "236960987",
       "source_officer_id": "497650232",
-      "canonical_officer_id": "neelix-c8a380",
+      "canonical_officer_id": "harry-kim-a79fdf",
       "ability_type": "OA",
       "slot": "officer",
       "scenarios": {
@@ -14144,8 +14121,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "SelfBattleship, EnemyExplorer"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -14583,8 +14560,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -16426,8 +16402,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -18385,8 +18360,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -18823,8 +18797,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -19895,8 +19868,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -20384,8 +20356,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -20799,8 +20770,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "EnemyExplorer, SelfOfficerTalNotOnBridge"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -21420,8 +21391,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -21726,8 +21696,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -21971,8 +21940,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -22718,8 +22686,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -25358,8 +25325,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -25487,8 +25453,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "TargetStateAny"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -25972,7 +25938,7 @@
     "3735747219": {
       "ability_id": "3735747219",
       "source_officer_id": "1458469333",
-      "canonical_officer_id": "harry-kim-a79fdf",
+      "canonical_officer_id": "neelix-c8a380",
       "ability_type": "OA",
       "slot": "officer",
       "conditional_reason": "FactionPointsGain",
@@ -26311,8 +26277,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "EnemyHullFaction"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -26960,8 +26926,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "TargetMaxLevel"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -27026,8 +26992,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "SelfInterceptor, EnemyBattleship"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -27092,8 +27058,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "EnemySurvey"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -28138,8 +28104,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -29768,8 +29733,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -29950,8 +29914,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "TargetMaxLevel"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -30212,8 +30176,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "SelfHasHullBreach"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -31162,8 +31126,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -31453,8 +31416,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -32242,7 +32204,7 @@
     "568169426": {
       "ability_id": "568169426",
       "source_officer_id": "1458469333",
-      "canonical_officer_id": "harry-kim-a79fdf",
+      "canonical_officer_id": "neelix-c8a380",
       "ability_type": "BDA",
       "slot": "below_decks",
       "scenarios": {
@@ -32434,8 +32396,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "SelfOfficerTalNotOnBridge"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -32880,8 +32842,8 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "conditional",
+          "reason": "EnemyInterceptor, SelfOfficerTalNotOnBridge"
         },
         "loot": {
           "verdict": "does_not_work",
@@ -33424,8 +33386,7 @@
           "reason": "TargetNotArmada"
         },
         "invading_entities": {
-          "verdict": "does_not_work",
-          "reason": "TargetNotArmada"
+          "verdict": "works"
         },
         "loot": {
           "verdict": "does_not_work",

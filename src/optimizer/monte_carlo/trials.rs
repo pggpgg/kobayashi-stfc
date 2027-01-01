@@ -100,7 +100,7 @@ mod tests {
     use crate::data::data_registry::DataRegistry;
     use crate::optimizer::crew_generator::CrewCandidate;
     use crate::optimizer::monte_carlo::scenario::{
-        build_shared_scenario_data_from_registry, scenario_to_combat_input_from_shared,
+        build_shared_scenario_data_from_registry, scenario_to_combat_input_from_shared, CrewInputs,
         DefenderOpponent,
     };
 
@@ -180,6 +180,54 @@ mod tests {
                     assert_eq!(max_hull, scratch.attacker_hull_health(&setup));
                 }
             }
+        }
+    }
+    /// A batch prepares every officer once. That must not change any crew, whatever its slots hold.
+    #[test]
+    fn a_crew_fights_the_same_alone_and_in_a_batch() {
+        let registry = DataRegistry::load().unwrap();
+        let shared = build_shared_scenario_data_from_registry(
+            &registry,
+            "enterprise_nx_01",
+            "1284290168",
+            Some(12),
+            Some(60),
+            Some("demo"),
+            Default::default(),
+            DefenderOpponent::Hostile,
+            None,
+            None,
+        );
+        let crew = |captain: &str, bridge: [&str; 2], below_decks: &[&str]| CrewCandidate {
+            captain: captain.into(),
+            bridge: bridge.map(String::from).into(),
+            below_decks: below_decks.iter().map(|name| name.to_string()).collect(),
+        };
+        let batch = CrewInputs::new(&shared, 1000);
+        for candidate in [
+            // Captain synergy, morale and officer stats that change during the fight.
+            crew("Kirk", ["Spock", "Bones"], &["Harry Kim"]),
+            // The same officers in other seats.
+            crew("Spock", ["Kirk", "Harry Kim"], &["Bones"]),
+            crew("Kirk (T2)", ["Spock (T5)", "Bones"], &["Harry Kim"]),
+            crew("Kirk", ["Spock", "Kirk"], &["Spock", "Harry Kim"]),
+            crew("kirk", ["No Such Officer", "Spock"], &["--", ""]),
+            crew("", ["", "Spock"], &[]),
+        ] {
+            let alone = scenario_to_combat_input_from_shared(&shared, &candidate, 41);
+            let batched = batch.combat_input(&candidate, 41);
+            assert_eq!(alone.crew, batched.crew, "{candidate:?}");
+            assert_eq!(alone.attacker, batched.attacker, "{candidate:?}");
+            assert_eq!(alone.defender, batched.defender, "{candidate:?}");
+            assert_eq!(
+                alone.attacker_roster_officer_ids, batched.attacker_roster_officer_ids,
+                "{candidate:?}"
+            );
+            let fights = |input| {
+                let mut trials = PreparedTrials::new(&shared, input, TraceMode::Events);
+                [1, 2, 3].map(|seed| trials.fight(input.base_seed + seed, 0.0))
+            };
+            assert_eq!(fights(&alone), fights(&batched), "{candidate:?}");
         }
     }
 }

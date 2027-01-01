@@ -327,8 +327,15 @@ fn score_single_effect(
             scores[BEAM_R1_BURST] += w * m * 2.6 * early_mult;
             scores[BEAM_CAPTAIN_DIVERSITY] += w * m * 1.5;
         }
-        AbilityEffect::FlatShotsBonus(v) => {
-            let m = soft_mag(v, 2.0);
+        AbilityEffect::FlatShotsBonus(_) | AbilityEffect::TimedFlatShotsBonus { .. } => {
+            let shots = match effect {
+                AbilityEffect::TimedFlatShotsBonus { chance, shots, .. } => {
+                    chance.clamp(0.0, 1.0) * shots
+                }
+                AbilityEffect::FlatShotsBonus(v) => v,
+                _ => 0.0,
+            };
+            let m = soft_mag(shots, 2.0);
             scores[BEAM_DAMAGE] += w * m * 2.5;
             scores[BEAM_R1_BURST] += w * m * 2.6 * early_mult;
             scores[BEAM_CAPTAIN_DIVERSITY] += w * m * 1.5;
@@ -358,7 +365,7 @@ fn score_single_effect(
             scores[BEAM_R1_BURST] += w * m * 2.4;
             scores[BEAM_DAMAGE] += w * m * 1.5;
         }
-        AbilityEffect::Morale(chance) => {
+        AbilityEffect::Morale(chance) | AbilityEffect::TimedMorale { chance, .. } => {
             *provides_state |= STATE_MORALE;
             let c = chance.clamp(0.0, 1.0);
             scores[BEAM_ANTI_DODGE_PIERCE] += w * c * 2.4;
@@ -400,7 +407,9 @@ fn score_single_effect(
         }
         AbilityEffect::BaseMitigationStatsBonus(v)
         | AbilityEffect::CumulativeBaseMitigationStatsBonus(v)
-        | AbilityEffect::BaseArmorBonus(v) => {
+        | AbilityEffect::BaseArmorBonus(v)
+        | AbilityEffect::BaseDodgeBonus(v)
+        | AbilityEffect::HostileIsolyticDamageReduction(v) => {
             let m = soft_mag(v, 0.25);
             scores[BEAM_SURVIVABILITY] += w * m * 2.4;
             scores[BEAM_SUSTAIN_CHAIN] += w * m * 1.8;
@@ -452,6 +461,8 @@ fn score_single_effect(
         | AbilityEffect::BaseArmorPiercingBonus(v)
         | AbilityEffect::BaseShieldPiercingBonus(v)
         | AbilityEffect::BaseAccuracyBonus(v)
+        | AbilityEffect::CumulativeBaseAccuracyBonus(v)
+        | AbilityEffect::CumulativeHostileBaseDodgeReduction(v)
         | AbilityEffect::OnHitBaseArmorPiercingBonus(v)
         | AbilityEffect::CumulativeBasePiercingStatsBonus(v) => {
             let m = soft_mag(v, 0.35);
@@ -662,6 +673,11 @@ fn score_single_effect(
                     let m = soft_mag(v * p, 500.0);
                     scores[BEAM_SURVIVABILITY] += w * m * 1.6;
                     scores[BEAM_SUSTAIN_CHAIN] += w * m * 1.4;
+                }
+                crate::combat::ReactiveDamageTakenKind::BaseDodgeBonus(v) => {
+                    let m = soft_mag(v * p, 0.25);
+                    scores[BEAM_SURVIVABILITY] += w * m * 2.4;
+                    scores[BEAM_SUSTAIN_CHAIN] += w * m * 1.8;
                 }
             }
         }
@@ -961,8 +977,8 @@ fn build_role_profile(
 }
 
 /// Scenario-ranked officer lists per seat produced by the LCARS static-folded scorer.
-/// Reused by portfolio's elite neighborhood expansion so 1-slot mutations explore high-value
-/// officers first without recompiling LCARS profiles.
+/// Portfolio's climbing rounds and deep polish take their officer swaps from it, so they try
+/// high-value officers first without recompiling LCARS profiles.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct RankedOfficerSeats {
     pub captains: Vec<String>,

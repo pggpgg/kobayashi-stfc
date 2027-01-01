@@ -30,6 +30,7 @@ import {
   createEmptyCrew,
   DEFAULT_BELOW_DECK_UNLOCK_LEVELS,
 } from "./types";
+import { DEFAULT_MAX_CREWS } from "./useOptimizerSettings";
 
 export function usePvpWorkspace() {
   const { activeProfileId, profiles } = useProfile();
@@ -281,7 +282,7 @@ export function usePvpWorkspace() {
           opponentProfileId,
           defenderCrew,
           simsPerCrew,
-          maxCandidates: 256,
+          maxCandidates: DEFAULT_MAX_CREWS,
           optimizerStrategy: "portfolio",
           belowDecksSlots: belowDeckSlotCount(
             attackerShipLevel,

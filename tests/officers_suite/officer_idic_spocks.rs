@@ -10,8 +10,8 @@ use kobayashi::combat::{
     SimulationConfig, TraceMode, WeaponStats,
 };
 use kobayashi::lcars::{
-    build_officer_model_file_default, index_lcars_officers_by_id, resolve_crew_to_buff_set,
-    LcarsOfficer, ResolveOptions,
+    build_officer_model_file_default, index_lcars_officers_by_id, lcars_condition_to_spec,
+    map_canonical_condition_token, resolve_crew_to_buff_set, LcarsOfficer, ResolveOptions,
 };
 
 /// Upstream `faction.id` shared by Quantum Adjudicator / Guardian / Tesseract hostiles.
@@ -89,8 +89,9 @@ fn passive_defender() -> Combatant {
 fn idic_spock_bridge_abilities_map_ogn_faction_gate() {
     let officers = lcars_officers_by_id();
     for (id, stat, rank5_value) in [
-        ("female-spock-c21a12", "isolytic_damage", 30.0_f64),
-        ("cat-spock-61edec", "crit_damage_flat", 250.0_f64),
+        ("female-spock-c21a12", "isolytic_cascade_damage", 30.0_f64),
+        // "increases your weapons base Critical Damage by 25,000%": a multiplier of 1 + 250.
+        ("cat-spock-61edec", "crit_damage", 251.0_f64),
         ("ambassador-spock-e7945f", "isolytic_defense", 800.0_f64),
     ] {
         let officer = officers.get(id).unwrap_or_else(|| panic!("{id} in model"));
@@ -204,17 +205,17 @@ fn cat_spock_below_decks_apex_barrier_gates_non_armada_hostile() {
     let cond = effect.condition.as_ref().expect("BD condition");
     assert_eq!(cond.condition_type, "and");
     let kids = cond.conditions.as_ref().expect("and children");
-    assert!(kids
-        .iter()
-        .any(|c| c.condition_type == "defender_is_npc_hostile"));
-    assert!(kids.iter().any(|c| {
-        c.condition_type == "not"
-            && c.conditions.as_ref().is_some_and(|inner| {
-                inner
-                    .iter()
-                    .any(|i| i.condition_type == "defender_ship_type_is")
-            })
-    }));
+    // Both tokens are compound per-engagement gates (see the truth table in
+    // `data::officer_eligibility`), so compare with the token mapping rather than a leaf shape.
+    assert_eq!(kids.len(), 2);
+    for (kid, token) in kids.iter().zip(["EnemyHostile", "TargetNotArmada"]) {
+        let expected = map_canonical_condition_token(token).expect(token);
+        assert_eq!(
+            lcars_condition_to_spec(kid).expect(token),
+            lcars_condition_to_spec(&expected).expect(token),
+            "{token}"
+        );
+    }
     let last = effect
         .scaling
         .as_ref()

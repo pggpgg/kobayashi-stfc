@@ -271,9 +271,9 @@ const IMPLEMENTED_METHODS: MethodEntry[] = [
     title: "Multi-lane discovery portfolio",
     status: "implemented",
     apiLabel: 'strategy: "portfolio"',
-    what: "The default discovery strategy in Kobayashi: combines 6-beam LCARS diversity beam search, stratified random exploration, Hyperband-style CRN racing, a MAP-Elites quality-diversity archive, 1-slot elite neighborhood expansion, and independent-seed confirmation in one deterministic pipeline.",
+    what: "The default discovery strategy in Kobayashi: combines 6-beam LCARS diversity beam search, stratified random exploration, Hyperband-style CRN racing, climbing rounds that swap one officer at a time on the best crews so far, a MAP-Elites quality-diversity archive, and independent-seed confirmation in one deterministic pipeline.",
     detail:
-      "Every lane operates over the full legal officer pool rather than truncating early with a single scalar proxy. Paired common-random-number (CRN) racing concentrates trials on statistical survivors while protecting diverse captain archetypes, and final win rates are always verified on a decorrelated confirmation seed so selection noise never biases rankings. This is the SPA default.",
+      "Half of the crews cover the full legal officer pool rather than truncating early with a single scalar proxy. The other half climb: each round tries officer swaps on the best crews found so far, and the next round starts from its results. Paired common-random-number (CRN) racing concentrates trials on statistical survivors while protecting diverse captain archetypes, and final win rates are always verified on a decorrelated confirmation seed so selection noise never biases rankings. This is the SPA default.",
     when: "Recommended default for PvE, PvP, and loop climbs — beats tiered and genetic on regret while surfacing diverse backup crews.",
     docHref: `${DOCS_BASE}/OPTIMIZER_AMBITIOUS_ROADMAP.md`,
   },
@@ -419,7 +419,7 @@ const IMPLEMENTED_METHODS: MethodEntry[] = [
     status: "implemented",
     what: "Hill-climbs around top finalists via one-slot bridge and below-decks swaps, captain swaps that preserve supports, and 2-seat destroy-repair rebuilds.",
     detail:
-      "Available as an opt-in pass ('Refine finalists') on portfolio, tiered, and genetic runs — plus Stage-3 paired-CRN 1-slot elite neighborhood expansion built directly into portfolio. Only improvements confirmed at full depth are kept.",
+      "Available as an opt-in pass ('Refine finalists') on portfolio, tiered, and genetic runs — plus the climbing rounds built directly into portfolio. Only improvements confirmed at full depth are kept.",
     when: "Squeezes extra win rate and hull preservation out of every strong lineup.",
     docHref: `${DOCS_BASE}/OPTIMIZER_AMBITIOUS_ROADMAP.md`,
   },

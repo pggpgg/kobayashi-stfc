@@ -365,22 +365,22 @@ fn harcourt_fenton_mudd_combat_begin_shots_bonus_uses_ranked_chance_and_expires_
     );
 }
 
+/// Seven Of Eleven adds two whole shots (`ShotsPerAttack`, operation `Add`) for the whole fight; the
+/// row used to compile to a +200% bonus for two rounds.
 #[test]
-fn seven_of_eleven_combat_begin_shots_bonus_preserves_ranked_chance() {
+fn seven_of_eleven_combat_begin_flat_shots_preserve_ranked_chance() {
     let crew = officer_crew("seven-of-eleven-e45727", &[], 1);
-    let shots_seat = crew
+    let shots: Vec<_> = crew
         .seats
         .iter()
-        .find(|s| matches!(s.ability.effect, AbilityEffect::ShotsBonus { .. }))
-        .expect("Seven Of Eleven captain ability should compile to ShotsBonus");
-    assert_eq!(shots_seat.ability.timing, TimingWindow::CombatBegin);
-    match shots_seat.ability.effect {
-        AbilityEffect::ShotsBonus { chance, .. } => {
-            assert!(
-                (chance - 0.2).abs() < 1e-12,
-                "Seven Of Eleven CombatBegin ShotsBonus must retain 0.20 chance, got {chance}"
-            );
-        }
-        other => panic!("expected ShotsBonus, got {other:?}"),
-    }
+        .filter_map(|s| match s.ability.effect {
+            AbilityEffect::TimedFlatShotsBonus {
+                chance,
+                shots,
+                duration_rounds,
+            } => Some((s.ability.timing, chance, shots, duration_rounds)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(shots, [(TimingWindow::CombatBegin, 0.2, 2.0, 100)]);
 }

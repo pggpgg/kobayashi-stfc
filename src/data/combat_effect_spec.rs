@@ -183,10 +183,24 @@ pub enum AbilityModifierSpec {
     /// Fraction added only to the raw base armor-piercing `MultVal` pool (e.g. M'Ral launch,
     /// Azetbur on-hit).
     BaseArmorPiercingBonus,
+    /// Fraction added only to the raw base shield-piercing `MultVal` pool (Javaid captain).
+    BaseShieldPiercingBonus,
+    /// Fraction added only to the raw base accuracy `MultVal` pool (Uhura officer).
+    BaseAccuracyBonus,
+    /// Cumulative round-start fraction added only to raw base accuracy (Spock captain, Qa'Ug
+    /// officer).
+    CumulativeBaseAccuracyBonus,
+    /// Fraction added only to the raw base dodge `MultVal` pool (Woteln officer on launch, Kerla
+    /// captain once own shields deplete).
+    BaseDodgeBonus,
+    /// Cumulative round-end fraction subtracted only from opponent raw dodge (Mara officer).
+    CumulativeHostileBaseDodgeReduction,
+    /// Fraction subtracted from the opponent's isolytic damage fraction (SNW Pelia officer).
+    HostileIsolyticDamageReduction,
     /// Cumulative round-start fraction added to raw base armor-piercing, shield-piercing and
     /// accuracy (e.g. Borg Queen below-decks).
     CumulativeBasePiercingStatsBonus,
-    /// Fraction added only to the raw base Armor percentage pool at round start.
+    /// Fraction added only to the raw base Armor percentage pool at combat begin or round start.
     BaseArmorBonus,
     /// Raw amount added to each defense component after its fractional bonuses.
     BaseMitigationStatsAdd,
@@ -241,6 +255,9 @@ pub enum AbilityModifierSpec {
     StateHullBreach,
     StateAssimilated,
     ShotsBonus,
+    /// Shots added to every weapon attack instead of a percentage of its shots (`ShotsPerAttack`
+    /// with operation `Add`: Jaylah, Seven Of Eleven, Emperor Georgiou).
+    FlatShotsBonus,
     ProcAttackMultiplier,
     ProcPierceBonus,
     /// LCARS `extra_attack` — crew-aggregate proc that triggers an additional weapon shot at

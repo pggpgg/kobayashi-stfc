@@ -8,7 +8,7 @@ use crate::data::data_registry::DataRegistry;
 use crate::optimizer::analytical::expected_damage;
 use crate::optimizer::crew_generator::{CrewCandidate, CrewGenerator};
 use crate::optimizer::monte_carlo::scenario::{
-    build_shared_scenario_data_from_registry_with_context, scenario_to_combat_input_from_shared,
+    build_shared_scenario_data_from_registry_with_context, CrewInputs,
 };
 use crate::optimizer::ranking::{rank_results_by_expected_damage, RankedCrewResult};
 use crate::optimizer::{
@@ -67,6 +67,7 @@ where
     }
 
     let seed = scenario.seed;
+    let crews = CrewInputs::new(&shared, total);
     let num_batches = batch_ranges(total, PROGRESS_BATCH_COUNT).len().max(1);
     let ranges = batch_ranges(total, num_batches);
     let mut scored: Vec<(CrewCandidate, f64)> = Vec::with_capacity(total);
@@ -78,7 +79,7 @@ where
         let batch_scored: Vec<(CrewCandidate, f64)> = candidates[start..end]
             .par_iter()
             .map(|candidate| {
-                let input = scenario_to_combat_input_from_shared(&shared, candidate, seed);
+                let input = crews.combat_input(candidate, seed);
                 let damage = f64::from(expected_damage(&input));
                 (candidate.clone(), damage)
             })

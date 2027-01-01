@@ -37,7 +37,7 @@ export interface StrategySettings {
   tieredRandomExplorationPct: number | null;
   enableLearnedPairPrior: boolean;
   localRefinement: boolean;
-  /** Portfolio only: `deep` hill-climbs the top crews until no swap helps (about 5-10x longer). */
+  /** Portfolio only: `deep` hill-climbs the top crews until no swap helps (about 2-7x longer). */
   searchEffort: SearchEffort;
 }
 export interface DiversitySettings {
@@ -76,9 +76,16 @@ export type UpdateOptimizerSettings = (
   patch: Partial<OptimizerSettings>,
 ) => void;
 
+/**
+ * Crews that a search tests unless the player picks another number. The server
+ * uses the same number when a Portfolio request names none
+ * (`DEFAULT_PORTFOLIO_CANDIDATES` in `src/optimizer/portfolio.rs`).
+ */
+export const DEFAULT_MAX_CREWS = 4096;
+
 export function defaultOptimizerSettings(): OptimizerSettings {
   return {
-    maxCandidates: 256,
+    maxCandidates: DEFAULT_MAX_CREWS,
     belowDecksPoolMode: "strict",
     objective: "balanced",
     optimizerStrategy: "portfolio",

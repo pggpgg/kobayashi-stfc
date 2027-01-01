@@ -51,8 +51,8 @@ use crate::data::profile_index::{
 use crate::data::research_summary::research_combat_summary_for_profile_with_scenario;
 use crate::data::support_buffs;
 use crate::optimizer::crew_generator::{
-    resolve_below_decks_slots_for_ship, CandidateStrategy, CrewCandidate, CrewGenerator,
-    BRIDGE_SLOTS,
+    build_officer_pools_from_registry_for_tags, resolve_below_decks_slots_for_ship,
+    CandidateStrategy, CrewCandidate, CrewGenerator, BRIDGE_SLOTS,
 };
 use crate::optimizer::enforce_candidate_legality_with_registry;
 use crate::optimizer::monte_carlo::scenario::{
@@ -3453,8 +3453,9 @@ pub struct OfficerSeatAbilities {
 }
 
 /// GET /api/eligibility: the officer eligibility matrix for the frontend (live crew badges).
-/// Returns ability-keyed per-scenario verdicts plus an officer→seat→ability_id index. The `matrix`
-/// is empty when the eligibility file is not loaded (badges then simply don't render).
+/// Returns ability-keyed per-scenario verdicts plus an officer→seat→ability_id index. Abilities the
+/// eligibility file does not list (or all of them, when it is not loaded) carry verdicts derived
+/// from their canonical conditions.
 pub fn eligibility_payload(registry: &DataRegistry) -> Result<String, serde_json::Error> {
     use crate::data::officer_eligibility::EligibilityScenario;
     let scenarios: Vec<&'static str> = EligibilityScenario::ALL
@@ -3482,11 +3483,23 @@ pub fn eligibility_payload(registry: &DataRegistry) -> Result<String, serde_json
         }
     }
 
-    let matrix_abilities = registry
+    let mut matrix_abilities = registry
         .eligibility_matrix()
         .map(|m| &m.abilities)
         .cloned()
         .unwrap_or_default();
+    // Same verdicts the optimizer uses for abilities the matrix does not list, so badges render.
+    for officer in registry.officers() {
+        for ability in &officer.abilities {
+            if let Some(row) =
+                crate::data::officer_eligibility::derived_ability_eligibility(officer, ability)
+            {
+                matrix_abilities
+                    .entry(row.ability_id.clone())
+                    .or_insert(row);
+            }
+        }
+    }
 
     serde_json::to_string(&serde_json::json!({
         "scenarios": scenarios,
@@ -3510,6 +3523,13 @@ pub fn forbidden_tech_catalog_payload(
 /// Shared with the `search-space-report` CLI so both projections use one cost model.
 const ESTIMATE_SEC_PER_CANDIDATE_SIM: f64 =
     crate::optimizer::crew_generator::EXHAUSTIVE_SEC_PER_CANDIDATE_SIM;
+
+/// Seconds per fight of a Portfolio search, whose estimate counts the fights that the search
+/// runs. Measured as whole-search time divided by fights on 32 PvE matchups with a 10-core
+/// laptop: median 3 microseconds, and half of the matchups between 1.8 and 4.9. The other
+/// strategies cannot use it: their estimates charge every generated crew, also the many that the
+/// analytical prefilter drops before the first fight.
+const PORTFOLIO_SEC_PER_FIGHT: f64 = 3e-6;
 
 pub fn optimize_payload(
     registry: &DataRegistry,
@@ -3609,42 +3629,59 @@ pub fn optimize_estimate_payload(
         hostile_rec.as_ref(),
         None,
     );
-    let generator = CrewGenerator::with_strategy(CandidateStrategy {
-        max_candidates: max_candidates.map(|cap| cap as usize),
-        below_decks_pool_mode,
-        pvp_mode: resolved_ctx.opponent_kind.is_player(),
-        enemy_type: resolved_ctx.primary_enemy_type,
-        engagement_enemy_types: Some(resolved_ctx.engagement_enemy_types.0),
-        below_decks_slots,
-        ..CandidateStrategy::default()
-    });
     // Estimates must count the bounded run without allocating every CrewCandidate.
-    let raw_candidates = generator
-        .effective_run_candidate_count_from_registry(registry, &ship, &hostile, 0, profile_id);
+    let portfolio = strategy == Some(crate::optimizer::OptimizerStrategy::Portfolio);
+    let (raw_candidates, seconds_per_trial) = if portfolio {
+        // Portfolio draws on every eligible officer, not on the generator's shortlist.
+        let limit = max_candidates.map_or(
+            crate::optimizer::portfolio::DEFAULT_PORTFOLIO_CANDIDATES,
+            |cap| cap as usize,
+        );
+        let mut tags = resolved_ctx.engagement_enemy_types.0;
+        if !tags.contains(&resolved_ctx.primary_enemy_type) {
+            tags.push(resolved_ctx.primary_enemy_type);
+        }
+        let crews = build_officer_pools_from_registry_for_tags(
+            registry,
+            below_decks_pool_mode,
+            Some(&tags),
+            profile_id,
+            below_decks_slots,
+            None,
+        )
+        .map_or(0, |pools| {
+            pools
+                .crew_combinations(below_decks_slots)
+                .min(limit as u128) as usize
+        });
+        (crews, PORTFOLIO_SEC_PER_FIGHT)
+    } else {
+        let generator = CrewGenerator::with_strategy(CandidateStrategy {
+            max_candidates: max_candidates.map(|cap| cap as usize),
+            below_decks_pool_mode,
+            pvp_mode: resolved_ctx.opponent_kind.is_player(),
+            enemy_type: resolved_ctx.primary_enemy_type,
+            engagement_enemy_types: Some(resolved_ctx.engagement_enemy_types.0),
+            below_decks_slots,
+            ..CandidateStrategy::default()
+        });
+        let crews = generator
+            .effective_run_candidate_count_from_registry(registry, &ship, &hostile, 0, profile_id);
+        (crews, ESTIMATE_SEC_PER_CANDIDATE_SIM)
+    };
     let (estimated_candidates, effective_trial_equivalents) = match strategy {
         Some(crate::optimizer::OptimizerStrategy::Portfolio) => {
             if raw_candidates == 0 {
                 (0usize, 0.0f64)
             } else {
-                let target = max_candidates
-                    .map(|cap| cap as usize)
-                    .unwrap_or(crate::optimizer::portfolio::DEFAULT_PORTFOLIO_CANDIDATES);
-                let n_initial = raw_candidates.min(target).max(1);
-                let n_neighbors = if raw_candidates > 1 {
-                    crate::optimizer::portfolio::default_portfolio_neighbor_budget(n_initial)
-                } else {
-                    0
-                };
-                let screened = n_initial + n_neighbors;
-                let scout_cap = crate::optimizer::portfolio::default_portfolio_scout_cap(
-                    n_initial,
-                    sims as usize,
-                );
-                let avg_race_trials = ((scout_cap as f64) * 0.28).clamp(1.0, sims as f64);
-                let top_k =
-                    crate::optimizer::portfolio::default_portfolio_top_k(n_initial).min(screened);
-                let trials = (screened as f64) * avg_race_trials + (top_k as f64) * (sims as f64);
-                (screened, trials)
+                let crews = raw_candidates;
+                let scout_cap =
+                    crate::optimizer::portfolio::default_portfolio_scout_cap(crews, sims as usize);
+                let top_k = crate::optimizer::portfolio::default_portfolio_top_k(crews);
+                let race_trials = crate::optimizer::portfolio::CrewPlan::new(crews)
+                    .expected_race_trials(scout_cap, top_k);
+                let trials = (race_trials as f64) + (top_k as f64) * (sims as f64);
+                (crews, trials)
             }
         }
         Some(crate::optimizer::OptimizerStrategy::Tiered) => {
@@ -3671,9 +3708,8 @@ pub fn optimize_estimate_payload(
     // an estimate that assumed one fight understated a 10-kill chain by an order of magnitude,
     // which is the failure mode that matters when the number is there to warn about runtime.
     let chain_fights_per_trial = chain_kills_target.unwrap_or(1).max(1);
-    let estimated_seconds = effective_trial_equivalents
-        * f64::from(chain_fights_per_trial)
-        * ESTIMATE_SEC_PER_CANDIDATE_SIM;
+    let estimated_seconds =
+        effective_trial_equivalents * f64::from(chain_fights_per_trial) * seconds_per_trial;
     let estimated_seconds = estimated_seconds.clamp(0.1, 3600.0); // clamp to 0.1s–1h for display
     let mut payload = serde_json::json!({
         "estimated_candidates": estimated_candidates,

@@ -6,15 +6,16 @@ use std::sync::OnceLock;
 use kobayashi::combat::abilities::{
     active_effects_for_timing, AbilityCondition, CrewConfiguration, TimingWindow,
 };
-use kobayashi::combat::effect_spec_compile::compile_officer_combat_spec;
+use kobayashi::combat::effect_spec_compile::{compile_condition, compile_officer_combat_spec};
 use kobayashi::combat::{
     build_combat_setup, simulate_combat_from_setup, AbilityEffect, Combatant, OpponentFactionTag,
     ShipType, SimulationConfig, TraceMode, WeaponStats,
 };
 use kobayashi::data::combat_effect_spec::AbilityModifierSpec;
 use kobayashi::lcars::{
-    build_officer_model_file_default, index_lcars_officers_by_id,
-    lcars_effect_to_combat_effect_spec, resolve_crew_to_buff_set, LcarsOfficer, ResolveOptions,
+    build_officer_model_file_default, index_lcars_officers_by_id, lcars_condition_to_spec,
+    lcars_effect_to_combat_effect_spec, map_canonical_condition_token, resolve_crew_to_buff_set,
+    LcarsOfficer, ResolveOptions,
 };
 
 fn lcars_officers_by_id() -> &'static HashMap<String, LcarsOfficer> {
@@ -115,20 +116,17 @@ fn ent_e_data_bridge_lcars_maps_non_armada_hostile_gate() {
     let cond = effect.condition.as_ref().expect("condition");
     assert_eq!(cond.condition_type, "and");
     let kids = cond.conditions.as_ref().expect("and children");
-    assert!(kids
-        .iter()
-        .any(|c| c.condition_type == "defender_is_npc_hostile"));
-    let not_armada = kids
-        .iter()
-        .find(|c| c.condition_type == "not")
-        .expect("TargetNotArmada → not(defender_ship_type_is armada)");
-    let inner = not_armada
-        .conditions
-        .as_ref()
-        .and_then(|v| v.first())
-        .expect("not inner");
-    assert_eq!(inner.condition_type, "defender_ship_type_is");
-    assert_eq!(inner.ship_type.as_deref(), Some("armada"));
+    // Both tokens are compound per-engagement gates (see the truth table in
+    // `data::officer_eligibility`), so compare with the token mapping rather than a leaf shape.
+    assert_eq!(kids.len(), 2);
+    for (kid, token) in kids.iter().zip(["EnemyHostile", "TargetNotArmada"]) {
+        let expected = map_canonical_condition_token(token).expect(token);
+        assert_eq!(
+            lcars_condition_to_spec(kid).expect(token),
+            lcars_condition_to_spec(&expected).expect(token),
+            "{token}"
+        );
+    }
 
     let spec = lcars_effect_to_combat_effect_spec(
         effect,
@@ -145,25 +143,14 @@ fn ent_e_data_bridge_lcars_maps_non_armada_hostile_gate() {
         compiled,
         AbilityEffect::IsolyticCascadeDamageBonus(v) if (v - 0.4).abs() < 1e-9
     ));
-    match runtime_cond {
-        Some(AbilityCondition::And(parts)) => {
-            assert!(parts
-                .iter()
-                .any(|p| matches!(p, AbilityCondition::DefenderIsNpcHostile)));
-            let not_armada = parts.iter().find_map(|p| match p {
-                AbilityCondition::Not(inner) => match inner.as_ref() {
-                    AbilityCondition::DefenderShipTypeIs(ShipType::Armada) => Some(()),
-                    _ => None,
-                },
-                _ => None,
-            });
-            assert!(
-                not_armada.is_some(),
-                "expected Not(DefenderShipTypeIs(Armada))"
-            );
-        }
-        other => panic!("expected And condition, got {other:?}"),
-    }
+    let token_gates = ["EnemyHostile", "TargetNotArmada"].map(|token| {
+        let lcars = map_canonical_condition_token(token).expect(token);
+        compile_condition(&lcars_condition_to_spec(&lcars).expect(token)).expect(token)
+    });
+    assert_eq!(
+        runtime_cond,
+        Some(AbilityCondition::And(token_gates.to_vec()))
+    );
 }
 
 #[test]

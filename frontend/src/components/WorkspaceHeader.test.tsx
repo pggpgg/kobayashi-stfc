@@ -400,5 +400,60 @@ describe("WorkspaceHeader", () => {
       waveBtn.click();
       expect(onWaveChange).toHaveBeenCalledWith(false);
     });
+
+    it("shows a wave-only hostile as moving space plus Waves with the switch locked on", async () => {
+      vi.mocked(api.fetchHostiles).mockResolvedValue([
+        {
+          id: "287240",
+          hostile_name: "Romulan Intruder",
+          level: 38,
+          ship_class: "battleship",
+          inferred_enemy_type: "waves",
+        },
+      ]);
+      render(
+        <ProfileProvider>
+          <WorkspaceModeProvider>
+            <WorkspaceHeader
+              shipId="ship1"
+              scenarioId="287240"
+              onShipIdChange={vi.fn()}
+              onScenarioIdChange={vi.fn()}
+              enemyType=""
+              onEnemyTypeChange={vi.fn()}
+              waveDefense={false}
+              onWaveDefenseChange={vi.fn()}
+              shipTier={1}
+              onShipTierChange={vi.fn()}
+              shipLevel={50}
+              onShipLevelChange={vi.fn()}
+              onBelowDeckUnlockLevelsChange={vi.fn()}
+              crew={emptyCrew}
+              simsPerCrew={1000}
+              onSimsPerCrewChange={vi.fn()}
+              estimate={null}
+              lastOptimizeDurationMs={null}
+              onRunSim={vi.fn()}
+              onRunOptimize={vi.fn()}
+              onCancelOptimize={vi.fn()}
+              onSavePreset={vi.fn()}
+              loadingSim={false}
+              loadingOptimize={false}
+              optimizeProgress={null}
+              optimizeCrewsDone={null}
+              optimizeTotalCrews={null}
+              selectedSupportBuffs={[]}
+              onSelectedSupportBuffsChange={vi.fn()}
+            />
+          </WorkspaceModeProvider>
+        </ProfileProvider>,
+      );
+
+      const badges = await screen.findByTestId("target-context-badges");
+      expect(badges.textContent).toContain("+ Waves");
+      const waveBtn = screen.getByRole("button", { name: "Wave Defense mode" });
+      expect(waveBtn.getAttribute("aria-pressed")).toBe("true");
+      expect((waveBtn as HTMLButtonElement).disabled).toBe(true);
+    });
   });
 });

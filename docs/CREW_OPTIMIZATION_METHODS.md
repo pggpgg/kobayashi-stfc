@@ -397,7 +397,9 @@ Run local search around all finalist crews, not just the single current winner. 
 
 ### Kobayashi use
 
-Implemented as the local-refinement pass ([`src/optimizer/refinement.rs`](../src/optimizer/refinement.rs)): opt-in via `local_refinement: true` on the optimize request, supported on the **tiered and genetic** strategies, running after the main search has spent its budget. `local_refinement_seeds` (default 3) sets how many finalists to climb from and `local_refinement_rounds` (default 3) caps accepted moves per seed. The pass polls the run's cancellation check between seeds and rounds, so cancelling a background job stops it mid-climb.
+The **portfolio** strategy spends half of its crews on it, in climbing rounds of single-officer swaps around the two best crews so far ([DESIGN.md §6.3.1](DESIGN.md#631-portfolio-implemented) has the measurements). Its deep search and the pass below add verified climbs from several finalists.
+
+Implemented for the other strategies as the local-refinement pass ([`src/optimizer/refinement.rs`](../src/optimizer/refinement.rs)): opt-in via `local_refinement: true` on the optimize request, supported on the **tiered and genetic** strategies, running after the main search has spent its budget. `local_refinement_seeds` (default 3) sets how many finalists to climb from and `local_refinement_rounds` (default 3) caps accepted moves per seed. The pass polls the run's cancellation check between seeds and rounds, so cancelling a background job stops it mid-climb.
 
 The other strategies ignore the flag by design: exhaustive already evaluated the space a neighborhood would re-propose, `linear_eval` runs no Monte Carlo to confirm an improvement against, and `random_stratified` is a benchmark control that has to stay unassisted to remain a valid baseline.
 

@@ -382,7 +382,20 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   50–53 FKR Polaron Solo Squadrons). Canary `av_polaron_squadron_anomaly_and_non_armada`
 ///   exercises the level-gated anomaly seat; catalog engagement inference and profile research
 ///   compilation precede the synthetic canaries.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 74;
+/// * 74 → 75: PvE officers corrected against their published texts, and engagement gates that tell
+///   the ten engagement types apart. `EnemyHostile`, `TargetIsArmada`/`EnemyArmada`,
+///   `TargetNotArmada`, `TargetNotASB` and related tokens follow one truth table (mission bosses,
+///   outposts, outpost retaliation and assaults are no longer "hostiles"; Squadrons are), and 537
+///   hostile records get an inferred engagement. Raw single-stat pools (Woteln, Kerla, Mara, Javaid,
+///   Qa'Ug, Spock, Uhura), own/enemy shield breaks (Uhura, Kerla, Harry Mudd, Yan'Agh, Arkady),
+///   Morale durations (Kirk, Alexander Marcus, Arkady), round-start grants that repeat (Kirk, Chang,
+///   Vixis) or stack (Kumak), whole-shot bonuses (Jaylah, Seven Of Eleven), shot bonuses without a
+///   time limit (Chakotay), SNW Pelia's isolytic reduction, Azetbur's kinetic breach, Cochrane's
+///   group-armada gate, and the V'Ger Ilia, Female Spock and Cat Spock stats. Officer stats that
+///   change per round share the setup pools and no longer heal the ship at each renewal. Canaries
+///   `aw_officer_text_corrections` and `ax_round_officer_stats` cover the new engine paths; catalog,
+///   gate and officer-stat resolution precede them.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 75;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -2257,7 +2270,237 @@ fn canary_fight_summaries() -> Vec<String> {
         "av_polaron_squadron_anomaly_and_non_armada:dhull53={:.6};dhull55={:.6};",
         av_53.defender_hull_remaining, av_55.defender_hull_remaining
     ));
+
+    summaries.push(officer_text_corrections_canary(
+        officer_text_correction_seats(),
+    ));
+    summaries.push(round_officer_stats_canary(true));
     summaries
+}
+
+/// Officer effects of behavior version 75: single-axis raw pools, grants on own and enemy shield
+/// breaks, Morale and whole-shot bonuses that last several rounds.
+fn officer_text_correction_seats() -> Vec<CrewSeatContext> {
+    use TimingWindow as T;
+    [
+        (T::CombatBegin, AbilityEffect::BaseDodgeBonus(0.4)),
+        (T::SelfShieldBreak, AbilityEffect::BaseDodgeBonus(0.5)),
+        (
+            T::RoundStart,
+            AbilityEffect::CumulativeBaseAccuracyBonus(0.15),
+        ),
+        (
+            T::RoundEnd,
+            AbilityEffect::CumulativeHostileBaseDodgeReduction(0.2),
+        ),
+        (
+            T::CombatBegin,
+            AbilityEffect::HostileIsolyticDamageReduction(0.2),
+        ),
+        (
+            T::RoundStart,
+            AbilityEffect::TimedMorale {
+                chance: 0.4,
+                duration_rounds: 2,
+            },
+        ),
+        (
+            T::SelfShieldBreak,
+            AbilityEffect::TimedMorale {
+                chance: 1.0,
+                duration_rounds: 3,
+            },
+        ),
+        (
+            T::SelfShieldBreak,
+            AbilityEffect::BaseWeaponDamageBonus(2.0),
+        ),
+        (T::ShieldBreak, AbilityEffect::BaseWeaponDamageBonus(0.1)),
+        (
+            T::RoundStart,
+            AbilityEffect::TimedFlatShotsBonus {
+                chance: 0.5,
+                shots: 2.0,
+                duration_rounds: 2,
+            },
+        ),
+        (
+            T::SelfShieldBreak,
+            AbilityEffect::DefenderFireDelay {
+                chance: 1.0,
+                delay_rounds: 1,
+                requires_critical: false,
+            },
+        ),
+    ]
+    .into_iter()
+    .map(|(timing, effect)| {
+        canary_seat(
+            CrewSeat::Bridge,
+            AbilityClass::BridgeAbility,
+            timing,
+            effect,
+        )
+    })
+    .collect()
+}
+
+fn officer_text_corrections_canary(seats: Vec<CrewSeatContext>) -> String {
+    let ship = |id: &str, attack: f64, shots: u32| {
+        let mut ship = canary_combatant(id);
+        ship.hull_health = 200_000.0;
+        ship.shield_health = 100.0;
+        ship.weapons = vec![crate::combat::WeaponStats {
+            attack,
+            shots: Some(shots),
+            ..Default::default()
+        }];
+        ship.hostile_mitigation_params = Some(crate::combat::HostileMitigationParams {
+            round_native_defense_stats: false,
+            defender_stats: crate::combat::DefenderStats {
+                armor: 900.0,
+                shield_deflection: 1_000.0,
+                dodge: 1_100.0,
+            },
+            weapon_pierce_defender_stats: None,
+            base_attacker_stats: crate::combat::AttackerStats {
+                armor_piercing: 1_000.0,
+                shield_piercing: 1_000.0,
+                accuracy: 1_000.0,
+            },
+            profile_piercing_fractions: None,
+            base_attacker_weapon_stats: Vec::new(),
+            ship_type: crate::combat::ShipType::Interceptor,
+            mystery_mitigation_factor: 0.0,
+            floor: 0.0,
+            ceiling: 1.0,
+        });
+        ship
+    };
+    let player = ship("canary_aw_player", 500.0, 2);
+    let mut hostile = ship("canary_aw_hostile", 700.0, 1);
+    hostile.isolytic_damage = 0.5;
+    let result = simulate_combat(
+        &player,
+        &hostile,
+        &canary_config(7, 139),
+        &CrewConfiguration { seats },
+    );
+    format!(
+        "aw_officer_text_corrections:dmg={:.6};dhull={:.6};ahull={:.6};rounds={};",
+        result.total_damage,
+        result.defender_hull_remaining,
+        result.attacker_hull_remaining,
+        result.rounds_simulated
+    )
+}
+
+/// Officer stats that change during the fight: a bonus while the ship has Morale (Kirk) and one that
+/// stacks each round (Kumak). Covers the three officer axes, their research pools and a bonus that
+/// lapses.
+fn round_officer_stats_canary(with_round_bonuses: bool) -> String {
+    use crate::data::officer_stat_round::OfficerStatRoundContext;
+    use crate::data::profile::PlayerProfile;
+    use crate::data::ship::{OfficerBonusBreakpoint, OfficerBonusTable, ShipRecord};
+
+    let table = |step: f64| -> Vec<OfficerBonusBreakpoint> {
+        (0..=60)
+            .map(|index| OfficerBonusBreakpoint {
+                value: f64::from(index) * 5.0,
+                bonus: f64::from(index) * step,
+            })
+            .collect()
+    };
+    let ship = ShipRecord {
+        ship_class: "battleship".into(),
+        armor: 900.0,
+        officer_bonus: OfficerBonusTable {
+            attack: table(0.02),
+            defense: table(0.01),
+            health: table(0.03),
+        },
+        ..ShipRecord::default()
+    };
+    let profile = PlayerProfile {
+        bonuses: [("hull_hp".to_string(), 1.5), ("shield_hp".to_string(), 0.5)].into(),
+        ..PlayerProfile::default()
+    };
+    let totals = crate::combat::CrewOfficerStatTotals {
+        attack: 100.0,
+        defense: 100.0,
+        health: 100.0,
+    };
+    let row = |value, runtime_condition: Option<AbilityCondition>, cumulative| {
+        crate::lcars::DynamicOfficerStatContribution {
+            stat_key: "officer_stat_all".into(),
+            value,
+            target_attacker: true,
+            opponent_scope: Default::default(),
+            runtime_condition,
+            timing: TimingWindow::RoundStart,
+            cumulative,
+        }
+    };
+    let round = OfficerStatRoundContext::try_from_ship_and_buffs(
+        &ship,
+        &profile,
+        &Default::default(),
+        totals,
+        totals,
+        &[],
+        &[],
+        &[
+            row(0.4, Some(AbilityCondition::MoraleActive), false),
+            row(0.05, None, true),
+        ],
+        Default::default(),
+    );
+
+    let combatant = |id: &str, attack: f64| {
+        let mut combatant = canary_combatant(id);
+        combatant.hull_health = 20_000.0;
+        combatant.shield_health = 3_000.0;
+        combatant.shield_mitigation = 0.5;
+        combatant.weapons = vec![crate::combat::WeaponStats {
+            attack,
+            ..Default::default()
+        }];
+        combatant
+    };
+    let config = SimulationConfig {
+        profile_weapon_damage_fraction: 2.0,
+        ..canary_config(6, 141)
+    };
+    let crew = CrewConfiguration {
+        seats: vec![canary_seat(
+            CrewSeat::Captain,
+            AbilityClass::BridgeAbility,
+            TimingWindow::RoundStart,
+            AbilityEffect::Morale(0.5),
+        )],
+    };
+    let setup = crate::combat::build_combat_setup_with_officer_stat(
+        &combatant("canary_ax_player", 900.0),
+        &combatant("canary_ax_hostile", 1_100.0),
+        &config,
+        &crew,
+        crate::combat::OpponentFactionTag::Unknown,
+        crate::combat::ShipType::Explorer,
+        crate::combat::ShipType::Battleship,
+        true,
+        false,
+        &CrewConfiguration::default(),
+        round.filter(|_| with_round_bonuses),
+    );
+    let result = crate::combat::simulate_combat_from_setup(&setup, config.seed);
+    format!(
+        "ax_round_officer_stats:dmg={:.6};dhull={:.6};ahull={:.6};ashield={:.6};rounds={};",
+        result.total_damage,
+        result.defender_hull_remaining,
+        result.attacker_hull_remaining,
+        result.attacker_shield_remaining,
+        result.rounds_simulated
+    )
 }
 
 fn canary_combatant(id: &str) -> Combatant {
@@ -4466,12 +4709,42 @@ mod tests {
         assert_ne!(correct, guaranteed);
     }
 
+    /// Each seat must move the outcome, or the canary would not notice its effect breaking.
+    #[test]
+    fn officer_text_canary_sees_every_seat() {
+        let seats = officer_text_correction_seats();
+        let full = officer_text_corrections_canary(seats.clone());
+        for removed in 0..seats.len() {
+            let mut fewer = seats.clone();
+            let gone = fewer.remove(removed);
+            assert_ne!(
+                full,
+                officer_text_corrections_canary(fewer),
+                "{:?} has no effect",
+                gone.ability.effect
+            );
+        }
+    }
+
+    #[test]
+    fn round_officer_stats_canary_sees_the_round_bonuses() {
+        let with = round_officer_stats_canary(true);
+        assert_ne!(with, round_officer_stats_canary(false));
+        assert!(with.ends_with("rounds=6;"), "{with}");
+    }
+
     /// A suite whose fights all end the same way would hash the same after most engine changes.
     /// Every fight must reach a distinct outcome, and none may end instantly.
     #[test]
     fn canary_fights_are_not_degenerate() {
         let summaries = canary_fight_summaries();
-        assert_eq!(summaries.len(), 58);
+        assert_eq!(summaries.len(), 60);
+        assert!(summaries
+            .iter()
+            .any(|s| s.starts_with("ax_round_officer_stats:")));
+        assert!(summaries
+            .iter()
+            .any(|s| s.starts_with("aw_officer_text_corrections:")));
         assert!(summaries
             .iter()
             .any(|s| s == "av_polaron_squadron_anomaly_and_non_armada:dhull53=9900.000000;dhull55=10000.000000;"));

@@ -221,13 +221,18 @@ describe("OptimizePanel", () => {
   it("updates max candidates through the typed settings callback", () => {
     const fn = vi.fn();
     renderPanel({}, { onChange: fn });
-    fireEvent.change(screen.getByPlaceholderText("Auto limit (10,000)"), {
+    fireEvent.change(screen.getByPlaceholderText("Auto (4,096)"), {
       target: { value: "500" },
     });
     expect(fn).toHaveBeenCalledWith({ maxCandidates: 500 });
   });
-  it("#327 describes the server safety limit when max crews is blank", () => {
+  it("says how many crews a blank limit means for Portfolio", () => {
     renderPanel();
+    expect(screen.getByPlaceholderText("Auto (4,096)")).toBeTruthy();
+    expect(screen.getByText(/Blank tests 4,096 crews/)).toBeTruthy();
+  });
+  it("#327 describes the server safety limit when max crews is blank", () => {
+    renderPanel({ optimizerStrategy: "tiered" });
     expect(screen.getByPlaceholderText("Auto limit (10,000)")).toBeTruthy();
     expect(
       screen.getByText(/Blank uses the server's 10,000-candidate safety limit/),
@@ -236,7 +241,7 @@ describe("OptimizePanel", () => {
   it("clamps max candidates to 2,000,000", () => {
     const fn = vi.fn();
     renderPanel({}, { onChange: fn });
-    fireEvent.change(screen.getByPlaceholderText("Auto limit (10,000)"), {
+    fireEvent.change(screen.getByPlaceholderText("Auto (4,096)"), {
       target: { value: "9999999" },
     });
     expect(fn).toHaveBeenCalledWith({ maxCandidates: 2_000_000 });
@@ -244,7 +249,7 @@ describe("OptimizePanel", () => {
   it("sets max candidates to null when input cleared", () => {
     const fn = vi.fn();
     renderPanel({ maxCandidates: 100 }, { onChange: fn });
-    fireEvent.change(screen.getByPlaceholderText("Auto limit (10,000)"), {
+    fireEvent.change(screen.getByPlaceholderText("Auto (4,096)"), {
       target: { value: "" },
     });
     expect(fn).toHaveBeenCalledWith({ maxCandidates: null });

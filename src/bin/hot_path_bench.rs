@@ -124,7 +124,7 @@ impl Case {
             "seeds": SEEDS.iter().map(|seed| seed.to_string()).collect::<Vec<_>>(),
             "metadata": self.metadata,
             "include_setup_in_timing": self.include_setup,
-            "officer_stat_round": self.officer_stat_round.as_ref().map(|context| json!({"officer_bonus": context.officer_bonus, "ship_class": context.ship_class, "base_armor": context.base_armor, "base_shield_deflection": context.base_shield_deflection, "base_dodge": context.base_dodge, "totals": format!("{:?}", context.totals), "bridge_totals": format!("{:?}", context.bridge_totals), "profile": context.profile, "static_buffs": context.static_buffs, "dynamic_contributions": format!("{:?}", context.dynamic_contributions), "static_pending": format!("{:?}", context.static_pending), "opponent_enemy_pending": format!("{:?}", context.opponent_enemy_pending), "baseline_osr": format!("{:?}", context.baseline_osr)})),
+            "officer_stat_round": self.officer_stat_round.as_ref().map(|context| json!({"officer_bonus": context.officer_bonus, "ship_class": context.ship_class, "base_armor": context.base_armor, "base_shield_deflection": context.base_shield_deflection, "base_dodge": context.base_dodge, "totals": format!("{:?}", context.totals), "bridge_totals": format!("{:?}", context.bridge_totals), "profile": &*context.profile, "static_buffs": context.static_buffs, "dynamic_contributions": format!("{:?}", context.dynamic_contributions), "static_pending": format!("{:?}", context.static_pending), "opponent_enemy_pending": format!("{:?}", context.opponent_enemy_pending), "baseline_osr": format!("{:?}", context.baseline_osr)})),
         })
     }
 }
@@ -320,6 +320,7 @@ fn synthetic_case(name: &str) -> Option<Case> {
                 opponent_scope: OfficerStatOpponentScope::AllCrewed,
                 runtime_condition: Some(AbilityCondition::MoraleActive),
                 timing: TimingWindow::RoundStart,
+                cumulative: false,
             }];
             case.officer_stat_round = OfficerStatRoundContext::try_from_ship_and_buffs(
                 &ship,

@@ -6,6 +6,7 @@
 //! archetype while preserving global top performers.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
 
 use crate::data::data_registry::DataRegistry;
 use crate::optimizer::constraints::normalize_officer_name;
@@ -70,13 +71,13 @@ impl SurvivalBucket {
 /// Behavioral descriptor key for one MAP-Elites cell.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct BehaviorCell {
-    pub captain_group: String,
+    pub captain_group: Arc<str>,
     pub speed: SpeedBucket,
     pub survival: SurvivalBucket,
 }
 
 impl BehaviorCell {
-    pub fn from_result(r: &SimulationResult, captain_group: String) -> Self {
+    pub fn from_result(r: &SimulationResult, captain_group: Arc<str>) -> Self {
         Self {
             captain_group,
             speed: SpeedBucket::from_result(r),
@@ -213,17 +214,11 @@ impl QualityDiversityArchive {
     }
 
     /// Insert `result` into its behavioral cell if empty or if it strictly beats the incumbent.
-    /// Returns the cell label assigned to this crew.
-    pub fn insert(
-        &mut self,
-        result: &SimulationResult,
-        group_lookup: &HashMap<String, String>,
-    ) -> String {
-        let group = resolve_captain_group(&result.candidate.captain, group_lookup);
-        let cell = BehaviorCell::from_result(result, group);
-        let label = cell.label();
+    /// `hash` is the stable crew hash of the result, `captain_group` comes from
+    /// [`resolve_captain_group`].
+    pub(crate) fn insert(&mut self, result: &SimulationResult, hash: u64, captain_group: Arc<str>) {
+        let cell = BehaviorCell::from_result(result, captain_group);
         let fitness = archive_fitness(self.objective, result);
-        let hash = crew_candidate_stable_hash(&result.candidate);
 
         let replace = match self.cells.get(&cell) {
             None => true,
@@ -271,7 +266,6 @@ impl QualityDiversityArchive {
                 );
             }
         }
-        label
     }
 
     /// Promote up to `total_top_k` crews for independent confirmation:
@@ -282,7 +276,7 @@ impl QualityDiversityArchive {
     /// - Finally top up any remaining slots from `sorted_raced`.
     pub fn promote_for_confirmation(
         &self,
-        sorted_raced: &[SimulationResult],
+        sorted_raced: &[&SimulationResult],
         total_top_k: usize,
         diverse_quota: usize,
         group_lookup: &HashMap<String, String>,
@@ -296,14 +290,15 @@ impl QualityDiversityArchive {
 
         let mut selected: Vec<SimulationResult> = Vec::with_capacity(cap);
         let mut seen_hashes: HashSet<u64> = HashSet::with_capacity(cap);
-        let mut covered_groups: HashSet<String> = HashSet::new();
+        let mut covered_groups: HashSet<Arc<str>> = HashSet::new();
         let mut archive_promoted_hashes: HashSet<u64> = HashSet::new();
 
         for r in sorted_raced.iter().take(global_slots) {
             let h = crew_candidate_stable_hash(&r.candidate);
             if seen_hashes.insert(h) {
-                covered_groups.insert(resolve_captain_group(&r.candidate.captain, group_lookup));
-                selected.push(r.clone());
+                covered_groups
+                    .insert(resolve_captain_group(&r.candidate.captain, group_lookup).into());
+                selected.push((*r).clone());
             }
         }
 
@@ -358,7 +353,7 @@ impl QualityDiversityArchive {
             }
             let h = crew_candidate_stable_hash(&r.candidate);
             if seen_hashes.insert(h) {
-                selected.push(r.clone());
+                selected.push((*r).clone());
             }
         }
 
@@ -427,21 +422,20 @@ mod tests {
         let r_janeway = mock_result("Janeway", 0.82, 0.82, 0.05);
 
         let mut archive = QualityDiversityArchive::new(64);
-        assert_eq!(archive.insert(&r_kirk1, &groups), "tos|fast|high_hull");
-        assert_eq!(archive.insert(&r_kirk2, &groups), "tos|fast|high_hull");
-        assert_eq!(archive.insert(&r_pike, &groups), "snw|r1_kill|high_hull");
-        assert_eq!(
-            archive.insert(&r_janeway, &groups),
-            "voyager|fast|high_hull"
-        );
+        for (result, label) in [
+            (&r_kirk1, "tos|fast|high_hull"),
+            (&r_kirk2, "tos|fast|high_hull"),
+            (&r_pike, "snw|r1_kill|high_hull"),
+            (&r_janeway, "voyager|fast|high_hull"),
+        ] {
+            let hash = crew_candidate_stable_hash(&result.candidate);
+            let group: Arc<str> = resolve_captain_group(&result.candidate.captain, &groups).into();
+            archive.insert(result, hash, group.clone());
+            assert_eq!(BehaviorCell::from_result(result, group).label(), label);
+        }
         assert_eq!(archive.len(), 3);
 
-        let sorted = vec![
-            r_kirk1.clone(),
-            r_kirk2.clone(),
-            r_pike.clone(),
-            r_janeway.clone(),
-        ];
+        let sorted = vec![&r_kirk1, &r_kirk2, &r_pike, &r_janeway];
         let (promoted, archive_hashes) = archive.promote_for_confirmation(&sorted, 3, 2, &groups);
         assert_eq!(promoted.len(), 3);
         let captains: HashSet<&str> = promoted

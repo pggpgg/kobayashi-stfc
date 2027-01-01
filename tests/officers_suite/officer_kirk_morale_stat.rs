@@ -13,12 +13,13 @@ use kobayashi::combat::{
     SimulationConfig, TraceMode, WeaponStats,
 };
 use kobayashi::data::officer_stat_round::OfficerStatRoundContext;
-use kobayashi::data::profile::OfficerStatConditionContext;
-use kobayashi::data::profile::PlayerProfile;
+use kobayashi::data::profile::{
+    apply_profile_to_attacker, OfficerStatConditionContext, OfficerStatRuntimeBonus, PlayerProfile,
+};
 use kobayashi::data::ship::{OfficerBonusBreakpoint, OfficerBonusTable, ShipRecord};
 use kobayashi::lcars::{
     build_officer_model_file_default, index_lcars_officers_by_id, resolve_crew_to_buff_set,
-    ResolveOptions,
+    DynamicOfficerStatContribution, ResolveOptions,
 };
 
 fn bundled_officers() -> Option<(
@@ -226,13 +227,11 @@ fn kirk_production_phase4d_emits_dynamic_officer_stat_contribution() {
     assert_eq!(row.timing, TimingWindow::RoundStart);
     assert!(row.target_attacker);
     assert!(
-        row.runtime_condition.as_ref().is_some_and(|c| matches!(
-            c,
-            AbilityCondition::MoraleActive | AbilityCondition::And(_)
-        )),
-        "Leader row should gate on MoraleActive (+ RoundRange); got {:?}",
+        matches!(row.runtime_condition, Some(AbilityCondition::MoraleActive)),
+        "Leader row should gate on MoraleActive alone; got {:?}",
         row.runtime_condition
     );
+    assert!(!row.cumulative, "Leader replaces last round's grant");
 
     assert!(
         buff.pending_officer_stat_contributions.is_empty(),
@@ -254,11 +253,19 @@ fn kirk_production_phase4d_emits_dynamic_officer_stat_contribution() {
         .crew
         .seats
         .iter()
-        .filter(|s| matches!(s.ability.effect, AbilityEffect::Morale(_)))
+        .filter(|s| {
+            matches!(
+                s.ability.effect,
+                AbilityEffect::TimedMorale {
+                    duration_rounds: 2,
+                    ..
+                }
+            )
+        })
         .count();
     assert_eq!(
         morale_bridge_count, 1,
-        "Kirk bridge Inspirational should compile to one Morale seat"
+        "Kirk bridge Inspirational should compile to one two-round Morale seat"
     );
 }
 
@@ -314,7 +321,7 @@ fn kirk_leader_morale_gated_damage_requires_morale() {
 }
 
 #[test]
-fn kirk_leader_duration_round_range_gates_bonus_to_first_round() {
+fn kirk_leader_bonus_holds_every_round_with_morale() {
     let Some(buff) = resolve_kirk_buff_set() else {
         return;
     };
@@ -361,11 +368,11 @@ fn kirk_leader_duration_round_range_gates_bonus_to_first_round() {
         "round 1 + morale should apply Leader 3-axis bonus"
     );
     assert!(
-        active_r1.attack_pre_mult_add.abs() > f64::EPSILON,
+        active_r1.weapon_damage_pool_add.abs() > f64::EPSILON,
         "attack axis should cross a breakpoint when morale gates +40% officer stat all"
     );
     assert!(
-        (active_r1.health_max_mult - 1.0).abs() > f64::EPSILON,
+        active_r1.hull_max_fraction_add.abs() > f64::EPSILON,
         "health axis should cross a breakpoint when morale gates +40% officer stat all"
     );
     assert!(
@@ -373,12 +380,23 @@ fn kirk_leader_duration_round_range_gates_bonus_to_first_round() {
         "defense axis should cross a breakpoint on battleship when morale gates +40% officer stat all"
     );
 
-    combat_ctx.round_index = 2;
-    let active_r2 = ctx.delta_for_timing(&combat_ctx, TimingWindow::RoundStart);
-    assert!(
-        active_r2.is_effectively_zero(),
-        "round 2 should not apply duration-1 Leader bonus even with morale"
-    );
+    // "As long as the ship has Morale": the declared one-round duration bounds each grant, and the
+    // next round start grants it again. This test used to pin the bonus to round 1.
+    for round in 2..=5 {
+        combat_ctx.round_index = round;
+        combat_ctx.attacker_morale_active = true;
+        assert_eq!(
+            ctx.delta_for_timing(&combat_ctx, TimingWindow::RoundStart),
+            active_r1,
+            "round {round} with morale"
+        );
+        combat_ctx.attacker_morale_active = false;
+        assert!(
+            ctx.delta_for_timing(&combat_ctx, TimingWindow::RoundStart)
+                .is_effectively_zero(),
+            "round {round} without morale"
+        );
+    }
 }
 
 #[test]
@@ -433,5 +451,148 @@ fn kirk_leader_morale_gated_survivability_requires_morale_on_counter_fire() {
         "round-1 Leader health/defense axes should improve survivability under counter-fire (with={}, without={})",
         with.attacker_hull_remaining,
         without.attacker_hull_remaining
+    );
+}
+
+/// A player with research in the pools that officer Attack and Health join.
+fn researched_profile() -> PlayerProfile {
+    PlayerProfile {
+        bonuses: [
+            ("weapon_damage", 3.0),
+            ("hull_hp", 1.5),
+            ("shield_hp", 0.75),
+        ]
+        .map(|(key, value)| (key.to_string(), value))
+        .into(),
+        ..PlayerProfile::default()
+    }
+}
+
+fn round_context(
+    ship: &ShipRecord,
+    setup_officer_stats: f64,
+    round_officer_stats: f64,
+    condition: Option<AbilityCondition>,
+) -> OfficerStatRoundContext {
+    let totals = CrewOfficerStatTotals {
+        attack: 200.0,
+        defense: 200.0,
+        health: 200.0,
+    };
+    OfficerStatRoundContext::try_from_ship_and_buffs(
+        ship,
+        &researched_profile(),
+        &[("officer_stat_all".to_string(), setup_officer_stats)].into(),
+        totals,
+        totals,
+        &[],
+        &[],
+        &[DynamicOfficerStatContribution {
+            stat_key: "officer_stat_all".into(),
+            value: round_officer_stats,
+            target_attacker: true,
+            opponent_scope: Default::default(),
+            runtime_condition: condition,
+            timing: TimingWindow::RoundStart,
+            cumulative: false,
+        }],
+        OfficerStatConditionContext::default(),
+    )
+    .expect("ship has an officer table")
+}
+
+/// Ten rounds of fire from both ships, with the attacker built from `baseline`.
+fn ten_rounds(
+    baseline: OfficerStatRuntimeBonus,
+    round: Option<OfficerStatRoundContext>,
+) -> kobayashi::combat::SimulationResult {
+    let profile = researched_profile();
+    let mut attacker = minimal_attacker();
+    attacker.armor = 0.0;
+    attacker.shield_health = 12_000.0;
+    attacker.shield_mitigation = 0.6;
+    let attacker = apply_profile_to_attacker(attacker, &profile, None, baseline);
+    let mut defender = minimal_defender();
+    defender.hull_health = 5_000_000.0;
+    let config = SimulationConfig {
+        profile_weapon_damage_fraction: profile.bonuses["weapon_damage"] + baseline.attack_bonus,
+        ..sim_config(10)
+    };
+    let setup = build_combat_setup_with_officer_stat(
+        &attacker,
+        &defender,
+        &config,
+        &CrewConfiguration::default(),
+        OpponentFactionTag::Unknown,
+        ShipType::Battleship,
+        ShipType::Explorer,
+        true,
+        false,
+        &CrewConfiguration::default(),
+        round,
+    );
+    let result = simulate_combat_from_setup(&setup, config.seed);
+    assert_eq!(result.rounds_simulated, 10);
+    assert!(result.attacker_hull_remaining > 0.0);
+    result
+}
+
+/// Officer Attack and Health share one pool with research, so a bonus that holds in every round
+/// gives the same fight as the same bonus at fight setup. A renewed grant does not heal the ship.
+#[test]
+fn a_bonus_held_every_round_equals_the_same_bonus_at_fight_setup() {
+    let ship = test_battleship();
+    let each_round = round_context(&ship, 0.0, 0.4, None);
+    let at_setup = round_context(&ship, 0.4, 0.0, None).baseline_osr;
+    let without = each_round.baseline_osr;
+    assert!(at_setup.attack_bonus > without.attack_bonus);
+    assert!(at_setup.health_bonus > without.health_bonus);
+    assert!(at_setup.defense_armor_add > without.defense_armor_add);
+
+    let plain = ten_rounds(without, None);
+    let expected = ten_rounds(at_setup, None);
+    let actual = ten_rounds(without, Some(each_round));
+    assert!(expected.total_damage > plain.total_damage);
+    assert!(expected.attacker_hull_remaining > plain.attacker_hull_remaining);
+    for (name, got, want) in [
+        ("damage", actual.total_damage, expected.total_damage),
+        (
+            "hull",
+            actual.attacker_hull_remaining,
+            expected.attacker_hull_remaining,
+        ),
+        (
+            "shield",
+            actual.attacker_shield_remaining,
+            expected.attacker_shield_remaining,
+        ),
+    ] {
+        assert!(
+            (got - want).abs() <= want.abs().max(1.0) * 1e-9,
+            "{name}: {got} each round, {want} at setup"
+        );
+    }
+}
+
+/// The extra maximum HP leaves with the bonus. It must not leave healed hull behind.
+#[test]
+fn a_lapsed_health_bonus_leaves_the_damage_taken_unchanged() {
+    let mut ship = test_battleship();
+    ship.officer_bonus.attack.clear();
+    ship.officer_bonus.defense.clear();
+    let on_and_off = AbilityCondition::Or(vec![
+        AbilityCondition::RoundRange { min: 1, max: 3 },
+        AbilityCondition::RoundRange { min: 5, max: 5 },
+        AbilityCondition::RoundRange { min: 7, max: 9 },
+    ]);
+    let context = round_context(&ship, 0.0, 0.4, Some(on_and_off));
+    let baseline = context.baseline_osr;
+    let plain = ten_rounds(baseline, None);
+    let lapsed = ten_rounds(baseline, Some(context));
+    assert!(
+        (lapsed.attacker_hull_remaining - plain.attacker_hull_remaining).abs() < 1e-3,
+        "hull after the bonus lapsed: {}, without it: {}",
+        lapsed.attacker_hull_remaining,
+        plain.attacker_hull_remaining
     );
 }

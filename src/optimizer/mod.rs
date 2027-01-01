@@ -56,9 +56,8 @@ use crate::optimizer::genetic::{run_genetic_optimizer_ranked, GeneticConfig};
 use crate::optimizer::matchup_priors::analytical_prefilter_rank_score;
 use crate::optimizer::monte_carlo::scenario::{
     build_shared_scenario_data_from_registry_with_context,
-    build_shared_scenario_data_standalone_with_context, scenario_to_combat_input_from_shared,
-    DefenderOpponent, PlayerDefenderOfficerCrewOverride, ScenarioEngagementOverride,
-    SharedScenarioData,
+    build_shared_scenario_data_standalone_with_context, CrewInputs, DefenderOpponent,
+    PlayerDefenderOfficerCrewOverride, ScenarioEngagementOverride, SharedScenarioData,
 };
 use crate::optimizer::monte_carlo::{
     crew_candidate_stable_hash, full_mc_early_stop_enabled,
@@ -142,11 +141,36 @@ use crate::parallel::batch_ranges;
 const OPTIMIZE_PROGRESS_BATCH_COUNT: usize = 40;
 
 pub(crate) fn apply_crew_constraints(
-    mut candidates: Vec<CrewCandidate>,
+    candidates: Vec<CrewCandidate>,
     scenario: &OptimizationScenario<'_>,
     registry: Option<&DataRegistry>,
 ) -> Vec<CrewCandidate> {
-    if let Ok(officers) = load_canonical_officers(DEFAULT_CANONICAL_OFFICERS_PATH) {
+    CrewRules::new(scenario, registry).apply(candidates)
+}
+
+/// Which crews one scenario allows: seat eligibility of every officer plus the request's own
+/// constraints. A search that filters several batches builds the rules once.
+pub(crate) struct CrewRules<'a> {
+    constraints: Option<&'a CrewSearchConstraints>,
+    /// Normalized names that the scenario keeps out of each seat, see [`CrewRules::SEATS`].
+    barred: [HashSet<String>; 3],
+}
+
+impl<'a> CrewRules<'a> {
+    const SEATS: [&'static str; 3] = ["captain", "officer", "below_decks"];
+
+    pub(crate) fn new(
+        scenario: &'a OptimizationScenario<'_>,
+        registry: Option<&DataRegistry>,
+    ) -> Self {
+        let constraints = scenario.constraints.as_ref().filter(|c| !c.is_empty());
+        let mut barred: [HashSet<String>; 3] = Default::default();
+        let Ok(officers) = load_canonical_officers(DEFAULT_CANONICAL_OFFICERS_PATH) else {
+            return Self {
+                constraints,
+                barred,
+            };
+        };
         let officer_by_name: HashMap<String, _> = officers
             .iter()
             .map(|officer| (normalize_officer_name(&officer.name), officer))
@@ -157,54 +181,66 @@ pub(crate) fn apply_crew_constraints(
                 .iter()
                 .any(|e| matches!(e, EnemyType::PvpSpace | EnemyType::PvpStation));
         // Eligibility matrix (per-ability scenario verdicts). Absent → `is_eligible_for_optimization_for_tags`
-        // falls back to the legacy below-decks heuristic, preserving prior behavior. Loaded once
-        // per call, mirroring the canonical-officer load above.
+        // falls back to the legacy below-decks heuristic, preserving prior behavior.
         let matrix = load_optimization_eligibility_matrix();
-        let matrix_ref = matrix.as_ref();
-        let seat_eligible = |name: &str, slot: &str| -> bool {
-            officer_by_name
-                .get(&normalize_officer_name(name))
-                .is_none_or(|officer| {
-                    is_eligible_for_optimization_for_tags(
-                        officer, slot, &tags, matrix_ref, pvp_mode,
-                    )
-                })
-        };
-        let synergy_bridge: HashSet<String> = registry
-            .and_then(|registry| {
-                build_officer_pools_from_registry_for_tags(
-                    registry,
-                    BelowDecksPoolMode::Relaxed,
-                    Some(&tags),
-                    scenario.profile_id,
-                    scenario.below_decks_slots,
-                    None,
-                )
-            })
-            .map(|pools| {
-                pools
-                    .bridge
+        for (slot, barred) in Self::SEATS.into_iter().zip(&mut barred) {
+            barred.extend(
+                officer_by_name
                     .iter()
-                    .map(|name| normalize_officer_name(name))
-                    .collect()
-            })
-            .unwrap_or_default();
-        candidates.retain(|candidate| {
-            seat_eligible(&candidate.captain, "captain")
-                && candidate.bridge.iter().all(|n| {
-                    seat_eligible(n, "officer")
-                        || synergy_bridge.contains(&normalize_officer_name(n))
-                })
-                && candidate
-                    .below_decks
-                    .iter()
-                    .all(|n| seat_eligible(n, "below_decks"))
+                    .filter(|(_, officer)| {
+                        !is_eligible_for_optimization_for_tags(
+                            officer,
+                            slot,
+                            &tags,
+                            matrix.as_ref(),
+                            pvp_mode,
+                        )
+                    })
+                    .map(|(name, _)| name.clone()),
+            );
+        }
+        // Synergy partners may sit on the bridge without an ability of their own that works here.
+        let bridge_pool = registry.and_then(|registry| {
+            build_officer_pools_from_registry_for_tags(
+                registry,
+                BelowDecksPoolMode::Relaxed,
+                Some(&tags),
+                scenario.profile_id,
+                scenario.below_decks_slots,
+                None,
+            )
         });
+        for name in bridge_pool.iter().flat_map(|pools| &pools.bridge) {
+            barred[1].remove(&normalize_officer_name(name));
+        }
+        Self {
+            constraints,
+            barred,
+        }
     }
 
-    match &scenario.constraints {
-        Some(c) => filter_candidates(candidates, c),
-        None => candidates,
+    /// The allowed crews, in their original order.
+    pub(crate) fn apply(&self, mut candidates: Vec<CrewCandidate>) -> Vec<CrewCandidate> {
+        // A wide search repeats a few hundred names many thousand times.
+        let mut barred_seats: HashMap<String, [bool; 3]> = HashMap::new();
+        let mut allowed = |name: &str, seat: usize| -> bool {
+            if let Some(seats) = barred_seats.get(name) {
+                return !seats[seat];
+            }
+            let normalized = normalize_officer_name(name);
+            let seats = std::array::from_fn(|seat| self.barred[seat].contains(&normalized));
+            barred_seats.insert(name.to_string(), seats);
+            !seats[seat]
+        };
+        candidates.retain(|crew| {
+            allowed(&crew.captain, 0)
+                && crew.bridge.iter().all(|name| allowed(name, 1))
+                && crew.below_decks.iter().all(|name| allowed(name, 2))
+        });
+        match self.constraints {
+            Some(constraints) => filter_candidates(candidates, constraints),
+            None => candidates,
+        }
     }
 }
 
@@ -438,11 +474,12 @@ fn score_and_select_candidates_by_analytical_expected_damage(
     };
     let refs = rank_refs.as_ref();
     let score_started = perf_log::perf_start();
+    let crews = CrewInputs::new(shared, candidates.len());
     let mut scored: Vec<AnalyticalScoredCandidate> = candidates
         .into_iter()
         .enumerate()
         .map(|(original_index, candidate)| {
-            let input = scenario_to_combat_input_from_shared(shared, &candidate, seed);
+            let input = crews.combat_input(&candidate, seed);
             let score = analytical_prefilter_rank_score(
                 shared,
                 &input,
@@ -593,7 +630,7 @@ pub struct OptimizeRunOutcome {
 pub struct OptimizeProgressTick {
     pub crews_done: u32,
     pub total_crews: u32,
-    /// Stable labels: `heuristics`, `monte_carlo`, `genetic`, `tiered_scout`, `tiered_scout_refine`, `tiered_confirm`, `exhaustive_scout`, `exhaustive_confirm`, `linear_eval`, `portfolio_race_coarse`, `portfolio_race_refine`, `portfolio_deep_polish`, `portfolio_confirm`.
+    /// Stable labels: `heuristics`, `monte_carlo`, `genetic`, `tiered_scout`, `tiered_scout_refine`, `tiered_confirm`, `exhaustive_scout`, `exhaustive_confirm`, `linear_eval`, `portfolio_race_coarse`, `portfolio_race_refine`, `portfolio_climb`, `portfolio_deep_polish`, `portfolio_confirm`.
     pub phase: &'static str,
     pub partial_top: Option<Vec<RankedCrewResult>>,
 }

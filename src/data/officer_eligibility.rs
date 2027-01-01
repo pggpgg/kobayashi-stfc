@@ -13,8 +13,11 @@
 //!   PvP-only, anti-armada vs non-armada, …). This is the signal the optimizer hard-filters on.
 //!
 //! Two consumers: [`is_eligible_for_optimization`] (hard pool filter, all seats) and
-//! [`seat_best_verdict`] (simulate interpretability). Officers/abilities absent from the matrix
-//! (coverage gaps) fall back to the legacy heuristics in [`crate::data::heuristics`].
+//! [`seat_best_verdict`] (simulate interpretability).
+//!
+//! An ability with no matrix row (officers newer than the cheat sheet) gets a verdict derived from
+//! its own canonical conditions, see [`derived_verdict_for_tags`]. Below-decks seats without any
+//! matrix row also keep the legacy heuristic in [`crate::data::heuristics`].
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -22,9 +25,12 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::combat::effect_spec_compile::compile_condition;
 use crate::combat::types::{CombatGameContext, EnemyType, EnemyTypes, OpponentKind, ShipType};
+use crate::combat::AbilityCondition;
 use crate::data::hostile::HostileRecord;
-use crate::data::officer::Officer;
+use crate::data::officer::{Officer, OfficerAbility};
+use crate::lcars::{lcars_condition_to_spec, map_canonical_condition_token, LcarsCondition};
 
 pub const DEFAULT_ELIGIBILITY_MATRIX_PATH: &str = "data/officers/eligibility_matrix.json";
 
@@ -265,50 +271,305 @@ pub fn seat_best_verdict(
 ///
 /// Used for additive engagements such as `[RedMovingSpace, Waves]` or `[GroupArmadas, Waves]`
 /// so neither wave-only officers nor armada/hostile officers are pruned by single-tag lookup.
+/// Abilities without a matrix row contribute [`derived_verdict_for_tags`].
 pub fn seat_best_verdict_for_tags(
     matrix: &EligibilityMatrix,
     officer: &Officer,
     slot: &str,
     enemies: &[EnemyType],
 ) -> Option<(EligibilityVerdict, Option<String>)> {
-    let fallback = [EnemyType::RedMovingSpace];
-    let tags = if enemies.is_empty() {
-        &fallback[..]
+    best_verdict(
+        matrix_seat_verdict(matrix, officer, slot, enemies),
+        derived_seat_verdict(Some(matrix), officer, slot, enemies),
+    )
+}
+
+fn active_tags(enemies: &[EnemyType]) -> &[EnemyType] {
+    if enemies.is_empty() {
+        &[EnemyType::RedMovingSpace]
     } else {
         enemies
-    };
-    let mut best: Option<(EligibilityVerdict, Option<String>)> = None;
-    for ability in officer
+    }
+}
+
+type SeatVerdict = Option<(EligibilityVerdict, Option<String>)>;
+
+/// Keeps `a` on equal rank.
+fn best_verdict(a: SeatVerdict, b: SeatVerdict) -> SeatVerdict {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(if b.0.rank() > a.0.rank() { b } else { a }),
+        (a, b) => a.or(b),
+    }
+}
+
+fn seat_abilities<'a>(
+    officer: &'a Officer,
+    slot: &'a str,
+) -> impl Iterator<Item = (&'a str, &'a OfficerAbility)> {
+    officer
         .abilities
         .iter()
-        .filter(|a| a.slot.eq_ignore_ascii_case(slot))
-    {
-        let Some(id) = ability.ability_id.as_deref() else {
-            continue;
-        };
-        for &enemy in tags {
+        .filter(move |a| a.slot.eq_ignore_ascii_case(slot))
+        .filter_map(|a| Some((a.ability_id.as_deref()?, a)))
+}
+
+fn matrix_seat_verdict(
+    matrix: &EligibilityMatrix,
+    officer: &Officer,
+    slot: &str,
+    enemies: &[EnemyType],
+) -> SeatVerdict {
+    let mut best = None;
+    for (id, _) in seat_abilities(officer, slot) {
+        for &enemy in active_tags(enemies) {
             let scenario = EligibilityScenario::from_enemy_type(enemy);
-            let Some(sv) = matrix.scenario_verdict(id, scenario) else {
-                continue;
-            };
-            let better = match &best {
-                None => true,
-                Some((bv, _)) => sv.verdict.rank() > bv.rank(),
-            };
-            if better {
-                best = Some((sv.verdict, sv.reason.clone()));
+            if let Some(sv) = matrix.scenario_verdict(id, scenario) {
+                best = best_verdict(best, Some((sv.verdict, sv.reason.clone())));
             }
         }
     }
     best
 }
 
+fn derived_seat_verdict(
+    matrix: Option<&EligibilityMatrix>,
+    officer: &Officer,
+    slot: &str,
+    enemies: &[EnemyType],
+) -> SeatVerdict {
+    seat_abilities(officer, slot)
+        .filter(|(id, _)| matrix.is_none_or(|m| m.ability(id).is_none()))
+        .fold(None, |best, (_, ability)| {
+            let sv = derived_verdict_for_tags(ability, enemies);
+            best_verdict(best, Some((sv.verdict, sv.reason)))
+        })
+}
+
+/// What an engagement fixes before any fight starts. `None` means the tags alone do not fix it.
+struct ScenarioFacts {
+    opponent: OpponentKind,
+    engagement: EnemyTypes,
+    attacker_is_defending: Option<bool>,
+}
+
+impl ScenarioFacts {
+    fn from_tags(enemies: &[EnemyType]) -> Self {
+        let engagement = EnemyTypes::new(active_tags(enemies).to_vec());
+        let opponent = if engagement.contains(EnemyType::PvpStation) {
+            OpponentKind::PlayerStation
+        } else if engagement.contains(EnemyType::PvpSpace) {
+            OpponentKind::PlayerShip
+        } else {
+            OpponentKind::NpcHostile
+        };
+        // Retaliators attack the ship that holds the outpost; other fights leave the role open.
+        let attacker_is_defending = engagement
+            .contains(EnemyType::OutpostRetaliationAttackers)
+            .then_some(true);
+        Self {
+            opponent,
+            engagement,
+            attacker_is_defending,
+        }
+    }
+
+    fn is_armada(&self) -> bool {
+        [
+            EnemyType::GroupArmadas,
+            EnemyType::SoloArmadas,
+            EnemyType::OutpostArmadas,
+        ]
+        .into_iter()
+        .any(|tag| self.engagement.contains(tag))
+    }
+
+    /// Three-valued evaluation of a compiled condition tree: `Some(true)` / `Some(false)` hold for
+    /// every fight of this engagement, `None` depends on the target, ship, crew or combat state.
+    fn evaluate(&self, condition: &AbilityCondition) -> Option<bool> {
+        use AbilityCondition as C;
+        let pvp = self.opponent.is_player();
+        match condition {
+            C::LiteralBool(v) => Some(*v),
+            C::DefenderIsNpcHostile => Some(!pvp),
+            C::DefenderIsPlayerShip => Some(pvp),
+            C::EngagementIncludes(tag) => Some(self.engagement.contains(*tag)),
+            C::DefenderShipTypeIs(ShipType::Armada) => Some(self.is_armada()),
+            C::DefenderShipTypeIs(_) if self.is_armada() => Some(false),
+            C::DefenderHostileTagsAllPresent { .. } if pvp => Some(false),
+            C::CombatBattleTypeAny(allowed) => {
+                let id_in = |context| {
+                    derive_combat_battle_type_id(self.opponent, &self.engagement, context)
+                        .is_some_and(|id| allowed.contains(&id))
+                };
+                // Only player-ship fights change battle type with the (unfixed) game context.
+                let open = id_in(CombatGameContext::OpenSpace);
+                (open == id_in(CombatGameContext::MiningNode)).then_some(open)
+            }
+            C::AttackerIsDefending => self.attacker_is_defending,
+            C::AttackerIsAttacking => self.attacker_is_defending.map(|d| !d),
+            C::Not(inner) => self.evaluate(inner).map(|v| !v),
+            C::And(parts) => kleene_and(parts.iter().map(|p| self.evaluate(p))),
+            C::Or(parts) => {
+                kleene_and(parts.iter().map(|p| self.evaluate(p).map(|v| !v))).map(|v| !v)
+            }
+            _ => None,
+        }
+    }
+}
+
+fn kleene_and(values: impl Iterator<Item = Option<bool>>) -> Option<bool> {
+    let mut result = Some(true);
+    for value in values {
+        match value {
+            Some(false) => return Some(false),
+            None => result = None,
+            Some(true) => {}
+        }
+    }
+    result
+}
+
+fn compile_lcars(condition: &LcarsCondition) -> Option<AbilityCondition> {
+    compile_condition(&lcars_condition_to_spec(condition).ok()?).ok()
+}
+
+/// `battle_types=[2, 5, 6]` from canonical ability attributes.
+fn attribute_battle_types(attributes: &str) -> Option<Vec<u32>> {
+    let (_, after) = attributes.split_once("battle_types=")?;
+    let (list, _) = after.trim_start().strip_prefix('[')?.split_once(']')?;
+    list.split(',')
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .map(|t| t.parse().ok())
+        .collect()
+}
+
+fn attribute_game_context(attributes: &str) -> Option<CombatGameContext> {
+    attributes.split(',').find_map(|part| {
+        let (key, value) = part.split_once('=')?;
+        (key.trim() == "game_context").then(|| CombatGameContext::from_data_slug(value.trim()))?
+    })
+}
+
+/// Evaluate one canonical condition token. Tokens that only gate on the target's faction or level,
+/// hull health, or anything the simulator does not map, stay undecided (never excluding).
+fn evaluate_token(facts: &ScenarioFacts, ability: &OfficerAbility, token: &str) -> Option<bool> {
+    let attributes = ability.attributes.as_deref().unwrap_or_default();
+    let compiled = |token| {
+        map_canonical_condition_token(token)
+            .as_ref()
+            .and_then(compile_lcars)
+    };
+    match token.trim() {
+        t @ ("CombatBattleType" | "CombatBattleTypeOrPolaronSquadron") => {
+            let battle = AbilityCondition::CombatBattleTypeAny(attribute_battle_types(attributes)?);
+            let condition = if t == "CombatBattleTypeOrPolaronSquadron" {
+                AbilityCondition::Or(vec![battle, compiled("EnemyPolaronSquadron")?])
+            } else {
+                battle
+            };
+            facts.evaluate(&condition)
+        }
+        // The overworld context is chosen per request, not fixed by the engagement; only a player
+        // opponent can be met on a node, so NPC engagements stay open too.
+        "CombatGameContext" => {
+            attribute_game_context(attributes)?;
+            None
+        }
+        t => facts.evaluate(&compiled(t)?),
+    }
+}
+
+/// Verdict derived from an ability's own canonical conditions, evaluated jointly over all of
+/// `enemies`: `DoesNotWork` only when a condition is definitely false, `Works` when all of them are
+/// definitely true, otherwise `Conditional`. The ability's modifier is ignored on purpose.
+/// The reason lists the conditions that decided the verdict.
+pub fn derived_verdict_for_tags(
+    ability: &OfficerAbility,
+    enemies: &[EnemyType],
+) -> ScenarioVerdict {
+    let facts = ScenarioFacts::from_tags(enemies);
+    let evaluated: Vec<(&str, Option<bool>)> = ability
+        .conditions
+        .iter()
+        .map(|token| (token.trim(), evaluate_token(&facts, ability, token)))
+        .collect();
+    let failed = evaluated.iter().any(|(_, v)| *v == Some(false));
+    let verdict = if failed {
+        EligibilityVerdict::DoesNotWork
+    } else if evaluated.iter().any(|(_, v)| v.is_none()) {
+        EligibilityVerdict::Conditional
+    } else {
+        EligibilityVerdict::Works
+    };
+    let reason: Vec<&str> = evaluated
+        .iter()
+        .filter(|(_, v)| {
+            if failed {
+                *v == Some(false)
+            } else {
+                v.is_none()
+            }
+        })
+        .map(|(token, _)| *token)
+        .collect();
+    ScenarioVerdict {
+        verdict,
+        reason: (!reason.is_empty()).then(|| reason.join(", ")),
+    }
+}
+
+/// Derived verdict for one matrix scenario column. The Wave Defense column is additive over moving
+/// hostiles, as in [`resolve_combat_context`]. `None` for the non-combat `loot` / `utility` columns.
+pub fn derived_scenario_verdict(
+    ability: &OfficerAbility,
+    scenario: EligibilityScenario,
+) -> Option<ScenarioVerdict> {
+    let enemy = enemy_type_from_str(scenario.as_key())?;
+    let tags = match enemy {
+        EnemyType::Waves => vec![EnemyType::RedMovingSpace, EnemyType::Waves],
+        other => vec![other],
+    };
+    Some(derived_verdict_for_tags(ability, &tags))
+}
+
+/// Matrix-shaped row derived from canonical conditions, for abilities the matrix does not list.
+pub fn derived_ability_eligibility(
+    officer: &Officer,
+    ability: &OfficerAbility,
+) -> Option<AbilityEligibility> {
+    let ability_id = ability.ability_id.clone()?;
+    let ability_type = match ability.slot.as_str() {
+        "captain" => "CM",
+        "officer" => "OA",
+        "below_decks" => "BDA",
+        _ => return None,
+    };
+    Some(AbilityEligibility {
+        ability_id,
+        source_officer_id: officer.source_officer_id.clone(),
+        canonical_officer_id: Some(officer.id.clone()),
+        ability_type: ability_type.to_string(),
+        slot: ability.slot.clone(),
+        conditional_reason: None,
+        scenarios: EligibilityScenario::ALL
+            .into_iter()
+            .filter_map(|s| {
+                Some((
+                    s.as_key().to_string(),
+                    derived_scenario_verdict(ability, s)?,
+                ))
+            })
+            .collect(),
+    })
+}
+
 /// Hard eligibility gate for the optimizer (all seats). An officer is eligible in `slot` against
-/// `enemy` unless the matrix says *every* one of its abilities in that seat does not work.
+/// `enemy` unless *every* one of its abilities in that seat does not work (matrix verdict, or the
+/// derived verdict for abilities without a matrix row).
 ///
-/// Coverage gaps fall back to the legacy heuristic: below-decks defers to
-/// [`crate::data::heuristics::is_below_decks_eligible_for_optimization`]; captain/bridge default
-/// to eligible (preserving today's unfiltered behavior for those seats).
+/// Seats without any matrix row also apply the legacy heuristic: below-decks defers to
+/// [`crate::data::heuristics::is_below_decks_eligible_for_optimization`].
 pub fn is_eligible_for_optimization(
     officer: &Officer,
     slot: &str,
@@ -334,13 +595,13 @@ pub fn is_eligible_for_optimization_for_tags(
     if crate::data::officer_ban::is_banned(&officer.id, slot, pvp_mode) {
         return false;
     }
-    if let Some(matrix) = matrix {
-        if let Some((verdict, _)) = seat_best_verdict_for_tags(matrix, officer, slot, enemies) {
-            return verdict != EligibilityVerdict::DoesNotWork;
-        }
+    let listed = matrix.and_then(|m| matrix_seat_verdict(m, officer, slot, enemies));
+    let has_row = listed.is_some();
+    let verdict = best_verdict(listed, derived_seat_verdict(matrix, officer, slot, enemies));
+    if verdict.is_some_and(|(v, _)| v == EligibilityVerdict::DoesNotWork) {
+        return false;
     }
-    // No matrix loaded or coverage gap → legacy fallback.
-    if slot.eq_ignore_ascii_case("below_decks") {
+    if !has_row && slot.eq_ignore_ascii_case("below_decks") {
         crate::data::heuristics::is_below_decks_eligible_for_optimization(officer, pvp_mode)
     } else {
         true
@@ -548,6 +809,7 @@ impl ResolvedCombatContext {
 ///   `combat_defender_ship_type = Some(ShipType::Armada)` so `TargetIsArmada` fires and
 ///   `TargetNotArmada` does not; overriding to a non-armada PvE mode restores the hostile's hull
 ///   triangle/survey class (`h.ship_type()`).
+/// - **Outpost retaliation implies defending:** see [`resolve_combat_context_with_tactical`].
 pub fn resolve_combat_context(
     explicit_enemy_type: Option<EnemyType>,
     wave_defense: bool,
@@ -672,6 +934,11 @@ pub fn resolve_combat_context_with_tactical(
             (clean_base, wave_defense || inferred_waves)
         }
     };
+
+    // Retaliators attack the ship that is holding the outpost, so the player is always the
+    // defender there (`SelfDefending`), whatever the request says.
+    let attacker_is_defending =
+        attacker_is_defending || base == EnemyType::OutpostRetaliationAttackers;
 
     let mut tags = vec![base];
     if explicit_enemy_type.is_none() {
@@ -1049,5 +1316,211 @@ mod tests {
             Some(&m),
             false
         ));
+    }
+
+    /// Runtime context a fight in this resolved engagement starts with.
+    fn combat_context(resolved: &ResolvedCombatContext) -> crate::combat::CombatContext {
+        let pvp = resolved.opponent_kind.is_player();
+        crate::combat::CombatContext {
+            round_index: 1,
+            defender_hull_pct: 1.0,
+            defender_shield_pct: 1.0,
+            attacker_hull_pct: 1.0,
+            attacker_hull_pct_of_fight_start: None,
+            attacker_shield_pct: 1.0,
+            attacker_morale_active: false,
+            defender_morale_active: false,
+            defender_burning_active: false,
+            defender_hull_breach_active: false,
+            attacker_burning_active: false,
+            attacker_hull_breach_active: false,
+            defender_assimilated_active: false,
+            defender_faction: crate::combat::OpponentFactionTag::Unknown,
+            attacker_owner_faction: crate::combat::OpponentFactionTag::Unknown,
+            defender_hull_faction_id: 0,
+            defender_hull_grade: 0,
+            defender_ship_type: resolved
+                .combat_defender_ship_type
+                .unwrap_or(ShipType::Battleship),
+            attacker_ship_type: ShipType::Explorer,
+            attacker_ship_id: std::sync::Arc::from("test_ship"),
+            defender_is_npc_hostile: !pvp,
+            defender_is_player_ship: pvp,
+            attacker_tal_assigned_captain_or_bridge: false,
+            defender_hostile_tag_mask: 0,
+            engagement_enemy_types: std::sync::Arc::new(resolved.engagement_enemy_types.clone()),
+            combat_battle_type_id: resolved.combat_battle_type_id,
+            defender_level: None,
+            combat_game_context: resolved.combat_game_context,
+            attacker_is_defending: resolved.attacker_is_defending,
+            attacker_at_station: resolved.attacker_at_station,
+        }
+    }
+
+    /// The specification of per-engagement officer condition gates. Sources: the shipped cheat
+    /// sheet and the stfc.phd officer library per-target status.
+    #[test]
+    fn engagement_condition_truth_table() {
+        use EnemyType::*;
+        // Columns: moving, group, solo, invading, waves (+moving), Q's Trial, mission boss,
+        // outpost armada, outpost retaliator, assault.
+        let columns = [
+            RedMovingSpace,
+            GroupArmadas,
+            SoloArmadas,
+            InvadingEntities,
+            Waves,
+            QTrial,
+            MissionBosses,
+            OutpostArmadas,
+            OutpostRetaliationAttackers,
+            Assaults,
+        ];
+        let table = [
+            ("EnemyHostile", "1111110000"),
+            ("TargetIsArmada", "0110000000"),
+            ("EnemyArmada", "0110000000"),
+            ("TargetIsArmadaOrInvadingEntity", "0111000000"),
+            ("TargetNotArmada", "1001111111"),
+            ("TargetNotASB", "1111111110"),
+            ("EnemyNotToaTrialHostile", "1111101111"),
+            ("EnemyNonArmadaHostileOrOutpost", "1000100110"),
+        ];
+        for (token, row) in table {
+            let lcars = map_canonical_condition_token(token).expect(token);
+            let condition = compile_lcars(&lcars).expect(token);
+            let mut ability = ability("officer", Some("x"));
+            ability.conditions = vec![token.to_string()];
+            for (enemy, expected) in columns.into_iter().zip(row.chars()) {
+                let waves = enemy == Waves;
+                let resolved = resolve_combat_context(
+                    Some(enemy),
+                    false,
+                    false,
+                    None,
+                    Some(ShipType::Battleship),
+                );
+                assert_eq!(resolved.is_wave_defense(), waves);
+                let expected = expected == '1';
+                assert_eq!(
+                    condition.evaluate(&combat_context(&resolved)),
+                    expected,
+                    "{token} @ {enemy:?}"
+                );
+                // The pool filter's derived verdict agrees with the simulator.
+                let derived =
+                    derived_verdict_for_tags(&ability, &resolved.engagement_enemy_types.0);
+                assert_eq!(
+                    derived.verdict != EligibilityVerdict::DoesNotWork,
+                    expected,
+                    "derived {token} @ {enemy:?}"
+                );
+            }
+            // Additive wave tags keep the base engagement's answer.
+            let armada_waves = resolve_combat_context(Some(GroupArmadas), true, false, None, None);
+            assert_eq!(
+                condition.evaluate(&combat_context(&armada_waves)),
+                row.chars().nth(1) == Some('1'),
+                "{token} @ group armada waves"
+            );
+        }
+    }
+
+    #[test]
+    fn condition_gates_against_players_are_unchanged() {
+        let resolved = resolve_combat_context(None, false, true, None, Some(ShipType::Battleship));
+        let context = combat_context(&resolved);
+        for (token, expected) in [
+            ("EnemyHostile", false),
+            ("TargetNotArmada", true),
+            ("TargetNotASB", true),
+            ("EnemyNotToaTrialHostile", true),
+            ("TargetIsArmada", false),
+        ] {
+            let lcars = map_canonical_condition_token(token).expect(token);
+            let condition = compile_lcars(&lcars).expect(token);
+            assert_eq!(condition.evaluate(&context), expected, "{token}");
+        }
+    }
+
+    #[test]
+    fn outpost_retaliation_always_has_the_player_defending() {
+        let resolve = |enemy| resolve_combat_context(Some(enemy), false, false, None, None);
+        assert!(resolve(EnemyType::OutpostRetaliationAttackers).attacker_is_defending);
+        assert!(!resolve(EnemyType::OutpostArmadas).attacker_is_defending);
+        assert!(!resolve(EnemyType::RedMovingSpace).attacker_is_defending);
+    }
+
+    #[test]
+    fn real_wave_only_hostile_resolves_to_moving_space_plus_waves() {
+        // Romulan Intruder: wave-defense loca with no systems.
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/hostiles");
+        let record = crate::data::hostile::load_hostile_record(&dir, "287240").expect("record");
+        let resolved = resolve_combat_context(None, false, false, Some(&record), None);
+        assert_eq!(
+            resolved.engagement_enemy_types,
+            EnemyTypes::new(vec![EnemyType::RedMovingSpace, EnemyType::Waves])
+        );
+    }
+
+    #[test]
+    fn ability_without_matrix_row_is_judged_by_its_conditions() {
+        let matrix = EligibilityMatrix::default();
+        let mut a = ability("captain", Some("new"));
+        a.conditions = vec![
+            "SelfAtWaveDefenseChallenge".to_string(),
+            "EnemyHostile".to_string(),
+            "EnemyBattleship".to_string(),
+        ];
+        let o = officer(vec![a]);
+        let eligible = |tags: &[EnemyType]| {
+            is_eligible_for_optimization_for_tags(&o, "captain", tags, Some(&matrix), false)
+        };
+        // Joint evaluation: neither tag alone satisfies both gates on a normal hostile.
+        assert!(eligible(&[EnemyType::RedMovingSpace, EnemyType::Waves]));
+        assert!(!eligible(&[EnemyType::RedMovingSpace]));
+        assert!(!eligible(&[EnemyType::GroupArmadas, EnemyType::Waves]));
+        assert_eq!(
+            seat_best_verdict_for_tags(
+                &matrix,
+                &o,
+                "captain",
+                &[EnemyType::RedMovingSpace, EnemyType::Waves],
+            ),
+            Some((
+                EligibilityVerdict::Conditional,
+                Some("EnemyBattleship".to_string())
+            ))
+        );
+    }
+
+    #[test]
+    fn derived_verdicts_use_battle_type_and_leave_unfixed_facts_open() {
+        let verdict = |token: &str, attributes: &str, enemy| {
+            let mut a = ability("officer", Some("x"));
+            a.conditions = vec![token.to_string()];
+            a.attributes = Some(attributes.to_string());
+            derived_verdict_for_tags(&a, &[enemy]).verdict
+        };
+        use EligibilityVerdict::{Conditional, DoesNotWork, Works};
+        use EnemyType::{GroupArmadas, PvpSpace, RedMovingSpace};
+        let battle = "battle_types=[2, 5, 6]";
+        assert_eq!(verdict("CombatBattleType", battle, RedMovingSpace), Works);
+        assert_eq!(
+            verdict("CombatBattleType", battle, GroupArmadas),
+            DoesNotWork
+        );
+        assert_eq!(
+            verdict("CombatBattleType", "battle_types=[4]", PvpSpace),
+            Conditional
+        );
+        for token in [
+            "SelfDefending",
+            "SelfAtStation",
+            "EnemyHullFaction",
+            "NotAToken",
+        ] {
+            assert_eq!(verdict(token, "", RedMovingSpace), Conditional, "{token}");
+        }
     }
 }

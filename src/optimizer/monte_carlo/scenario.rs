@@ -1,8 +1,8 @@
-//! Scenario and candidate → combat input: SharedScenarioData, scenario_to_combat_input, build_crew_and_buffs.
+//! Scenario and candidate → combat input: SharedScenarioData, CrewInputs, build_crew_and_buffs.
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use crate::combat::{
     attacker_crew_tal_assigned_captain_or_bridge, hostile_apex_barrier_bonus_from_defender_crew,
@@ -64,14 +64,15 @@ use crate::data::research_effect_spec_adapter::incoming_shield_mitigation_for_co
 use crate::data::ship::ShipRecord;
 use crate::data::ship_ability_resolve::ship_abilities_to_crew_seat_contexts;
 use crate::data::support_buffs::{self, AppliedSupportBuffTrace, SupportBuffCatalog};
-use crate::lcars::{resolve_crew_to_buff_set, ResolveOptions};
+use crate::lcars::resolver::CrewResolver;
+use crate::lcars::{resolve_crew_to_buff_set, BuffSet, ResolveOptions};
 use crate::optimizer::crew_generator::{
     CrewCandidate, BRIDGE_SLOTS, MAX_BELOW_DECKS_SLOTS, MIN_BELOW_DECKS_SLOTS,
 };
 use std::path::Path;
 
 use super::crew_resolution::{
-    hash_identifier, index_officers_by_name, normalize_lookup_key,
+    catalog_officer, hash_identifier, index_officers_by_name, normalize_lookup_key,
     roster_officer_ids_from_candidate, split_name_and_tier,
 };
 
@@ -202,16 +203,6 @@ fn extend_crew_with_isolytic_cascade_profile_and_static(
         officer_id: None,
         contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
     });
-}
-
-fn extend_crew_with_research_derived_attack_phase_seats(
-    seats: &mut Vec<CrewSeatContext>,
-    derived: &[CrewSeatContext],
-) {
-    if derived.is_empty() {
-        return;
-    }
-    seats.extend(derived.iter().cloned());
 }
 
 /// Conditional account/building scalar: Apex Barrier only against player ships
@@ -1151,6 +1142,14 @@ impl SharedScenarioData {
         self.pvp.is_some()
     }
 
+    /// Whether ship and defender come from data. Otherwise fights use hashed placeholder combatants.
+    fn has_resolved_combatants(&self) -> bool {
+        self.ship_rec.is_some()
+            && self.cached_defender.is_some()
+            && self.cached_rounds.is_some()
+            && self.cached_defender_hull.is_some()
+    }
+
     /// Hostile tag bitmask for [`crate::combat::SimulationConfig::defender_hostile_tag_mask`] (0 when no hostile record or no tags).
     pub(crate) fn defender_hostile_tag_mask_for_combat(&self) -> u32 {
         self.hostile_rec
@@ -1298,56 +1297,161 @@ fn apply_support_defender_static_if_pvp(shared: &SharedScenarioData, defender: &
         apply_static_buffs_to_combatant(defender.clone(), &shared.support_defender_static_buffs);
 }
 
-/// Build combat input from pre-resolved shared data and candidate. Resolves ship/hostile only once per run.
-pub(crate) fn scenario_to_combat_input_from_shared(
-    shared: &SharedScenarioData,
-    candidate: &CrewCandidate,
-    seed: u64,
-) -> CombatSimulationInput {
-    let base_seed = stable_seed(
-        &shared.ship,
-        &shared.hostile,
-        &candidate.captain,
-        &candidate.bridge,
-        &candidate.below_decks,
-        seed,
-    );
-    let attacker_roster_officer_ids =
-        roster_officer_ids_from_candidate(candidate, &shared.officer_index);
+/// What a name in a crew slot stands for.
+struct SlotOfficer<'a> {
+    /// Officer whose abilities and stats the fight uses.
+    lcars_id: Option<&'a str>,
+    /// Id in the officer catalog, for rules that look for a named officer on board.
+    catalog_id: Option<&'a str>,
+    /// See [`candidate_officer_stats_complete`].
+    stats_known: bool,
+}
 
-    let resolve_opts = resolve_options_with_candidate_tiers(
-        &shared.resolve_options,
-        candidate,
-        shared.lcars_data.as_deref(),
-    );
-    let (
-        crew_seats,
-        static_buffs,
-        proc_chance,
-        proc_multiplier,
-        officer_stat_totals,
-        bridge_officer_stat_totals,
-        officer_stat_rows,
-        pending_officer_stat_contributions,
-        dynamic_officer_stat_contributions,
-    ) = build_crew_and_buffs(candidate, shared.lcars_data.as_deref(), &resolve_opts);
-    let mut merged_static =
-        support_buffs::merge_static_buff_maps(&static_buffs, &shared.support_static_buffs);
-    if !shared.support_attacker_debuff_static_buffs.is_empty() {
-        merged_static = support_buffs::merge_static_buff_maps(
-            &merged_static,
-            &shared.support_attacker_debuff_static_buffs,
-        );
+/// The officers of one crew, resolved for a fight.
+struct CrewOfficers {
+    buffs: BuffSet,
+    catalog_ids: Vec<String>,
+    /// See [`candidate_officer_stats_complete`].
+    stats_complete: bool,
+}
+
+/// Every officer of a scenario, ready to join a crew.
+struct KnownOfficers<'a> {
+    resolver: CrewResolver<'a>,
+    by_name: HashMap<&'a str, SlotOfficer<'a>>,
+}
+
+impl<'a> KnownOfficers<'a> {
+    fn new(shared: &'a SharedScenarioData, lcars: &'a LcarsOfficerData) -> Self {
+        let options = &shared.resolve_options;
+        let slot = |name: &'a str| SlotOfficer {
+            lcars_id: resolve_officer_name(&lcars.name_to_id, name)
+                .and_then(|id| lcars.by_id.get_key_value(&id))
+                .map(|(id, _)| id.as_str()),
+            catalog_id: catalog_officer(name, &shared.officer_index).map(|o| o.id.as_str()),
+            stats_known: officer_stats_known(name, lcars, options),
+        };
+        Self {
+            resolver: CrewResolver::new(&lcars.by_id, options),
+            by_name: shared
+                .officer_index
+                .values()
+                .map(|officer| officer.name.as_str())
+                .chain(std::iter::once(""))
+                .filter(|name| split_name_and_tier(name).1.is_none())
+                .map(|name| (name, slot(name)))
+                .collect(),
+        }
     }
-    let static_cascade_bonus = take_isolytic_cascade_static_bonus(&mut merged_static);
-    let static_health = take_static_health_pool_bonus(&mut merged_static);
-    let static_weapon_damage_pool = take_static_weapon_damage_pool_bonus(&mut merged_static);
-    let crew = CrewConfiguration { seats: crew_seats };
-    let attacker_tal_assigned_captain_or_bridge =
-        attacker_crew_tal_assigned_captain_or_bridge(&crew);
-    let crew_seats = crew.seats;
 
-    let mut defender_crew = if shared.is_pvp() {
+    /// `None` when a slot holds anything but an officer's plain name, such as `Name (T4)`.
+    fn crew(&self, candidate: &CrewCandidate) -> Option<CrewOfficers> {
+        let slot = |name: &String| self.by_name.get(name.as_str());
+        let captain = slot(&candidate.captain)?;
+        let bridge: Vec<&SlotOfficer> = candidate.bridge.iter().map(slot).collect::<Option<_>>()?;
+        let below_decks: Vec<&SlotOfficer> = candidate
+            .below_decks
+            .iter()
+            .map(slot)
+            .collect::<Option<_>>()?;
+
+        let ids = |slots: &[&SlotOfficer<'a>]| -> Vec<&'a str> {
+            slots.iter().filter_map(|slot| slot.lcars_id).collect()
+        };
+        let buffs = self.resolver.crew(
+            captain.lcars_id.unwrap_or(""),
+            &ids(&bridge),
+            &ids(&below_decks),
+        );
+        let mut catalog_ids: Vec<String> = Vec::with_capacity(1 + bridge.len() + below_decks.len());
+        let mut stats_complete = true;
+        for slot in std::iter::once(&captain).chain(&bridge).chain(&below_decks) {
+            stats_complete &= slot.stats_known;
+            if let Some(id) = slot.catalog_id {
+                if !catalog_ids.iter().any(|known| known == id) {
+                    catalog_ids.push(id.to_string());
+                }
+            }
+        }
+        Some(CrewOfficers {
+            buffs,
+            catalog_ids,
+            stats_complete,
+        })
+    }
+}
+
+/// The parts of a combat input that are the same for every crew.
+struct FixedInputs {
+    /// Hostile abilities, or the opponent's ship, officers and profile in PvP.
+    defender_crew: CrewConfiguration,
+    officer_stat_conditions: crate::data::profile::OfficerStatConditionContext,
+    /// Profile weapon-damage fraction against this kind of target.
+    target_weapon_damage: f64,
+    inbound_mitigation: Option<HostileMitigationParams>,
+    /// Ship, support, research and tech effects, in engine order. The isolytic cascade seat between
+    /// the two lists also holds crew bonuses.
+    seats_before_cascade: Vec<CrewSeatContext>,
+    seats_after_cascade: Vec<CrewSeatContext>,
+    weapon_damage_profile_additive_pool: Option<f64>,
+}
+
+impl FixedInputs {
+    fn new(shared: &SharedScenarioData) -> Self {
+        let profile = &shared.profile;
+        let ship_rec = shared.ship_rec.as_ref();
+        let mut before = Vec::new();
+        extend_crew_with_ship_abilities(&mut before, ship_rec);
+        if shared.has_resolved_combatants() {
+            before.extend(crate::optimizer::transogen::combat_seats(
+                ship_rec,
+                shared.hostile_rec.as_ref(),
+                &shared.combat_context,
+                &shared.resolved_support_buffs,
+            ));
+        }
+        before.extend(
+            crate::data::profile::galactic_anomaly_squadron_support_seats(
+                &shared.resolved_support_buffs,
+            ),
+        );
+        before.extend_from_slice(&shared.research_derived_seats);
+        before.extend_from_slice(&shared.native_defense_derived_seats);
+        before.extend_from_slice(&shared.forbidden_tech_derived_seats);
+        let mut after = Vec::new();
+        extend_crew_with_player_crit_damage_reduction_profile_bonus(
+            &mut after,
+            profile,
+            shared.defender_opponent,
+        );
+        extend_crew_with_academy_crit_mitigation_profile_bonus(
+            &mut after,
+            profile,
+            shared.defender_opponent,
+        );
+        Self {
+            defender_crew: defender_crew_for_scenario(shared),
+            officer_stat_conditions: ship_rec
+                .map(|ship| build_officer_stat_condition_context(shared, ship))
+                .unwrap_or_default(),
+            target_weapon_damage: profile_target_weapon_damage_bonus_fraction(
+                profile,
+                defender_is_outpost_for_scenario(shared),
+                defender_is_armada_hostile_for_scenario(shared),
+            ),
+            inbound_mitigation: ship_rec
+                .and_then(|ship| player_inbound_mitigation_params_from_shared(ship, shared)),
+            seats_before_cascade: before,
+            seats_after_cascade: after,
+            weapon_damage_profile_additive_pool: weapon_damage_profile_additive_pool_from_env(
+                profile,
+            ),
+        }
+    }
+}
+
+fn defender_crew_for_scenario(shared: &SharedScenarioData) -> CrewConfiguration {
+    let mut crew = if shared.is_pvp() {
         let mut seats = Vec::new();
         extend_crew_with_ship_abilities(&mut seats, shared.defender_ship_rec.as_ref());
         CrewConfiguration { seats }
@@ -1358,164 +1462,435 @@ pub(crate) fn scenario_to_combat_input_from_shared(
             .map(|h| hostile_defender_crew_for_scenario(h, &shared.profile))
             .unwrap_or_default()
     };
-    defender_crew
-        .seats
+    crew.seats
         .extend_from_slice(&shared.player_defender_officer_seats);
     // Symmetric PvP CDR: opponent's `player_crit_damage_reduction` reduces the attacker's
     // outbound crit. Engine reads from defender_crew at the per-shot crit resolution site;
     // attacker.crit_damage_floor clamps the reduced multiplier.
     if let Some(def_profile) = shared.defender_profile.as_ref() {
         extend_defender_crew_with_opponent_crit_damage_reduction_profile_bonus(
-            &mut defender_crew.seats,
+            &mut crew.seats,
             def_profile,
             shared.defender_opponent,
         );
     }
+    crew
+}
 
-    if let (Some(ref ship_rec), Some(ref cached_defender), Some(rounds), Some(defender_hull)) = (
-        &shared.ship_rec,
-        &shared.cached_defender,
-        shared.cached_rounds,
-        shared.cached_defender_hull,
-    ) {
-        let (defender_mitigation, pierce) = if shared.is_pvp() {
-            shared.defender_ship_rec.as_ref().map(|def_ship| {
-                mitigation_and_pierce_for_player_vs_player(
-                    ship_rec,
-                    def_ship,
-                    &shared.profile,
-                    &merged_static,
-                )
-            })
-        } else {
-            shared.hostile_rec.as_ref().map(|h| {
-                mitigation_and_pierce_for_player_vs_hostile(
-                    ship_rec,
-                    h,
-                    &shared.profile,
-                    &merged_static,
-                )
-            })
+/// Below this many crews, resolving each crew on its own costs less than preparing every officer.
+const MIN_CREWS_FOR_KNOWN_OFFICERS: usize = 8;
+
+/// Builds the combat input of each crew in one scenario. The work that is the same for every crew
+/// happens once, and an officer's abilities are resolved on first use.
+pub(crate) struct CrewInputs<'a> {
+    pub(crate) shared: &'a SharedScenarioData,
+    known_officers: Option<KnownOfficers<'a>>,
+    fixed: FixedInputs,
+    /// Copy of the profile for crews whose officer stats change during the fight.
+    profile: OnceLock<Arc<PlayerProfile>>,
+}
+
+impl<'a> CrewInputs<'a> {
+    /// `crews` is how many crews to expect: preparing every officer only pays off for several.
+    pub(crate) fn new(shared: &'a SharedScenarioData, crews: usize) -> Self {
+        let known_officers = shared
+            .lcars_data
+            .as_deref()
+            .filter(|_| crews >= MIN_CREWS_FOR_KNOWN_OFFICERS)
+            .map(|lcars| KnownOfficers::new(shared, lcars));
+        Self {
+            shared,
+            known_officers,
+            fixed: FixedInputs::new(shared),
+            profile: OnceLock::new(),
         }
-        .unwrap_or_else(|| {
-            (
-                shared
-                    .cached_defender_mitigation
-                    .unwrap_or(cached_defender.mitigation),
-                shared.cached_pierce.unwrap_or(0.0),
-            )
-        });
-        let (defender, defender_profile_weapon_damage_fraction) = if shared.is_pvp() {
-            build_pvp_defender_combatant(
-                shared,
-                ship_rec,
-                defender_mitigation,
-                &pending_officer_stat_contributions,
-                &defender_crew,
-            )
-        } else {
-            let mut d = cached_defender.clone();
-            d.mitigation = defender_mitigation;
-            if let Some(ref hostile_rec) = shared.hostile_rec {
-                d = enrich_hostile_defender_for_scenario(
-                    d,
-                    hostile_rec,
-                    ship_rec,
-                    &shared.profile,
-                    &merged_static,
-                    &defender_crew,
-                );
-            }
-            apply_support_defender_static_if_pvp(shared, &mut d);
-            if !shared.player_defender_static_buffs.is_empty() {
-                let mut dstatic = shared.player_defender_static_buffs.clone();
-                let _ = take_isolytic_cascade_static_bonus(&mut dstatic);
-                d = apply_static_buffs_to_combatant(d, &dstatic);
-            }
-            (d, 0.0)
-        };
+    }
 
-        let cond_ctx = build_officer_stat_condition_context(shared, ship_rec);
-        let extra_target_weapon_damage = profile_target_weapon_damage_bonus_fraction(
-            &shared.profile,
-            defender_is_outpost_for_scenario(shared),
-            defender_is_armada_hostile_for_scenario(shared),
+    fn shared_profile(&self) -> Arc<PlayerProfile> {
+        self.profile
+            .get_or_init(|| Arc::new(self.shared.profile.clone()))
+            .clone()
+    }
+
+    fn officers(&self, candidate: &CrewCandidate) -> CrewOfficers {
+        if let Some(crew) = self
+            .known_officers
+            .as_ref()
+            .and_then(|known| known.crew(candidate))
+        {
+            return crew;
+        }
+        let lcars = self.shared.lcars_data.as_deref();
+        let options =
+            resolve_options_with_candidate_tiers(&self.shared.resolve_options, candidate, lcars);
+        CrewOfficers {
+            buffs: build_crew_and_buffs(candidate, lcars, &options),
+            catalog_ids: roster_officer_ids_from_candidate(candidate, &self.shared.officer_index),
+            stats_complete: candidate_officer_stats_complete(candidate, lcars, &options),
+        }
+    }
+
+    /// Combat input of one crew.
+    pub(crate) fn combat_input(
+        &self,
+        candidate: &CrewCandidate,
+        seed: u64,
+    ) -> CombatSimulationInput {
+        let shared = self.shared;
+        let fixed = &self.fixed;
+        let base_seed = stable_seed(
+            &shared.ship,
+            &shared.hostile,
+            &candidate.captain,
+            &candidate.bridge,
+            &candidate.below_decks,
+            seed,
         );
-        let attacker_osr = crate::data::profile::compute_officer_stat_runtime_bonus_with_officers(
+        let CrewOfficers {
+            buffs,
+            catalog_ids: attacker_roster_officer_ids,
+            stats_complete: officer_stats_complete,
+        } = self.officers(candidate);
+        let BuffSet {
+            static_buffs,
+            crew: CrewConfiguration { seats: crew_seats },
+            proc_chance,
+            proc_multiplier,
             officer_stat_totals,
             bridge_officer_stat_totals,
-            &officer_stat_rows,
-            ship_rec,
-            &shared.profile,
-            ship_rec.faction.as_deref(),
-            &merged_static,
-            &pending_officer_stat_contributions,
-            &cond_ctx,
-            if shared.is_pvp() {
-                &shared.defender_pending_officer_stat_contributions
+            officer_stat_rows,
+            pending_officer_stat_contributions,
+            dynamic_officer_stat_contributions,
+        } = buffs;
+        let mut merged_static =
+            support_buffs::merge_static_buff_maps(&static_buffs, &shared.support_static_buffs);
+        if !shared.support_attacker_debuff_static_buffs.is_empty() {
+            merged_static = support_buffs::merge_static_buff_maps(
+                &merged_static,
+                &shared.support_attacker_debuff_static_buffs,
+            );
+        }
+        let static_cascade_bonus = take_isolytic_cascade_static_bonus(&mut merged_static);
+        let static_health = take_static_health_pool_bonus(&mut merged_static);
+        let static_weapon_damage_pool = take_static_weapon_damage_pool_bonus(&mut merged_static);
+        let crew = CrewConfiguration { seats: crew_seats };
+        let attacker_tal_assigned_captain_or_bridge =
+            attacker_crew_tal_assigned_captain_or_bridge(&crew);
+        let crew_seats = crew.seats;
+
+        let defender_crew = fixed.defender_crew.clone();
+
+        if let (Some(ref ship_rec), Some(ref cached_defender), Some(rounds), Some(defender_hull)) = (
+            &shared.ship_rec,
+            &shared.cached_defender,
+            shared.cached_rounds,
+            shared.cached_defender_hull,
+        ) {
+            let (defender_mitigation, pierce) = if shared.is_pvp() {
+                shared.defender_ship_rec.as_ref().map(|def_ship| {
+                    mitigation_and_pierce_for_player_vs_player(
+                        ship_rec,
+                        def_ship,
+                        &shared.profile,
+                        &merged_static,
+                    )
+                })
+            } else {
+                shared.hostile_rec.as_ref().map(|h| {
+                    mitigation_and_pierce_for_player_vs_hostile(
+                        ship_rec,
+                        h,
+                        &shared.profile,
+                        &merged_static,
+                    )
+                })
+            }
+            .unwrap_or_else(|| {
+                (
+                    shared
+                        .cached_defender_mitigation
+                        .unwrap_or(cached_defender.mitigation),
+                    shared.cached_pierce.unwrap_or(0.0),
+                )
+            });
+            let (defender, defender_profile_weapon_damage_fraction) = if shared.is_pvp() {
+                build_pvp_defender_combatant(
+                    shared,
+                    ship_rec,
+                    defender_mitigation,
+                    &pending_officer_stat_contributions,
+                    &defender_crew,
+                )
+            } else {
+                let mut d = cached_defender.clone();
+                d.mitigation = defender_mitigation;
+                if let Some(ref hostile_rec) = shared.hostile_rec {
+                    d = enrich_hostile_defender_for_scenario(
+                        d,
+                        hostile_rec,
+                        ship_rec,
+                        &shared.profile,
+                        &merged_static,
+                        &defender_crew,
+                    );
+                }
+                apply_support_defender_static_if_pvp(shared, &mut d);
+                if !shared.player_defender_static_buffs.is_empty() {
+                    let mut dstatic = shared.player_defender_static_buffs.clone();
+                    let _ = take_isolytic_cascade_static_bonus(&mut dstatic);
+                    d = apply_static_buffs_to_combatant(d, &dstatic);
+                }
+                (d, 0.0)
+            };
+
+            let cond_ctx = &fixed.officer_stat_conditions;
+            let attacker_osr =
+                crate::data::profile::compute_officer_stat_runtime_bonus_with_officers(
+                    officer_stat_totals,
+                    bridge_officer_stat_totals,
+                    &officer_stat_rows,
+                    ship_rec,
+                    &shared.profile,
+                    ship_rec.faction.as_deref(),
+                    &merged_static,
+                    &pending_officer_stat_contributions,
+                    cond_ctx,
+                    if shared.is_pvp() {
+                        &shared.defender_pending_officer_stat_contributions
+                    } else {
+                        &[]
+                    },
+                );
+            let mut attacker = apply_profile_to_attacker_with_health_pool_and_target_weapon_bonus(
+                Combatant {
+                    id: shared.ship.clone(),
+                    attack: ship_rec.attack,
+                    mitigation: 0.0,
+                    armor: 0.0,
+                    shield_deflection: 0.0,
+                    dodge: 0.0,
+                    damage_reduction: 0.0,
+                    pierce,
+                    crit_chance: ship_rec.crit_chance,
+                    crit_multiplier: ship_rec.combat_crit_multiplier(),
+                    crit_damage_floor: 0.0,
+                    proc_chance,
+                    proc_multiplier,
+                    end_of_round_damage: 0.0,
+                    hull_health: ship_rec.health_with_launch_bonuses().0,
+                    shield_health: ship_rec.health_with_launch_bonuses().1,
+                    shield_mitigation: ship_rec.shield_mitigation.unwrap_or(0.8),
+                    apex_barrier: 0.0,
+                    apex_shred: ship_rec.apex_shred,
+                    isolytic_damage: ship_rec.isolytic_damage,
+                    isolytic_defense: 0.0,
+                    weapons: if shared.is_pvp() {
+                        shared
+                            .defender_ship_rec
+                            .as_ref()
+                            .map(|def_ship| {
+                                ship_weapons_with_pierce_vs_defender_ship(
+                                    ship_rec,
+                                    def_ship,
+                                    &shared.profile,
+                                    &merged_static,
+                                )
+                            })
+                            .unwrap_or_else(|| ship_rec.to_weapons())
+                    } else {
+                        shared
+                            .hostile_rec
+                            .as_ref()
+                            .map(|h| {
+                                ship_weapons_with_resolved_pierce_through(
+                                    ship_rec,
+                                    h,
+                                    &shared.profile,
+                                    &merged_static,
+                                )
+                            })
+                            .unwrap_or_else(|| ship_rec.to_weapons())
+                    },
+                    hostile_mitigation_params: fixed.inbound_mitigation.clone(),
+                },
+                &shared.profile,
+                ship_rec.faction.as_deref(),
+                attacker_osr,
+                static_health,
+                fixed.target_weapon_damage + static_weapon_damage_pool,
+            );
+            if let Some(params) = attacker.hostile_mitigation_params.as_mut() {
+                params.round_native_defense_stats = shared.native_defense_rounding;
+            }
+            if shared.ship == USS_VOYAGER_SHIP_ID {
+                if let Some(h) = shared.borg_alcove_hull_hp_bonus {
+                    if h.is_finite() && h != 0.0 {
+                        attacker.hull_health *= 1.0 + h;
+                    }
+                }
+            }
+            if let Some(h) = shared.class_gated_torpedo_family_hull_hp_bonus {
+                if h.is_finite() && h != 0.0 {
+                    attacker.hull_health *= 1.0 + h;
+                }
+            }
+            apply_dual_gate_hull_shield_research(&mut attacker, shared);
+            apply_profile_conditional_apex_barrier_gates(
+                &mut attacker,
+                &shared.profile,
+                shared.defender_opponent,
+                shared.defender_ship_type_for_combat(),
+                attacker_tal_assigned_captain_or_bridge,
+            );
+            if shared.defender_opponent == DefenderOpponent::Hostile {
+                if let Some(d) = shared.class_gated_torpedo_family_hostile_shield_mitigation_sum {
+                    if d.is_finite() && d != 0.0 {
+                        attacker.shield_mitigation =
+                            (attacker.shield_mitigation + d).clamp(0.0, 1.0);
+                    }
+                }
+            }
+            if !merged_static.is_empty() {
+                attacker = apply_static_buffs_to_combatant(attacker, &merged_static);
+            }
+            let mut seats = crew_seats;
+            let opponent_enemy_pending_for_crew_stats = if shared.is_pvp() {
+                shared
+                    .defender_pending_officer_stat_contributions
+                    .as_slice()
             } else {
                 &[]
-            },
-        );
+            };
+            let crew_stats = if officer_stats_complete {
+                crate::data::profile::effective_crew_stats_at_combat_start(
+                    officer_stat_totals,
+                    bridge_officer_stat_totals,
+                    &officer_stat_rows,
+                    &shared.profile,
+                    ship_rec.faction.as_deref(),
+                    &merged_static,
+                    &pending_officer_stat_contributions,
+                    cond_ctx,
+                    opponent_enemy_pending_for_crew_stats,
+                )
+            } else {
+                (None, None, None)
+            };
+            let raw_bridge_defense = if officer_stats_complete
+                && bridge_officer_stat_totals.defense.is_finite()
+                && bridge_officer_stat_totals.defense > 0.0
+            {
+                Some(bridge_officer_stat_totals.defense)
+            } else {
+                None
+            };
+            resolve_crew_stat_effects(&mut seats, crew_stats, raw_bridge_defense);
+            seats.extend_from_slice(&fixed.seats_before_cascade);
+            extend_crew_with_isolytic_cascade_profile_and_static(
+                &mut seats,
+                &shared.profile,
+                static_cascade_bonus,
+            );
+            seats.extend_from_slice(&fixed.seats_after_cascade);
+            let profile_weapon_damage_fraction = profile_weapon_damage_fraction_for_combat(
+                &shared.profile,
+                ship_rec.faction.as_deref(),
+                attacker_osr.attack_bonus,
+                static_weapon_damage_pool,
+                defender_is_outpost_for_scenario(shared),
+                defender_is_armada_hostile_for_scenario(shared),
+            );
+            let opponent_enemy_pending = if shared.is_pvp() {
+                shared
+                    .defender_pending_officer_stat_contributions
+                    .as_slice()
+            } else {
+                &[]
+            };
+            let officer_stat_round =
+                crate::data::officer_stat_round::OfficerStatRoundContext::with_shared_profile(
+                    ship_rec,
+                    || self.shared_profile(),
+                    &merged_static,
+                    officer_stat_totals,
+                    bridge_officer_stat_totals,
+                    &officer_stat_rows,
+                    &pending_officer_stat_contributions,
+                    opponent_enemy_pending,
+                    &dynamic_officer_stat_contributions,
+                    cond_ctx,
+                    static_health,
+                );
+            return CombatSimulationInput {
+                attacker,
+                defender,
+                defender_crew,
+                crew: CrewConfiguration { seats },
+                rounds,
+                defender_hull,
+                base_seed,
+                weapon_damage_profile_additive_pool: fixed.weapon_damage_profile_additive_pool,
+                profile_weapon_damage_fraction,
+                defender_profile_weapon_damage_fraction,
+                engagement_enemy_types: shared.engagement_enemy_types.clone(),
+                defender_level: shared.defender_level,
+                attacker_roster_officer_ids,
+                incoming_shield_mitigation_bonus: if shared.is_pvp() {
+                    shared.defender_incoming_shield_mitigation_bonus
+                } else {
+                    shared.incoming_shield_mitigation_bonus
+                },
+                incoming_shield_mitigation_bonus_rounds: if shared.is_pvp() {
+                    shared.defender_incoming_shield_mitigation_bonus_rounds
+                } else {
+                    shared.incoming_shield_mitigation_bonus_rounds
+                },
+                attacker_owner_faction: shared.attacker_owner_faction,
+                officer_stat_round,
+                combat_battle_type_id: shared.combat_context.combat_battle_type_id,
+                combat_game_context: shared.combat_context.combat_game_context,
+                attacker_is_defending: shared.combat_context.attacker_is_defending,
+                attacker_at_station: shared.combat_context.attacker_at_station,
+            };
+        }
+
+        let ship_hash = hash_identifier(&shared.ship);
+        let hostile_hash = hash_identifier(&shared.hostile);
+        let defender_hull = 260.0 + ((hostile_hash >> 16) % 280) as f64;
+        let defender_mitigation = computed_defender_mitigation(&shared.ship, &shared.hostile);
+
         let mut attacker = apply_profile_to_attacker_with_health_pool_and_target_weapon_bonus(
             Combatant {
                 id: shared.ship.clone(),
-                attack: ship_rec.attack,
+                attack: 95.0 + (ship_hash % 70) as f64,
                 mitigation: 0.0,
                 armor: 0.0,
                 shield_deflection: 0.0,
                 dodge: 0.0,
                 damage_reduction: 0.0,
-                pierce,
-                crit_chance: ship_rec.crit_chance,
-                crit_multiplier: ship_rec.combat_crit_multiplier(),
+                pierce: 0.08 + ((ship_hash >> 8) % 14) as f64 / 100.0,
+                crit_chance: 0.0,
+                crit_multiplier: 1.0,
                 crit_damage_floor: 0.0,
                 proc_chance,
                 proc_multiplier,
                 end_of_round_damage: 0.0,
-                hull_health: ship_rec.health_with_launch_bonuses().0,
-                shield_health: ship_rec.health_with_launch_bonuses().1,
-                shield_mitigation: ship_rec.shield_mitigation.unwrap_or(0.8),
+                hull_health: 1000.0,
+                shield_health: 0.0,
+                shield_mitigation: 0.8,
                 apex_barrier: 0.0,
-                apex_shred: ship_rec.apex_shred,
-                isolytic_damage: ship_rec.isolytic_damage,
+                apex_shred: 0.0,
+                isolytic_damage: 0.0,
                 isolytic_defense: 0.0,
-                weapons: if shared.is_pvp() {
-                    shared
-                        .defender_ship_rec
-                        .as_ref()
-                        .map(|def_ship| {
-                            ship_weapons_with_pierce_vs_defender_ship(
-                                ship_rec,
-                                def_ship,
-                                &shared.profile,
-                                &merged_static,
-                            )
-                        })
-                        .unwrap_or_else(|| ship_rec.to_weapons())
-                } else {
-                    shared
-                        .hostile_rec
-                        .as_ref()
-                        .map(|h| {
-                            ship_weapons_with_resolved_pierce_through(
-                                ship_rec,
-                                h,
-                                &shared.profile,
-                                &merged_static,
-                            )
-                        })
-                        .unwrap_or_else(|| ship_rec.to_weapons())
-                },
-                hostile_mitigation_params: player_inbound_mitigation_params_from_shared(
-                    ship_rec, shared,
-                ),
+                weapons: vec![],
+                hostile_mitigation_params: None,
             },
             &shared.profile,
-            ship_rec.faction.as_deref(),
-            attacker_osr,
+            None,
+            // Placeholder combatant path: no real ship_rec, so no officer-stat runtime.
+            crate::data::profile::OfficerStatRuntimeBonus::default(),
             static_health,
-            extra_target_weapon_damage + static_weapon_damage_pool,
+            fixed.target_weapon_damage + static_weapon_damage_pool,
         );
         if let Some(params) = attacker.hostile_mitigation_params.as_mut() {
             params.round_native_defense_stats = shared.native_defense_rounding;
@@ -1550,315 +1925,88 @@ pub(crate) fn scenario_to_combat_input_from_shared(
         if !merged_static.is_empty() {
             attacker = apply_static_buffs_to_combatant(attacker, &merged_static);
         }
+
         let mut seats = crew_seats;
-        let opponent_enemy_pending_for_crew_stats = if shared.is_pvp() {
-            shared
-                .defender_pending_officer_stat_contributions
-                .as_slice()
-        } else {
-            &[]
-        };
-        let officer_stats_complete = candidate_officer_stats_complete(
-            candidate,
-            shared.lcars_data.as_deref(),
-            &resolve_opts,
-        );
-        let crew_stats = if officer_stats_complete {
-            crate::data::profile::effective_crew_stats_at_combat_start(
-                officer_stat_totals,
-                bridge_officer_stat_totals,
-                &officer_stat_rows,
-                &shared.profile,
-                ship_rec.faction.as_deref(),
-                &merged_static,
-                &pending_officer_stat_contributions,
-                &cond_ctx,
-                opponent_enemy_pending_for_crew_stats,
-            )
-        } else {
-            (None, None, None)
-        };
-        let raw_bridge_defense = if officer_stats_complete
-            && bridge_officer_stat_totals.defense.is_finite()
-            && bridge_officer_stat_totals.defense > 0.0
-        {
-            Some(bridge_officer_stat_totals.defense)
-        } else {
-            None
-        };
-        resolve_crew_stat_effects(&mut seats, crew_stats, raw_bridge_defense);
-        extend_crew_with_ship_abilities(&mut seats, Some(ship_rec));
-        seats.extend(crate::optimizer::transogen::combat_seats(
-            Some(ship_rec),
-            shared.hostile_rec.as_ref(),
-            &shared.combat_context,
-            &shared.resolved_support_buffs,
-        ));
-        seats.extend(
-            crate::data::profile::galactic_anomaly_squadron_support_seats(
-                &shared.resolved_support_buffs,
-            ),
-        );
-        extend_crew_with_research_derived_attack_phase_seats(
-            &mut seats,
-            &shared.research_derived_seats,
-        );
-        seats.extend_from_slice(&shared.native_defense_derived_seats);
-        extend_crew_with_research_derived_attack_phase_seats(
-            &mut seats,
-            &shared.forbidden_tech_derived_seats,
-        );
+        seats.extend_from_slice(&fixed.seats_before_cascade);
         extend_crew_with_isolytic_cascade_profile_and_static(
             &mut seats,
             &shared.profile,
             static_cascade_bonus,
         );
-        extend_crew_with_player_crit_damage_reduction_profile_bonus(
-            &mut seats,
-            &shared.profile,
-            shared.defender_opponent,
-        );
-        extend_crew_with_academy_crit_mitigation_profile_bonus(
-            &mut seats,
-            &shared.profile,
-            shared.defender_opponent,
-        );
-        let weapon_damage_profile_additive_pool =
-            weapon_damage_profile_additive_pool_from_env(&shared.profile);
+        seats.extend_from_slice(&fixed.seats_after_cascade);
+
         let profile_weapon_damage_fraction = profile_weapon_damage_fraction_for_combat(
             &shared.profile,
-            ship_rec.faction.as_deref(),
-            attacker_osr.attack_bonus,
+            None,
+            0.0,
             static_weapon_damage_pool,
             defender_is_outpost_for_scenario(shared),
             defender_is_armada_hostile_for_scenario(shared),
         );
-        let opponent_enemy_pending = if shared.is_pvp() {
-            shared
-                .defender_pending_officer_stat_contributions
-                .as_slice()
-        } else {
-            &[]
-        };
-        let officer_stat_round =
-            crate::data::officer_stat_round::OfficerStatRoundContext::try_from_ship_and_buffs_with_officers(
-                ship_rec,
-                &shared.profile,
-                &merged_static,
-                officer_stat_totals,
-                bridge_officer_stat_totals,
-                &officer_stat_rows,
-                &pending_officer_stat_contributions,
-                opponent_enemy_pending,
-                &dynamic_officer_stat_contributions,
-                cond_ctx,
-            );
-        return CombatSimulationInput {
-            attacker,
-            defender,
-            defender_crew,
-            crew: CrewConfiguration { seats },
-            rounds,
-            defender_hull,
-            base_seed,
-            weapon_damage_profile_additive_pool,
-            profile_weapon_damage_fraction,
-            defender_profile_weapon_damage_fraction,
-            engagement_enemy_types: shared.engagement_enemy_types.clone(),
-            defender_level: shared.defender_level,
-            attacker_roster_officer_ids,
-            incoming_shield_mitigation_bonus: if shared.is_pvp() {
-                shared.defender_incoming_shield_mitigation_bonus
-            } else {
-                shared.incoming_shield_mitigation_bonus
-            },
-            incoming_shield_mitigation_bonus_rounds: if shared.is_pvp() {
-                shared.defender_incoming_shield_mitigation_bonus_rounds
-            } else {
-                shared.incoming_shield_mitigation_bonus_rounds
-            },
-            attacker_owner_faction: shared.attacker_owner_faction,
-            officer_stat_round,
-            combat_battle_type_id: shared.combat_context.combat_battle_type_id,
-            combat_game_context: shared.combat_context.combat_game_context,
-            attacker_is_defending: shared.combat_context.attacker_is_defending,
-            attacker_at_station: shared.combat_context.attacker_at_station,
-        };
-    }
-
-    let ship_hash = hash_identifier(&shared.ship);
-    let hostile_hash = hash_identifier(&shared.hostile);
-    let defender_hull = 260.0 + ((hostile_hash >> 16) % 280) as f64;
-    let defender_mitigation = computed_defender_mitigation(&shared.ship, &shared.hostile);
-
-    let extra_target_weapon_damage = profile_target_weapon_damage_bonus_fraction(
-        &shared.profile,
-        defender_is_outpost_for_scenario(shared),
-        defender_is_armada_hostile_for_scenario(shared),
-    );
-    let mut attacker = apply_profile_to_attacker_with_health_pool_and_target_weapon_bonus(
-        Combatant {
-            id: shared.ship.clone(),
-            attack: 95.0 + (ship_hash % 70) as f64,
-            mitigation: 0.0,
+        let mut defender = Combatant {
+            id: shared.hostile.clone(),
+            attack: 0.0,
+            mitigation: defender_mitigation,
             armor: 0.0,
             shield_deflection: 0.0,
             dodge: 0.0,
             damage_reduction: 0.0,
-            pierce: 0.08 + ((ship_hash >> 8) % 14) as f64 / 100.0,
+            pierce: 0.0,
             crit_chance: 0.0,
             crit_multiplier: 1.0,
             crit_damage_floor: 0.0,
-            proc_chance,
-            proc_multiplier,
+            proc_chance: 0.0,
+            proc_multiplier: 1.0,
+            weapons: vec![],
             end_of_round_damage: 0.0,
-            hull_health: 1000.0,
-            shield_health: 0.0,
+            hull_health: defender_hull,
+            shield_health: 400.0,
             shield_mitigation: 0.8,
             apex_barrier: 0.0,
             apex_shred: 0.0,
             isolytic_damage: 0.0,
             isolytic_defense: 0.0,
-            weapons: vec![],
             hostile_mitigation_params: None,
-        },
-        &shared.profile,
-        None,
-        // Placeholder combatant path: no real ship_rec, so no officer-stat runtime.
-        crate::data::profile::OfficerStatRuntimeBonus::default(),
-        static_health,
-        extra_target_weapon_damage + static_weapon_damage_pool,
-    );
-    if let Some(params) = attacker.hostile_mitigation_params.as_mut() {
-        params.round_native_defense_stats = shared.native_defense_rounding;
-    }
-    if shared.ship == USS_VOYAGER_SHIP_ID {
-        if let Some(h) = shared.borg_alcove_hull_hp_bonus {
-            if h.is_finite() && h != 0.0 {
-                attacker.hull_health *= 1.0 + h;
-            }
+        };
+        apply_support_defender_static_if_pvp(shared, &mut defender);
+        if !shared.player_defender_static_buffs.is_empty() {
+            let mut dstatic = shared.player_defender_static_buffs.clone();
+            let _ = take_isolytic_cascade_static_bonus(&mut dstatic);
+            defender = apply_static_buffs_to_combatant(defender, &dstatic);
+        }
+        CombatSimulationInput {
+            attacker,
+            defender,
+            defender_crew,
+            crew: CrewConfiguration { seats },
+            rounds: 3 + (hostile_hash % 4) as u32,
+            defender_hull,
+            base_seed,
+            weapon_damage_profile_additive_pool: fixed.weapon_damage_profile_additive_pool,
+            profile_weapon_damage_fraction,
+            defender_profile_weapon_damage_fraction: 0.0,
+            engagement_enemy_types: shared.engagement_enemy_types.clone(),
+            defender_level: shared.defender_level,
+            attacker_roster_officer_ids,
+            incoming_shield_mitigation_bonus: shared.incoming_shield_mitigation_bonus,
+            incoming_shield_mitigation_bonus_rounds: shared.incoming_shield_mitigation_bonus_rounds,
+            attacker_owner_faction: shared.attacker_owner_faction,
+            officer_stat_round: None,
+            combat_battle_type_id: shared.combat_context.combat_battle_type_id,
+            combat_game_context: shared.combat_context.combat_game_context,
+            attacker_is_defending: shared.combat_context.attacker_is_defending,
+            attacker_at_station: shared.combat_context.attacker_at_station,
         }
     }
-    if let Some(h) = shared.class_gated_torpedo_family_hull_hp_bonus {
-        if h.is_finite() && h != 0.0 {
-            attacker.hull_health *= 1.0 + h;
-        }
-    }
-    apply_dual_gate_hull_shield_research(&mut attacker, shared);
-    apply_profile_conditional_apex_barrier_gates(
-        &mut attacker,
-        &shared.profile,
-        shared.defender_opponent,
-        shared.defender_ship_type_for_combat(),
-        attacker_tal_assigned_captain_or_bridge,
-    );
-    if shared.defender_opponent == DefenderOpponent::Hostile {
-        if let Some(d) = shared.class_gated_torpedo_family_hostile_shield_mitigation_sum {
-            if d.is_finite() && d != 0.0 {
-                attacker.shield_mitigation = (attacker.shield_mitigation + d).clamp(0.0, 1.0);
-            }
-        }
-    }
-    if !merged_static.is_empty() {
-        attacker = apply_static_buffs_to_combatant(attacker, &merged_static);
-    }
+}
 
-    let mut seats = crew_seats;
-    extend_crew_with_ship_abilities(&mut seats, shared.ship_rec.as_ref());
-    seats.extend(
-        crate::data::profile::galactic_anomaly_squadron_support_seats(
-            &shared.resolved_support_buffs,
-        ),
-    );
-    extend_crew_with_research_derived_attack_phase_seats(
-        &mut seats,
-        &shared.research_derived_seats,
-    );
-    seats.extend_from_slice(&shared.native_defense_derived_seats);
-    extend_crew_with_research_derived_attack_phase_seats(
-        &mut seats,
-        &shared.forbidden_tech_derived_seats,
-    );
-    extend_crew_with_isolytic_cascade_profile_and_static(
-        &mut seats,
-        &shared.profile,
-        static_cascade_bonus,
-    );
-    extend_crew_with_player_crit_damage_reduction_profile_bonus(
-        &mut seats,
-        &shared.profile,
-        shared.defender_opponent,
-    );
-    extend_crew_with_academy_crit_mitigation_profile_bonus(
-        &mut seats,
-        &shared.profile,
-        shared.defender_opponent,
-    );
-
-    let weapon_damage_profile_additive_pool =
-        weapon_damage_profile_additive_pool_from_env(&shared.profile);
-    let profile_weapon_damage_fraction = profile_weapon_damage_fraction_for_combat(
-        &shared.profile,
-        None,
-        0.0,
-        static_weapon_damage_pool,
-        defender_is_outpost_for_scenario(shared),
-        defender_is_armada_hostile_for_scenario(shared),
-    );
-    let mut defender = Combatant {
-        id: shared.hostile.clone(),
-        attack: 0.0,
-        mitigation: defender_mitigation,
-        armor: 0.0,
-        shield_deflection: 0.0,
-        dodge: 0.0,
-        damage_reduction: 0.0,
-        pierce: 0.0,
-        crit_chance: 0.0,
-        crit_multiplier: 1.0,
-        crit_damage_floor: 0.0,
-        proc_chance: 0.0,
-        proc_multiplier: 1.0,
-        weapons: vec![],
-        end_of_round_damage: 0.0,
-        hull_health: defender_hull,
-        shield_health: 400.0,
-        shield_mitigation: 0.8,
-        apex_barrier: 0.0,
-        apex_shred: 0.0,
-        isolytic_damage: 0.0,
-        isolytic_defense: 0.0,
-        hostile_mitigation_params: None,
-    };
-    apply_support_defender_static_if_pvp(shared, &mut defender);
-    if !shared.player_defender_static_buffs.is_empty() {
-        let mut dstatic = shared.player_defender_static_buffs.clone();
-        let _ = take_isolytic_cascade_static_bonus(&mut dstatic);
-        defender = apply_static_buffs_to_combatant(defender, &dstatic);
-    }
-    CombatSimulationInput {
-        attacker,
-        defender,
-        defender_crew,
-        crew: CrewConfiguration { seats },
-        rounds: 3 + (hostile_hash % 4) as u32,
-        defender_hull,
-        base_seed,
-        weapon_damage_profile_additive_pool,
-        profile_weapon_damage_fraction,
-        defender_profile_weapon_damage_fraction: 0.0,
-        engagement_enemy_types: shared.engagement_enemy_types.clone(),
-        defender_level: shared.defender_level,
-        attacker_roster_officer_ids,
-        incoming_shield_mitigation_bonus: shared.incoming_shield_mitigation_bonus,
-        incoming_shield_mitigation_bonus_rounds: shared.incoming_shield_mitigation_bonus_rounds,
-        attacker_owner_faction: shared.attacker_owner_faction,
-        officer_stat_round: None,
-        combat_battle_type_id: shared.combat_context.combat_battle_type_id,
-        combat_game_context: shared.combat_context.combat_game_context,
-        attacker_is_defending: shared.combat_context.attacker_is_defending,
-        attacker_at_station: shared.combat_context.attacker_at_station,
-    }
+/// Combat input of a single crew. Use [`CrewInputs`] for more than one.
+pub(crate) fn scenario_to_combat_input_from_shared(
+    shared: &SharedScenarioData,
+    candidate: &CrewCandidate,
+    seed: u64,
+) -> CombatSimulationInput {
+    CrewInputs::new(shared, 1).combat_input(candidate, seed)
 }
 
 /// When `KOBAYASHI_WEAPON_DAMAGE_ADDITIVE_POOL` is `1` or `true`, scenario build exposes profile
@@ -2167,78 +2315,37 @@ fn resolve_options_from_roster(entries: &[crate::data::import::RosterEntry]) -> 
     }
 }
 
-/// Build (crew_seats, static_buffs, proc_chance, proc_multiplier, officer_stat_totals) from
-/// candidate and officer data. The fifth element is the per-side summed Attack/Defense/Health
-/// across crewed officers (see `docs/OFFICER_STAT_FORMULA.md` §1); defaults to zero when LCARS
-/// data is unavailable, which silently disables the §2 runtime contribution.
-#[allow(clippy::type_complexity)]
+/// Resolve a candidate's officers. Without LCARS data (officer data failed to load) the crew stays
+/// empty, which is visibly broken, rather than getting made-up effects.
 fn build_crew_and_buffs(
     candidate: &CrewCandidate,
     lcars_data: Option<&LcarsOfficerData>,
     resolve_options: &ResolveOptions,
-) -> (
-    Vec<CrewSeatContext>,
-    HashMap<String, f64>,
-    f64,
-    f64,
-    crate::combat::CrewOfficerStatTotals,
-    crate::combat::CrewOfficerStatTotals,
-    Vec<crate::lcars::resolver::CrewedOfficerStats>,
-    Vec<crate::lcars::PendingOfficerStatContribution>,
-    Vec<crate::lcars::DynamicOfficerStatContribution>,
-) {
-    if let Some(lcars) = lcars_data {
-        let resolve_id = |name: &str| resolve_officer_name(&lcars.name_to_id, name);
-        let captain_id = resolve_id(&candidate.captain);
-        let bridge_ids: Vec<String> = candidate
-            .bridge
-            .iter()
-            .filter_map(|n| resolve_id(n))
-            .collect();
-        let below_ids: Vec<String> = candidate
-            .below_decks
-            .iter()
-            .filter_map(|n| resolve_id(n))
-            .collect();
+) -> BuffSet {
+    let Some(lcars) = lcars_data else {
+        return BuffSet {
+            proc_multiplier: 1.0,
+            ..BuffSet::default()
+        };
+    };
+    let resolve_id = |name: &String| resolve_officer_name(&lcars.name_to_id, name);
+    let captain_id = resolve_id(&candidate.captain);
+    let bridge_ids: Vec<String> = candidate.bridge.iter().filter_map(resolve_id).collect();
+    let below_ids: Vec<String> = candidate
+        .below_decks
+        .iter()
+        .filter_map(resolve_id)
+        .collect();
 
-        // Resolve per seat. Any officer that doesn't map to an LCARS id simply contributes nothing:
-        // `resolve_crew_to_buff_set` skips ids absent from `by_id`, including an empty captain id.
-        // (Previously an unresolved *captain* dropped the entire crew — bridge and below decks too —
-        // to the placeholder stub; that all-or-nothing fallback is gone.)
-        let buff_set = resolve_crew_to_buff_set(
-            captain_id.as_deref().unwrap_or(""),
-            &bridge_ids,
-            &below_ids,
-            &lcars.by_id,
-            resolve_options,
-        );
-        (
-            buff_set.crew.seats,
-            buff_set.static_buffs,
-            buff_set.proc_chance,
-            buff_set.proc_multiplier,
-            buff_set.officer_stat_totals,
-            buff_set.bridge_officer_stat_totals,
-            buff_set.officer_stat_rows,
-            buff_set.pending_officer_stat_contributions,
-            buff_set.dynamic_officer_stat_contributions,
-        )
-    } else {
-        // No LCARS data (officer data failed to load). There is no placeholder fallback: resolve
-        // nothing rather than fabricate effects. A genuinely missing data file shows up as an empty
-        // crew with no officer contributions — visibly broken, not silently wrong.
-        (
-            Vec::new(),
-            HashMap::new(),
-            0.0,
-            1.0,
-            crate::combat::CrewOfficerStatTotals::default(),
-            crate::combat::CrewOfficerStatTotals::default(),
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-        )
-    }
+    // Any officer that doesn't map to an LCARS id simply contributes nothing:
+    // `resolve_crew_to_buff_set` skips ids absent from `by_id`, including an empty captain id.
+    resolve_crew_to_buff_set(
+        captain_id.as_deref().unwrap_or(""),
+        &bridge_ids,
+        &below_ids,
+        &lcars.by_id,
+        resolve_options,
+    )
 }
 
 /// A crew-stat-scaled coefficient cannot be resolved from a partial crew.
@@ -2253,28 +2360,33 @@ fn candidate_officer_stats_complete(
     std::iter::once(&candidate.captain)
         .chain(candidate.bridge.iter())
         .chain(candidate.below_decks.iter())
-        .filter(|name| !name.trim().is_empty())
-        .all(|name| {
-            let Some(id) = resolve_officer_name(&lcars.name_to_id, name) else {
-                return false;
-            };
-            let Some(officer) = lcars.by_id.get(&id) else {
-                return false;
-            };
-            // A rank ceiling is not evidence of the selected officer's actual
-            // level. Without a saved/explicit level the crew total is unknown.
-            let Some(level) = options.level_for(&id) else {
-                return false;
-            };
-            officer.stats_at_level(level).is_some_and(|s| {
-                s.attack.is_finite()
-                    && s.attack >= 0.0
-                    && s.defense.is_finite()
-                    && s.defense >= 0.0
-                    && s.health.is_finite()
-                    && s.health >= 0.0
-            })
-        })
+        .all(|name| officer_stats_known(name, lcars, options))
+}
+
+/// Whether a crew slot is empty or holds an officer with a known level and valid raw stats.
+fn officer_stats_known(name: &str, lcars: &LcarsOfficerData, options: &ResolveOptions) -> bool {
+    if name.trim().is_empty() {
+        return true;
+    }
+    let Some(id) = resolve_officer_name(&lcars.name_to_id, name) else {
+        return false;
+    };
+    let Some(officer) = lcars.by_id.get(&id) else {
+        return false;
+    };
+    // A rank ceiling is not evidence of the selected officer's actual
+    // level. Without a saved/explicit level the crew total is unknown.
+    let Some(level) = options.level_for(&id) else {
+        return false;
+    };
+    officer.stats_at_level(level).is_some_and(|s| {
+        s.attack.is_finite()
+            && s.attack >= 0.0
+            && s.defense.is_finite()
+            && s.defense >= 0.0
+            && s.health.is_finite()
+            && s.health >= 0.0
+    })
 }
 
 /// Resolve deferred `op 5` (`MultiplyBaseAdd`) crew-stat-scaled effects once effective crew
@@ -2720,24 +2832,14 @@ fn resolve_player_defender_officer_bundle(
         bridge,
         below_decks,
     };
-    let (
-        seats,
-        static_buffs,
-        _proc_c,
-        _proc_m,
-        officer_stat_totals,
-        bridge_officer_stat_totals,
-        officer_stat_rows,
-        pending_contribs,
-        _dynamic_contribs,
-    ) = build_crew_and_buffs(&candidate, lcars_data, resolve_options);
+    let buffs = build_crew_and_buffs(&candidate, lcars_data, resolve_options);
     (
-        seats,
-        static_buffs,
-        officer_stat_totals,
-        bridge_officer_stat_totals,
-        officer_stat_rows,
-        pending_contribs,
+        buffs.crew.seats,
+        buffs.static_buffs,
+        buffs.officer_stat_totals,
+        buffs.bridge_officer_stat_totals,
+        buffs.officer_stat_rows,
+        buffs.pending_officer_stat_contributions,
     )
 }
 
@@ -2763,9 +2865,9 @@ pub(crate) fn scenario_to_combat_input(
         roster_officer_ids_from_candidate(candidate, officers_by_name);
 
     let resolve_opts = ResolveOptions::default();
-    let (
-        crew_seats,
+    let BuffSet {
         mut static_buffs,
+        crew: CrewConfiguration { seats: crew_seats },
         proc_chance,
         proc_multiplier,
         officer_stat_totals,
@@ -2773,7 +2875,7 @@ pub(crate) fn scenario_to_combat_input(
         officer_stat_rows,
         pending_officer_stat_contributions,
         dynamic_officer_stat_contributions,
-    ) = build_crew_and_buffs(candidate, lcars_data, &resolve_opts);
+    } = build_crew_and_buffs(candidate, lcars_data, &resolve_opts);
     let static_cascade_bonus = take_isolytic_cascade_static_bonus(&mut static_buffs);
     let static_health = take_static_health_pool_bonus(&mut static_buffs);
     let static_weapon_damage_pool = take_static_weapon_damage_pool_bonus(&mut static_buffs);
@@ -2912,6 +3014,7 @@ pub(crate) fn scenario_to_combat_input(
                 &[],
                 &dynamic_officer_stat_contributions,
                 cond_ctx,
+                static_health,
             );
         let mut defender = defender_combatant_from_hostile_record(
             hostile,

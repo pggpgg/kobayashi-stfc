@@ -51,6 +51,13 @@ For each weapon sub-round, the engine records:
 
 - **`attack_roll`**: `base_attack`, `effective_attack` after pre-attack multipliers from stacking (`EffectAccumulator::pre_attack_multiplier` and related).  
 - **`crit_resolution`**: crit roll, hull breach interaction, resulting multiplier.
+- **`flat_shots_trigger`** (phase `combat_begin` or `round_start`): one roll of an ability that adds whole
+  shots to every weapon. `roll` is `null` when the ability is certain. `shots` and `duration_rounds`
+  describe the grant that a success starts.
+- **`morale_activation`**: `duration_rounds` is present when a success keeps Morale active for more than
+  one round. Phase `self_shield_break` marks a roll made when the player's own shields broke.
+- **`defender_fire_delay_trigger`**: phase `shield_break` follows the opponent's shields, phase
+  `self_shield_break` the player's own shields.
 
 Net hull/shield damage also applies apex barrier/shred and shield split; see events around damage application in the same trace.
 

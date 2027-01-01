@@ -28,6 +28,7 @@ use crate::optimizer::monte_carlo::scenario::build_shared_scenario_data_from_reg
 use crate::optimizer::monte_carlo::{
     crew_candidate_stable_hash, run_monte_carlo_parallel_with_registry, DefenderOpponent,
 };
+use crate::optimizer::portfolio::CrewPlan;
 use crate::optimizer::ranking::RankedCrewResult;
 use crate::optimizer::sort_and_analytical_prefilter;
 
@@ -191,7 +192,7 @@ pub fn plan_flat_equal_trials(trial_budget: u64, sims: usize) -> usize {
 /// Portfolio knobs sized to an equal-trial budget.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct PortfolioTrialPlan {
-    /// Initial multi-lane candidates proposed before multi-fidelity racing.
+    /// Crews that the search tests in total: explored first, then reached by climbing.
     pub candidates: usize,
     /// Deepest racing bracket trial count.
     pub scout_cap: usize,
@@ -199,7 +200,7 @@ pub struct PortfolioTrialPlan {
     pub confirm_sims: usize,
     /// Finalists promoted from racing + QD archive into confirmation.
     pub top_k: usize,
-    /// Hard total trial cap across initial racing + elite neighborhood racing.
+    /// Hard total trial cap across exploration and climbing races.
     pub racing_trial_budget: u64,
     /// Total trials projected (`racing_trial_budget + top_k * confirm_sims <= trial_budget`).
     pub projected_trials: u64,
@@ -208,10 +209,8 @@ pub struct PortfolioTrialPlan {
 /// Size the multi-lane `portfolio` strategy to `trial_budget`.
 ///
 /// Reserves `top_k * confirm_sims` for independent confirmation (halving `top_k` only when needed
-/// to preserve racing headroom), then sizes the initial beam + stratified-random candidate pool to
-/// match the expected average trial cost per crew of multi-fidelity Hyperband racing (`~28–35`
-/// trials/crew at `scout_cap = 80`) while leaving ~22% of racing trials for 1-slot elite
-/// neighborhood expansion.
+/// to preserve racing headroom), then takes the most crews whose races are expected to fit in the
+/// rest (see [`CrewPlan::expected_race_trials`](crate::optimizer::portfolio::CrewPlan)).
 pub fn plan_portfolio_equal_trials(
     trial_budget: u64,
     scout_cap: usize,
@@ -228,27 +227,24 @@ pub fn plan_portfolio_equal_trials(
     let confirm_cost = top_k as u64 * confirm_sims as u64;
     let racing_trial_budget = trial_budget.saturating_sub(confirm_cost);
 
-    // Estimate average racing trials per initial candidate from the Hyperband bracket geometry.
-    let brackets = crate::optimizer::racing::default_racing_brackets(scout_cap);
-    let mut avg_trials = 0.0_f64;
-    let mut prev = 0usize;
-    let mut survival = 1.0_f64;
-    for &rung in &brackets {
-        let delta = rung.saturating_sub(prev) as f64;
-        avg_trials += survival * delta;
-        prev = rung;
-        survival /= 3.0;
-    }
-    // Account for ~15% CI-overlap + captain-stratum protection overhead on early brackets.
-    let eff_trials_per_crew = (avg_trials * 1.15).max(8.0);
-    let stage2_budget = if racing_trial_budget >= 4_000 {
-        (racing_trial_budget * 78) / 100
-    } else {
-        racing_trial_budget
+    let fits = |crews: usize| {
+        CrewPlan::new(crews).expected_race_trials(scout_cap, top_k) <= racing_trial_budget
     };
-    let candidates = ((stage2_budget as f64 / eff_trials_per_crew).floor() as usize)
-        .max(top_k.saturating_mul(2))
-        .max(1);
+    // Double until the races no longer fit, then halve the gap.
+    let mut candidates = top_k.saturating_mul(2).max(1);
+    let mut too_many = candidates;
+    while fits(too_many) {
+        candidates = too_many;
+        too_many *= 2;
+    }
+    while too_many - candidates > 1 {
+        let middle = candidates + (too_many - candidates) / 2;
+        if fits(middle) {
+            candidates = middle;
+        } else {
+            too_many = middle;
+        }
+    }
 
     PortfolioTrialPlan {
         candidates,

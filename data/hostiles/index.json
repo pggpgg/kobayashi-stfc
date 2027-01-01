@@ -30,7 +30,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61302,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "romulan"
     },
     {
@@ -74,7 +74,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -142,7 +142,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -482,7 +482,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 66101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -534,7 +534,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -609,7 +609,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 67103,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -853,7 +853,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 64053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "49201939",
@@ -874,7 +874,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 67100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -1222,7 +1222,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61305,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -1321,7 +1321,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "81159627",
@@ -1408,7 +1408,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 63050,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "xindi",
       "hostile_tags": [
         "xindi_aquatic"
@@ -1490,7 +1490,7 @@
       "rarity": 4,
       "upstream_ship_type": 1,
       "loca_id": 66103,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -1544,7 +1544,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -1718,7 +1718,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 67102,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -1861,7 +1861,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -2026,7 +2026,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 67102,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -2058,7 +2058,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -2148,7 +2148,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "120947705",
@@ -2385,7 +2385,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61308,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -2451,7 +2451,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61303,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "actian"
     },
     {
@@ -2953,7 +2953,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61300,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation"
     },
     {
@@ -2964,7 +2964,7 @@
       "rarity": 1,
       "upstream_ship_type": 11,
       "loca_id": 61309,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "182614584",
@@ -2996,7 +2996,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -3143,7 +3143,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 67102,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -3180,7 +3180,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61307,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -3346,7 +3346,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "204153341",
@@ -3711,7 +3711,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -3778,7 +3778,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 67100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -3832,7 +3832,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 67101,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -3843,7 +3843,7 @@
       "rarity": 4,
       "upstream_ship_type": 1,
       "loca_id": 66103,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -4357,7 +4357,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -4378,7 +4378,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "260810365",
@@ -4411,7 +4411,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61306,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -4425,7 +4425,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -4631,7 +4631,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -4655,7 +4655,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 67100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -5094,7 +5094,7 @@
       "rarity": 4,
       "upstream_ship_type": 1,
       "loca_id": 51050,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "group_armadas",
       "faction_tag": "borg"
     },
     {
@@ -5115,7 +5115,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -5226,7 +5226,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61301,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "klingon"
     },
     {
@@ -5564,7 +5564,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -5577,7 +5577,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -5623,7 +5623,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61304,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "swarm"
     },
     {
@@ -6575,7 +6575,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -6872,7 +6872,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -6938,7 +6938,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61307,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -7006,7 +7006,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 66201,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -7219,7 +7219,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 67101,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -7306,7 +7306,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 67102,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -7422,7 +7422,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -7455,7 +7455,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 64053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "464264348",
@@ -7523,7 +7523,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -7623,7 +7623,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "472546228",
@@ -7654,7 +7654,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 67101,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -7797,7 +7797,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 63050,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "xindi",
       "hostile_tags": [
         "xindi_aquatic"
@@ -7926,7 +7926,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -8185,7 +8185,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -8285,7 +8285,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 67100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -8296,7 +8296,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -8610,7 +8610,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -8623,7 +8623,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "534886790",
@@ -8663,7 +8663,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -8828,7 +8828,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61300,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation"
     },
     {
@@ -8987,7 +8987,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61301,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "klingon"
     },
     {
@@ -9371,7 +9371,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -9438,7 +9438,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 91500,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -9449,7 +9449,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61301,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "klingon"
     },
     {
@@ -9470,7 +9470,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61305,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -9609,7 +9609,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -9655,7 +9655,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -9724,7 +9724,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -9761,7 +9761,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 66101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -9814,7 +9814,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61307,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -9880,7 +9880,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -9923,7 +9923,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61303,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "actian"
     },
     {
@@ -9969,7 +9969,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61301,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "klingon"
     },
     {
@@ -10081,7 +10081,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61307,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -10260,7 +10260,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 64053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "639252099",
@@ -10281,7 +10281,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61303,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "actian"
     },
     {
@@ -10340,7 +10340,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -10353,7 +10353,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -10410,7 +10410,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 67101,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -10432,7 +10432,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61300,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation"
     },
     {
@@ -10443,7 +10443,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "651124392",
@@ -10566,7 +10566,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -10590,7 +10590,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61303,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "actian"
     },
     {
@@ -10732,7 +10732,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61308,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -10822,7 +10822,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -10911,7 +10911,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61300,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation"
     },
     {
@@ -11174,7 +11174,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -11605,7 +11605,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "723063565",
@@ -11714,7 +11714,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61304,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "swarm"
     },
     {
@@ -11736,7 +11736,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "728388414",
@@ -11835,7 +11835,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "735021917",
@@ -11889,7 +11889,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -12032,7 +12032,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61304,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "swarm"
     },
     {
@@ -12116,7 +12116,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61300,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation"
     },
     {
@@ -12149,7 +12149,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 67101,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -12194,7 +12194,7 @@
       "rarity": 3,
       "upstream_ship_type": 1,
       "loca_id": 66102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -12205,7 +12205,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61301,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "klingon"
     },
     {
@@ -12428,7 +12428,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61306,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -12561,7 +12561,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 66101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -12669,7 +12669,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -12809,7 +12809,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 65100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "gorn_hunting_pack",
       "hostile_tags": [
         "gorn_hunter"
@@ -12844,7 +12844,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 58052,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -12891,7 +12891,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 67101,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -12923,7 +12923,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -13168,7 +13168,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -13247,7 +13247,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61307,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -13278,7 +13278,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61301,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "klingon"
     },
     {
@@ -13299,7 +13299,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 65100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "gorn_hunting_pack",
       "hostile_tags": [
         "gorn_hunter"
@@ -13596,7 +13596,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -13609,7 +13609,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "841698594",
@@ -13698,7 +13698,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -13853,7 +13853,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 91500,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -13864,7 +13864,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61308,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -14043,7 +14043,7 @@
       "rarity": 4,
       "upstream_ship_type": 1,
       "loca_id": 66303,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -14054,7 +14054,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -14329,7 +14329,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -14496,7 +14496,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 66101,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -14527,7 +14527,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "887940852",
@@ -14954,7 +14954,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -14978,7 +14978,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61304,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "swarm"
     },
     {
@@ -15124,7 +15124,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "928148782",
@@ -15298,7 +15298,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 58052,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -15333,7 +15333,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "938130326",
@@ -15664,7 +15664,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "956432543",
@@ -15780,7 +15780,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61300,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation"
     },
     {
@@ -15890,7 +15890,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -15911,7 +15911,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -16051,7 +16051,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "978140007",
@@ -16252,7 +16252,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 63050,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "xindi",
       "hostile_tags": [
         "xindi_aquatic"
@@ -16266,7 +16266,7 @@
       "rarity": 4,
       "upstream_ship_type": 1,
       "loca_id": 51050,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "group_armadas",
       "faction_tag": "borg"
     },
     {
@@ -16277,7 +16277,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -16366,7 +16366,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -17428,7 +17428,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1056417192",
@@ -17448,7 +17448,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -17592,7 +17592,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -18153,7 +18153,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -18323,7 +18323,7 @@
       "rarity": 4,
       "upstream_ship_type": 1,
       "loca_id": 66103,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -18442,7 +18442,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -18617,7 +18617,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -18725,7 +18725,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1124988603",
@@ -18945,7 +18945,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -18958,7 +18958,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -19049,7 +19049,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -19176,7 +19176,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -19286,7 +19286,7 @@
       "rarity": 3,
       "upstream_ship_type": 1,
       "loca_id": 66202,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -19453,7 +19453,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -19479,7 +19479,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61304,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "swarm"
     },
     {
@@ -19500,7 +19500,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 91500,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -19533,7 +19533,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 91500,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -19623,7 +19623,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -20062,7 +20062,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1213661006",
@@ -20250,7 +20250,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -20513,7 +20513,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -20537,7 +20537,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 67101,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -20740,7 +20740,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1258586445",
@@ -20939,7 +20939,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61307,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -21058,7 +21058,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -21478,7 +21478,7 @@
       "rarity": 4,
       "upstream_ship_type": 1,
       "loca_id": 66203,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -21768,7 +21768,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 67102,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -21825,7 +21825,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -22291,7 +22291,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61301,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "klingon"
     },
     {
@@ -22468,7 +22468,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 65100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "gorn_hunting_pack",
       "hostile_tags": [
         "gorn_hunter"
@@ -22562,7 +22562,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -22595,7 +22595,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 63050,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "xindi",
       "hostile_tags": [
         "xindi_aquatic"
@@ -22609,7 +22609,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1370217366",
@@ -22619,7 +22619,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -22641,7 +22641,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1374041280",
@@ -22661,7 +22661,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -22684,7 +22684,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -22721,7 +22721,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61304,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "swarm"
     },
     {
@@ -22866,7 +22866,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -23012,7 +23012,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -23066,7 +23066,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61306,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -23288,7 +23288,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 58052,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -23324,7 +23324,7 @@
       "rarity": 3,
       "upstream_ship_type": 1,
       "loca_id": 66302,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -23497,7 +23497,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -23573,7 +23573,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61303,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "actian"
     },
     {
@@ -23616,7 +23616,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 67101,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -24356,7 +24356,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 67102,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -24468,7 +24468,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1479751262",
@@ -24531,7 +24531,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1484465647",
@@ -24661,7 +24661,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -24750,7 +24750,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -24828,7 +24828,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -24841,7 +24841,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -24887,7 +24887,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61301,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "klingon"
     },
     {
@@ -24949,7 +24949,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 66201,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -25086,7 +25086,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 67100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -25160,7 +25160,7 @@
       "rarity": 3,
       "upstream_ship_type": 1,
       "loca_id": 66102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -25359,7 +25359,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -25461,7 +25461,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61303,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "actian"
     },
     {
@@ -25720,7 +25720,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61301,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "klingon"
     },
     {
@@ -25785,7 +25785,7 @@
       "rarity": 3,
       "upstream_ship_type": 1,
       "loca_id": 66302,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -25891,7 +25891,7 @@
       "rarity": 1,
       "upstream_ship_type": 11,
       "loca_id": 61309,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1569016324",
@@ -25976,7 +25976,7 @@
       "rarity": 4,
       "upstream_ship_type": 1,
       "loca_id": 66203,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -26194,7 +26194,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61306,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -26349,7 +26349,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 67103,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -26393,7 +26393,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61301,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "klingon"
     },
     {
@@ -26457,7 +26457,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61306,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -26579,7 +26579,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 84505,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "outpost_retaliation_attackers"
     },
     {
       "id": "1609548595",
@@ -26761,7 +26761,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -26906,7 +26906,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -26962,7 +26962,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -27360,7 +27360,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -27434,7 +27434,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1655692963",
@@ -27455,7 +27455,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -27479,7 +27479,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -27535,7 +27535,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -27548,7 +27548,7 @@
       "rarity": 4,
       "upstream_ship_type": 1,
       "loca_id": 66303,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -27559,7 +27559,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 67100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -27581,7 +27581,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 67100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -27636,7 +27636,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 67100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -27782,7 +27782,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61302,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "romulan"
     },
     {
@@ -27825,7 +27825,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 63050,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "xindi",
       "hostile_tags": [
         "xindi_aquatic"
@@ -28176,7 +28176,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 66301,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -28306,7 +28306,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -28418,7 +28418,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 67101,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -28454,7 +28454,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -28736,7 +28736,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61308,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -28758,7 +28758,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 64053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1733175556",
@@ -28779,7 +28779,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -28833,7 +28833,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -28961,7 +28961,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 67100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -29102,7 +29102,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -29343,7 +29343,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61302,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "romulan"
     },
     {
@@ -29420,7 +29420,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -29487,7 +29487,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -29550,7 +29550,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61302,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "romulan"
     },
     {
@@ -29883,7 +29883,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -29896,7 +29896,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 65100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "gorn_hunting_pack",
       "hostile_tags": [
         "gorn_hunter"
@@ -30010,7 +30010,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -30430,7 +30430,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -30443,7 +30443,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1840738669",
@@ -30758,7 +30758,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -30936,7 +30936,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61302,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "romulan"
     },
     {
@@ -31117,7 +31117,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 65100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "gorn_hunting_pack",
       "hostile_tags": [
         "gorn_hunter"
@@ -31467,7 +31467,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1897797786",
@@ -31520,7 +31520,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1902347378",
@@ -31624,7 +31624,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61303,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "actian"
     },
     {
@@ -31688,7 +31688,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61302,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "romulan"
     },
     {
@@ -31906,7 +31906,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -32024,7 +32024,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 58052,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -32070,7 +32070,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61306,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -32287,7 +32287,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 67101,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -32298,7 +32298,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 91500,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -32363,7 +32363,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 64053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1947923256",
@@ -32416,7 +32416,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -32514,7 +32514,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1957015793",
@@ -32535,7 +32535,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 84504,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "outpost_retaliation_attackers"
     },
     {
       "id": "1957398266",
@@ -32577,7 +32577,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1961803692",
@@ -32598,7 +32598,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 67101,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -33028,7 +33028,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -33173,7 +33173,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61308,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -33194,7 +33194,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "1997266386",
@@ -33247,7 +33247,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61301,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "klingon"
     },
     {
@@ -33351,7 +33351,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 67102,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -33494,7 +33494,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -33614,7 +33614,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61300,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation"
     },
     {
@@ -34058,7 +34058,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -34258,7 +34258,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -34326,7 +34326,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 67100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -34358,7 +34358,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61308,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -34531,7 +34531,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -34871,7 +34871,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61304,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "swarm"
     },
     {
@@ -34936,7 +34936,7 @@
       "rarity": 3,
       "upstream_ship_type": 1,
       "loca_id": 66202,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -34994,7 +34994,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61302,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "romulan"
     },
     {
@@ -35456,7 +35456,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -35566,7 +35566,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -35579,7 +35579,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61306,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -35618,7 +35618,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -35718,7 +35718,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -35772,7 +35772,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2162171954",
@@ -35825,7 +35825,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -35901,7 +35901,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 64053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2169998664",
@@ -35922,7 +35922,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -36223,7 +36223,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -36292,7 +36292,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 67100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -36459,7 +36459,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2202624817",
@@ -36544,7 +36544,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61306,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -36838,7 +36838,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61305,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -36934,7 +36934,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -37156,7 +37156,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 64053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2249702235",
@@ -37255,7 +37255,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -37378,7 +37378,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -37413,7 +37413,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -37502,7 +37502,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -37526,7 +37526,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -37590,7 +37590,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61302,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "romulan"
     },
     {
@@ -37767,7 +37767,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61303,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "actian"
     },
     {
@@ -37800,7 +37800,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 67102,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -38017,7 +38017,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 67101,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -38092,7 +38092,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -38105,7 +38105,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61308,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -38138,7 +38138,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 65100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "gorn_hunting_pack",
       "hostile_tags": [
         "gorn_hunter"
@@ -38152,7 +38152,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61301,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "klingon"
     },
     {
@@ -38215,7 +38215,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2305152030",
@@ -38327,7 +38327,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -38349,7 +38349,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -38371,7 +38371,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2310946957",
@@ -38468,7 +38468,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61302,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "romulan"
     },
     {
@@ -38479,7 +38479,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -38843,7 +38843,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2338263616",
@@ -38863,7 +38863,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61300,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation"
     },
     {
@@ -38939,7 +38939,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61308,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -39101,7 +39101,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61305,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -39137,7 +39137,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 66301,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -39325,7 +39325,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2369749889",
@@ -39509,7 +39509,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -39658,7 +39658,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61305,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -40078,7 +40078,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2410941490",
@@ -40109,7 +40109,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -40235,7 +40235,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -40346,7 +40346,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 67101,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -40984,7 +40984,7 @@
       "rarity": 3,
       "upstream_ship_type": 1,
       "loca_id": 51050,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "group_armadas",
       "faction_tag": "borg"
     },
     {
@@ -41196,7 +41196,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 67100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -41259,7 +41259,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2495337296",
@@ -41291,7 +41291,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 67100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -41366,7 +41366,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61308,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -41587,7 +41587,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2512327670",
@@ -41597,7 +41597,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 67102,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -41628,7 +41628,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 67100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -42147,7 +42147,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2534778722",
@@ -42157,7 +42157,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -42191,7 +42191,7 @@
       "rarity": 3,
       "upstream_ship_type": 1,
       "loca_id": 66102,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "romulan"
     },
     {
@@ -42362,7 +42362,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -42453,7 +42453,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -42565,7 +42565,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61300,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation"
     },
     {
@@ -42840,7 +42840,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -42907,7 +42907,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61305,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -43053,7 +43053,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 66301,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -43108,7 +43108,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2582332342",
@@ -43161,7 +43161,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 67102,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -43193,7 +43193,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -43229,7 +43229,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -43242,7 +43242,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -43350,7 +43350,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2595179897",
@@ -43392,7 +43392,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -43468,7 +43468,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -43481,7 +43481,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2605067755",
@@ -43533,7 +43533,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -44023,7 +44023,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2635325130",
@@ -44065,7 +44065,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -44089,7 +44089,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 67102,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -44153,7 +44153,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 64053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2642834814",
@@ -44196,7 +44196,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 58052,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -44361,7 +44361,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61303,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "actian"
     },
     {
@@ -44416,7 +44416,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 84506,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "outpost_retaliation_attackers"
     },
     {
       "id": "2656216746",
@@ -44564,7 +44564,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61305,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -44586,7 +44586,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 58052,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -44733,7 +44733,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61308,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -44744,7 +44744,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2678567337",
@@ -44849,7 +44849,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2683393761",
@@ -44914,7 +44914,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61300,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation"
     },
     {
@@ -44935,7 +44935,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2686508131",
@@ -44989,7 +44989,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -45113,7 +45113,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -45221,7 +45221,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61303,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "actian"
     },
     {
@@ -45441,7 +45441,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61306,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -45552,7 +45552,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2727795584",
@@ -45584,7 +45584,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2729225703",
@@ -45614,7 +45614,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 67101,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -45723,7 +45723,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -46110,7 +46110,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61307,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -46121,7 +46121,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -46475,7 +46475,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61300,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation"
     },
     {
@@ -46508,7 +46508,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "2793371863",
@@ -46570,7 +46570,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -46759,7 +46759,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61306,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -46773,7 +46773,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -47295,7 +47295,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -47403,7 +47403,7 @@
       "rarity": 3,
       "upstream_ship_type": 1,
       "loca_id": 51050,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "group_armadas",
       "faction_tag": "borg"
     },
     {
@@ -47678,7 +47678,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -47753,7 +47753,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -47902,7 +47902,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -48139,7 +48139,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 51050,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "group_armadas",
       "faction_tag": "borg"
     },
     {
@@ -48150,7 +48150,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -48465,7 +48465,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61304,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "swarm"
     },
     {
@@ -48541,7 +48541,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -48643,7 +48643,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -48749,7 +48749,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -48850,7 +48850,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -48896,7 +48896,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 67102,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -48917,7 +48917,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61308,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -49144,7 +49144,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -49269,7 +49269,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 67100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -49481,7 +49481,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61307,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -49922,7 +49922,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 67102,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -49970,7 +49970,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 66201,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -50067,7 +50067,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61305,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -50271,7 +50271,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -50306,7 +50306,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61308,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -50387,7 +50387,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -50531,7 +50531,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -50631,7 +50631,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61306,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -51067,7 +51067,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3065081522",
@@ -51154,7 +51154,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -51208,7 +51208,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61300,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation"
     },
     {
@@ -51262,7 +51262,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -51423,7 +51423,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -51600,7 +51600,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61304,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "swarm"
     },
     {
@@ -51782,7 +51782,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61300,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation"
     },
     {
@@ -51793,7 +51793,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -52050,7 +52050,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61302,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "romulan"
     },
     {
@@ -52103,7 +52103,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -52203,7 +52203,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -52227,7 +52227,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -52330,7 +52330,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 91500,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -52484,7 +52484,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61308,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -52560,7 +52560,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -52639,7 +52639,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61307,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -52650,7 +52650,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 67102,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -52694,7 +52694,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -52987,7 +52987,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3170167857",
@@ -53086,7 +53086,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3174713619",
@@ -53185,7 +53185,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -53231,7 +53231,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 63050,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "xindi",
       "hostile_tags": [
         "xindi_aquatic"
@@ -53400,7 +53400,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61303,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "actian"
     },
     {
@@ -53546,7 +53546,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -53633,7 +53633,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3209648265",
@@ -54000,7 +54000,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -54098,7 +54098,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -54274,7 +54274,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -54792,7 +54792,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 67100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -54868,7 +54868,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 63050,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "xindi",
       "hostile_tags": [
         "xindi_aquatic"
@@ -55003,7 +55003,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 65100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "gorn_hunting_pack",
       "hostile_tags": [
         "gorn_hunter"
@@ -55095,7 +55095,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 63050,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "xindi",
       "hostile_tags": [
         "xindi_aquatic"
@@ -55199,7 +55199,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 67100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -55268,7 +55268,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61300,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation"
     },
     {
@@ -55279,7 +55279,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61301,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "klingon"
     },
     {
@@ -55450,7 +55450,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 67101,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -55526,7 +55526,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -55571,7 +55571,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 67101,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -55829,7 +55829,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61307,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -55851,7 +55851,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3347597821",
@@ -55871,7 +55871,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3348473675",
@@ -55881,7 +55881,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3349334029",
@@ -55902,7 +55902,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61307,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -56051,7 +56051,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -56170,7 +56170,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61301,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "klingon"
     },
     {
@@ -56600,7 +56600,7 @@
       "rarity": 3,
       "upstream_ship_type": 1,
       "loca_id": 66302,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -56665,7 +56665,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61302,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "romulan"
     },
     {
@@ -56793,7 +56793,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -56838,7 +56838,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61307,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -57210,7 +57210,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 65100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "gorn_hunting_pack",
       "hostile_tags": [
         "gorn_hunter"
@@ -57235,7 +57235,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 67102,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -57277,7 +57277,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -57301,7 +57301,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61308,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -57489,7 +57489,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 67102,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -57643,7 +57643,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -57667,7 +57667,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3456562412",
@@ -57909,7 +57909,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 65100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "gorn_hunting_pack",
       "hostile_tags": [
         "gorn_hunter"
@@ -57967,7 +57967,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 91500,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -58000,7 +58000,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -58035,7 +58035,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61305,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -58057,7 +58057,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61301,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "klingon"
     },
     {
@@ -58133,7 +58133,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61302,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "romulan"
     },
     {
@@ -58721,7 +58721,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3516720311",
@@ -58796,7 +58796,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 64053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3521774588",
@@ -59073,7 +59073,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3539192118",
@@ -59328,7 +59328,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3557210245",
@@ -59510,7 +59510,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -59555,7 +59555,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90509,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -59614,7 +59614,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 51050,
-      "inferred_enemy_type": "solo_armadas",
+      "inferred_enemy_type": "group_armadas",
       "faction_tag": "borg"
     },
     {
@@ -59658,7 +59658,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 63050,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "xindi",
       "hostile_tags": [
         "xindi_aquatic"
@@ -59715,7 +59715,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -59992,7 +59992,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -60347,7 +60347,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61300,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation"
     },
     {
@@ -60358,7 +60358,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 76201,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3615910725",
@@ -60475,7 +60475,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3624829142",
@@ -60527,7 +60527,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -60897,7 +60897,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -61001,7 +61001,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3652119192",
@@ -61149,7 +61149,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61306,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -61227,7 +61227,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -61286,7 +61286,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 66201,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -61308,7 +61308,7 @@
       "rarity": 4,
       "upstream_ship_type": 1,
       "loca_id": 66303,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -61426,7 +61426,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61307,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -61437,7 +61437,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61306,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -61724,7 +61724,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 65100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "gorn_hunting_pack",
       "hostile_tags": [
         "gorn_hunter"
@@ -61916,7 +61916,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 65100,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "gorn_hunting_pack",
       "hostile_tags": [
         "gorn_hunter"
@@ -61930,7 +61930,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -62152,7 +62152,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3716849873",
@@ -62183,7 +62183,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3719298101",
@@ -62473,7 +62473,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -62583,7 +62583,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -62714,7 +62714,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3750854740",
@@ -63320,7 +63320,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 66301,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "klingon"
     },
     {
@@ -63344,7 +63344,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90511,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -63408,7 +63408,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61306,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -63447,7 +63447,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 64053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3800374615",
@@ -63512,7 +63512,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 67101,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -64040,7 +64040,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -64158,7 +64158,7 @@
       "rarity": 3,
       "upstream_ship_type": 1,
       "loca_id": 66202,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -64191,7 +64191,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3852527029",
@@ -64201,7 +64201,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -64214,7 +64214,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 61306,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -64307,7 +64307,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -64855,7 +64855,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -64932,7 +64932,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 67102,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "mirror_universe"
     },
     {
@@ -64943,7 +64943,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -64977,7 +64977,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3898565041",
@@ -65385,7 +65385,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3921659744",
@@ -65990,7 +65990,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -66243,7 +66243,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "3966017896",
@@ -66298,7 +66298,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61302,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "romulan"
     },
     {
@@ -66409,7 +66409,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -66666,7 +66666,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 63050,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "xindi",
       "hostile_tags": [
         "xindi_aquatic"
@@ -66775,7 +66775,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61307,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -67138,7 +67138,7 @@
       "rarity": 4,
       "upstream_ship_type": 1,
       "loca_id": 66203,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation"
     },
     {
@@ -67149,7 +67149,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61304,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "swarm"
     },
     {
@@ -67258,7 +67258,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "4022270786",
@@ -67341,7 +67341,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 76200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "4026827477",
@@ -67362,7 +67362,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61305,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -67384,7 +67384,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -67652,7 +67652,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -67817,7 +67817,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 77200,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "4064468168",
@@ -68258,7 +68258,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90512,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "venari_ral"
     },
     {
@@ -68401,7 +68401,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -68625,7 +68625,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61302,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "romulan"
     },
     {
@@ -68850,7 +68850,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61308,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -68886,7 +68886,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61307,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {
@@ -69123,7 +69123,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 64053,
-      "inferred_enemy_type": "red_moving_space"
+      "inferred_enemy_type": "waves"
     },
     {
       "id": "4147104062",
@@ -69187,7 +69187,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -69388,7 +69388,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -69858,7 +69858,7 @@
       "rarity": 2,
       "upstream_ship_type": 1,
       "loca_id": 58052,
-      "inferred_enemy_type": "group_armadas",
+      "inferred_enemy_type": "solo_armadas",
       "faction_tag": "federation",
       "hostile_tags": [
         "texas_class"
@@ -70131,7 +70131,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90507,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -70248,7 +70248,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 63050,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "xindi",
       "hostile_tags": [
         "xindi_aquatic"
@@ -70272,7 +70272,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61302,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "romulan"
     },
     {
@@ -70422,7 +70422,7 @@
       "rarity": 1,
       "upstream_ship_type": 10,
       "loca_id": 90510,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -70457,7 +70457,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 90506,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -70654,7 +70654,7 @@
       "rarity": 1,
       "upstream_ship_type": 7,
       "loca_id": 90504,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -70667,7 +70667,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90508,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -71058,7 +71058,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 61304,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "swarm"
     },
     {
@@ -71124,7 +71124,7 @@
       "rarity": 1,
       "upstream_ship_type": 5,
       "loca_id": 90505,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "hostile_tags": [
         "academy_hostile"
       ]
@@ -71159,7 +71159,7 @@
       "rarity": 1,
       "upstream_ship_type": 2,
       "loca_id": 61305,
-      "inferred_enemy_type": "red_moving_space",
+      "inferred_enemy_type": "waves",
       "faction_tag": "borg"
     },
     {

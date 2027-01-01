@@ -1,14 +1,16 @@
 //! Resolves parsed LCARS abilities into a [BuffSet] (static buffs + crew config for the engine).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+use std::sync::OnceLock;
 
+use crate::combat::effect_spec_compile::{BuffSetProcContribution, StaticBuffContribution};
 use crate::combat::{
     Ability, AbilityClass, Combatant, CrewConfiguration, CrewOfficerStatTotals, CrewSeat,
     CrewSeatContext, TimingWindow,
 };
 use crate::data::combat_effect_spec::AbilityConditionSpec;
 use crate::data::profile;
-use crate::lcars::parser::{LcarsAbility, LcarsEffect, LcarsOfficer};
+use crate::lcars::parser::{LcarsAbility, LcarsEffect, LcarsLevelStats, LcarsOfficer};
 use serde::Serialize;
 
 /// Options when resolving officer abilities (e.g. officer tier for scaling).
@@ -160,6 +162,9 @@ pub struct DynamicOfficerStatContribution {
     pub opponent_scope: OfficerStatOpponentScope,
     pub runtime_condition: Option<crate::combat::AbilityCondition>,
     pub timing: TimingWindow,
+    /// Round-start row without a declared duration ("At the beginning of each round, …", e.g.
+    /// Kumak): round N holds N grants.
+    pub cumulative: bool,
 }
 
 impl BuffSet {
@@ -265,6 +270,10 @@ fn is_static_effect(effect: &LcarsEffect) -> bool {
                     | "base_mitigation_stats_bonus"
                     | "base_piercing_stats_bonus"
                     | "base_armor_piercing_bonus"
+                    | "base_shield_piercing_bonus"
+                    | "base_accuracy_bonus"
+                    | "base_armor_bonus"
+                    | "base_dodge_bonus"
             ) || stat.starts_with("crew_scaled_")
         }) {
             // Keep inert diagnostic markers, crew-stat-scaled op 5 abilities, and
@@ -673,7 +682,6 @@ fn collect_dynamic_officer_stat_contributions(
     officer: &LcarsOfficer,
     ability: &LcarsAbility,
     options: &ResolveOptions,
-    effect_idx_base: usize,
 ) -> Vec<DynamicOfficerStatContribution> {
     let mut out = Vec::new();
     let officer_tier = options.tier_for(&officer.id);
@@ -712,10 +720,7 @@ fn collect_dynamic_officer_stat_contributions(
         {
             continue;
         }
-        let stable_id = format!(
-            "lcars:{}:{}:dynamic:{}{}",
-            officer.id, ability.name, effect_idx_base, idx
-        );
+        let stable_id = format!("lcars:{}:{}:dynamic:{idx}", officer.id, ability.name);
         let Some(spec) = crate::lcars::effect_spec_adapter::lcars_effect_to_combat_effect_spec(
             effect,
             &stable_id,
@@ -755,8 +760,17 @@ fn collect_dynamic_officer_stat_contributions(
             else {
                 continue;
             };
-            crate::combat::effect_spec_compile::merge_duration_round_condition(compiled, &spec)
+            if is_round_start {
+                // Re-granted every round while its gates hold, so the declared duration bounds
+                // each grant and not the ability (Kirk: "as long as the ship has Morale").
+                compiled
+            } else {
+                crate::combat::effect_spec_compile::merge_duration_round_condition(compiled, &spec)
+            }
         };
+        // Stacks are counted by round number, which is exact only while the gates cannot change
+        // during the fight.
+        let cumulative = is_round_start && spec.duration.is_none() && !condition_is_dynamic_row;
         out.push(DynamicOfficerStatContribution {
             stat_key: stat.to_string(),
             value: v,
@@ -764,6 +778,7 @@ fn collect_dynamic_officer_stat_contributions(
             opponent_scope,
             runtime_condition,
             timing,
+            cumulative,
         });
     }
     out
@@ -807,75 +822,86 @@ pub fn resolve_officer_ability(
     contexts
 }
 
-/// Build a BuffSet for a crew: captain_id, bridge_ids, below_deck_ids.
-///
-/// Slot rules (aligned with STFC seating):
-/// - **Captain:** [LcarsOfficer::captain_ability] and [LcarsOfficer::bridge_ability] both apply; seat is [CrewSeat::Captain].
-/// - **Bridge:** only [LcarsOfficer::bridge_ability]; seat is [CrewSeat::Bridge].
-/// - **Below decks:** only [LcarsOfficer::below_decks_ability]; seat is [CrewSeat::BelowDeck].
-///
-/// Officers are looked up from the provided map (id -> LcarsOfficer).
-/// Static buffs are accumulated from passive permanent stat_modify effects;
-/// all resolved effects that have a timing go into crew.
-///
-pub fn resolve_crew_to_buff_set(
-    captain_id: &str,
-    bridge: &[String],
-    below_decks: &[String],
-    officers: &HashMap<String, LcarsOfficer>,
-    options: &ResolveOptions,
-) -> BuffSet {
-    let captain = officers.get(captain_id);
-    let selected_captain_ability = captain.and_then(|o| {
-        let base = o.captain_ability.as_ref()?;
-        let Some(native) = &o.native_synergy else {
-            return Some(base);
-        };
-        // Loading validates one source ability. Later caller edits must not be
-        // overwritten by variants cached for that earlier definition.
-        if native.source_captain_ability.as_ref() != Some(base) {
-            return Some(base);
+/// An officer ability together with the seat it is used from.
+#[derive(Debug, Clone, Copy)]
+enum AbilitySlot {
+    /// `synergy` picks the variant for the bridge officers beside this captain.
+    CaptainManeuver {
+        synergy: Option<usize>,
+    },
+    CaptainOfficerAbility,
+    BridgeOfficerAbility,
+    BelowDecksAbility,
+}
+
+/// A captain's maneuver has one variant for each pair of synergy levels, 0 to 2 per bridge seat.
+const SYNERGY_VARIANTS: usize = 9;
+
+impl AbilitySlot {
+    const COUNT: usize = 4 + SYNERGY_VARIANTS;
+
+    fn index(self) -> usize {
+        match self {
+            Self::CaptainOfficerAbility => 0,
+            Self::BridgeOfficerAbility => 1,
+            Self::BelowDecksAbility => 2,
+            Self::CaptainManeuver { synergy: None } => 3,
+            Self::CaptainManeuver {
+                synergy: Some(variant),
+            } => 4 + variant,
         }
-        let seat_identity = |index: usize| {
-            let id = bridge.get(index)?;
-            if id == captain_id || (index == 1 && bridge.first() == Some(id)) {
-                return None;
-            }
-            officers
-                .get(id)?
+    }
+
+    fn seat_and_class(self) -> (CrewSeat, AbilityClass) {
+        match self {
+            Self::CaptainManeuver { .. } => (CrewSeat::Captain, AbilityClass::CaptainManeuver),
+            Self::CaptainOfficerAbility => (CrewSeat::Captain, AbilityClass::BridgeAbility),
+            Self::BridgeOfficerAbility => (CrewSeat::Bridge, AbilityClass::BridgeAbility),
+            Self::BelowDecksAbility => (CrewSeat::BelowDeck, AbilityClass::BelowDeck),
+        }
+    }
+
+    fn ability(self, officer: &LcarsOfficer) -> Option<&LcarsAbility> {
+        match self {
+            Self::CaptainManeuver { synergy: None } => officer.captain_ability.as_ref(),
+            Self::CaptainManeuver {
+                synergy: Some(variant),
+            } => officer
                 .native_synergy
                 .as_ref()
-                .map(|s| s.identity)
-        };
-        let [left, right] = crate::data::synergy::captain_synergy_indices(
-            native.identity,
-            [seat_identity(0), seat_identity(1)],
-        );
-        Some(
-            native
-                .captain_variants
-                .get(left * 3 + right)
-                .unwrap_or(base),
-        )
-    });
-    let mut static_buffs: HashMap<String, f64> = HashMap::new();
-    let mut pending_officer_stat_contributions: Vec<PendingOfficerStatContribution> = Vec::new();
-    let mut dynamic_officer_stat_contributions: Vec<DynamicOfficerStatContribution> = Vec::new();
-    let mut seats: Vec<CrewSeatContext> = Vec::new();
-    let mut proc_chance = 0.0_f64;
-    let mut proc_multiplier = 1.0_f64;
-    let mut next_batch: u32 = 0;
-    let mut seen_slots: HashSet<String> = HashSet::new();
+                .and_then(|native| native.captain_variants.get(variant)),
+            Self::CaptainOfficerAbility | Self::BridgeOfficerAbility => {
+                officer.bridge_ability.as_ref()
+            }
+            Self::BelowDecksAbility => officer.below_decks_ability.as_ref(),
+        }
+    }
+}
 
-    let mut add_ability = |officer: &LcarsOfficer,
-                           ability: &LcarsAbility,
-                           seat: CrewSeat,
-                           class: AbilityClass,
-                           contribution_batch: u32| {
-        let officer_tier = options.tier_for(&officer.id);
-        let stats_row = officer
-            .resolve_level(options.level_for(&officer.id), officer_tier)
-            .and_then(|lvl| officer.stats_at_level(lvl));
+/// What one ability adds to a crew. This depends only on the officer, their rank and level, and
+/// the slot, so a search works it out once and reuses it for every crew.
+#[derive(Debug, Default)]
+struct AbilityContribution {
+    /// In the order they apply, because adding and multiplying do not commute.
+    static_buffs: Vec<StaticBuffContribution>,
+    pending_officer_stats: Vec<PendingOfficerStatContribution>,
+    /// Combat effects. A crew sets their contribution batch.
+    seats: Vec<CrewSeatContext>,
+    dynamic_officer_stats: Vec<DynamicOfficerStatContribution>,
+    /// Extra-attack procs, of which a crew keeps the strongest.
+    procs: Vec<BuffSetProcContribution>,
+}
+
+impl AbilityContribution {
+    fn resolve(
+        officer: &LcarsOfficer,
+        ability: &LcarsAbility,
+        slot: AbilitySlot,
+        rank: Option<u8>,
+        stats: Option<&LcarsLevelStats>,
+        options: &ResolveOptions,
+    ) -> Self {
+        let mut out = Self::default();
         for (effect_idx, effect) in ability.effects.iter().enumerate() {
             let Some(stat) = effective_stat_for_effect(effect) else {
                 continue;
@@ -904,8 +930,8 @@ pub fn resolve_crew_to_buff_set(
                 &stable_id,
                 &officer.id,
                 &ability.name,
-                officer_tier,
-                stats_row,
+                rank,
+                stats,
             ) else {
                 continue;
             };
@@ -973,14 +999,15 @@ pub fn resolve_crew_to_buff_set(
                     // rating axes and would silently discard this stat.
                     continue;
                 }
-                pending_officer_stat_contributions.push(PendingOfficerStatContribution {
-                    stat_key: stat.to_string(),
-                    value: pending_value,
-                    target_attacker,
-                    conditions: spec.conditions.clone(),
-                    opponent_scope,
-                    self_scope,
-                });
+                out.pending_officer_stats
+                    .push(PendingOfficerStatContribution {
+                        stat_key: stat.to_string(),
+                        value: pending_value,
+                        target_attacker,
+                        conditions: spec.conditions.clone(),
+                        opponent_scope,
+                        self_scope,
+                    });
                 continue;
             }
             if !target_attacker
@@ -989,21 +1016,22 @@ pub fn resolve_crew_to_buff_set(
                 // Preserve enemy-targeted rows for Phase 4c and seat-scoped friendly rows
                 // (SelfBridge / SelfCaptain / SelfOfficer) in pending so crew-wide `static_buffs`
                 // never broadens seat-scoped bonuses to below decks.
-                pending_officer_stat_contributions.push(PendingOfficerStatContribution {
-                    stat_key: stat.to_string(),
-                    value: pending_value,
-                    target_attacker,
-                    conditions: Vec::new(),
-                    opponent_scope,
-                    self_scope,
-                });
+                out.pending_officer_stats
+                    .push(PendingOfficerStatContribution {
+                        stat_key: stat.to_string(),
+                        value: pending_value,
+                        target_attacker,
+                        conditions: Vec::new(),
+                        opponent_scope,
+                        self_scope,
+                    });
                 continue;
             }
 
             if let Some(contrib) =
                 crate::combat::effect_spec_compile::compile_officer_static_buff(&spec, stat)
             {
-                contrib.apply(&mut static_buffs);
+                out.static_buffs.push(contrib);
             }
         }
         // Combat-begin `stat_modify` / mapped-tag accuracy: stacks into pre-mitigation attacker
@@ -1017,11 +1045,9 @@ pub fn resolve_crew_to_buff_set(
             if effect_trigger_timing(effect) != Some(TimingWindow::CombatBegin) {
                 continue;
             }
-            let Some(value) = crate::lcars::effect_spec_adapter::lcars_effect_resolved_value(
-                effect,
-                officer_tier,
-                stats_row,
-            ) else {
+            let Some(value) =
+                crate::lcars::effect_spec_adapter::lcars_effect_resolved_value(effect, rank, stats)
+            else {
                 continue;
             };
             let op = crate::combat::effect_spec_compile::static_buff_op_from_lcars_op(
@@ -1031,73 +1057,16 @@ pub fn resolve_crew_to_buff_set(
                 crate::combat::effect_spec_compile::StaticBuffOp::Multiply => "accuracy_cb_mult",
                 crate::combat::effect_spec_compile::StaticBuffOp::Add => "accuracy",
             };
-            crate::combat::effect_spec_compile::StaticBuffContribution {
+            out.static_buffs.push(StaticBuffContribution {
                 stat_key: stat_key.to_string(),
                 op,
                 value,
-            }
-            .apply(&mut static_buffs);
+            });
         }
-        let contexts =
-            resolve_officer_ability(officer, ability, seat, class, options, contribution_batch);
-        seats.extend(contexts);
-        dynamic_officer_stat_contributions.extend(collect_dynamic_officer_stat_contributions(
-            officer,
-            ability,
-            options,
-            contribution_batch as usize,
-        ));
-    };
-
-    if let Some(o) = officers.get(captain_id) {
-        seen_slots.insert(captain_id.to_string());
-        // Both ability classes belong to one occupied captain slot. Separate
-        // batches make the engine's duplicate-officer policy discard the latter.
-        let b = next_batch;
-        next_batch = next_batch.saturating_add(1);
-        if let Some(a) = selected_captain_ability {
-            add_ability(o, a, CrewSeat::Captain, AbilityClass::CaptainManeuver, b);
-        }
-        if let Some(ref a) = o.bridge_ability {
-            add_ability(o, a, CrewSeat::Captain, AbilityClass::BridgeAbility, b);
-        }
-    }
-
-    for id in bridge {
-        let Some(o) = officers.get(id.as_str()) else {
-            continue;
-        };
-        if seen_slots.contains(id.as_str()) {
-            continue;
-        }
-        seen_slots.insert(id.clone());
-        if let Some(ref a) = o.bridge_ability {
-            let b = next_batch;
-            next_batch = next_batch.saturating_add(1);
-            add_ability(o, a, CrewSeat::Bridge, AbilityClass::BridgeAbility, b);
-        }
-    }
-
-    for id in below_decks {
-        let Some(o) = officers.get(id.as_str()) else {
-            continue;
-        };
-        if seen_slots.contains(id.as_str()) {
-            continue;
-        }
-        seen_slots.insert(id.clone());
-        if let Some(ref a) = o.below_decks_ability {
-            let b = next_batch;
-            next_batch = next_batch.saturating_add(1);
-            add_ability(o, a, CrewSeat::BelowDeck, AbilityClass::BelowDeck, b);
-        }
-    }
-
-    let mut accumulate_proc = |officer: &LcarsOfficer, ability: &LcarsAbility| {
-        let officer_tier = options.tier_for(&officer.id);
-        let stats_row = officer
-            .resolve_level(options.level_for(&officer.id), officer_tier)
-            .and_then(|lvl| officer.stats_at_level(lvl));
+        let (seat, class) = slot.seat_and_class();
+        out.seats = resolve_officer_ability(officer, ability, seat, class, options, 0);
+        out.dynamic_officer_stats =
+            collect_dynamic_officer_stat_contributions(officer, ability, options);
         for (idx, effect) in ability.effects.iter().enumerate() {
             if effect.effect_type != "extra_attack" {
                 continue;
@@ -1108,8 +1077,8 @@ pub fn resolve_crew_to_buff_set(
                 &stable_id,
                 &officer.id,
                 &ability.name,
-                officer_tier,
-                stats_row,
+                rank,
+                stats,
             ) else {
                 continue;
             };
@@ -1118,116 +1087,242 @@ pub fn resolve_crew_to_buff_set(
             else {
                 continue;
             };
-            if contrib.chance > proc_chance
-                || (contrib.chance == proc_chance && contrib.multiplier > proc_multiplier)
+            out.procs.push(contrib);
+        }
+        out
+    }
+}
+
+/// One officer at the rank and level that a [`ResolveOptions`] gives them.
+struct RankedOfficer<'a> {
+    officer: &'a LcarsOfficer,
+    rank: Option<u8>,
+    level: Option<u32>,
+    stats: Option<&'a LcarsLevelStats>,
+    /// False when the captain's maneuver was edited after its synergy variants were derived.
+    synergy_is_current: bool,
+    /// By [`AbilitySlot::index`], each resolved on first use.
+    contributions: [OnceLock<Box<AbilityContribution>>; AbilitySlot::COUNT],
+}
+
+impl<'a> RankedOfficer<'a> {
+    fn new(officer: &'a LcarsOfficer, options: &ResolveOptions) -> Self {
+        let rank = options.tier_for(&officer.id);
+        let level = officer.resolve_level(options.level_for(&officer.id), rank);
+        Self {
+            officer,
+            rank,
+            level,
+            stats: level.and_then(|level| officer.stats_at_level(level)),
+            synergy_is_current: officer.native_synergy.as_ref().is_some_and(|native| {
+                native.source_captain_ability.as_ref() == officer.captain_ability.as_ref()
+            }),
+            contributions: std::array::from_fn(|_| OnceLock::new()),
+        }
+    }
+
+    fn contribution(
+        &self,
+        slot: AbilitySlot,
+        options: &ResolveOptions,
+    ) -> Option<&AbilityContribution> {
+        let ability = slot.ability(self.officer)?;
+        Some(self.contributions[slot.index()].get_or_init(|| {
+            Box::new(AbilityContribution::resolve(
+                self.officer,
+                ability,
+                slot,
+                self.rank,
+                self.stats,
+                options,
+            ))
+        }))
+    }
+}
+
+/// Resolves crews from a set of officers. An ability is worked out on first use and then shared by
+/// every crew that has the officer in the same seat.
+pub(crate) struct CrewResolver<'a> {
+    options: &'a ResolveOptions,
+    officers: HashMap<&'a str, RankedOfficer<'a>>,
+}
+
+impl<'a> CrewResolver<'a> {
+    pub(crate) fn new(
+        officers: impl IntoIterator<Item = (&'a String, &'a LcarsOfficer)>,
+        options: &'a ResolveOptions,
+    ) -> Self {
+        Self {
+            options,
+            officers: officers
+                .into_iter()
+                .map(|(id, officer)| (id.as_str(), RankedOfficer::new(officer, options)))
+                .collect(),
+        }
+    }
+
+    /// See [`resolve_crew_to_buff_set`].
+    pub(crate) fn crew(&self, captain_id: &str, bridge: &[&str], below_decks: &[&str]) -> BuffSet {
+        let mut buffs = BuffSet {
+            proc_multiplier: 1.0,
+            ..BuffSet::default()
+        };
+        let mut next_batch = 0u32;
+        let mut seated: Vec<&RankedOfficer> =
+            Vec::with_capacity(1 + bridge.len() + below_decks.len());
+        let slots = std::iter::once((captain_id, OfficerStatSeat::Captain))
+            .chain(bridge.iter().map(|id| (*id, OfficerStatSeat::Bridge)))
+            .chain(
+                below_decks
+                    .iter()
+                    .map(|id| (*id, OfficerStatSeat::BelowDecks)),
+            );
+        for (id, seat) in slots {
+            let Some(officer) = self.officers.get(id) else {
+                continue;
+            };
+            // An officer named twice counts in the first seat only.
+            if seated.iter().any(|known| std::ptr::eq(*known, officer)) {
+                continue;
+            }
+            seated.push(officer);
+
+            // Both ability classes of the captain belong to one occupied slot. Separate batches
+            // make the engine's duplicate-officer policy discard the latter.
+            let (first, second) = match seat {
+                OfficerStatSeat::Captain => (
+                    AbilitySlot::CaptainManeuver {
+                        synergy: self.captain_synergy(captain_id, officer, bridge),
+                    },
+                    Some(AbilitySlot::CaptainOfficerAbility),
+                ),
+                OfficerStatSeat::Bridge => (AbilitySlot::BridgeOfficerAbility, None),
+                OfficerStatSeat::BelowDecks => (AbilitySlot::BelowDecksAbility, None),
+            };
+            let first = officer.contribution(first, self.options);
+            let second = second.and_then(|slot| officer.contribution(slot, self.options));
+            if seat == OfficerStatSeat::Captain || first.is_some() {
+                let batch = next_batch;
+                next_batch = next_batch.saturating_add(1);
+                for contribution in first.into_iter().chain(second) {
+                    buffs.add_ability(contribution, batch);
+                }
+            }
+            buffs.add_officer_stats(officer, seat);
+        }
+        buffs
+    }
+
+    /// Variant of the captain's maneuver for the officers on the bridge.
+    fn captain_synergy(
+        &self,
+        captain_id: &str,
+        captain: &RankedOfficer,
+        bridge: &[&str],
+    ) -> Option<usize> {
+        let native = captain.officer.native_synergy.as_ref()?;
+        // Loading validates one source ability. Later caller edits must not be
+        // overwritten by variants cached for that earlier definition.
+        if captain.officer.captain_ability.is_none() || !captain.synergy_is_current {
+            return None;
+        }
+        let seat_identity = |index: usize| {
+            let id = *bridge.get(index)?;
+            if id == captain_id || (index == 1 && bridge.first() == Some(&id)) {
+                return None;
+            }
+            let officer = self.officers.get(id)?.officer;
+            officer.native_synergy.as_ref().map(|s| s.identity)
+        };
+        let [left, right] = crate::data::synergy::captain_synergy_indices(
+            native.identity,
+            [seat_identity(0), seat_identity(1)],
+        );
+        let variant = left * 3 + right;
+        (variant < native.captain_variants.len().min(SYNERGY_VARIANTS)).then_some(variant)
+    }
+}
+
+impl BuffSet {
+    fn add_ability(&mut self, ability: &AbilityContribution, contribution_batch: u32) {
+        for contribution in &ability.static_buffs {
+            contribution.apply(&mut self.static_buffs);
+        }
+        self.pending_officer_stat_contributions
+            .extend_from_slice(&ability.pending_officer_stats);
+        self.crew
+            .seats
+            .extend(ability.seats.iter().map(|seat| CrewSeatContext {
+                contribution_batch,
+                ..seat.clone()
+            }));
+        self.dynamic_officer_stat_contributions
+            .extend_from_slice(&ability.dynamic_officer_stats);
+        for proc in &ability.procs {
+            if proc.chance > self.proc_chance
+                || (proc.chance == self.proc_chance && proc.multiplier > self.proc_multiplier)
             {
-                proc_chance = contrib.chance;
-                proc_multiplier = contrib.multiplier;
+                self.proc_chance = proc.chance;
+                self.proc_multiplier = proc.multiplier;
             }
         }
-    };
-
-    let mut seen_proc: HashSet<String> = HashSet::new();
-    if let Some(o) = officers.get(captain_id) {
-        seen_proc.insert(captain_id.to_string());
-        if let Some(a) = selected_captain_ability {
-            accumulate_proc(o, a);
-        }
-        if let Some(ref a) = o.bridge_ability {
-            accumulate_proc(o, a);
-        }
-    }
-    for id in bridge {
-        let Some(o) = officers.get(id.as_str()) else {
-            continue;
-        };
-        if seen_proc.contains(id.as_str()) {
-            continue;
-        }
-        seen_proc.insert(id.clone());
-        if let Some(ref a) = o.bridge_ability {
-            accumulate_proc(o, a);
-        }
-    }
-    for id in below_decks {
-        let Some(o) = officers.get(id.as_str()) else {
-            continue;
-        };
-        if seen_proc.contains(id.as_str()) {
-            continue;
-        }
-        seen_proc.insert(id.clone());
-        if let Some(ref a) = o.below_decks_ability {
-            accumulate_proc(o, a);
-        }
     }
 
-    // Per-side officer-stat totals (Phase 1 of officer A/D/H runtime — see
-    // `docs/OFFICER_STAT_FORMULA.md` §1). Each crewed officer contributes their A/D/H from
-    // `stats_at_level(resolved_level)` at weight 1.0, deduped by officer id so a captain who
-    // also appears in `bridge` is only counted once.
-    let mut officer_stat_totals = CrewOfficerStatTotals::default();
-    let mut bridge_officer_stat_totals = CrewOfficerStatTotals::default();
-    let mut officer_stat_rows = Vec::new();
-    let mut counted_for_totals: HashSet<String> = HashSet::new();
-    let mut counted_for_bridge: HashSet<String> = HashSet::new();
-    let mut add_officer_stats = |officer: &LcarsOfficer, seat: OfficerStatSeat| {
-        if !counted_for_totals.insert(officer.id.clone()) {
-            return;
-        }
-        let officer_tier = options.tier_for(&officer.id);
-        let Some(level) = officer.resolve_level(options.level_for(&officer.id), officer_tier)
-        else {
+    /// Each crewed officer contributes their A/D/H at weight 1.0 (see
+    /// `docs/OFFICER_STAT_FORMULA.md` §1).
+    fn add_officer_stats(&mut self, officer: &RankedOfficer, seat: OfficerStatSeat) {
+        let (Some(level), Some(stats)) = (officer.level, officer.stats) else {
             return;
         };
-        let Some(stats) = officer.stats_at_level(level) else {
-            return;
+        let raw = CrewOfficerStatTotals {
+            attack: stats.attack,
+            defense: stats.defense,
+            health: stats.health,
         };
-        officer_stat_rows.push(CrewedOfficerStats {
-            officer_id: officer.id.clone(),
-            rank: officer_tier,
+        self.officer_stat_rows.push(CrewedOfficerStats {
+            officer_id: officer.officer.id.clone(),
+            rank: officer.rank,
             level,
             seat,
-            raw: CrewOfficerStatTotals {
-                attack: stats.attack,
-                defense: stats.defense,
-                health: stats.health,
-            },
+            raw,
         });
-        officer_stat_totals.attack += stats.attack;
-        officer_stat_totals.defense += stats.defense;
-        officer_stat_totals.health += stats.health;
-        if seat != OfficerStatSeat::BelowDecks && counted_for_bridge.insert(officer.id.clone()) {
-            bridge_officer_stat_totals.attack += stats.attack;
-            bridge_officer_stat_totals.defense += stats.defense;
-            bridge_officer_stat_totals.health += stats.health;
-        }
-    };
-    if let Some(o) = officers.get(captain_id) {
-        add_officer_stats(o, OfficerStatSeat::Captain);
-    }
-    for id in bridge {
-        if let Some(o) = officers.get(id.as_str()) {
-            add_officer_stats(o, OfficerStatSeat::Bridge);
+        let add = |totals: &mut CrewOfficerStatTotals| {
+            totals.attack += raw.attack;
+            totals.defense += raw.defense;
+            totals.health += raw.health;
+        };
+        add(&mut self.officer_stat_totals);
+        if seat != OfficerStatSeat::BelowDecks {
+            add(&mut self.bridge_officer_stat_totals);
         }
     }
-    for id in below_decks {
-        if let Some(o) = officers.get(id.as_str()) {
-            add_officer_stats(o, OfficerStatSeat::BelowDecks);
-        }
-    }
+}
 
-    BuffSet {
-        static_buffs,
-        crew: CrewConfiguration { seats },
-        proc_chance,
-        proc_multiplier,
-        officer_stat_totals,
-        bridge_officer_stat_totals,
-        officer_stat_rows,
-        pending_officer_stat_contributions,
-        dynamic_officer_stat_contributions,
-    }
+/// Build a BuffSet for a crew: captain_id, bridge_ids, below_deck_ids.
+///
+/// Slot rules (aligned with STFC seating):
+/// - **Captain:** [LcarsOfficer::captain_ability] and [LcarsOfficer::bridge_ability] both apply; seat is [CrewSeat::Captain].
+/// - **Bridge:** only [LcarsOfficer::bridge_ability]; seat is [CrewSeat::Bridge].
+/// - **Below decks:** only [LcarsOfficer::below_decks_ability]; seat is [CrewSeat::BelowDeck].
+///
+/// Officers are looked up from the provided map (id -> LcarsOfficer).
+/// Static buffs are accumulated from passive permanent stat_modify effects;
+/// all resolved effects that have a timing go into crew.
+///
+pub fn resolve_crew_to_buff_set(
+    captain_id: &str,
+    bridge: &[String],
+    below_decks: &[String],
+    officers: &HashMap<String, LcarsOfficer>,
+    options: &ResolveOptions,
+) -> BuffSet {
+    let bridge: Vec<&str> = bridge.iter().map(String::as_str).collect();
+    let below_decks: Vec<&str> = below_decks.iter().map(String::as_str).collect();
+    let crewed = std::iter::once(captain_id)
+        .chain(bridge.iter().copied())
+        .chain(below_decks.iter().copied())
+        .filter_map(|id| officers.get_key_value(id));
+    CrewResolver::new(crewed, options).crew(captain_id, &bridge, &below_decks)
 }
 
 /// Build a map of officer id -> LcarsOfficer from a list (e.g. from load_lcars_dir).
@@ -2836,15 +2931,15 @@ mod tests {
         assert_eq!(effect_trigger_timing(&e), Some(TimingWindow::ShieldBreak));
     }
 
+    /// Canonical triggers say whose shields broke, so production rows never rely on the legacy
+    /// `on_shield_break` name, whose side is guessed from the effect target.
     #[test]
-    fn production_on_shield_break_effects_all_resolve_to_target_specific_timing() {
+    fn production_shield_break_effects_name_the_ship_whose_shields_broke() {
         let Ok(file) = super::super::build_officer_model_file_default() else {
             return; // skip in minimal checkouts (mirrors resolve_bundled_lcars_yaml_*)
         };
-        let mut total = 0usize;
-        let mut self_count = 0usize;
-        let mut enemy_count = 0usize;
-        let mut unresolved: Vec<String> = Vec::new();
+        let mut own = 0usize;
+        let mut enemy = 0usize;
         for officer in &file.officers {
             for ability in [
                 officer.captain_ability.as_ref(),
@@ -2855,38 +2950,25 @@ mod tests {
             .flatten()
             {
                 for effect in &ability.effects {
-                    let trig = effect
-                        .trigger
-                        .as_deref()
-                        .unwrap_or("")
-                        .trim()
-                        .to_lowercase();
-                    if trig != "on_shield_break" {
-                        continue;
-                    }
-                    total += 1;
-                    match effect_trigger_timing(effect) {
-                        Some(TimingWindow::SelfShieldBreak) => self_count += 1,
-                        Some(TimingWindow::ShieldBreak) => enemy_count += 1,
-                        other => unresolved
-                            .push(format!("{}::{} → {:?}", officer.id, ability.name, other)),
-                    }
+                    let expected = match effect.trigger.as_deref().unwrap_or("") {
+                        "on_own_shield_break" => {
+                            own += 1;
+                            TimingWindow::SelfShieldBreak
+                        }
+                        "on_enemy_shield_break" => {
+                            enemy += 1;
+                            TimingWindow::ShieldBreak
+                        }
+                        other => {
+                            assert_ne!(other, "on_shield_break", "{}", officer.id);
+                            continue;
+                        }
+                    };
+                    assert_eq!(effect_trigger_timing(effect), Some(expected));
                 }
             }
         }
-        assert!(
-            unresolved.is_empty(),
-            "on_shield_break effects must all resolve via target field; unresolved: {unresolved:?}"
-        );
-        assert!(
-            total > 0,
-            "expected at least one on_shield_break effect in bundled LCARS"
-        );
-        assert_eq!(
-            total,
-            self_count + enemy_count,
-            "self_count + enemy_count should equal total"
-        );
+        assert!(own > 0 && enemy > 0, "own {own}, enemy {enemy}");
     }
 
     #[test]

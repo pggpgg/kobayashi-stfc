@@ -125,6 +125,19 @@ pub struct OfficerPools {
     pub below_decks: Vec<String>,
 }
 
+impl OfficerPools {
+    /// Crews that these pools allow. An upper bound: it does not subtract the few that would seat
+    /// one officer twice.
+    pub fn crew_combinations(&self, below_decks_slots: usize) -> u128 {
+        crew_combinations(
+            self.captains.len(),
+            self.bridge.len(),
+            self.below_decks.len(),
+            below_decks_slots,
+        )
+    }
+}
+
 /// True if the officer has at least one ability with slot "below_decks".
 fn has_below_decks_ability(officer: &Officer) -> bool {
     officer
@@ -1068,7 +1081,7 @@ fn build_officer_pools_inner(
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub struct CrewCandidate {
     pub captain: String,
     pub bridge: Vec<String>,

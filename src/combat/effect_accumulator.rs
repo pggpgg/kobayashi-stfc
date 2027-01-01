@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 
 use crate::combat::abilities::{AbilityClass, AbilityEffect, ActiveAbilityEffect, TimingWindow};
 use crate::combat::events::round_f64;
-use crate::combat::stacking::{CategoryTotals, StackContribution};
+use crate::combat::stacking::CategoryTotals;
 use crate::combat::types::{
     CombatEvent, Combatant, EventSource, TraceCollector, ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
 };
@@ -17,6 +17,14 @@ pub(crate) struct MaxHpMultiplierUpdate<'a> {
     pub(crate) hull_fraction_sum: f64,
     pub(crate) shield_fraction_sum: f64,
     pub(crate) attacker_shield_remaining: &'a mut f64,
+}
+
+/// Copy of the sums that a single counter-fire shot can change.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ShotChannels {
+    pre_attack_modifier_sum: f64,
+    crit_chance_bonus: f64,
+    pre_attack_pierce_bonus: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -117,61 +125,65 @@ impl EffectStatKey {
 
 /// Fixed-size stacking accumulator specialized for [`EffectStatKey`].
 ///
-/// Replaces the previous `StatStacking<EffectStatKey>` (BTreeMap-backed) on the hot accumulator
-/// path. Memory: `17 × 24 bytes = 408 bytes` per accumulator, fully stack-allocated, no heap
-/// allocations. Profile-driven: `BTreeMap::Entry::or_default` was 7 % self time and `Default::default`
-/// 10 % self time before this change — the array eliminates both.
+/// Every key takes flat additions only, except [`EffectStatKey::PreAttackDamage`], whose one base
+/// value the engine sets per shot. Storing exactly that keeps the accumulator small: the fight
+/// loop clears, copies and merges it for every weapon.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct EffectStatStacks {
-    totals: [CategoryTotals; EFFECT_STAT_KEY_COUNT],
+    flat: [f64; EFFECT_STAT_KEY_COUNT],
+    pre_attack_damage_base: f64,
 }
 
 impl EffectStatStacks {
     #[inline]
-    pub(crate) fn add(&mut self, contribution: StackContribution<EffectStatKey>) {
-        self.totals[contribution.key.index()].apply(contribution.category, contribution.value);
+    pub(crate) fn add_flat(&mut self, key: EffectStatKey, value: f64) {
+        self.flat[key.index()] += value;
     }
 
     #[inline]
     pub(crate) fn totals_for(&self, key: EffectStatKey) -> CategoryTotals {
-        self.totals[key.index()]
+        CategoryTotals {
+            base: match key {
+                EffectStatKey::PreAttackDamage => self.pre_attack_damage_base,
+                _ => 0.0,
+            },
+            modifier: 0.0,
+            flat: self.flat[key.index()],
+        }
     }
 
     #[inline]
     pub(crate) fn composed_for(&self, key: EffectStatKey) -> f64 {
-        self.totals[key.index()].compose()
+        self.totals_for(key).compose()
     }
 
-    /// Reset a single key back to zero — semantic match for the old BTreeMap `remove` call.
+    /// Reset a single key back to zero.
     /// (Downstream `composed_for` returns 0 for either a missing-key or a zero-stack slot.)
     #[inline]
     pub(crate) fn reset(&mut self, key: EffectStatKey) {
-        self.totals[key.index()] = CategoryTotals::default();
-    }
-
-    /// Reset every key.
-    #[inline]
-    pub(crate) fn clear(&mut self) {
-        self.totals = [CategoryTotals::default(); EFFECT_STAT_KEY_COUNT];
+        self.flat[key.index()] = 0.0;
+        if key == EffectStatKey::PreAttackDamage {
+            self.pre_attack_damage_base = 0.0;
+        }
     }
 
     /// Additive merge of every channel from `other`.
     #[inline]
     pub(crate) fn merge_from(&mut self, other: &EffectStatStacks) {
-        for i in 0..EFFECT_STAT_KEY_COUNT {
-            self.totals[i].add_from(&other.totals[i]);
+        for (total, add) in self.flat.iter_mut().zip(&other.flat) {
+            *total += add;
         }
+        self.pre_attack_damage_base += other.pre_attack_damage_base;
     }
 
-    /// Iterate `(key, &totals)` in discriminant order (matches the old BTreeMap iteration order
-    /// because `EffectStatKey`'s `Ord` is derived from declaration order). Trace consumers filter
-    /// near-zero entries themselves, so iterating all 17 produces identical observable output.
+    /// Iterate `(key, totals)` in discriminant order. Trace consumers filter near-zero entries
+    /// themselves, so iterating every key produces identical observable output.
     #[inline]
-    pub(crate) fn iter_totals(&self) -> impl Iterator<Item = (EffectStatKey, &CategoryTotals)> {
+    pub(crate) fn iter_totals(&self) -> impl Iterator<Item = (EffectStatKey, CategoryTotals)> + '_ {
         EffectStatKey::ALL
             .iter()
             .copied()
-            .map(move |k| (k, &self.totals[k.index()]))
+            .map(move |k| (k, self.totals_for(k)))
     }
 }
 
@@ -206,9 +218,6 @@ impl EffectStatKey {
 
 impl Default for EffectAccumulator {
     fn default() -> Self {
-        // `EffectStatStacks::default()` already zero-initializes every channel, so the previous
-        // 17 explicit `StackContribution::base(_, 0.0)` calls are unnecessary. This used to be
-        // ~10 % of self time per profiling.
         Self {
             stacks: EffectStatStacks::default(),
             pre_attack_modifier_sum: 0.0,
@@ -284,7 +293,7 @@ impl EffectAccumulator {
         source: Option<(&str, Option<&str>)>,
         effect_kind: &'static str,
     ) {
-        self.stacks.add(StackContribution::flat(key, flat_value));
+        self.stacks.add_flat(key, flat_value);
         if self.trace_contributions {
             if let Some((ab, oid)) = source {
                 let target = format!("stack:{}:flat", key.as_trace_key());
@@ -671,10 +680,7 @@ impl EffectAccumulator {
     /// reset cannot drop ability contributions.
     pub(crate) fn set_pre_attack_damage_base(&mut self, base: f64) {
         self.stacks.reset(EffectStatKey::PreAttackDamage);
-        self.stacks.add(StackContribution::base(
-            EffectStatKey::PreAttackDamage,
-            base,
-        ));
+        self.stacks.pre_attack_damage_base += base;
     }
 
     pub(crate) fn composed_pre_attack_damage(&self) -> f64 {
@@ -748,21 +754,6 @@ impl EffectAccumulator {
         }
     }
 
-    pub(crate) fn clear(&mut self) {
-        self.stacks.clear();
-        self.pre_attack_modifier_sum = 0.0;
-        self.galaxy_additive_weapon_frac = 0.0;
-        self.component_base_weapon_damage_frac = 0.0;
-        self.attack_phase_damage_modifier_sum = 0.0;
-        self.round_end_modifier_sum = 0.0;
-        self.crit_chance_bonus = 0.0;
-        self.crit_damage_multiplier = 1.0;
-        self.base_crit_damage_bonus = 0.0;
-        self.hull_hp_multiplier_sum = 0.0;
-        self.shield_hp_multiplier_sum = 0.0;
-        self.contribution_lines.clear();
-    }
-
     pub(crate) fn merge_from(&mut self, other: &EffectAccumulator) {
         self.stacks.merge_from(&other.stacks);
         self.pre_attack_modifier_sum = other.pre_attack_modifier_sum;
@@ -779,6 +770,61 @@ impl EffectAccumulator {
             self.contribution_lines
                 .extend(other.contribution_lines.iter().cloned());
         }
+    }
+
+    /// Become a copy of `source`, keeping this accumulator's contribution-line buffer.
+    pub(crate) fn copy_from(&mut self, source: &EffectAccumulator) {
+        let Self {
+            stacks,
+            pre_attack_modifier_sum,
+            galaxy_additive_weapon_frac,
+            component_base_weapon_damage_frac,
+            attack_phase_damage_modifier_sum,
+            round_end_modifier_sum,
+            crit_chance_bonus,
+            crit_damage_multiplier,
+            base_crit_damage_bonus,
+            hull_hp_multiplier_sum,
+            shield_hp_multiplier_sum,
+            trace_contributions,
+            contribution_lines,
+        } = self;
+        *stacks = source.stacks.clone();
+        *pre_attack_modifier_sum = source.pre_attack_modifier_sum;
+        *galaxy_additive_weapon_frac = source.galaxy_additive_weapon_frac;
+        *component_base_weapon_damage_frac = source.component_base_weapon_damage_frac;
+        *attack_phase_damage_modifier_sum = source.attack_phase_damage_modifier_sum;
+        *round_end_modifier_sum = source.round_end_modifier_sum;
+        *crit_chance_bonus = source.crit_chance_bonus;
+        *crit_damage_multiplier = source.crit_damage_multiplier;
+        *base_crit_damage_bonus = source.base_crit_damage_bonus;
+        *hull_hp_multiplier_sum = source.hull_hp_multiplier_sum;
+        *shield_hp_multiplier_sum = source.shield_hp_multiplier_sum;
+        *trace_contributions = source.trace_contributions;
+        if !(contribution_lines.is_empty() && source.contribution_lines.is_empty()) {
+            contribution_lines.clone_from(&source.contribution_lines);
+        }
+    }
+
+    /// The sums that one counter-fire shot can change: on-hit stacks, `Proc*` rolls and the shot's
+    /// own damage base. See [`Self::restore_shot_channels`].
+    #[inline]
+    pub(crate) fn shot_channels(&self) -> ShotChannels {
+        ShotChannels {
+            pre_attack_modifier_sum: self.pre_attack_modifier_sum,
+            crit_chance_bonus: self.crit_chance_bonus,
+            pre_attack_pierce_bonus: self.stacks.flat[EffectStatKey::PreAttackPierceBonus.index()],
+        }
+    }
+
+    /// Undo the previous shot, so per-shot rolls do not accumulate across the shots of a volley.
+    /// [`Self::set_pre_attack_damage_base`] replaces the damage base on its own.
+    #[inline]
+    pub(crate) fn restore_shot_channels(&mut self, channels: &ShotChannels) {
+        self.pre_attack_modifier_sum = channels.pre_attack_modifier_sum;
+        self.crit_chance_bonus = channels.crit_chance_bonus;
+        self.stacks.flat[EffectStatKey::PreAttackPierceBonus.index()] =
+            channels.pre_attack_pierce_bonus;
     }
 
     /// Additive merge for cross-sub-round carry (AfterSubround → next weapon) without overwriting round base sums.
@@ -1196,6 +1242,12 @@ impl EffectAccumulator {
                 | AbilityEffect::BaseArmorPiercingBonus(_)
                 | AbilityEffect::BaseShieldPiercingBonus(_)
                 | AbilityEffect::BaseAccuracyBonus(_)
+                | AbilityEffect::CumulativeBaseAccuracyBonus(_)
+                | AbilityEffect::BaseDodgeBonus(_)
+                | AbilityEffect::CumulativeHostileBaseDodgeReduction(_)
+                | AbilityEffect::HostileIsolyticDamageReduction(_)
+                | AbilityEffect::TimedFlatShotsBonus { .. }
+                | AbilityEffect::TimedMorale { .. }
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
                 | AbilityEffect::CumulativeBasePiercingStatsBonus(_)
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
@@ -1439,6 +1491,12 @@ impl EffectAccumulator {
                 | AbilityEffect::BaseArmorPiercingBonus(_)
                 | AbilityEffect::BaseShieldPiercingBonus(_)
                 | AbilityEffect::BaseAccuracyBonus(_)
+                | AbilityEffect::CumulativeBaseAccuracyBonus(_)
+                | AbilityEffect::BaseDodgeBonus(_)
+                | AbilityEffect::CumulativeHostileBaseDodgeReduction(_)
+                | AbilityEffect::HostileIsolyticDamageReduction(_)
+                | AbilityEffect::TimedFlatShotsBonus { .. }
+                | AbilityEffect::TimedMorale { .. }
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
                 | AbilityEffect::CumulativeBasePiercingStatsBonus(_)
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
@@ -1664,6 +1722,12 @@ impl EffectAccumulator {
                 | AbilityEffect::BaseArmorPiercingBonus(_)
                 | AbilityEffect::BaseShieldPiercingBonus(_)
                 | AbilityEffect::BaseAccuracyBonus(_)
+                | AbilityEffect::CumulativeBaseAccuracyBonus(_)
+                | AbilityEffect::BaseDodgeBonus(_)
+                | AbilityEffect::CumulativeHostileBaseDodgeReduction(_)
+                | AbilityEffect::HostileIsolyticDamageReduction(_)
+                | AbilityEffect::TimedFlatShotsBonus { .. }
+                | AbilityEffect::TimedMorale { .. }
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
                 | AbilityEffect::CumulativeBasePiercingStatsBonus(_)
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
@@ -1953,6 +2017,12 @@ impl EffectAccumulator {
                 | AbilityEffect::BaseArmorPiercingBonus(_)
                 | AbilityEffect::BaseShieldPiercingBonus(_)
                 | AbilityEffect::BaseAccuracyBonus(_)
+                | AbilityEffect::CumulativeBaseAccuracyBonus(_)
+                | AbilityEffect::BaseDodgeBonus(_)
+                | AbilityEffect::CumulativeHostileBaseDodgeReduction(_)
+                | AbilityEffect::HostileIsolyticDamageReduction(_)
+                | AbilityEffect::TimedFlatShotsBonus { .. }
+                | AbilityEffect::TimedMorale { .. }
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
                 | AbilityEffect::CumulativeBasePiercingStatsBonus(_)
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
@@ -2124,6 +2194,12 @@ impl EffectAccumulator {
                 | AbilityEffect::BaseArmorPiercingBonus(_)
                 | AbilityEffect::BaseShieldPiercingBonus(_)
                 | AbilityEffect::BaseAccuracyBonus(_)
+                | AbilityEffect::CumulativeBaseAccuracyBonus(_)
+                | AbilityEffect::BaseDodgeBonus(_)
+                | AbilityEffect::CumulativeHostileBaseDodgeReduction(_)
+                | AbilityEffect::HostileIsolyticDamageReduction(_)
+                | AbilityEffect::TimedFlatShotsBonus { .. }
+                | AbilityEffect::TimedMorale { .. }
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
                 | AbilityEffect::CumulativeBasePiercingStatsBonus(_)
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
@@ -2393,6 +2469,12 @@ impl EffectAccumulator {
                 | AbilityEffect::BaseArmorPiercingBonus(_)
                 | AbilityEffect::BaseShieldPiercingBonus(_)
                 | AbilityEffect::BaseAccuracyBonus(_)
+                | AbilityEffect::CumulativeBaseAccuracyBonus(_)
+                | AbilityEffect::BaseDodgeBonus(_)
+                | AbilityEffect::CumulativeHostileBaseDodgeReduction(_)
+                | AbilityEffect::HostileIsolyticDamageReduction(_)
+                | AbilityEffect::TimedFlatShotsBonus { .. }
+                | AbilityEffect::TimedMorale { .. }
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
                 | AbilityEffect::CumulativeBasePiercingStatsBonus(_)
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
@@ -2579,6 +2661,12 @@ fn preserves_non_officer_research_value(effect: &ActiveAbilityEffect) -> bool {
                 | AbilityEffect::BaseArmorPiercingBonus(_)
                 | AbilityEffect::BaseShieldPiercingBonus(_)
                 | AbilityEffect::BaseAccuracyBonus(_)
+                | AbilityEffect::CumulativeBaseAccuracyBonus(_)
+                | AbilityEffect::BaseDodgeBonus(_)
+                | AbilityEffect::CumulativeHostileBaseDodgeReduction(_)
+                | AbilityEffect::HostileIsolyticDamageReduction(_)
+                | AbilityEffect::TimedFlatShotsBonus { .. }
+                | AbilityEffect::TimedMorale { .. }
                 | AbilityEffect::OnHitBaseArmorPiercingBonus(_)
                 | AbilityEffect::CumulativeBasePiercingStatsBonus(_)
                 | AbilityEffect::HostileBaseArmorPiercingReduction(_)
@@ -2650,6 +2738,13 @@ pub(crate) fn scale_effect(effect: AbilityEffect, assimilated_active: bool) -> A
         AbilityEffect::Morale(chance) => {
             AbilityEffect::Morale(chance * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
         }
+        AbilityEffect::TimedMorale {
+            chance,
+            duration_rounds,
+        } => AbilityEffect::TimedMorale {
+            chance: chance * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
+            duration_rounds,
+        },
         AbilityEffect::Assimilated {
             chance,
             duration_rounds,
@@ -2761,6 +2856,15 @@ pub(crate) fn scale_effect(effect: AbilityEffect, assimilated_active: bool) -> A
         AbilityEffect::FlatShotsBonus(v) => {
             AbilityEffect::FlatShotsBonus(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
         }
+        AbilityEffect::TimedFlatShotsBonus {
+            chance,
+            shots,
+            duration_rounds,
+        } => AbilityEffect::TimedFlatShotsBonus {
+            chance: chance * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
+            shots: shots * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
+            duration_rounds,
+        },
         AbilityEffect::CritChanceBonus(v) => {
             AbilityEffect::CritChanceBonus(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
         }
@@ -2875,6 +2979,12 @@ pub(crate) fn scale_effect(effect: AbilityEffect, assimilated_active: bool) -> A
                 ),
                 ReactiveDamageTakenKind::BridgeOfficerDefenseFlat(v) => (
                     ReactiveDamageTakenKind::BridgeOfficerDefenseFlat(
+                        v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
+                    ),
+                    chance,
+                ),
+                ReactiveDamageTakenKind::BaseDodgeBonus(v) => (
+                    ReactiveDamageTakenKind::BaseDodgeBonus(
                         v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
                     ),
                     chance,
@@ -3068,6 +3178,20 @@ pub(crate) fn scale_effect(effect: AbilityEffect, assimilated_active: bool) -> A
         }
         AbilityEffect::BaseAccuracyBonus(v) => {
             AbilityEffect::BaseAccuracyBonus(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
+        }
+        AbilityEffect::CumulativeBaseAccuracyBonus(v) => {
+            AbilityEffect::CumulativeBaseAccuracyBonus(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
+        }
+        AbilityEffect::BaseDodgeBonus(v) => {
+            AbilityEffect::BaseDodgeBonus(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
+        }
+        AbilityEffect::CumulativeHostileBaseDodgeReduction(v) => {
+            AbilityEffect::CumulativeHostileBaseDodgeReduction(
+                v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER,
+            )
+        }
+        AbilityEffect::HostileIsolyticDamageReduction(v) => {
+            AbilityEffect::HostileIsolyticDamageReduction(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
         }
         AbilityEffect::OnHitBaseArmorPiercingBonus(v) => {
             AbilityEffect::OnHitBaseArmorPiercingBonus(v * ASSIMILATED_EFFECTIVENESS_MULTIPLIER)
@@ -3778,29 +3902,58 @@ mod tests {
         assert!((dmg - 50.0).abs() < 1e-12);
     }
 
-    // ── clear / merge ──
+    // ── copy / merge / per-shot restore ──
 
     #[test]
-    fn clear_resets_all_fields() {
+    fn copy_from_replaces_every_sum() {
+        let mut source = EffectAccumulator::default();
+        for effect in [
+            AbilityEffect::PierceBonus(0.2),
+            AbilityEffect::AttackMultiplier(0.3),
+            AbilityEffect::CritChanceBonus(0.05),
+            AbilityEffect::CritDamageMultiplier(1.4),
+            AbilityEffect::BaseCritDamageBonus(0.6),
+            AbilityEffect::BaseWeaponDamageBonus(0.7),
+            AbilityEffect::HullHpMultiplier(0.8),
+        ] {
+            source.add_effect(TimingWindow::CombatBegin, effect, 100.0, 1, None);
+        }
         let mut acc = EffectAccumulator::default();
         acc.add_effect(
-            TimingWindow::CombatBegin,
-            AbilityEffect::AttackMultiplier(0.2),
-            100.0,
-            1,
-            None,
-        );
-        acc.add_effect(
             TimingWindow::AttackPhase,
-            AbilityEffect::CritChanceBonus(0.1),
+            AbilityEffect::AttackMultiplier(0.9),
             100.0,
             1,
             None,
         );
-        acc.clear();
-        assert!((acc.pre_attack_multiplier() - 1.0).abs() < 1e-12);
-        assert!((acc.crit_chance_bonus() - 0.0).abs() < 1e-12);
-        assert!((acc.crit_damage_multiplier() - 1.0).abs() < 1e-12);
+        acc.set_pre_attack_damage_base(77.0);
+        acc.copy_from(&source);
+        assert_eq!(format!("{acc:?}"), format!("{source:?}"));
+    }
+
+    #[test]
+    fn restore_shot_channels_undoes_one_shot() {
+        let mut volley = EffectAccumulator::default();
+        volley.add_effect(
+            TimingWindow::CombatBegin,
+            AbilityEffect::AttackMultiplier(0.1),
+            100.0,
+            1,
+            None,
+        );
+        volley.set_pre_attack_damage_base(50.0);
+        let before = format!("{volley:?}");
+        let channels = volley.shot_channels();
+        for effect in [
+            AbilityEffect::AttackMultiplier(0.3),
+            AbilityEffect::PierceBonus(0.2),
+            AbilityEffect::CritChanceBonus(0.05),
+        ] {
+            volley.add_effect(TimingWindow::CombatBegin, effect, 100.0, 1, None);
+        }
+        assert_ne!(format!("{volley:?}"), before);
+        volley.restore_shot_channels(&channels);
+        assert_eq!(format!("{volley:?}"), before);
     }
 
     #[test]

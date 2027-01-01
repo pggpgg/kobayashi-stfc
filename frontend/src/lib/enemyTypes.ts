@@ -130,8 +130,15 @@ export function resolveEffectiveScenarioTags(
 ): string[] {
   const inferred = inferredEnemyType?.trim() || "red_moving_space";
   const override = enemyTypeOverride?.trim() || "";
-  const wantsWaves = waveDefense === true || override === "waves";
-  const base = override && override !== "waves" ? override : inferred;
+  // A wave-only hostile is a moving hostile plus Wave Defense. An explicit non-wave
+  // override drops the inferred waves, as the backend does.
+  const inferredWaves = inferred === "waves";
+  const wantsWaves =
+    waveDefense === true ||
+    override === "waves" ||
+    (!override && inferredWaves);
+  const inferredBase = inferredWaves ? "red_moving_space" : inferred;
+  const base = override && override !== "waves" ? override : inferredBase;
   const tags: string[] = [base];
   if (wantsWaves && !tags.includes("waves")) {
     tags.push("waves");

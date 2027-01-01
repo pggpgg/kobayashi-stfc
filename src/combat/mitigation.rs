@@ -125,6 +125,62 @@ pub fn mitigation_breakdown(
     }
 }
 
+/// Remembers recent [`mitigation_breakdown`] results for one direction of fire.
+///
+/// Rounds and trials of one matchup repeat the same few stat lines, and the curve needs three
+/// powers for each. A hit requires bit-identical inputs, so it returns bit-identical results.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct MitigationMemo {
+    slots: [Option<MitigationMemoEntry>; MitigationMemo::SLOTS],
+}
+
+#[derive(Debug, Clone, Copy)]
+struct MitigationMemoEntry {
+    inputs: [u64; 7],
+    ship_type: ShipType,
+    breakdown: MitigationBreakdown,
+}
+
+impl MitigationMemo {
+    /// Eight weapon slots, each with and without morale (which raises every piercing stat).
+    const SLOTS: usize = 16;
+
+    pub(crate) fn breakdown(
+        &mut self,
+        weapon_index: usize,
+        morale_active: bool,
+        defender: DefenderStats,
+        attacker: AttackerStats,
+        ship_type: ShipType,
+        mystery_mitigation_factor: f64,
+    ) -> MitigationBreakdown {
+        let inputs = [
+            defender.armor,
+            defender.shield_deflection,
+            defender.dodge,
+            attacker.armor_piercing,
+            attacker.shield_piercing,
+            attacker.accuracy,
+            mystery_mitigation_factor,
+        ]
+        .map(f64::to_bits);
+        let slot = &mut self.slots[(weapon_index * 2 + usize::from(morale_active)) % Self::SLOTS];
+        if let Some(entry) = slot {
+            if entry.inputs == inputs && entry.ship_type == ship_type {
+                return entry.breakdown;
+            }
+        }
+        let breakdown =
+            mitigation_breakdown(defender, attacker, ship_type, mystery_mitigation_factor);
+        *slot = Some(MitigationMemoEntry {
+            inputs,
+            ship_type,
+            breakdown,
+        });
+        breakdown
+    }
+}
+
 /// Raw mitigation with optional "mystery" factor X. Formula:
 /// `1 - (1 - X) * (1 - cA*fA) * (1 - cS*fS) * (1 - cD*fD)`.
 pub fn mitigation_with_mystery(

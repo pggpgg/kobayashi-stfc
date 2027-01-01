@@ -746,8 +746,10 @@ export default memo(function WorkspaceHeader({
           <button
             type="button"
             className="wave-switch"
-            aria-pressed={waveDefense}
+            aria-pressed={effectiveWaveActive}
             aria-label="Wave Defense mode"
+            // Waves can come from the target or the override; the switch cannot turn those off.
+            disabled={effectiveWaveActive && !waveDefense}
             onClick={() => onWaveDefenseChange(!waveDefense)}
             title="Use Wave Defense abilities together with the target’s combat type, faction and hull."
           >

@@ -135,6 +135,9 @@ pub enum ReactiveDamageTakenKind {
     /// incoming weapon attack (e.g. Bones OA `1520108895`, `+X% * raw_bridge_defense`), feeding
     /// dynamic crew-Defense-scaled abilities in combat (e.g. Six Of Eleven shield drain).
     BridgeOfficerDefenseFlat(f64),
+    /// Fraction added to the ship's own raw Dodge `MultVal` pool on counter-fire. Granted when own
+    /// shields deplete (Kerla captain), never by damage-taken triggers.
+    BaseDodgeBonus(f64),
     ApplyDefenderBurning,
     ApplyDefenderHullBreach,
     ApplyAttackerMorale,
@@ -170,6 +173,12 @@ pub enum AbilityEffect {
         bonus: f64,
     },
     Morale(f64),
+    /// Morale that stays on the ship for `duration_rounds` rounds counting the proc round
+    /// (Kirk officer, Marcus captain, Arkady captain). [`AbilityEffect::Morale`] covers one round.
+    TimedMorale {
+        chance: f64,
+        duration_rounds: u32,
+    },
     Assimilated {
         chance: f64,
         duration_rounds: u32,
@@ -218,6 +227,10 @@ pub enum AbilityEffect {
     IsolyticDamageBonus(f64),
     /// Officer-granted isolytic defense; flat reduction to isolytic damage taken.
     IsolyticDefenseBonus(f64),
+    /// Subtracted from the enemy's isolytic damage fraction on counter-fire, floored at zero
+    /// (SNW Pelia officer vs non-Armada hostiles). Distinct from [`Self::IsolyticDefenseBonus`],
+    /// which divides the isolytic damage instead.
+    HostileIsolyticDamageReduction(f64),
     /// Officer-granted isolytic cascade damage bonus (decimal). Multiplied by (1 + isolytic_damage_bonus) in isolytic_damage().
     IsolyticCascadeDamageBonus(f64),
     /// Officer-granted shield mitigation; additive to base (clamped 0..1).
@@ -306,6 +319,17 @@ pub enum AbilityEffect {
     /// Native `Accuracy` / `MultiplyAdd` (`mod=6, op=3`) on self ship: adds only to raw Accuracy
     /// in the shared native `MultVal` pool (e.g. Armada Accuracy, 5★ Explorer Targeting Array).
     BaseAccuracyBonus(f64),
+    /// Native `Accuracy` / `MultiplyAdd` at round start without a declared duration: each eligible
+    /// round adds `v` to raw Accuracy in the shared native `MultVal` pool for the rest of the fight
+    /// (Spock captain, Qa'Ug officer while `SelfHasHullBreach`).
+    CumulativeBaseAccuracyBonus(f64),
+    /// Native `ShipDodge` / `MultiplyAdd` on self ship: adds only to raw Dodge in the shared native
+    /// `MultVal` pool (Woteln officer on launch, Kerla captain once own shields deplete).
+    BaseDodgeBonus(f64),
+    /// Native `ShipDodge` / `MultiplySub` on the enemy at round end: each eligible round end
+    /// subtracts another `v` from the enemy raw Dodge pool, effective from the next round
+    /// (Mara officer against breached non-armada targets).
+    CumulativeHostileBaseDodgeReduction(f64),
     /// Cumulative `ArmorPiercing` / `MultiplyAdd` fraction granted once per qualifying outbound
     /// weapon volley (`EnemyTakesHit`, e.g. Azetbur).
     OnHitBaseArmorPiercingBonus(f64),
@@ -506,6 +530,14 @@ pub enum AbilityEffect {
     /// Revenant Mark II refit `+10` flat shots vs Q-Continuum Armadas). Added after percentage
     /// `ShotsBonus` scaling: `RoundHalfEven(n_w0 * (1 + B_shots) + flat)`.
     FlatShotsBonus(f64),
+    /// Flat shots per weapon granted by a roll when the trigger fires, for `duration_rounds` rounds
+    /// counting the grant round (Seven Of Eleven captain, Emperor Georgiou officer). Grants stack.
+    /// Guaranteed grants consume no RNG draw.
+    TimedFlatShotsBonus {
+        chance: f64,
+        shots: f64,
+        duration_rounds: u32,
+    },
     /// Crit damage debuff on the **attacker's** outbound crit multiplier.
     ///
     /// When [`Self::additive_percentage_points`] is true (Xindi Doomed Species / Be Like Water),
@@ -1126,56 +1158,39 @@ impl CrewSeatContext {
 /// consecutive rows with the same `officer_id` form one group. Rows with `officer_id: None` are
 /// never dropped.
 pub fn apply_duplicate_officer_policy(crew: &CrewConfiguration) -> CrewConfiguration {
-    if crew.seats.is_empty() {
-        return crew.clone();
-    }
+    without_duplicate_officers(crew).into_owned()
+}
 
+/// [`apply_duplicate_officer_policy`] that copies the crew only when there is a group to drop.
+pub(crate) fn without_duplicate_officers(crew: &CrewConfiguration) -> Cow<'_, CrewConfiguration> {
     let seats = &crew.seats;
-    let mut out = Vec::with_capacity(seats.len());
-    let mut seen_officers: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut kept: Option<Vec<CrewSeatContext>> = None;
+    let mut seen_officers: Vec<&str> = Vec::new();
     let mut i = 0usize;
 
     while i < seats.len() {
         let batch = seats[i].contribution_batch;
-        let j = if batch != NO_EXPLICIT_CONTRIBUTION_BATCH {
-            let mut j = i + 1;
-            while j < seats.len() && seats[j].contribution_batch == batch {
-                j += 1;
-            }
-            j
-        } else if seats[i].officer_id.is_none() {
-            i + 1
+        let officer = seats[i].officer_id.as_deref();
+        let same_group = |seat: &&CrewSeatContext| {
+            seat.contribution_batch == batch
+                && (batch != NO_EXPLICIT_CONTRIBUTION_BATCH
+                    || (officer.is_some() && seat.officer_id.as_deref() == officer))
+        };
+        let j = i + 1 + seats[i + 1..].iter().take_while(same_group).count();
+        if officer.is_some_and(|id| seen_officers.contains(&id)) {
+            kept.get_or_insert_with(|| seats[..i].to_vec());
         } else {
-            let oid = seats[i].officer_id.as_deref().unwrap();
-            let mut j = i + 1;
-            while j < seats.len()
-                && seats[j].contribution_batch == NO_EXPLICIT_CONTRIBUTION_BATCH
-                && seats[j].officer_id.as_deref() == Some(oid)
-            {
-                j += 1;
+            seen_officers.extend(officer);
+            if let Some(kept) = &mut kept {
+                kept.extend_from_slice(&seats[i..j]);
             }
-            j
-        };
-
-        let group = &seats[i..j];
-        let include = match group.first().and_then(|s| s.officer_id.as_deref()) {
-            Some(oid) => {
-                if seen_officers.contains(oid) {
-                    false
-                } else {
-                    seen_officers.insert(oid.to_string());
-                    true
-                }
-            }
-            None => true,
-        };
-        if include {
-            out.extend_from_slice(group);
         }
         i = j;
     }
 
-    CrewConfiguration { seats: out }
+    kept.map_or(Cow::Borrowed(crew), |seats| {
+        Cow::Owned(CrewConfiguration { seats })
+    })
 }
 
 /// LCARS officer id for Tal (`officers.lcars.yaml`); keep in sync with officer data.
@@ -1234,23 +1249,93 @@ pub fn can_activate_in_seat(context: &CrewSeatContext) -> bool {
         && (context.ability.boostable || !context.boosted)
 }
 
+/// Seats whose ability acts in this timing window, in crew order.
+pub(crate) fn seats_active_at(
+    crew: &CrewConfiguration,
+    timing: TimingWindow,
+) -> impl Iterator<Item = &CrewSeatContext> {
+    crew.seats.iter().filter(move |seat_context| {
+        can_activate_in_seat(seat_context) && seat_context.ability.timing == timing
+    })
+}
+
+impl ActiveAbilityEffect {
+    /// `named` rows carry the ability and officer names, which only trace events read.
+    fn from_seat(
+        seat_context: &CrewSeatContext,
+        condition: Option<AbilityCondition>,
+        named: bool,
+    ) -> Self {
+        let (ability_name, officer_id) = if named {
+            (
+                seat_context.ability.name.clone(),
+                seat_context.officer_id.clone(),
+            )
+        } else {
+            (String::new(), None)
+        };
+        Self {
+            ability_name,
+            ability_class: seat_context.ability.class,
+            officer_id,
+            effect: seat_context.ability.effect,
+            boosted: seat_context.boosted,
+            condition,
+            weapon_scope: seat_context.ability.weapon_scope,
+        }
+    }
+}
+
 pub fn active_effects_for_timing(
     crew: &CrewConfiguration,
     timing: TimingWindow,
 ) -> Vec<ActiveAbilityEffect> {
-    crew.seats
-        .iter()
-        .filter(|seat_context| {
-            can_activate_in_seat(seat_context) && seat_context.ability.timing == timing
+    seats_active_at(crew, timing)
+        .map(|seat| ActiveAbilityEffect::from_seat(seat, seat.ability.condition.clone(), true))
+        .collect()
+}
+
+/// The rows of [`active_effects_for_timing`] whose condition holds in `ctx`.
+pub(crate) fn passing_effects_for_timing(
+    crew: &CrewConfiguration,
+    timing: TimingWindow,
+    ctx: &CombatContext,
+    named: bool,
+) -> Vec<ActiveAbilityEffect> {
+    seats_active_at(crew, timing)
+        .filter(|seat| {
+            let condition = seat.ability.condition.as_ref();
+            condition.is_none_or(|c| c.evaluate(ctx))
         })
-        .map(|seat_context| ActiveAbilityEffect {
-            ability_name: seat_context.ability.name.clone(),
-            ability_class: seat_context.ability.class,
-            officer_id: seat_context.officer_id.clone(),
-            effect: seat_context.ability.effect,
-            boosted: seat_context.boosted,
-            condition: seat_context.ability.condition.clone(),
-            weapon_scope: seat_context.ability.weapon_scope,
+        .map(|seat| ActiveAbilityEffect::from_seat(seat, seat.ability.condition.clone(), named))
+        .collect()
+}
+
+/// The rows of [`active_effects_for_timing`] that any round of a fight can use, with scenario
+/// invariant conditions decided once during [`crate::combat::PreCombatSetup`] construction.
+///
+/// Drops rows whose static gate is guaranteed false across every round, clears `condition` to
+/// `None` when guaranteed true, and simplifies remaining dynamic gates. Order of surviving rows
+/// is preserved verbatim.
+pub(crate) fn setup_effects_for_timing(
+    crew: &CrewConfiguration,
+    timing: TimingWindow,
+    ctx: &CombatContext,
+    named: bool,
+) -> Vec<ActiveAbilityEffect> {
+    use crate::combat::condition::{fold_static_condition, FoldedCondition};
+
+    seats_active_at(crew, timing)
+        .filter_map(|seat| {
+            let condition = match seat.ability.condition.as_ref() {
+                None => None,
+                Some(condition) => match fold_static_condition(condition, ctx) {
+                    FoldedCondition::AlwaysFalse => return None,
+                    FoldedCondition::AlwaysTrue => None,
+                    FoldedCondition::Dynamic(simplified) => Some(simplified),
+                },
+            };
+            Some(ActiveAbilityEffect::from_seat(seat, condition, named))
         })
         .collect()
 }
@@ -1299,40 +1384,6 @@ pub(crate) fn filter_effects_by_condition_borrowed<'a>(
         }
     }
     Cow::Owned(out)
-}
-
-/// Fold scenario-invariant conditions once during [`crate::combat::PreCombatSetup`] construction.
-///
-/// Drops rows whose static gate is guaranteed false across every round, clears `condition` to
-/// `None` when guaranteed true, and simplifies remaining dynamic gates. Order of surviving rows
-/// is preserved verbatim.
-pub(crate) fn fold_active_effects_for_setup(
-    effects: Vec<ActiveAbilityEffect>,
-    ctx: &CombatContext,
-) -> Vec<ActiveAbilityEffect> {
-    use crate::combat::condition::{fold_static_condition, FoldedCondition};
-
-    if effects.is_empty() {
-        return effects;
-    }
-    let mut out = Vec::with_capacity(effects.len());
-    for mut effect in effects {
-        match effect.condition.as_ref() {
-            None => out.push(effect),
-            Some(cond) => match fold_static_condition(cond, ctx) {
-                FoldedCondition::AlwaysFalse => {}
-                FoldedCondition::AlwaysTrue => {
-                    effect.condition = None;
-                    out.push(effect);
-                }
-                FoldedCondition::Dynamic(simplified) => {
-                    effect.condition = Some(simplified);
-                    out.push(effect);
-                }
-            },
-        }
-    }
-    out
 }
 
 /// Zero-clone, stack-resident subset view over a slice of [`ActiveAbilityEffect`]s.
@@ -1863,7 +1914,9 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
     let scale_factor = |m: f64| (1.0 + (m - 1.0) * factor).max(crate::combat::EPSILON);
     match effect {
         AbilityEffect::ShieldMitigationBypassFraction(v) => *v = cap_one(*v),
-        AbilityEffect::Morale(chance) => *chance = cap_one(*chance),
+        AbilityEffect::Morale(chance) | AbilityEffect::TimedMorale { chance, .. } => {
+            *chance = cap_one(*chance)
+        }
         AbilityEffect::Assimilated {
             chance,
             duration_rounds: _,
@@ -1927,7 +1980,8 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
                 | ReactiveDamageTakenKind::DrainOpponentShieldFlat(v)
                 | ReactiveDamageTakenKind::PreAllAllDefensesAdd(v)
                 | ReactiveDamageTakenKind::PreAllAllPiercingAdd(v)
-                | ReactiveDamageTakenKind::BridgeOfficerDefenseFlat(v) => *v = scale(*v),
+                | ReactiveDamageTakenKind::BridgeOfficerDefenseFlat(v)
+                | ReactiveDamageTakenKind::BaseDodgeBonus(v) => *v = scale(*v),
                 ReactiveDamageTakenKind::ApplyDefenderBurning
                 | ReactiveDamageTakenKind::ApplyDefenderHullBreach
                 | ReactiveDamageTakenKind::ApplyAttackerMorale => {}
@@ -1950,6 +2004,10 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
         | AbilityEffect::BaseArmorPiercingBonus(v)
         | AbilityEffect::BaseShieldPiercingBonus(v)
         | AbilityEffect::BaseAccuracyBonus(v)
+        | AbilityEffect::CumulativeBaseAccuracyBonus(v)
+        | AbilityEffect::BaseDodgeBonus(v)
+        | AbilityEffect::CumulativeHostileBaseDodgeReduction(v)
+        | AbilityEffect::HostileIsolyticDamageReduction(v)
         | AbilityEffect::OnHitBaseArmorPiercingBonus(v)
         | AbilityEffect::CumulativeBasePiercingStatsBonus(v)
         | AbilityEffect::BaseArmorBonus(v) => *v = scale(*v),
@@ -2067,6 +2125,10 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
             *bonus_pct = scale(*bonus_pct);
         }
         AbilityEffect::FlatShotsBonus(v) => *v = scale(*v),
+        AbilityEffect::TimedFlatShotsBonus { chance, shots, .. } => {
+            *chance = cap_one(*chance);
+            *shots = scale(*shots);
+        }
         AbilityEffect::HostileCritDamageReduction {
             reduction,
             duration_rounds: _,
@@ -2164,6 +2226,11 @@ pub fn scale_crew_captain_maneuver_effects(crew: &mut CrewConfiguration, multipl
             | AbilityEffect::BaseArmorPiercingBonus(v)
             | AbilityEffect::BaseShieldPiercingBonus(v)
             | AbilityEffect::BaseAccuracyBonus(v)
+            | AbilityEffect::CumulativeBaseAccuracyBonus(v)
+            | AbilityEffect::BaseDodgeBonus(v)
+            | AbilityEffect::CumulativeHostileBaseDodgeReduction(v)
+            | AbilityEffect::HostileIsolyticDamageReduction(v)
+            | AbilityEffect::TimedFlatShotsBonus { shots: v, .. }
             | AbilityEffect::OnHitBaseArmorPiercingBonus(v)
             | AbilityEffect::HostileBaseArmorPiercingReduction(v)
             | AbilityEffect::CumulativeBasePiercingStatsBonus(v) => *v *= multiplier,
@@ -2192,7 +2259,8 @@ pub fn scale_crew_captain_maneuver_effects(crew: &mut CrewConfiguration, multipl
                 | ReactiveDamageTakenKind::DrainOpponentShieldFlat(v)
                 | ReactiveDamageTakenKind::PreAllAllDefensesAdd(v)
                 | ReactiveDamageTakenKind::PreAllAllPiercingAdd(v)
-                | ReactiveDamageTakenKind::BridgeOfficerDefenseFlat(v) => *v *= multiplier,
+                | ReactiveDamageTakenKind::BridgeOfficerDefenseFlat(v)
+                | ReactiveDamageTakenKind::BaseDodgeBonus(v) => *v *= multiplier,
                 ReactiveDamageTakenKind::ApplyDefenderBurning
                 | ReactiveDamageTakenKind::ApplyDefenderHullBreach
                 | ReactiveDamageTakenKind::ApplyAttackerMorale => {
@@ -2990,10 +3058,9 @@ pub fn sum_hostile_engagement_defensive_bonus(effects: &[ActiveAbilityEffect]) -
 
 /// Hegh'ta "Open the Wound": per-hit crit-chance increment applied while the opponent is hull
 /// breached. Summed across effects so multiple sources (rare) stack additively.
-pub fn sum_breach_cumulative_crit_chance_per_hit(effects: &[ActiveAbilityEffect]) -> f64 {
-    effects
-        .iter()
-        .filter_map(|e| match e.effect {
+pub(crate) fn sum_breach_cumulative_crit_chance_per_hit(crew: &CrewConfiguration) -> f64 {
+    seats_active_at(crew, TimingWindow::AttackPhase)
+        .filter_map(|seat| match seat.ability.effect {
             AbilityEffect::BreachCumulativeCritChancePerHit(v) => Some(v),
             _ => None,
         })
@@ -3002,10 +3069,9 @@ pub fn sum_breach_cumulative_crit_chance_per_hit(effects: &[ActiveAbilityEffect]
 
 /// Rotarran "Bird of Prey": per-crit crit-damage increment applied while the opponent is hull
 /// breached. Summed across effects so multiple sources (rare) stack additively.
-pub fn sum_breach_cumulative_crit_damage_per_crit(effects: &[ActiveAbilityEffect]) -> f64 {
-    effects
-        .iter()
-        .filter_map(|e| match e.effect {
+pub(crate) fn sum_breach_cumulative_crit_damage_per_crit(crew: &CrewConfiguration) -> f64 {
+    seats_active_at(crew, TimingWindow::AttackPhase)
+        .filter_map(|seat| match seat.ability.effect {
             AbilityEffect::BreachCumulativeCritDamagePerCrit(v) => Some(v),
             _ => None,
         })
