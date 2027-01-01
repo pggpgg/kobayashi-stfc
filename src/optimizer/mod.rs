@@ -27,6 +27,7 @@ pub mod sensitivity;
 pub mod sensitivity_morris;
 pub mod sensitivity_sobol;
 pub mod tiered;
+pub mod time_estimate;
 pub(crate) mod transogen;
 
 pub use chain::{ChainGrindParams, ChainSecondaryObjective, ChainSimulationSummary};

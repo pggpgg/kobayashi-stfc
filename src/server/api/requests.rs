@@ -1127,9 +1127,8 @@ pub struct OptimizeEstimateQuery {
     /// on the optimize body). `None` = a single fight per trial, which is what the cost estimate
     /// assumes by default. Clamped to `1..=`[`MAX_CHAIN_KILLS_TARGET`] like the request body.
     pub chain_kills_target: Option<u32>,
-    /// Optional optimizer strategy name (`portfolio`, `tiered`, `exhaustive`, `genetic`,
-    /// `linear_eval`, `random_stratified`) so multi-fidelity lanes report accurate trial costs.
-    /// Absent or unrecognized values preserve the legacy exhaustive upper-bound estimate.
+    /// Strategy whose crews and fights the estimate counts. Absent or unrecognized values count as
+    /// `exhaustive`.
     pub strategy: Option<OptimizerStrategy>,
     /// Optional explicit engagement type override (snake_case `EnemyType`; `"auto"` or unset infers).
     pub enemy_type: Option<String>,

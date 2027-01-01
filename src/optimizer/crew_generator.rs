@@ -25,6 +25,7 @@ use crate::optimizer::constraints::{
     normalize_officer_name, CrewSearchConstraints, OfficerGroupConstraint,
 };
 use crate::optimizer::officer_learning::OfficerPerformanceScores;
+use crate::optimizer::time_estimate::{typical_sweep_seconds, TYPICAL_ROUNDS_PER_FIGHT};
 use crate::perf_log;
 
 /// Profile id with no `profiles/<id>/roster.imported.json` in the repo: roster import filter is
@@ -1477,11 +1478,6 @@ impl CrewGenerator {
     }
 }
 
-/// Projected wall-clock seconds per (candidate × simulation) for an exhaustive sweep. Single
-/// source of truth for the optimize/estimate cost model and the search-space report; mirrors the
-/// `/api/optimize/estimate` projection.
-pub const EXHAUSTIVE_SEC_PER_CANDIDATE_SIM: f64 = 4e-9;
-
 /// Exact binomial coefficient C(n, k) in `u128`. Computed incrementally so partial products stay
 /// integer-valued and small (no overflow for the few-hundred-officer pools we report on).
 fn binomial(n: usize, k: usize) -> u128 {
@@ -1551,7 +1547,11 @@ impl SearchSpaceReport {
 
     /// Projected wall-clock seconds for an exhaustive sweep of the final stage at `sims` per crew.
     pub fn projected_exhaustive_seconds(&self, sims: u32) -> f64 {
-        (self.final_stage().candidates as f64) * (sims as f64) * EXHAUSTIVE_SEC_PER_CANDIDATE_SIM
+        typical_sweep_seconds(
+            self.final_stage().candidates,
+            sims as usize,
+            rayon::current_num_threads(),
+        )
     }
 }
 
@@ -1698,12 +1698,13 @@ pub fn render_search_space_report_markdown(reports: &[SearchSpaceReport], sims: 
     let Some(first) = reports.first() else {
         return "_(no scenarios)_\n".to_string();
     };
-    let per_candidate_sim = EXHAUSTIVE_SEC_PER_CANDIDATE_SIM;
     let _ = writeln!(
         out,
         "Below-decks slots: {} · pool mode: {} · exhaustive runtime @ {sims} sims/crew \
-         ({per_candidate_sim:e} s per candidate-sim).\n",
-        first.below_decks_slots, first.pool_mode
+         ({TYPICAL_ROUNDS_PER_FIGHT} rounds per fight, {} threads).\n",
+        first.below_decks_slots,
+        first.pool_mode,
+        rayon::current_num_threads()
     );
 
     let _ = writeln!(out, "### Legal crews per stage\n");

@@ -1252,7 +1252,7 @@ export interface paths {
         };
         /**
          * Estimate candidate count and wall time
-         * @description Counts candidates without materializing crews; shares CPU admission with simulation and optimization.
+         * @description Counts the crews and fights of the search without running it. Only a few fights of the matchup run, to learn how many rounds one lasts. Shares CPU admission with simulation and optimization.
          */
         get: {
             parameters: {
@@ -1260,16 +1260,16 @@ export interface paths {
                     ship: string;
                     hostile: string;
                     sims?: number;
-                    /** @description Most crews the search tests. Omitted uses the default of the strategy, as on `POST /api/optimize`. */
+                    /** @description Most crews the search tests. Omitted uses the default of the strategy, as on `POST /api/optimize`. `genetic` ignores it. */
                     max_candidates?: number;
                     /** @description Below-decks pool tier — `strict` (combat modifier only — default), `scored` (all below-decks-ability officers ranked by combat relevance with officer power as tiebreaker), or `relaxed` (all officers, ranked by power). Unknown values fall back to strict. */
                     below_decks_pool_mode?: "strict" | "scored" | "relaxed";
                     ship_tier?: number;
                     ship_level?: number;
                     below_decks_slots?: number;
-                    /** @description Consecutive kills per trial when the run this estimates will use chain grind (`chain.kills_target` on the optimize body). A chain trial simulates up to this many fights instead of one, so the estimate scales by it; omit for a single-fight run. Clamped to 1..=50 like the request body. */
+                    /** @description Consecutive kills per trial when the run this estimates will use chain grind (`chain.kills_target` on the optimize body). A chain trial simulates up to this many fights instead of one, so the estimate scales by it. A chain also fights with every generated crew, while a single-fight `tiered` or `exhaustive` run drops the weakest crews first. Omit for a single-fight run. Clamped to 1..=50 like the request body. */
                     chain_kills_target?: number;
-                    /** @description Optional optimizer strategy (`portfolio`, `tiered`, `exhaustive`, `genetic`, `linear_eval`, `random_stratified`) so multi-fidelity lanes estimate racing and confirmation trials accurately. Omit for the legacy exhaustive upper-bound estimate. */
+                    /** @description Optimizer strategy whose crews and fights the estimate counts. Omitted counts them as for `exhaustive`. */
                     strategy?: "exhaustive" | "genetic" | "tiered" | "linear_eval" | "random_stratified" | "portfolio";
                     /** @description Optional combat engagement override (snake_case `EnemyType`, e.g. `solo_armadas`, `waves`). `"auto"` or omitted infers from the target. */
                     enemy_type?: string;
@@ -2724,9 +2724,10 @@ export interface components {
             seeds: string[];
         };
         OptimizeEstimateResponse: {
+            /** @description Crews the search tests. For `genetic`, the crews it is expected to breed. */
             estimated_candidates: number;
             sims_per_crew: number;
-            /** @description Predicted wall time, clamped to 0.1s–1h for display. With `chain_kills_target` set this is a worst case: it assumes every trial runs the full chain, while chains that fail early cost less. */
+            /** @description Predicted wall time on this server, clamped to 0.1s–1h for display. It does not include work that a request can add, such as local refinement. With `chain_kills_target` set this is a worst case: it assumes every trial runs the full chain, while chains that fail early cost less. */
             estimated_seconds: number;
             /** @description Echo of the `chain_kills_target` query parameter. Present only when the client sent one. */
             chain_kills_target?: number;

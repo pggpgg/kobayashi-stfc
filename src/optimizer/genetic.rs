@@ -31,6 +31,7 @@ use crate::optimizer::monte_carlo::{
     zeroed_loss_result, SimulationResult,
 };
 use crate::optimizer::ranking::RankedCrewResult;
+use crate::optimizer::time_estimate::FightPhase;
 use crate::optimizer::OptimizationObjective;
 use std::collections::{HashMap, HashSet};
 
@@ -243,7 +244,38 @@ impl Default for GeneticConfig {
     }
 }
 
+/// Share of a generation that fights. Copies of a crew fight once, and a population repeats its
+/// best crews. About the median of 12 PvE matchups, which range from 0.2 to 0.63.
+const DISTINCT_CREW_SHARE: f64 = 0.4;
+
 impl GeneticConfig {
+    /// Distinct crews that fight side by side before the search checks for a cancellation.
+    fn parallel_chunk(&self) -> usize {
+        (self.population_size / 8).clamp(1, 64)
+    }
+
+    /// Most crews that the final pass can confirm.
+    fn max_finalists(&self) -> usize {
+        self.elitism_count.max(10)
+    }
+
+    /// Fights of a run without seeds: all generations, then the final pass.
+    pub(crate) fn expected_phases(&self, final_sims: usize) -> [FightPhase; 2] {
+        let distinct = (self.population_size as f64 * DISTINCT_CREW_SHARE).ceil() as usize;
+        [
+            FightPhase {
+                crews: distinct * self.generations,
+                fights_per_crew: self.sims_per_eval,
+                batches: distinct.div_ceil(self.parallel_chunk()) * self.generations,
+            },
+            FightPhase {
+                crews: self.max_finalists(),
+                fights_per_crew: final_sims,
+                batches: 1,
+            },
+        ]
+    }
+
     /// Config tuned for seeded populations: larger pop, more generations, adaptive mutation.
     /// Population size is 2× the seed count (min 80, max 200).
     pub fn seeded(seed_population: Vec<CrewCandidate>) -> Self {
@@ -797,7 +829,7 @@ fn run_genetic_optimizer_with_shared_result(
     let mut stagnation = 0_usize;
 
     let mut last_stable_best: Vec<CrewCandidate> = Vec::new();
-    let uniq_chunk = (config.population_size / 8).clamp(1, 64);
+    let uniq_chunk = config.parallel_chunk();
 
     // Top-K progressive abandonment for full-budget population evals: keep the better half of the
     // population (plus all elites, with headroom for tournament contenders) at full sims while the
@@ -986,7 +1018,7 @@ fn run_genetic_optimizer_with_shared_result(
             stagnation = 0;
             best_individuals = indexed
                 .iter()
-                .take(config.elitism_count.max(10))
+                .take(config.max_finalists())
                 .map(|(i, _)| population[*i].clone())
                 .collect();
         } else {
