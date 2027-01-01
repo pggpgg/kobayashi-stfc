@@ -102,33 +102,6 @@ fn crew_with_defender_hull_breach(mut crew: CrewConfiguration) -> CrewConfigurat
     crew
 }
 
-fn uhura_shield_break_setup(
-    crew: &CrewConfiguration,
-    seed: u64,
-    rounds: u32,
-) -> kobayashi::combat::PreCombatSetup {
-    let mut attacker = breaking_attacker(0.0);
-    attacker.attack = 5_000.0;
-    attacker.pierce = 1.0;
-    if let Some(w) = attacker.weapons.first_mut() {
-        w.attack = 1_000.0;
-    }
-    let mut defender = shielded_defender();
-    defender.shield_health = 1_500.0;
-    build_combat_setup(
-        &attacker,
-        &defender,
-        &sim_config(seed, rounds),
-        crew,
-        kobayashi::combat::OpponentFactionTag::Unknown,
-        ShipType::Battleship,
-        ShipType::Battleship,
-        true,
-        false,
-        &CrewConfiguration::default(),
-    )
-}
-
 fn shielded_defender() -> Combatant {
     Combatant {
         id: "def".into(),
@@ -254,38 +227,19 @@ fn kuron_captain_resolves_combat_begin_shots_bonus() {
     );
 }
 
+/// "When the shield is depleted" is the own shield (canonical `ShieldsDepleted`); this test used to
+/// expect the enemy's. The fight itself is covered in `officer_text_corrections`.
 #[test]
-fn uhura_captain_emits_defender_fire_delay_on_shield_break() {
+fn uhura_captain_emits_defender_fire_delay_on_own_shield_break() {
     let crew = resolve_crew("uhura-ea117c", &[], 1);
+    assert!(active_effects_for_timing(&crew, TimingWindow::ShieldBreak).is_empty());
+    let own_break = active_effects_for_timing(&crew, TimingWindow::SelfShieldBreak);
     assert!(
-        active_effects_for_timing(&crew, TimingWindow::ShieldBreak)
-            .iter()
-            .any(|e| matches!(e.effect, AbilityEffect::DefenderFireDelay { .. })),
-        "Uhura captain should resolve shield-break DefenderFireDelay"
-    );
-    let setup = uhura_shield_break_setup(&crew, 0, 4);
-    assert!(
-        setup
-            .shield_break_effects
-            .iter()
-            .any(|e| matches!(e.effect, AbilityEffect::DefenderFireDelay { .. })),
-        "precomputed shield_break effects should include Uhura delay"
-    );
-    let mut saw_delay = false;
-    for seed in 0..300_u64 {
-        let setup = uhura_shield_break_setup(&crew, seed, 4);
-        let result = simulate_combat_from_setup(&setup, seed);
-        if delay_events(&result.events)
-            .iter()
-            .any(|e| event_bool(e, "triggered") && event_phase(e) == "shield_break")
-        {
-            saw_delay = true;
-            break;
-        }
-    }
-    assert!(
-        saw_delay,
-        "Uhura captain should proc defender fire delay on shield break in some seeds"
+        matches!(
+            own_break.as_slice(),
+            [e] if matches!(e.effect, AbilityEffect::DefenderFireDelay { delay_rounds: 1, .. })
+        ),
+        "{own_break:?}"
     );
 }
 

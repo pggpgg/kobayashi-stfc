@@ -14,6 +14,7 @@
 //!   noise before reaching deeper brackets.
 //! - **Deterministic:** independent of Rayon worker count and scheduling order.
 
+use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
@@ -22,15 +23,21 @@ use rayon::prelude::*;
 use crate::optimizer::chain::{chain_ranking_scalar, ChainGrindParams};
 use crate::optimizer::constraints::normalize_officer_name;
 use crate::optimizer::crew_generator::CrewCandidate;
-use crate::optimizer::monte_carlo::scenario::SharedScenarioData;
+use crate::optimizer::monte_carlo::scenario::{CrewInputs, SharedScenarioData};
 use crate::optimizer::monte_carlo::{
     crew_candidate_stable_hash, CandidateTrialAccumulator, SimulationResult,
 };
+use crate::optimizer::ranking::RankedCrewResult;
 use crate::optimizer::OptimizationObjective;
 use crate::optimizer::OptimizeProgressTick;
-use crate::parallel::{batch_ranges, monte_carlo_batch_count_for_candidates};
+use crate::parallel::monte_carlo_batch_count_for_candidates;
 
 const PARTIAL_TOP_MIN_INTERVAL: Duration = Duration::from_millis(200);
+/// Racing work between two progress reports. Every report waits for all worker threads, so a rung
+/// of quick fights reports less often than one of slow fights.
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(40);
+/// Best crews by racing score that a live preview ranks to find its top five.
+const PARTIAL_TOP_POOL: usize = 32;
 
 /// Configuration for multi-fidelity Successive Halving / Hyperband racing.
 #[derive(Debug, Clone)]
@@ -134,7 +141,9 @@ pub struct RacingBracketTelemetry {
 pub struct RacingOutcome {
     /// Deepest evaluation for every input candidate (plus any preconfirmed rows).
     pub all_results: Vec<SimulationResult>,
-    /// Indices into `all_results` (sorted best-first) of crews surviving the final bracket.
+    /// Stable crew hash of each row in `all_results`.
+    pub result_hashes: Vec<u64>,
+    /// Stable hashes (sorted best-first) of crews surviving the final bracket.
     pub finalist_hashes: Vec<u64>,
     /// Exact newly executed Monte Carlo trials across all racing brackets.
     pub executed_trials: u64,
@@ -173,6 +182,156 @@ fn racing_scores(objective: OptimizationObjective, r: &SimulationResult) -> (f64
     }
 }
 
+/// What ranking needs to know about one crew. A wide pool sorts these small rows instead of full
+/// results.
+#[derive(Debug, Clone, Copy)]
+struct RaceRow {
+    idx: usize,
+    hash: u64,
+    score: f64,
+    score_low: f64,
+    score_high: f64,
+    win_rate: f64,
+    secondary: f64,
+    hull: f64,
+}
+
+impl RaceRow {
+    fn new(idx: usize, hash: u64, objective: OptimizationObjective, r: &SimulationResult) -> Self {
+        let (score, score_low, score_high) = racing_scores(objective, r);
+        Self {
+            idx,
+            hash,
+            score,
+            score_low,
+            score_high,
+            win_rate: r.win_rate,
+            secondary: r
+                .chain
+                .as_ref()
+                .map_or(r.avg_hull_remaining, |c| c.secondary_mean_given_primary),
+            hull: r.avg_hull_remaining,
+        }
+    }
+
+    /// Best crew first. The crew hash settles exact ties.
+    fn best_first(a: &Self, b: &Self) -> Ordering {
+        b.score
+            .total_cmp(&a.score)
+            .then_with(|| b.win_rate.total_cmp(&a.win_rate))
+            .then_with(|| b.secondary.total_cmp(&a.secondary))
+            .then_with(|| b.hull.total_cmp(&a.hull))
+            .then_with(|| a.hash.cmp(&b.hash))
+    }
+}
+
+/// The crews of one race with their accumulated trials.
+struct RaceField<'a, 'r> {
+    objective: OptimizationObjective,
+    chain_grind: Option<&'a ChainGrindParams>,
+    candidates: &'a [CrewCandidate],
+    hashes: &'a [u64],
+    /// Full results from an earlier run; these crews need no trials.
+    cached: Vec<Option<&'r SimulationResult>>,
+    accumulators: Vec<CandidateTrialAccumulator>,
+}
+
+impl RaceField<'_, '_> {
+    fn is_evaluated(&self, idx: usize) -> bool {
+        self.cached[idx].is_some() || self.accumulators[idx].trials_done > 0
+    }
+
+    fn result(&self, idx: usize) -> SimulationResult {
+        match self.cached[idx] {
+            Some(cached) => cached.clone(),
+            None => self.accumulators[idx]
+                .to_simulation_result(self.candidates[idx].clone(), self.chain_grind),
+        }
+    }
+
+    fn row(&self, idx: usize) -> RaceRow {
+        let hash = self.hashes[idx];
+        match self.cached[idx] {
+            Some(cached) => RaceRow::new(idx, hash, self.objective, cached),
+            None => {
+                let nameless = self.accumulators[idx]
+                    .to_simulation_result(CrewCandidate::default(), self.chain_grind);
+                RaceRow::new(idx, hash, self.objective, &nameless)
+            }
+        }
+    }
+
+    /// Bring every listed crew to `target_trials` and return how many trials that took.
+    fn advance(
+        &mut self,
+        crews: &[usize],
+        inputs: &CrewInputs,
+        seed: u64,
+        target_trials: usize,
+    ) -> u64 {
+        let advanced: Vec<(CandidateTrialAccumulator, usize)> = crews
+            .par_iter()
+            .map(|&idx| {
+                let mut acc = self.accumulators[idx].clone();
+                let executed = acc.advance_to(
+                    &self.candidates[idx],
+                    inputs,
+                    seed,
+                    target_trials,
+                    self.chain_grind,
+                );
+                (acc, executed)
+            })
+            .collect();
+        let mut trials = 0u64;
+        for (&idx, (acc, executed)) in crews.iter().zip(advanced) {
+            self.accumulators[idx] = acc;
+            trials += executed as u64;
+        }
+        trials
+    }
+
+    /// Best five of the active crews so far, for the live preview.
+    fn partial_top(&self, active: &[usize]) -> Vec<RankedCrewResult> {
+        let mut rows: Vec<(usize, RaceRow)> = active
+            .par_iter()
+            .enumerate()
+            .filter(|&(_, &idx)| self.is_evaluated(idx))
+            .map(|(position, &idx)| (position, self.row(idx)))
+            .collect();
+        if rows.len() > PARTIAL_TOP_POOL {
+            rows.select_nth_unstable_by(PARTIAL_TOP_POOL, |a, b| RaceRow::best_first(&a.1, &b.1));
+            rows.truncate(PARTIAL_TOP_POOL);
+        }
+        rows.sort_unstable_by_key(|&(position, _)| position);
+        let mut ranked = self
+            .objective
+            .rank(rows.iter().map(|(_, row)| self.result(row.idx)).collect());
+        ranked.truncate(5);
+        ranked
+    }
+}
+
+/// Captain stratum per crew as a small number, without normalizing a captain's name twice.
+fn captain_strata(
+    candidates: &[CrewCandidate],
+    captain_stratum_by_name: &HashMap<String, String>,
+) -> Vec<usize> {
+    let mut by_captain: HashMap<&str, usize> = HashMap::new();
+    let mut by_stratum: HashMap<String, usize> = HashMap::new();
+    candidates
+        .iter()
+        .map(|crew| {
+            *by_captain.entry(crew.captain.as_str()).or_insert_with(|| {
+                let norm = normalize_officer_name(&crew.captain);
+                let stratum = captain_stratum_by_name.get(&norm).cloned().unwrap_or(norm);
+                let next = by_stratum.len();
+                *by_stratum.entry(stratum).or_insert(next)
+            })
+        })
+        .collect()
+}
+
 /// Run multi-fidelity Hyperband / Successive Halving racing over `candidates`.
 ///
 /// - `captain_stratum_by_name`: maps normalized captain name to its stratum/group key for early
@@ -183,7 +342,7 @@ fn racing_scores(objective: OptimizationObjective, r: &SimulationResult) -> (f64
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn run_hyperband_racing_with_shared<F>(
     shared: &SharedScenarioData,
-    candidates: &[CrewCandidate],
+    candidates: Vec<CrewCandidate>,
     seed: u64,
     chain_grind: Option<&ChainGrindParams>,
     config: &RacingConfig,
@@ -198,6 +357,7 @@ where
     if n == 0 {
         return RacingOutcome {
             all_results: Vec::new(),
+            result_hashes: Vec::new(),
             finalist_hashes: Vec::new(),
             executed_trials: 0,
             brackets: Vec::new(),
@@ -211,16 +371,22 @@ where
         config.brackets.clone()
     };
 
-    let hashes: Vec<u64> = candidates.iter().map(crew_candidate_stable_hash).collect();
-    let mut accumulators: Vec<CandidateTrialAccumulator> = candidates
-        .iter()
-        .cloned()
-        .map(CandidateTrialAccumulator::new)
+    let inputs = CrewInputs::new(shared, n);
+    let hashes: Vec<u64> = candidates
+        .par_iter()
+        .map(crew_candidate_stable_hash)
         .collect();
-    let cached_results: Vec<Option<SimulationResult>> = hashes
-        .iter()
-        .map(|h| preconfirmed.and_then(|m| m.get(h)).cloned())
-        .collect();
+    let mut field = RaceField {
+        objective: config.objective,
+        chain_grind,
+        candidates: &candidates,
+        hashes: &hashes,
+        cached: hashes
+            .iter()
+            .map(|h| preconfirmed.and_then(|m| m.get(h)))
+            .collect(),
+        accumulators: vec![CandidateTrialAccumulator::new(); n],
+    };
 
     // Active indices into `candidates` / `accumulators`.
     let mut active: Vec<usize> = (0..n).collect();
@@ -240,7 +406,7 @@ where
             .iter()
             .copied()
             .filter(|&idx| {
-                cached_results[idx].is_none() && accumulators[idx].trials_done < target_trials
+                field.cached[idx].is_none() && field.accumulators[idx].trials_done < target_trials
             })
             .collect();
 
@@ -255,7 +421,7 @@ where
             if !to_run.is_empty() {
                 let needed_full: u64 = to_run
                     .iter()
-                    .map(|&idx| (target_trials - accumulators[idx].trials_done) as u64)
+                    .map(|&idx| (target_trials - field.accumulators[idx].trials_done) as u64)
                     .sum();
                 if needed_full > remaining {
                     if bracket_index == 0 {
@@ -272,7 +438,7 @@ where
                             // Also restrict `active` for subsequent brackets to evaluated + cached.
                             let run_set: HashSet<usize> = to_run.iter().copied().collect();
                             active.retain(|idx| {
-                                cached_results[*idx].is_some() || run_set.contains(idx)
+                                field.cached[*idx].is_some() || run_set.contains(idx)
                             });
                         }
                     } else {
@@ -280,7 +446,8 @@ where
                         let mut acc_cost = 0u64;
                         let mut fit_count = 0usize;
                         for &idx in &to_run {
-                            let delta = (target_trials - accumulators[idx].trials_done) as u64;
+                            let delta =
+                                (target_trials - field.accumulators[idx].trials_done) as u64;
                             if acc_cost + delta <= remaining {
                                 acc_cost += delta;
                                 fit_count += 1;
@@ -293,7 +460,7 @@ where
                             let lead_count = to_run.len().min(config.min_survivors.max(1));
                             let min_done = to_run[..lead_count]
                                 .iter()
-                                .map(|&i| accumulators[i].trials_done)
+                                .map(|&i| field.accumulators[i].trials_done)
                                 .max()
                                 .unwrap_or(0);
                             let extra_each = (remaining / lead_count as u64) as usize;
@@ -310,8 +477,11 @@ where
             }
         }
 
-        let num_batches = monte_carlo_batch_count_for_candidates(to_run.len().max(1)).min(16);
-        let ranges = batch_ranges(to_run.len(), num_batches);
+        // Up to 16 progress reports per rung, fewer when the fights are quick.
+        let min_chunk = to_run
+            .len()
+            .div_ceil(monte_carlo_batch_count_for_candidates(to_run.len()).clamp(1, 16));
+        let mut chunk_len = min_chunk;
         let mut bracket_trials = 0u64;
         let mut evaluated_in_bracket = 0usize;
         let phase_label: &'static str = if bracket_index == 0 {
@@ -320,52 +490,26 @@ where
             "portfolio_race_refine"
         };
 
-        for (b_idx, &(start, end)) in ranges.iter().enumerate() {
-            if start >= end {
-                continue;
-            }
-            let slice_indices = &to_run[start..end];
-            // Extract owned accumulators for disjoint parallel advancement, then put back.
-            let mut batch_accs: Vec<(usize, CandidateTrialAccumulator)> = slice_indices
-                .iter()
-                .map(|&idx| (idx, accumulators[idx].clone()))
-                .collect();
+        while evaluated_in_bracket < to_run.len() {
+            let start = evaluated_in_bracket;
+            let end = (start + chunk_len).min(to_run.len());
+            let chunk_began = Instant::now();
+            let chunk_trials = field.advance(&to_run[start..end], &inputs, seed, effective_target);
+            let chunk_seconds = chunk_began.elapsed().as_secs_f64().max(1e-6);
+            chunk_len = (((end - start) as f64 * PROGRESS_INTERVAL.as_secs_f64() / chunk_seconds)
+                as usize)
+                .max(min_chunk);
+            bracket_trials += chunk_trials;
+            total_executed_trials += chunk_trials;
+            evaluated_in_bracket = end;
 
-            let batch_trials: u64 = batch_accs
-                .par_iter_mut()
-                .map(|(_, acc)| acc.advance_to(shared, seed, effective_target, chain_grind) as u64)
-                .sum();
-
-            for (idx, acc) in batch_accs {
-                accumulators[idx] = acc;
-            }
-            bracket_trials += batch_trials;
-            total_executed_trials += batch_trials;
-            evaluated_in_bracket += end - start;
-
-            let is_last_batch = b_idx + 1 == ranges.len();
+            let is_last_batch = end == to_run.len();
             let emit_partial = is_last_batch
                 || last_partial_emit.is_none_or(|t| t.elapsed() >= PARTIAL_TOP_MIN_INTERVAL);
-            let partial_top = if emit_partial {
+            let partial_top = emit_partial.then(|| {
                 last_partial_emit = Some(Instant::now());
-                let snap: Vec<SimulationResult> = active
-                    .iter()
-                    .filter_map(|&idx| {
-                        if let Some(ref c) = cached_results[idx] {
-                            Some(c.clone())
-                        } else if accumulators[idx].trials_done > 0 {
-                            Some(accumulators[idx].to_simulation_result(chain_grind))
-                        } else {
-                            None
-                        }
-                    })
-                    .collect();
-                let mut ranked = config.objective.rank(snap);
-                ranked.truncate(5);
-                Some(ranked)
-            } else {
-                None
-            };
+                field.partial_top(&active)
+            });
 
             if !on_progress(OptimizeProgressTick {
                 crews_done: evaluated_in_bracket as u32,
@@ -391,36 +535,13 @@ where
             break;
         }
 
-        // Snapshot current active results and sort deterministically best-first.
-        let mut scored_active: Vec<(usize, SimulationResult, f64, f64, f64, u64)> = active
-            .iter()
-            .map(|&idx| {
-                let res = cached_results[idx]
-                    .clone()
-                    .unwrap_or_else(|| accumulators[idx].to_simulation_result(chain_grind));
-                let (pt, lo, hi) = racing_scores(config.objective, &res);
-                (idx, res, pt, lo, hi, hashes[idx])
-            })
-            .collect();
-        scored_active.sort_by(|a, b| {
-            let a_sec =
-                a.1.chain
-                    .as_ref()
-                    .map_or(a.1.avg_hull_remaining, |c| c.secondary_mean_given_primary);
-            let b_sec =
-                b.1.chain
-                    .as_ref()
-                    .map_or(b.1.avg_hull_remaining, |c| c.secondary_mean_given_primary);
-            b.2.total_cmp(&a.2)
-                .then_with(|| b.1.win_rate.total_cmp(&a.1.win_rate))
-                .then_with(|| b_sec.total_cmp(&a_sec))
-                .then_with(|| b.1.avg_hull_remaining.total_cmp(&a.1.avg_hull_remaining))
-                .then_with(|| a.5.cmp(&b.5))
-        });
+        // Rank the active crews deterministically, best first.
+        let mut rows: Vec<RaceRow> = active.par_iter().map(|&idx| field.row(idx)).collect();
+        rows.par_sort_by(RaceRow::best_first);
 
         let is_final_bracket = bracket_index + 1 == brackets.len();
         if is_final_bracket {
-            active = scored_active.into_iter().map(|(idx, ..)| idx).collect();
+            active = rows.iter().map(|row| row.idx).collect();
             bracket_telemetry.push(RacingBracketTelemetry {
                 bracket_index,
                 target_trials: effective_target,
@@ -438,55 +559,45 @@ where
         // 2. Confidence-interval overlap contenders whose upper bound clears the cutline's lower bound.
         // 3. Captain-stratum protection: best crew per distinct captain stratum (early brackets only).
         let divisor = config.halving_factor.max(2);
-        let keep_target = (scored_active.len() / divisor)
+        let keep_target = (rows.len() / divisor)
             .max(config.min_survivors)
-            .min(scored_active.len());
+            .min(rows.len());
+        let (leaders, rest) = rows.split_at(keep_target);
 
         let mut kept_indices: Vec<usize> = Vec::with_capacity(keep_target + 32);
-        let mut kept_set: HashSet<usize> = HashSet::with_capacity(keep_target + 32);
-        let mut covered_strata: HashSet<String> = HashSet::new();
-
-        let stratum_of = |idx: usize| -> String {
-            let norm = normalize_officer_name(&candidates[idx].captain);
-            captain_stratum_by_name.get(&norm).cloned().unwrap_or(norm)
-        };
-
-        for row in scored_active.iter().take(keep_target) {
-            kept_indices.push(row.0);
-            kept_set.insert(row.0);
-            covered_strata.insert(stratum_of(row.0));
+        kept_indices.extend(leaders.iter().map(|row| row.idx));
+        let mut kept = vec![false; n];
+        for &idx in &kept_indices {
+            kept[idx] = true;
         }
 
         // Confidence-interval overlap retention near the cutline (bounded).
-        let cut_lower = scored_active
+        let cut_lower = rows
             .get(keep_target.saturating_sub(1))
-            .map(|r| r.3)
-            .unwrap_or(0.0);
-        let mut ci_overlap_kept = 0usize;
-        if config.max_ci_overlap_extra > 0 {
-            for row in scored_active.iter().skip(keep_target) {
-                if ci_overlap_kept >= config.max_ci_overlap_extra {
-                    break;
-                }
-                if row.4 >= cut_lower && kept_set.insert(row.0) {
-                    kept_indices.push(row.0);
-                    covered_strata.insert(stratum_of(row.0));
-                    ci_overlap_kept += 1;
-                }
-            }
+            .map_or(0.0, |row| row.score_low);
+        for row in rest
+            .iter()
+            .filter(|row| row.score_high >= cut_lower)
+            .take(config.max_ci_overlap_extra)
+        {
+            kept[row.idx] = true;
+            kept_indices.push(row.idx);
         }
+        let ci_overlap_kept = kept_indices.len() - keep_target;
 
         // Captain-stratum protection (only on early brackets so the final bracket concentrates
         // depth on top contenders + diverse archive candidates).
         let mut strata_protected = 0usize;
         if config.protect_captain_strata && bracket_index == 0 && config.max_protected_strata > 0 {
-            for row in scored_active.iter().skip(keep_target) {
+            let strata = captain_strata(&candidates, captain_stratum_by_name);
+            let mut covered: HashSet<usize> = kept_indices.iter().map(|&idx| strata[idx]).collect();
+            for row in rest {
                 if strata_protected >= config.max_protected_strata {
                     break;
                 }
-                let st = stratum_of(row.0);
-                if covered_strata.insert(st) && kept_set.insert(row.0) {
-                    kept_indices.push(row.0);
+                if covered.insert(strata[row.idx]) && !kept[row.idx] {
+                    kept[row.idx] = true;
+                    kept_indices.push(row.idx);
                     strata_protected += 1;
                 }
             }
@@ -494,9 +605,10 @@ where
 
         // Pinned crews always survive the cut (equal-depth comparison for an incumbent).
         if !config.pinned_hashes.is_empty() {
-            for row in scored_active.iter() {
-                if config.pinned_hashes.contains(&row.5) && kept_set.insert(row.0) {
-                    kept_indices.push(row.0);
+            for row in rest {
+                if config.pinned_hashes.contains(&row.hash) && !kept[row.idx] {
+                    kept[row.idx] = true;
+                    kept_indices.push(row.idx);
                 }
             }
         }
@@ -513,22 +625,39 @@ where
         active = kept_indices;
     }
 
-    let all_results: Vec<SimulationResult> = (0..n)
-        .filter_map(|idx| {
-            if let Some(ref c) = cached_results[idx] {
-                Some(c.clone())
-            } else if accumulators[idx].trials_done > 0 {
-                Some(accumulators[idx].to_simulation_result(chain_grind))
-            } else {
-                None
-            }
+    let finalist_hashes: Vec<u64> = active.into_iter().map(|idx| hashes[idx]).collect();
+
+    // The crews move into their results, so a wide pool needs no copies of their names.
+    let RaceField {
+        cached,
+        accumulators,
+        ..
+    } = field;
+    let evaluated: Vec<bool> = cached
+        .iter()
+        .zip(&accumulators)
+        .map(|(cached, acc)| cached.is_some() || acc.trials_done > 0)
+        .collect();
+    let mut all_results: Vec<SimulationResult> = cached
+        .into_par_iter()
+        .zip(accumulators)
+        .zip(candidates)
+        .map(|((cached, acc), candidate)| match cached {
+            Some(cached) => cached.clone(),
+            None => acc.to_simulation_result(candidate, chain_grind),
         })
         .collect();
-
-    let finalist_hashes: Vec<u64> = active.into_iter().map(|idx| hashes[idx]).collect();
+    let mut result_hashes = hashes;
+    if evaluated.contains(&false) {
+        let mut keep = evaluated.iter().copied();
+        all_results.retain(|_| keep.next().unwrap_or(false));
+        let mut keep = evaluated.iter().copied();
+        result_hashes.retain(|_| keep.next().unwrap_or(false));
+    }
 
     RacingOutcome {
         all_results,
+        result_hashes,
         finalist_hashes,
         executed_trials: total_executed_trials,
         brackets: bracket_telemetry,
@@ -581,12 +710,13 @@ mod tests {
                 "Scotty".to_string(),
             ],
         };
-        let mut acc = CandidateTrialAccumulator::new(crew.clone());
-        let d1 = acc.advance_to(&shared, 42, 16, None);
-        let d2 = acc.advance_to(&shared, 42, 48, None);
+        let inputs = CrewInputs::new(&shared, 1);
+        let mut acc = CandidateTrialAccumulator::new();
+        let d1 = acc.advance_to(&crew, &inputs, 42, 16, None);
+        let d2 = acc.advance_to(&crew, &inputs, 42, 48, None);
         assert_eq!(d1, 16);
         assert_eq!(d2, 32);
-        let inc = acc.to_simulation_result(None);
+        let inc = acc.to_simulation_result(crew.clone(), None);
 
         let direct = run_monte_carlo_scout_phase_with_shared(
             Default::default(),
@@ -667,14 +797,26 @@ mod tests {
             pinned_hashes: HashSet::new(),
         };
         let strata = HashMap::new();
-        let r1 =
-            run_hyperband_racing_with_shared(&shared, &crews, 7, None, &cfg, &strata, None, |_| {
-                true
-            });
-        let r2 =
-            run_hyperband_racing_with_shared(&shared, &crews, 7, None, &cfg, &strata, None, |_| {
-                true
-            });
+        let r1 = run_hyperband_racing_with_shared(
+            &shared,
+            crews.clone(),
+            7,
+            None,
+            &cfg,
+            &strata,
+            None,
+            |_| true,
+        );
+        let r2 = run_hyperband_racing_with_shared(
+            &shared,
+            crews.clone(),
+            7,
+            None,
+            &cfg,
+            &strata,
+            None,
+            |_| true,
+        );
         assert!(r1.executed_trials <= 120);
         assert_eq!(r1.executed_trials, r2.executed_trials);
         assert_eq!(r1.finalist_hashes, r2.finalist_hashes);
@@ -717,10 +859,16 @@ mod tests {
             pinned_hashes: HashSet::new(),
         };
         let strata = HashMap::new();
-        let unpinned =
-            run_hyperband_racing_with_shared(&shared, &crews, 3, None, &cfg, &strata, None, |_| {
-                true
-            });
+        let unpinned = run_hyperband_racing_with_shared(
+            &shared,
+            crews.clone(),
+            3,
+            None,
+            &cfg,
+            &strata,
+            None,
+            |_| true,
+        );
         // Pin the crew that finished worst at the shallowest depth it was cut at.
         let worst = hashes
             .iter()
@@ -739,10 +887,16 @@ mod tests {
             "unpinned crew should be cut early"
         );
         cfg.pinned_hashes.insert(worst);
-        let pinned =
-            run_hyperband_racing_with_shared(&shared, &crews, 3, None, &cfg, &strata, None, |_| {
-                true
-            });
+        let pinned = run_hyperband_racing_with_shared(
+            &shared,
+            crews.clone(),
+            3,
+            None,
+            &cfg,
+            &strata,
+            None,
+            |_| true,
+        );
         assert_eq!(
             worst_depth(&pinned),
             32,

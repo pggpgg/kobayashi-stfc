@@ -713,14 +713,7 @@ fn transform_canonical_to_lcars_value(modifier: &str, op: &str, val: f64) -> f64
                 val
             }
         }
-        "Accuracy" => {
-            if op.eq_ignore_ascii_case("MultiplyAdd") {
-                1.0 + val
-            } else {
-                val
-            }
-        }
-        "ShipArmor" | "OfficerStatAttack" | "OfficerStatDefense" => val,
+        "OfficerStatAttack" | "OfficerStatDefense" => val,
         "OfficerStatAll" | "OfficerStatHealth" => {
             if op.eq_ignore_ascii_case("MultiplySub") || op.eq_ignore_ascii_case("MultiplyBaseSub")
             {
@@ -811,25 +804,13 @@ fn effect_condition_from_canonical(
         canonical_conditions_to_lcars(&filtered, officer_name, ability_label)
             .into_iter()
             .collect();
-    if a.modifier.as_deref() == Some("ShotsPerAttack") && a.trigger.as_deref() == Some("RoundStart")
-    {
-        let duration = num_rounds_from_attributes(a.attributes.as_deref());
-        // Keep the existing launch window for rows without a declared duration,
-        // Miles O'Brien's "For 3 rounds" wording, and FCM Data's "for 2 rounds" captain maneuver.
-        if duration.is_none()
-            || matches!(a.ability_id.as_deref(), Some("3396349483" | "1610205778"))
-        {
-            let mut window = lcars_cond_base("round_range");
-            window.min = Some(1);
-            window.max = Some(duration.unwrap_or(2));
-            conditions.push(window);
-        }
-    }
-    // These reviewed damage-taken abilities have a published Assault exclusion.
-    if stacks_on_damage_taken(a) && filtered.iter().any(|token| token == "TargetNotASB") {
-        let mut assaults = lcars_cond_base("engagement_includes");
-        assaults.enemy_type = Some("assaults".into());
-        conditions.push(lcars_not(assaults));
+    // Miles O'Brien ("For 3 rounds") and FCM Data's captain maneuver ("for 2 rounds") grant shots
+    // only during the opening rounds. Other round-start rows grant again every round.
+    if matches!(a.ability_id.as_deref(), Some("3396349483" | "1610205778")) {
+        let mut window = lcars_cond_base("round_range");
+        window.min = Some(1);
+        window.max = num_rounds_from_attributes(a.attributes.as_deref());
+        conditions.push(window);
     }
     // Limit the enabled effects to NPC ship fights outside Eclipse without
     // changing the source conditions recorded in the canonical catalog.
@@ -1058,10 +1039,6 @@ fn convert_ability_to_effect(a: &CanonicalAbility, officer_name: &str) -> Option
         "on_combat_start"
     } else if modifier == "HullRepair" || modifier == "ShieldRepairPrevRound" {
         "on_round_start"
-    } else if matches!(&mapped, MappedEffect::StatModify(ref stat, _, _) if stat == "accuracy") {
-        // Resolver folds this into `static_buffs.accuracy_cb_mult` (combat-begin timing). Canonical
-        // RoundStart / ShipLaunched still becomes `passive` so the accuracy loop picks it up.
-        "passive"
     } else {
         mapped_trigger
     };
@@ -1135,23 +1112,11 @@ fn convert_ability_to_effect(a: &CanonicalAbility, officer_name: &str) -> Option
                 operator: None,
                 value: None,
                 trigger: Some(trigger.to_string()),
-                // Morale currently has no duration field in the round-start runtime effect;
-                // do not turn its proc duration into an ability-expiry gate. Reactive
-                // damage-taken Morale (e.g. Sulu CriticalShotTaken `num_rounds=2`) honors
-                // its declared duration.
+                // How long each proc stays on the ship, not when the ability itself expires.
                 duration: Some(
-                    if state_type == StateType::Morale
-                        && !matches!(
-                            a.trigger.as_deref(),
-                            Some("HullDamageTaken" | "ShieldDamageTaken" | "CriticalShotTaken")
-                        )
-                    {
-                        LcarsDuration::Permanent("permanent".to_string())
-                    } else {
-                        num_rounds_from_attributes(a.attributes.as_deref())
-                            .map(|rounds| LcarsDuration::Rounds { rounds })
-                            .unwrap_or(LcarsDuration::Permanent("permanent".to_string()))
-                    },
+                    num_rounds_from_attributes(a.attributes.as_deref())
+                        .map(|rounds| LcarsDuration::Rounds { rounds })
+                        .unwrap_or(LcarsDuration::Permanent("permanent".to_string())),
                 ),
                 scaling: scaling_from_ranks(&[], &a.chance_by_rank, "AddState", None),
                 condition: cond.clone(),
@@ -1205,10 +1170,18 @@ fn convert_ability_to_effect(a: &CanonicalAbility, officer_name: &str) -> Option
                 LcarsDuration::Rounds {
                     rounds: num_rounds_from_attributes(a.attributes.as_deref())?,
                 }
-            } else if stat == "shots_per_attack" {
-                LcarsDuration::Rounds {
-                    rounds: num_rounds_from_attributes(a.attributes.as_deref()).unwrap_or(2),
-                }
+            } else if matches!(
+                stat.as_str(),
+                "shots_per_attack"
+                    | "flat_shots"
+                    | "base_accuracy_bonus"
+                    | "base_shield_piercing_bonus"
+                    | "base_dodge_bonus"
+                    | "hostile_isolytic_damage_reduction"
+            ) {
+                num_rounds_from_attributes(a.attributes.as_deref())
+                    .map(|rounds| LcarsDuration::Rounds { rounds })
+                    .unwrap_or(LcarsDuration::Permanent("permanent".to_string()))
             } else if stat == "opponent_weapon_damage_reduction"
                 && matches!(
                     a.trigger.as_deref(),
@@ -1221,7 +1194,8 @@ fn convert_ability_to_effect(a: &CanonicalAbility, officer_name: &str) -> Option
             } else if matches!(
                 a.trigger.as_deref(),
                 Some("HullDamageTaken" | "ShieldDamageTaken" | "CriticalShotTaken")
-            ) || (stat == "apex_barrier" && a.trigger.as_deref() == Some("HitTaken"))
+            ) || (matches!(stat.as_str(), "apex_barrier" | "crit_chance")
+                && a.trigger.as_deref() == Some("HitTaken"))
             {
                 num_rounds_from_attributes(a.attributes.as_deref())
                     .map(|rounds| LcarsDuration::Rounds { rounds })
@@ -1258,9 +1232,10 @@ fn convert_ability_to_effect(a: &CanonicalAbility, officer_name: &str) -> Option
                 stat.as_str(),
                 "officer_attack" | "officer_defense" | "officer_health" | "officer_stat_all"
             ) {
-                // Officer-stat keys honor canonical `num_rounds` (e.g. Kirk OfficerStatAll
-                // `num_rounds=1` → first-round-only), matching the Tag path. Other stat_modify
-                // effects stay permanent unless handled by a supported duration path.
+                // Officer-stat keys keep canonical `num_rounds`. A round-start row with a duration
+                // (Kirk, "as long as the ship has Morale") is granted again every round while its
+                // gates hold; one without a duration (Kumak) stacks. Other stat_modify effects stay
+                // permanent unless handled by a supported duration path.
                 num_rounds_from_attributes(a.attributes.as_deref())
                     .map(|n| LcarsDuration::Rounds { rounds: n })
                     .unwrap_or(LcarsDuration::Permanent("permanent".to_string()))
@@ -1829,6 +1804,16 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
             .and_then(percentage_from_canonical_attributes)
             .is_some()
         && a.chance_by_rank.iter().all(|chance| *chance == 1.0);
+    let guaranteed =
+        !a.chance_by_rank.is_empty() && a.chance_by_rank.iter().all(|chance| *chance == 1.0);
+    let declared_rounds = num_rounds_from_attributes(a.attributes.as_deref());
+    // Self-ship percentage on one raw stat (`MultVal` pool), without crew-stat scaling.
+    let self_raw_stat_bonus = op.eq_ignore_ascii_case("MultiplyAdd")
+        && a.target.as_deref() == Some("SelfShip")
+        && !crew_scaled
+        && guaranteed;
+    let at_combat_begin = matches!(a.trigger.as_deref(), Some("ShipLaunched" | "CombatStart"));
+    let at_round_start = a.trigger.as_deref() == Some("RoundStart");
     let supported_enemy_weapon_damage_reduction = modifier == "AllDamage"
         && op.eq_ignore_ascii_case("MultiplySub")
         && matches!(a.target.as_deref(), Some("EnemyShip" | "EnemyAllShips"))
@@ -2019,16 +2004,18 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
             // Crew Attack is a rating input for ship breakpoints; seat scope is preserved on target.
             MappedEffect::StatModify("officer_attack".into(), "add".into(), val)
         }
-        "Accuracy" => {
-            let attrs = a.attributes.as_deref().unwrap_or("").trim();
-            if !a.conditions.is_empty()
-                || !attrs.is_empty()
-                || !op.eq_ignore_ascii_case("MultiplyAdd")
-            {
-                MappedEffect::Tag("accuracy:unmapped".into())
+        // Accuracy, Shield Piercing, Armor and Dodge percentages each join the shared raw pool of
+        // their own stat. A round-start row without a duration stacks every round.
+        "Accuracy" if self_raw_stat_bonus && (at_combat_begin || at_round_start) => {
+            let stat = if at_round_start && declared_rounds.is_none() {
+                "cumulative_base_accuracy_bonus"
             } else {
-                MappedEffect::StatModify("accuracy".into(), "multiply".into(), 1.0 + val)
-            }
+                "base_accuracy_bonus"
+            };
+            MappedEffect::StatModify(stat.into(), "add".into(), val)
+        }
+        "ShieldPiercing" if self_raw_stat_bonus && at_combat_begin => {
+            MappedEffect::StatModify("base_shield_piercing_bonus".into(), "add".into(), val)
         }
         "OfficerStatDefense" if supported_launch_officer_stat => {
             MappedEffect::StatModify("officer_defense".into(), "add".into(), val)
@@ -2036,10 +2023,32 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
         "OfficerStatDefense" if supported_reactive_bridge_officer_defense => {
             MappedEffect::StatModify("reactive_bridge_officer_defense".into(), "add".into(), val)
         }
-        "ShipArmor" if supported_powered_armor => {
+        "ShipArmor" if supported_powered_armor || (self_raw_stat_bonus && at_combat_begin) => {
             MappedEffect::StatModify("base_armor_bonus".into(), "add".into(), val)
         }
-        "ShipArmor" => MappedEffect::StatModify("armor".into(), "add".into(), val),
+        "ShipDodge"
+            if self_raw_stat_bonus
+                && (at_combat_begin
+                    || (a.trigger.as_deref() == Some("ShieldsDepleted")
+                        && declared_rounds.is_none())) =>
+        {
+            MappedEffect::StatModify("base_dodge_bonus".into(), "add".into(), val)
+        }
+        "ShipDodge"
+            if op.eq_ignore_ascii_case("MultiplySub")
+                && a.target.as_deref() == Some("EnemyShip")
+                && a.trigger.as_deref() == Some("RoundEnd")
+                && !crew_scaled
+                && guaranteed
+                && declared_rounds.is_none() =>
+        {
+            // Mara: every eligible round end removes more of the target's base Dodge.
+            MappedEffect::StatModify(
+                "cumulative_hostile_base_dodge_reduction".into(),
+                "add".into(),
+                val,
+            )
+        }
         "OfficerStatHealth" => {
             if op.eq_ignore_ascii_case("MultiplyAdd") {
                 MappedEffect::StatModify("officer_health".into(), "add".into(), val)
@@ -2201,11 +2210,30 @@ fn map_modifier(modifier: &str, a: &CanonicalAbility) -> Option<MappedEffect> {
             }
         }
         "IsolyticDamage" => MappedEffect::StatModify("isolytic_damage".into(), "add".into(), val),
-        "IsolyticDefense" => MappedEffect::StatModify("isolytic_defense".into(), "add".into(), val),
+        // SNW Pelia: less Isolytic Damage taken, on top of the Isolytic Defense division.
+        "IsolyticDefense"
+            if op.eq_ignore_ascii_case("Sub")
+                && a.target.as_deref() == Some("EnemyShip")
+                && (at_combat_begin || at_round_start)
+                && guaranteed =>
+        {
+            MappedEffect::StatModify("hostile_isolytic_damage_reduction".into(), "add".into(), val)
+        }
+        "IsolyticDefense"
+            if op.eq_ignore_ascii_case("Add") && a.target.as_deref() == Some("SelfShip") =>
+        {
+            MappedEffect::StatModify("isolytic_defense".into(), "add".into(), val)
+        }
         "IsolyticCascade" | "IsolyticCascadeDamage" => {
             MappedEffect::StatModify("isolytic_cascade_damage".into(), "add".into(), val)
         }
-        "ShotsPerAttack" => MappedEffect::StatModify("shots_per_attack".into(), "add".into(), val),
+        // `MultiplyAdd` scales a weapon's shots; `Add` grants that many shots to every weapon.
+        "ShotsPerAttack" if op.eq_ignore_ascii_case("MultiplyAdd") => {
+            MappedEffect::StatModify("shots_per_attack".into(), "add".into(), val)
+        }
+        "ShotsPerAttack" if op.eq_ignore_ascii_case("Add") => {
+            MappedEffect::StatModify("flat_shots".into(), "add".into(), val)
+        }
         "ArmadaLoot" => MappedEffect::Tag("armadaloot:non_combat".into()),
         "ShieldHPRepair" | "ShieldRegen" => MappedEffect::StatModify(
             if is_shield_max_fraction_ability(a) {
@@ -2316,9 +2344,9 @@ fn map_trigger(canonical: &str) -> &'static str {
         // HitTaken is an incoming hit event; retain the source token so the resolver can
         // place it in DefensePhase instead of the outbound AttackPhase used by on_hit.
         "HitTaken" => "HitTaken",
-        "ShieldsDepleted" => "on_shield_break",
-        // This source event is specifically the target's shields going down; the effect may
-        // still benefit SelfShip, so don't infer event side from the effect recipient.
+        // The source event names whose shields went down. The effect may land on either ship
+        // (Uhura delays the enemy when her own shields break), so don't infer it from the target.
+        "ShieldsDepleted" => "on_own_shield_break",
         "TargetShieldsDepleted" => "on_enemy_shield_break",
         // Incoming weapon-volley triggers resolve in DefensePhase via `ReactiveDamageTaken`
         // (once per qualifying incoming weapon volley at `after_damage_taken`).
@@ -3015,25 +3043,60 @@ mod canonical_condition_tests {
     }
 
     #[test]
-    fn spock_accuracy_maps_to_passive_multiply_scaling() {
-        let a: CanonicalAbility = serde_json::from_value(serde_json::json!({
-            "ability_id": "869555258",
-            "modifier": "Accuracy",
-            "operation": "MultiplyAdd",
-            "trigger": "RoundStart",
-            "target": "SelfShip",
-            "chance_by_rank": [1.0, 1.0, 1.0],
-            "value_by_rank": [0.15, 0.05, 0.1],
-            "conditions": []
-        }))
-        .unwrap();
-        let e = convert_ability_to_effect(&a, "Spock").expect("effect");
-        assert_eq!(e.effect_type, "stat_modify");
-        assert_eq!(e.stat.as_deref(), Some("accuracy"));
-        assert_eq!(e.operator.as_deref(), Some("multiply"));
-        assert_eq!(e.trigger.as_deref(), Some("passive"));
-        let vals = e.scaling.as_ref().unwrap().values.as_ref().unwrap();
-        assert_eq!(vals, &vec![1.15, 1.05, 1.1]);
+    fn accuracy_percentages_join_the_raw_accuracy_pool() {
+        let convert = |patch: serde_json::Value| {
+            let mut row = serde_json::json!({
+                "ability_id": "869555258",
+                "modifier": "Accuracy",
+                "operation": "MultiplyAdd",
+                "trigger": "RoundStart",
+                "target": "SelfShip",
+                "chance_by_rank": [1.0, 1.0, 1.0],
+                "value_by_rank": [0.15, 0.05, 0.1],
+                "conditions": []
+            });
+            for (key, value) in patch.as_object().unwrap() {
+                row[key] = value.clone();
+            }
+            convert_ability_to_effect(&serde_json::from_value(row).unwrap(), "Spock")
+                .expect("effect")
+        };
+        for (patch, stat, trigger) in [
+            // Spock: "at the start of each round" and no duration stacks.
+            (
+                serde_json::json!({}),
+                "cumulative_base_accuracy_bonus",
+                "on_round_start",
+            ),
+            (
+                serde_json::json!({"attributes": "num_rounds=1"}),
+                "base_accuracy_bonus",
+                "on_round_start",
+            ),
+            // Uhura
+            (
+                serde_json::json!({"trigger": "ShipLaunched"}),
+                "base_accuracy_bonus",
+                "passive",
+            ),
+        ] {
+            let e = convert(patch);
+            assert_eq!(e.effect_type, "stat_modify");
+            assert_eq!(e.stat.as_deref(), Some(stat));
+            assert_eq!(e.operator.as_deref(), Some("add"));
+            assert_eq!(e.trigger.as_deref(), Some(trigger));
+            let vals = e.scaling.as_ref().unwrap().values.as_ref().unwrap();
+            assert_eq!(vals, &vec![0.15, 0.05, 0.1]);
+        }
+        // A chance roll or an enemy target has no reviewed accuracy mapping.
+        for patch in [
+            serde_json::json!({"chance_by_rank": [0.5, 0.5, 0.5]}),
+            serde_json::json!({"target": "EnemyShip"}),
+            serde_json::json!({"operation": "MultiplySub"}),
+        ] {
+            let e = convert(patch);
+            assert_eq!(e.effect_type, "tag");
+        }
     }
 
     #[test]
@@ -3084,7 +3147,7 @@ mod canonical_condition_tests {
         assert_eq!(c.condition_type, "and");
         let kids = c.conditions.as_ref().expect("children");
         assert_eq!(kids.len(), 2);
-        assert_eq!(kids[0].condition_type, "defender_is_npc_hostile");
+        assert_eq!(kids[0].condition_type, "and", "compound EnemyHostile gate");
         assert_eq!(kids[1].condition_type, "defender_hull_faction_id");
         assert_eq!(kids[1].faction_id, Some(1750120904));
     }
@@ -3251,8 +3314,10 @@ mod canonical_condition_tests {
         assert_eq!(kids.len(), 2);
         assert_eq!(kids[0].condition_type, "engagement_includes");
         assert_eq!(kids[0].enemy_type.as_deref(), Some("group_armadas"));
-        assert_eq!(kids[1].condition_type, "defender_ship_type_is");
-        assert_eq!(kids[1].ship_type.as_deref(), Some("armada"));
+        assert_eq!(
+            kids[1].condition_type, "and",
+            "compound TargetIsArmada gate"
+        );
     }
 
     #[test]
@@ -3440,7 +3505,7 @@ mod canonical_condition_tests {
         assert_eq!(c.condition_type, "and");
         let kids = c.conditions.as_ref().expect("children");
         assert_eq!(kids.len(), 2);
-        assert_eq!(kids[0].condition_type, "defender_is_npc_hostile");
+        assert_eq!(kids[0].condition_type, "and", "compound EnemyHostile gate");
         assert_eq!(kids[1].condition_type, "defender_level_at_most");
         assert_eq!(kids[1].max, Some(70));
     }
@@ -3465,11 +3530,10 @@ mod canonical_condition_tests {
         assert_eq!(cond.condition_type, "and");
         let kids = cond.conditions.as_ref().expect("kids");
         assert_eq!(kids.len(), 2);
-        assert_eq!(kids[0].condition_type, "defender_is_npc_hostile");
+        assert_eq!(kids[0].condition_type, "and", "compound EnemyHostile gate");
         assert_eq!(kids[1].condition_type, "not");
         let inner = kids[1].conditions.as_ref().expect("not inner")[0].clone();
-        assert_eq!(inner.condition_type, "defender_ship_type_is");
-        assert_eq!(inner.ship_type.as_deref(), Some("armada"));
+        assert_eq!(inner.condition_type, "and", "compound TargetIsArmada gate");
     }
 
     #[test]

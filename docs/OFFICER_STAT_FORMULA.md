@@ -332,24 +332,26 @@ Phase 2b can now proceed with the simpler model:
 
 Officer-stat rows whose LCARS `trigger` is **`on_round_start`**, or whose `condition` depends on **round state** (morale, hull breach, burning, `round_range`, …), cannot be evaluated only at fight setup.
 
-**Resolver path** ([`collect_dynamic_officer_stat_contributions`](../src/lcars/resolver.rs)): per-round `officerstat*` rows are stored on [`BuffSet::dynamic_officer_stat_contributions`](../src/lcars/resolver.rs) with a compiled runtime [`AbilityCondition`](../src/combat/abilities.rs) when present (including duration `RoundRange` when present). **`on_combat_start`** rows with fight-setup-only gates (Dezoc armada+faction, Kras PvP, …) stay in [`PendingOfficerStatContribution`](../src/lcars/resolver.rs).
+**Resolver path** ([`collect_dynamic_officer_stat_contributions`](../src/lcars/resolver.rs)): per-round `officerstat*` rows are stored on [`BuffSet::dynamic_officer_stat_contributions`](../src/lcars/resolver.rs) with a compiled runtime [`AbilityCondition`](../src/combat/abilities.rs) when present (a round-start row has no duration window, because every round start grants it again). **`on_combat_start`** rows with fight-setup-only gates (Dezoc armada+faction, Kras PvP, …) stay in [`PendingOfficerStatContribution`](../src/lcars/resolver.rs).
 
 **Combat path** ([`OfficerStatRoundContext`](../src/data/officer_stat_round.rs)): each round after morale/state gates refresh, active per-round rows are merged into [`compute_officer_stat_runtime_bonus_with_round`](../src/data/profile/mod.rs) and the delta vs fight-setup baseline is applied:
 
-- [x] **Attack:** `attack_pre_mult_add` → outbound `pre_attack_multiplier` (proper breakpoint lookup, not a flat `weapon_damage` proxy).
+- [x] **Attack:** `weapon_damage_pool_add` is the change of the breakpoint bonus. It joins the additive weapon-damage pool that also holds research, buildings and the setup officer Attack, as `BaseWeaponDamageBonus` does.
 - [x] **Defense:** additive armor / shield_deflection / dodge on inbound counter-fire mitigation.
-- [x] **Health:** `health_max_mult` scales max hull/shield at round start; absolute remaining HP is preserved when the gate expires at round end (proportional apply on activation — assumption pending in-game confirmation).
+- [x] **Health:** `hull_max_fraction_add` and `shield_max_fraction_add` are the change of the breakpoint bonus divided by the setup max-HP pool. They join the conditional max-HP factor that the engine carries between rounds: hull damage taken stays the same when the maximum changes, and shield HP keeps its fraction. A renewed grant does not heal the ship. The treatment of current HP is an assumption without in-game confirmation; it is the same for conditional max-HP research.
+
+A bonus that holds from round 1 gives the same fight as the same bonus at fight setup (test `a_bonus_held_every_round_equals_the_same_bonus_at_fight_setup`).
 
 **Production examples:**
 
 | Officer | Row | Path |
 |---|---|---|
-| [`kirk-1323b6`](../data/officers/officers.canonical.json) captain "Leader" | `officerstatall` +40%, `morale_active`, `on_round_start`, 1R | Per-round dynamic (morale gate) |
-| [`kumak-c5b0db`](../data/officers/officers.canonical.json) captain "Discipline" | `officerstatall` +5%, unconditional `on_round_start` | Per-round dynamic |
+| [`kirk-1323b6`](../data/officers/officers.canonical.json) captain "Leader" | `officerstatall` +40%, `morale_active`, `on_round_start`, 1R | Per-round dynamic (morale gate). The one-round duration bounds a grant that every round start renews, so the bonus holds in each round with Morale |
+| [`kumak-c5b0db`](../data/officers/officers.canonical.json) captain "Discipline" | `officerstatall` +5%, unconditional `on_round_start`, no duration | Per-round dynamic, cumulative: round N counts N grants |
 | [`strike-team-una-5ec6f6`](../data/officers/officers.canonical.json) captain "Team Profiling" | `officerstatall`, `on_round_start`, PvP + defender Explorer | Per-round dynamic (static gates compiled to runtime) |
 | [`dezoc-381416`](../data/officers/officers.canonical.json) bridge "Chokepoint" | `officerstatall`, `on_combat_start`, solo_armadas + defender hull faction | Pending at fight setup (not Phase 4d) |
 
-Kirk bridge "Inspirational" morale proc is separate (standard `Morale` seat).
+Kirk bridge "Inspirational" morale proc is separate (a `TimedMorale` seat: each success lasts two rounds).
 
 **Tests:** [`tests/officer_kirk_morale_stat.rs`](../tests/officer_kirk_morale_stat.rs); [`tests/officer_round_start_stat.rs`](../tests/officer_round_start_stat.rs); resolver unit tests `phase4d_*` in [`src/lcars/resolver.rs`](../src/lcars/resolver.rs); [`src/data/officer_stat_round.rs`](../src/data/officer_stat_round.rs).
 

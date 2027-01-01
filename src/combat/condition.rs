@@ -51,9 +51,12 @@ pub fn evaluate_ability_condition(cond: &AbilityCondition, ctx: &CombatContext) 
     // An unavailable input must not become true through `Not` or through an
     // unrelated branch of a compound gate. The caller reports unsupported
     // combat effects separately; evaluation itself fails closed.
-    if condition_input_unavailable(cond, ctx) {
-        return false;
-    }
+    // This check walks the whole tree, so the recursion below does not repeat it.
+    !condition_input_unavailable(cond, ctx) && evaluate_available_condition(cond, ctx)
+}
+
+/// Evaluate a tree whose inputs are all available (see [`condition_input_unavailable`]).
+fn evaluate_available_condition(cond: &AbilityCondition, ctx: &CombatContext) -> bool {
     match cond {
         AbilityCondition::StatBelow {
             stat,
@@ -112,9 +115,9 @@ pub fn evaluate_ability_condition(cond: &AbilityCondition, ctx: &CombatContext) 
         AbilityCondition::AttackerAtStation => ctx.attacker_at_station,
         AbilityCondition::CombatGameContextIs(expected) => ctx.combat_game_context == *expected,
         AbilityCondition::LiteralBool(v) => *v,
-        AbilityCondition::Not(inner) => !evaluate_ability_condition(inner, ctx),
-        AbilityCondition::And(conds) => conds.iter().all(|c| evaluate_ability_condition(c, ctx)),
-        AbilityCondition::Or(conds) => conds.iter().any(|c| evaluate_ability_condition(c, ctx)),
+        AbilityCondition::Not(inner) => !evaluate_available_condition(inner, ctx),
+        AbilityCondition::And(conds) => conds.iter().all(|c| evaluate_available_condition(c, ctx)),
+        AbilityCondition::Or(conds) => conds.iter().any(|c| evaluate_available_condition(c, ctx)),
     }
 }
 

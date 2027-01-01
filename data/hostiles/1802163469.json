@@ -43,7 +43,9 @@
   "hostile_tags": [
     "gorn_hunter"
   ],
-  "engagement_enemy_types": null,
+  "engagement_enemy_types": [
+    "waves"
+  ],
   "components": [
     {
       "art_id": 5001,

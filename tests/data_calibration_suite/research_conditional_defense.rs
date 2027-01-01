@@ -304,6 +304,7 @@ fn round_officer_defense_is_a_raw_delta_added_once_after_fractional_bonuses() {
             opponent_scope: Default::default(),
             runtime_condition: Some(AbilityCondition::MoraleActive),
             timing: TimingWindow::RoundStart,
+            cumulative: false,
         }],
         OfficerStatConditionContext::default(),
     )

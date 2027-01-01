@@ -131,11 +131,20 @@ type AbilityModifier =
   | "shield_deflection" // Rust IR: `ShieldDeflection`; same compile path as `armor`
   | "dodge"
   | "base_mitigation_stats_bonus" // Raw fractional bonus to armor, deflection, and dodge stats
+  // one raw stat each (fraction of the ship's base value)
+  | "base_armor_bonus"
+  | "base_armor_piercing_bonus"
+  | "base_shield_piercing_bonus"
+  | "base_accuracy_bonus"
+  | "cumulative_base_accuracy_bonus" // one more grant at every round start
+  | "base_dodge_bonus"
+  | "cumulative_hostile_base_dodge_reduction" // one more grant at every round end
   | "damage_reduction"
   | "accuracy"
   | "isolytic_damage"
   | "isolytic_defense"
   | "isolytic_cascade_damage"
+  | "hostile_isolytic_damage_reduction"
   | "apex_shred"
   | "apex_barrier"
   // state mechanics
@@ -144,7 +153,8 @@ type AbilityModifier =
   | "state_hull_breach"
   | "state_assimilated"
   // special mechanics already in engine
-  | "shots_bonus"
+  | "shots_bonus" // fraction of a weapon's shots
+  | "flat_shots_bonus" // whole shots added to every weapon attack
   | "proc_attack_multiplier"
   | "proc_pierce_bonus"
   | "hostile_crit_damage_reduction"

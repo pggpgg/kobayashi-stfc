@@ -18635,7 +18635,7 @@
             "TargetStateAny"
           ],
           "description": "On round start vs non-Armada Hostiles, Outposts and Outpost Retaliation Ships, if target has any state applied, V'ger Ilia increases your ship's Isolytic Cascade Damage by X (X at rank X) for 5 rounds.",
-          "modifier": "IsolyticDamage",
+          "modifier": "IsolyticCascadeDamage",
           "operation": "MultiplyAdd",
           "slot": "officer",
           "target": "SelfShip",
@@ -20135,7 +20135,7 @@
             1.0
           ],
           "conditions": [
-            "TargetIsArmada"
+            "EnemyGroupArmadas"
           ],
           "description": "Let's Rock'n'Roll! Increases Isolytic Cascade Damage by X against Group Armadas.",
           "modifier": "IsolyticCascadeDamage",
@@ -20383,8 +20383,8 @@
           "conditions": [
             "EnemyHullFaction"
           ],
-          "description": "Isolytic Diversity: increases Isolytic Damage by X versus Origin Sector [OGN] Hostiles and Armadas.",
-          "modifier": "IsolyticDamage",
+          "description": "Isolytic Diversity: increases Isolytic Cascade Damage by X versus Origin Sector [OGN] Hostiles and Armadas.",
+          "modifier": "IsolyticCascadeDamage",
           "operation": "Add",
           "slot": "officer",
           "target": "SelfShip",
@@ -20432,7 +20432,7 @@
           ],
           "description": "Tooth and Claw: Cat Spock increases your weapons base Critical Damage by X versus Origin Sector [OGN] Hostiles and Armadas.",
           "modifier": "CritDamage",
-          "operation": "Add",
+          "operation": "MultiplyAdd",
           "slot": "officer",
           "target": "SelfShip",
           "trigger": "CombatStart",

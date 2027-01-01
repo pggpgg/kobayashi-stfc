@@ -546,6 +546,16 @@ fn stat_to_officer_modifier(stat: &str) -> Option<AbilityModifierSpec> {
         }
         "base_piercing_stats_bonus" => Some(AbilityModifierSpec::BasePiercingStatsBonus),
         "base_armor_piercing_bonus" => Some(AbilityModifierSpec::BaseArmorPiercingBonus),
+        "base_shield_piercing_bonus" => Some(AbilityModifierSpec::BaseShieldPiercingBonus),
+        "base_accuracy_bonus" => Some(AbilityModifierSpec::BaseAccuracyBonus),
+        "cumulative_base_accuracy_bonus" => Some(AbilityModifierSpec::CumulativeBaseAccuracyBonus),
+        "base_dodge_bonus" => Some(AbilityModifierSpec::BaseDodgeBonus),
+        "cumulative_hostile_base_dodge_reduction" => {
+            Some(AbilityModifierSpec::CumulativeHostileBaseDodgeReduction)
+        }
+        "hostile_isolytic_damage_reduction" => {
+            Some(AbilityModifierSpec::HostileIsolyticDamageReduction)
+        }
         "cumulative_base_piercing_stats_bonus" => {
             Some(AbilityModifierSpec::CumulativeBasePiercingStatsBonus)
         }
@@ -615,6 +625,7 @@ fn stat_to_officer_modifier(stat: &str) -> Option<AbilityModifierSpec> {
         "shots" | "weapon_shots" | "shots_per_weapon" | "shots_per_attack" => {
             Some(AbilityModifierSpec::ShotsBonus)
         }
+        "flat_shots" => Some(AbilityModifierSpec::FlatShotsBonus),
         // Officer-rating modifiers (§3): consumed in `compute_officer_stat_runtime_bonus` via the
         // static_buffs map under the matching key name. The variant choice is informational for
         // tracing; the static_buffs accumulation keyed by the stat string is what the runtime

@@ -226,6 +226,7 @@ fn raw_to_record(
         raw.is_outpost,
         faction_id,
         loca_id,
+        systems.is_empty(),
     );
     let engagement_enemy_types = (inferred_enemy_type != EnemyType::RedMovingSpace)
         .then(|| EnemyTypes::single(inferred_enemy_type));

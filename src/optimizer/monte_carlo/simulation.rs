@@ -32,7 +32,7 @@ use std::sync::{Arc, Mutex};
 
 use super::scenario::{
     build_shared_scenario_data_from_registry_with_context, build_shared_scenario_data_standalone,
-    scenario_to_combat_input_from_shared, stable_scenario_seed_panel, DefenderOpponent,
+    scenario_to_combat_input_from_shared, stable_scenario_seed_panel, CrewInputs, DefenderOpponent,
     PlayerDefenderOfficerCrewOverride, ScenarioEngagementOverride, SharedScenarioData,
 };
 
@@ -496,6 +496,8 @@ fn unsupported_crew_health_effects_for_crew(
         | AbilityEffect::BaseArmorPiercingBonus(value)
         | AbilityEffect::BaseShieldPiercingBonus(value)
         | AbilityEffect::BaseAccuracyBonus(value)
+        | AbilityEffect::CumulativeBaseAccuracyBonus(value)
+        | AbilityEffect::CumulativeHostileBaseDodgeReduction(value)
         | AbilityEffect::OnHitBaseArmorPiercingBonus(value)
             if value != 0.0 =>
         {
@@ -642,7 +644,7 @@ fn build_chain_summary_and_hull(
 
 #[allow(clippy::too_many_arguments)]
 fn run_candidate_chain_monte_carlo(
-    shared: &SharedScenarioData,
+    crews: &CrewInputs,
     candidate: &CrewCandidate,
     seed: u64,
     max_iterations: usize,
@@ -652,7 +654,8 @@ fn run_candidate_chain_monte_carlo(
     progressive_abandon: Option<ProgressiveAbandonCfg>,
     seed_panel_policy: SeedPanelPolicy,
 ) -> SimulationResult {
-    let mut input = scenario_to_combat_input_from_shared(shared, candidate, seed);
+    let shared = crews.shared;
+    let mut input = crews.combat_input(candidate, seed);
     apply_seed_panel_policy(&mut input, shared, seed, seed_panel_policy);
     let loot_profile = if chain.secondary == ChainSecondaryObjective::MaxExpectedLoot {
         resolve_crew_loot_profile(shared, candidate)
@@ -816,7 +819,7 @@ fn run_candidate_chain_monte_carlo(
 
 #[allow(clippy::too_many_arguments)]
 fn run_candidate_monte_carlo(
-    shared: &SharedScenarioData,
+    crews: &CrewInputs,
     candidate: &CrewCandidate,
     seed: u64,
     max_iterations: usize,
@@ -825,7 +828,8 @@ fn run_candidate_monte_carlo(
     progressive_abandon: Option<ProgressiveAbandonCfg>,
     seed_panel_policy: SeedPanelPolicy,
 ) -> SimulationResult {
-    let mut input = scenario_to_combat_input_from_shared(shared, candidate, seed);
+    let shared = crews.shared;
+    let mut input = crews.combat_input(candidate, seed);
     apply_seed_panel_policy(&mut input, shared, seed, seed_panel_policy);
     let mut wins = 0usize;
     let mut stalls = 0usize;
@@ -1031,9 +1035,11 @@ impl SimulationResult {
 /// the shared Common Random Numbers (CRN) scenario seed panel without re-running or discarding
 /// earlier bracket trials. Exact sufficient statistics (counts + Welford mean/M2) match a single
 /// contiguous run over `0..target_trials` bit-for-bit.
+///
+/// It holds numbers only. The caller keeps the crew and passes the same one every time, so racing
+/// a wide pool never copies officer names.
 #[derive(Debug, Clone)]
 pub(crate) struct CandidateTrialAccumulator {
-    pub(crate) candidate: CrewCandidate,
     pub(crate) trials_done: usize,
     wins: usize,
     stalls: usize,
@@ -1058,9 +1064,8 @@ pub(crate) struct CandidateTrialAccumulator {
 }
 
 impl CandidateTrialAccumulator {
-    pub(crate) fn new(candidate: CrewCandidate) -> Self {
+    pub(crate) fn new() -> Self {
         Self {
-            candidate,
             trials_done: 0,
             wins: 0,
             stalls: 0,
@@ -1089,12 +1094,13 @@ impl CandidateTrialAccumulator {
     /// scenario seed panel derived from `seed`. Returns the number of newly executed trials.
     pub(crate) fn advance_to(
         &mut self,
-        shared: &SharedScenarioData,
+        candidate: &CrewCandidate,
+        crews: &CrewInputs,
         seed: u64,
         target_trials: usize,
         chain_grind: Option<&ChainGrindParams>,
     ) -> usize {
-        self.advance_to_with_trial_scores(shared, seed, target_trials, chain_grind, None)
+        self.advance_to_with_trial_scores(candidate, crews, seed, target_trials, chain_grind, None)
     }
 
     /// Same as [`Self::advance_to`], optionally recording the per-trial scalar ranking score
@@ -1103,7 +1109,8 @@ impl CandidateTrialAccumulator {
     /// intervals across counterfactual crew variants.
     pub(crate) fn advance_to_with_trial_scores(
         &mut self,
-        shared: &SharedScenarioData,
+        candidate: &CrewCandidate,
+        crews: &CrewInputs,
         seed: u64,
         target_trials: usize,
         chain_grind: Option<&ChainGrindParams>,
@@ -1112,7 +1119,8 @@ impl CandidateTrialAccumulator {
         if target_trials <= self.trials_done {
             return 0;
         }
-        let mut input = scenario_to_combat_input_from_shared(shared, &self.candidate, seed);
+        let shared = crews.shared;
+        let mut input = crews.combat_input(candidate, seed);
         apply_seed_panel_policy(&mut input, shared, seed, SeedPanelPolicy::CommonScenario);
         if self.unsupported_health.is_none() {
             self.unsupported_health = Some(unsupported_crew_health_effects(&input));
@@ -1128,7 +1136,7 @@ impl CandidateTrialAccumulator {
             if chain.secondary == ChainSecondaryObjective::MaxExpectedLoot
                 && !self.loot_profile_resolved
             {
-                self.loot_profile = resolve_crew_loot_profile(shared, &self.candidate);
+                self.loot_profile = resolve_crew_loot_profile(shared, candidate);
                 self.loot_profile_resolved = true;
             }
             let loot_on_primary = self
@@ -1194,10 +1202,7 @@ impl CandidateTrialAccumulator {
 
         if shared.single_fight_objective.is_loot() && !self.loot_profile_resolved {
             self.single_fight_objective = shared.single_fight_objective;
-            self.loot_profile = Some(resolve_crew_loot_profile_for_objective(
-                shared,
-                &self.candidate,
-            ));
+            self.loot_profile = Some(resolve_crew_loot_profile_for_objective(shared, candidate));
             self.loot_profile_resolved = true;
         }
 
@@ -1251,9 +1256,11 @@ impl CandidateTrialAccumulator {
         executed
     }
 
-    /// Snapshot current sufficient statistics into a [`SimulationResult`] with 95% intervals.
+    /// Snapshot the current statistics of `candidate` with 95% intervals. Code that only ranks
+    /// crews can pass an empty one.
     pub(crate) fn to_simulation_result(
         &self,
+        candidate: CrewCandidate,
         chain_grind: Option<&ChainGrindParams>,
     ) -> SimulationResult {
         let n_done = self.trials_done;
@@ -1321,7 +1328,7 @@ impl CandidateTrialAccumulator {
                 self.loot_m2,
             );
             return SimulationResult {
-                candidate: self.candidate.clone(),
+                candidate,
                 unsupported_crew_health_effects: self.unsupported_health,
                 trials_run: n_done,
                 win_rate,
@@ -1369,7 +1376,7 @@ impl CandidateTrialAccumulator {
         };
 
         let mut result = SimulationResult {
-            candidate: self.candidate.clone(),
+            candidate,
             unsupported_crew_health_effects: self.unsupported_health,
             trials_run: n_done,
             win_rate,
@@ -1413,11 +1420,12 @@ pub(crate) fn evaluate_candidates_crn_with_trial_scores(
     chain_grind: Option<&ChainGrindParams>,
 ) -> Vec<(SimulationResult, Vec<f64>)> {
     let iters = iterations.max(1);
+    let crews = CrewInputs::new(shared, candidates.len());
     let eval_one = |cand: &CrewCandidate| {
-        let mut acc = CandidateTrialAccumulator::new(cand.clone());
+        let mut acc = CandidateTrialAccumulator::new();
         let mut scores = Vec::with_capacity(iters);
-        acc.advance_to_with_trial_scores(shared, seed, iters, chain_grind, Some(&mut scores));
-        (acc.to_simulation_result(chain_grind), scores)
+        acc.advance_to_with_trial_scores(cand, &crews, seed, iters, chain_grind, Some(&mut scores));
+        (acc.to_simulation_result(cand.clone(), chain_grind), scores)
     };
     if monte_carlo_parallel_worthwhile(candidates.len(), candidates.len().saturating_mul(iters)) {
         candidates.par_iter().map(eval_one).collect()
@@ -1632,13 +1640,14 @@ pub(crate) fn run_monte_carlo_parallel_deduped_chunked_with_shared(
     } else {
         std::borrow::Cow::Owned(plan.unique.iter().map(|&i| candidates[i].clone()).collect())
     };
+    let crews = CrewInputs::new(shared, unique.len());
     let mut results = Vec::with_capacity(unique.len());
     for chunk in unique.chunks(max_unique_per_chunk.max(1)) {
         if !should_continue() {
             return None;
         }
         results.extend(run_monte_carlo_inner_with_leader(
-            shared,
+            &crews,
             chunk,
             iterations,
             seed,
@@ -2201,7 +2210,7 @@ fn run_monte_carlo_inner(
 ) -> Vec<SimulationResult> {
     let leader = abandon.map(|(cfg, k)| (cfg, Arc::new(Mutex::new(TopKLeader::new(k.max(1))))));
     run_monte_carlo_inner_with_leader(
-        shared,
+        &CrewInputs::new(shared, candidates.len()),
         candidates,
         iterations,
         seed,
@@ -2218,7 +2227,7 @@ fn run_monte_carlo_inner(
 /// finish). Pass `None` for no abandonment.
 #[allow(clippy::too_many_arguments)]
 fn run_monte_carlo_inner_with_leader(
-    shared: &SharedScenarioData,
+    crews: &CrewInputs,
     candidates: &[CrewCandidate],
     iterations: usize,
     seed: u64,
@@ -2238,7 +2247,7 @@ fn run_monte_carlo_inner_with_leader(
     let run_one = |candidate: &CrewCandidate| {
         let result = match chain_grind.as_ref() {
             None => run_candidate_monte_carlo(
-                shared,
+                crews,
                 candidate,
                 seed,
                 iterations,
@@ -2248,7 +2257,7 @@ fn run_monte_carlo_inner_with_leader(
                 seed_panel_policy,
             ),
             Some(c) => run_candidate_chain_monte_carlo(
-                shared,
+                crews,
                 candidate,
                 seed,
                 iterations,
@@ -2296,13 +2305,14 @@ fn run_monte_carlo_inner_variable_iterations(
     chain_grind: Option<ChainGrindParams>,
 ) -> Vec<SimulationResult> {
     debug_assert_eq!(candidates.len(), iterations_per_crew.len());
+    let crews = CrewInputs::new(&shared, candidates.len());
     let budget = |i: usize| iterations_per_crew[i].max(1);
     let run_at = |idx: usize| {
         let candidate = &candidates[idx];
         let it = budget(idx);
         match chain_grind.as_ref() {
             None => run_candidate_monte_carlo(
-                &shared,
+                &crews,
                 candidate,
                 seed,
                 it,
@@ -2312,7 +2322,7 @@ fn run_monte_carlo_inner_variable_iterations(
                 SeedPanelPolicy::CandidateDistinct,
             ),
             Some(c) => run_candidate_chain_monte_carlo(
-                &shared,
+                &crews,
                 candidate,
                 seed,
                 it,
@@ -2433,8 +2443,9 @@ mod tests {
                 None,
             );
             shared.single_fight_objective = OptimizationObjective::LootPerKill;
+            let crews = CrewInputs::new(&shared, 1);
             let full = run_candidate_monte_carlo(
-                &shared,
+                &crews,
                 &candidate,
                 42,
                 16,
@@ -2443,10 +2454,10 @@ mod tests {
                 None,
                 SeedPanelPolicy::CommonScenario,
             );
-            let mut acc = CandidateTrialAccumulator::new(candidate.clone());
-            acc.advance_to(&shared, 42, 4, None);
-            acc.advance_to(&shared, 42, 16, None);
-            let raced = acc.to_simulation_result(None);
+            let mut acc = CandidateTrialAccumulator::new();
+            acc.advance_to(&candidate, &crews, 42, 4, None);
+            acc.advance_to(&candidate, &crews, 42, 16, None);
+            let raced = acc.to_simulation_result(candidate.clone(), None);
             assert_eq!(
                 serde_json::to_value(&full.loot_per_kill).unwrap(),
                 serde_json::to_value(&raced.loot_per_kill).unwrap()
@@ -2504,7 +2515,7 @@ mod tests {
             );
             for (result, budget) in results.iter().zip(budgets) {
                 let reference = run_candidate_monte_carlo(
-                    &shared,
+                    &CrewInputs::new(&shared, 1),
                     &candidate,
                     42,
                     budget,
@@ -2906,7 +2917,7 @@ mod tests {
         // A threshold above 1 guarantees elimination at the first eligible check.
         // With a 64-trial batch and check_every=50, that check is trial 100.
         let result = run_candidate_monte_carlo(
-            &shared,
+            &CrewInputs::new(&shared, 1),
             &candidate,
             771,
             500,
@@ -2942,7 +2953,7 @@ mod tests {
         leader.update(2.0, 2.0);
         let leader = Mutex::new(leader);
         let result = run_candidate_monte_carlo(
-            &shared,
+            &CrewInputs::new(&shared, 1),
             &candidate,
             771,
             500,
@@ -2998,7 +3009,7 @@ mod tests {
         let mut actual = Vec::new();
         for batch in candidates.chunks(2) {
             actual.extend(run_monte_carlo_inner_with_leader(
-                &shared,
+                &CrewInputs::new(&shared, batch.len()),
                 batch,
                 500,
                 771,
@@ -3168,7 +3179,7 @@ mod tests {
         assert_eq!(rows.len(), pop.len());
         for (row, crew) in rows.iter().zip(&pop) {
             let reference = run_candidate_monte_carlo(
-                &shared,
+                &CrewInputs::new(&shared, 1),
                 crew,
                 42,
                 8,

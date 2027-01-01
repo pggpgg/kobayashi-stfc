@@ -6,16 +6,19 @@
 //! Join keys: CSV `AbilityID` == our `OfficerAbility.ability_id`; CSV `OfficerId` ==
 //! `Officer.source_officer_id` (resolved to a canonical id via `data/officers/id_registry.json`).
 //!
+//! Two verdict families in the sheet contradict better evidence and are replaced by the verdict
+//! derived from the ability's canonical conditions (see [`apply_corrections`]). The CSV stays as is.
+//!
 //! Usage: `cargo run --bin import_officer_eligibility [path/to/raw-officers.csv]`
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
-use kobayashi::data::officer::load_canonical_officers;
+use kobayashi::data::officer::{load_canonical_officers, Officer, OfficerAbility};
 use kobayashi::data::officer_eligibility::{
-    verdict_from_glyph, AbilityEligibility, EligibilityMatrix, EligibilityScenario,
-    ScenarioVerdict, DEFAULT_ELIGIBILITY_MATRIX_PATH,
+    derived_scenario_verdict, verdict_from_glyph, AbilityEligibility, EligibilityMatrix,
+    EligibilityScenario, EligibilityVerdict, ScenarioVerdict, DEFAULT_ELIGIBILITY_MATRIX_PATH,
 };
 use kobayashi::data::registry::merge_registry_entry_with_source;
 
@@ -37,6 +40,57 @@ fn data_version_from_stem(stem: &str) -> String {
     match stem.strip_prefix("raw-officers-") {
         Some(rest) => format!("cheat-sheet-{rest}"),
         None => format!("cheat-sheet-{stem}"),
+    }
+}
+
+/// `(scenario, sheet reason)` pairs whose `does_not_work` verdict is re-derived:
+/// - Invading Entities / `TargetNotArmada`: live Solo Squadron fights (PR #546) show these
+///   abilities firing, since a squadron is not an Armada.
+/// - Outpost Retaliators / `SelfDefending`: retaliators attack the ship holding the outpost, so it
+///   is the defender.
+const CORRECTIONS: [(EligibilityScenario, &str); 2] = [
+    (EligibilityScenario::InvadingEntities, "TargetNotArmada"),
+    (
+        EligibilityScenario::OutpostRetaliationAttackers,
+        "SelfDefending",
+    ),
+];
+
+/// Apply [`CORRECTIONS`] and print how many verdicts each one changed. A row whose other conditions
+/// are still false (e.g. `TargetNotInvadingEntity`) keeps `does_not_work`.
+fn apply_corrections(abilities: &mut BTreeMap<String, AbilityEligibility>, officers: &[Officer]) {
+    let catalog: HashMap<&str, &OfficerAbility> = officers
+        .iter()
+        .flat_map(|o| &o.abilities)
+        .filter_map(|a| Some((a.ability_id.as_deref()?, a)))
+        .collect();
+    for (scenario, reason) in CORRECTIONS {
+        let (mut changed, mut kept, mut unknown) = (0usize, 0usize, 0usize);
+        for row in abilities.values_mut() {
+            let Some(cell) = row.scenarios.get_mut(scenario.as_key()) else {
+                continue;
+            };
+            if cell.verdict != EligibilityVerdict::DoesNotWork
+                || cell.reason.as_deref() != Some(reason)
+            {
+                continue;
+            }
+            let Some(ability) = catalog.get(row.ability_id.as_str()) else {
+                unknown += 1;
+                continue;
+            };
+            match derived_scenario_verdict(ability, scenario) {
+                Some(derived) if derived.verdict != EligibilityVerdict::DoesNotWork => {
+                    *cell = derived;
+                    changed += 1;
+                }
+                _ => kept += 1,
+            }
+        }
+        println!(
+            "Correction {} / {reason}: {changed} changed, {kept} kept does_not_work, {unknown} not in catalog",
+            scenario.as_key()
+        );
     }
 }
 
@@ -202,6 +256,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
 
+    // Required, not best-effort: without the catalog the corrections would silently not apply.
+    let officers = load_canonical_officers(&canonical_path)
+        .map_err(|e| format!("Read {}: {e}", canonical_path.display()))?;
+    apply_corrections(&mut abilities, &officers);
+
     let matrix = EligibilityMatrix {
         data_version: Some(data_version.clone()),
         source: Some("community_spreadsheet".to_string()),
@@ -238,41 +297,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("  {t} ({n}): {}", type_counts.get(t).copied().unwrap_or(0));
     }
 
-    match load_canonical_officers(&canonical_path) {
-        Ok(officers) => {
-            let csv_ids: HashSet<&str> = matrix.abilities.keys().map(String::as_str).collect();
-            let mut catalog_ids: HashSet<String> = HashSet::new();
-            let mut catalog_by_slot: HashMap<String, usize> = HashMap::new();
-            let mut missing_by_slot: HashMap<String, usize> = HashMap::new();
-            for o in &officers {
-                for a in &o.abilities {
-                    let Some(id) = a.ability_id.as_deref() else {
-                        continue;
-                    };
-                    catalog_ids.insert(id.to_string());
-                    *catalog_by_slot.entry(a.slot.clone()).or_default() += 1;
-                    if !csv_ids.contains(id) {
-                        *missing_by_slot.entry(a.slot.clone()).or_default() += 1;
-                    }
+    {
+        let csv_ids: HashSet<&str> = matrix.abilities.keys().map(String::as_str).collect();
+        let mut catalog_ids: HashSet<String> = HashSet::new();
+        let mut catalog_by_slot: HashMap<String, usize> = HashMap::new();
+        let mut missing_by_slot: HashMap<String, usize> = HashMap::new();
+        for o in &officers {
+            for a in &o.abilities {
+                let Some(id) = a.ability_id.as_deref() else {
+                    continue;
+                };
+                catalog_ids.insert(id.to_string());
+                *catalog_by_slot.entry(a.slot.clone()).or_default() += 1;
+                if !csv_ids.contains(id) {
+                    *missing_by_slot.entry(a.slot.clone()).or_default() += 1;
                 }
             }
-            let csv_not_in_catalog = csv_ids
-                .iter()
-                .filter(|id| !catalog_ids.contains(**id))
-                .count();
-            eprintln!("Catalog abilities by slot (count / missing-from-CSV):");
-            for slot in ["captain", "officer", "below_decks"] {
-                eprintln!(
-                    "  {slot}: {} / {}",
-                    catalog_by_slot.get(slot).copied().unwrap_or(0),
-                    missing_by_slot.get(slot).copied().unwrap_or(0),
-                );
-            }
-            eprintln!("CSV ability ids not present in catalog: {csv_not_in_catalog}");
         }
-        Err(e) => eprintln!(
-            "[import_officer_eligibility] warning: cannot load canonical officers for coverage report: {e}"
-        ),
+        let csv_not_in_catalog = csv_ids
+            .iter()
+            .filter(|id| !catalog_ids.contains(**id))
+            .count();
+        eprintln!("Catalog abilities by slot (count / missing-from-CSV):");
+        for slot in ["captain", "officer", "below_decks"] {
+            eprintln!(
+                "  {slot}: {} / {}",
+                catalog_by_slot.get(slot).copied().unwrap_or(0),
+                missing_by_slot.get(slot).copied().unwrap_or(0),
+            );
+        }
+        eprintln!("CSV ability ids not present in catalog: {csv_not_in_catalog}");
     }
 
     Ok(())

@@ -1,14 +1,14 @@
 //! Raw all-defense semantics, separate from choosing a combat officer-stat source.
-use kobayashi::combat::effect_spec_compile::compile_officer_combat_spec;
+use kobayashi::combat::effect_spec_compile::{compile_condition, compile_officer_combat_spec};
 use kobayashi::combat::{
-    simulate_combat, Ability, AbilityClass, AbilityCondition, AbilityEffect, AttackerStats,
-    Combatant, CrewConfiguration, CrewSeat, CrewSeatContext, CrewStatAxis, CrewStatScaledTarget,
+    simulate_combat, Ability, AbilityClass, AbilityEffect, AttackerStats, Combatant,
+    CrewConfiguration, CrewSeat, CrewSeatContext, CrewStatAxis, CrewStatScaledTarget,
     DefenderStats, HostileMitigationParams, ShipType, SimulationConfig, TimingWindow, TraceMode,
 };
 use kobayashi::data::combat_effect_spec::CombatEffectSpec;
 use kobayashi::lcars::{
-    build_officer_model_file_default, index_lcars_officers_by_id, resolve_crew_to_buff_set,
-    LcarsLevelStats, ResolveOptions,
+    build_officer_model_file_default, index_lcars_officers_by_id, lcars_condition_to_spec,
+    map_canonical_condition_token, resolve_crew_to_buff_set, LcarsLevelStats, ResolveOptions,
 };
 
 #[test]
@@ -52,10 +52,10 @@ fn tom_paris_rank_four_defers_crew_defense_pre_all_and_preserves_hostile_gate() 
             on_hit: false,
         }
     );
-    assert_eq!(
-        crew.seats[0].ability.condition,
-        Some(AbilityCondition::DefenderIsNpcHostile)
-    );
+    // `EnemyHostile` is a compound per-engagement gate, not the bare NPC-hostile leaf.
+    let token = map_canonical_condition_token("EnemyHostile").unwrap();
+    let gate = compile_condition(&lcars_condition_to_spec(&token).unwrap()).unwrap();
+    assert_eq!(crew.seats[0].ability.condition, Some(gate));
 }
 
 #[test]

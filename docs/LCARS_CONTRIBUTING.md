@@ -80,7 +80,10 @@ Use this table when you convert data from the game or from a spreadsheet:
 | CritChance                                 | stat_modify → crit_chance                        |
 | CritDamage                                 | stat_modify → crit_damage                        |
 | AllDamage, OfficerStatAttack               | stat_modify → weapon_damage                      |
-| ShipArmor, AllDefenses, OfficerStatDefense | stat_modify → armor / shield_mitigation          |
+| AllDefenses                                | stat_modify → base_mitigation_stats_bonus        |
+| OfficerStatDefense                         | stat_modify → officer_defense                    |
+| ShipArmor, ShipDodge                       | stat_modify → base_armor_bonus / base_dodge_bonus |
+| Accuracy                                   | stat_modify → base_accuracy_bonus                |
 | ArmorPiercing, AllPiercing                 | stat_modify → shield_pierce                      |
 | ShieldHPMax                                | stat_modify → shield_hp (multiply)               |
 | HullHPMax                                  | stat_modify → hull_hp (multiply)                 |
@@ -99,7 +102,8 @@ Use this table when you convert data from the game or from a spreadsheet:
 | CombatStart             | on_combat_start |
 | RoundStart              | on_round_start  |
 | EnemyTakesHit, HitTaken | on_hit          |
-| ShieldsDepleted         | on_shield_break |
+| ShieldsDepleted         | on_own_shield_break (the shields of your ship) |
+| TargetShieldsDepleted   | on_enemy_shield_break (the shields of the opponent) |
 | Kill, EnemyKilled       | on_kill         |
 
 ## Validation

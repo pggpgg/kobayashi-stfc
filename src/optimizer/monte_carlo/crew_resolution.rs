@@ -68,11 +68,7 @@ pub(crate) fn roster_officer_ids_from_candidate(
 ) -> Vec<String> {
     let mut out = Vec::new();
     let mut push = |raw: &str| {
-        if is_empty_or_placeholder(raw) {
-            return;
-        }
-        let (lookup_name, _) = split_name_and_tier(raw);
-        let Some(o) = officers_by_name.get(&normalize_lookup_key(&lookup_name)) else {
+        let Some(o) = catalog_officer(raw, officers_by_name) else {
             return;
         };
         if !out.iter().any(|id| id == &o.id) {
@@ -87,6 +83,17 @@ pub(crate) fn roster_officer_ids_from_candidate(
         push(n);
     }
     out
+}
+
+/// Officer in a crew slot: `None` for an empty slot and for a name that is not in the catalog.
+pub(crate) fn catalog_officer<'a>(
+    raw: &str,
+    officers_by_name: &'a HashMap<String, Officer>,
+) -> Option<&'a Officer> {
+    if is_empty_or_placeholder(raw) {
+        return None;
+    }
+    officers_by_name.get(&normalize_lookup_key(&split_name_and_tier(raw).0))
 }
 
 pub(crate) fn index_officers_by_name(officers: Vec<Officer>) -> HashMap<String, Officer> {

@@ -2757,6 +2757,36 @@ pub(crate) fn compute_officer_stat_runtime_bonus_from_parts<'a>(
     }
 }
 
+/// Setup factors of maximum hull and shield HP.
+///
+/// Officer Health contributes to the same native MULT pool as HP research, buildings and
+/// technology, rather than multiplying the completed pool again.
+fn max_hp_pools(
+    bonuses: &ProfileBonusLookup<'_>,
+    officer_health_bonus: f64,
+    static_health: StaticHealthPoolBonus,
+) -> (f64, f64) {
+    (
+        1.0 + bonuses.get("hull_hp") + officer_health_bonus + static_health.hull_fraction,
+        1.0 + bonuses.get("shield_hp") + officer_health_bonus + static_health.shield_fraction,
+    )
+}
+
+/// The maximum-HP factors that [`apply_profile_to_attacker_with_health_pool`] applies, for
+/// officer Health that changes after fight setup.
+pub(crate) fn setup_max_hp_pools(
+    profile: &PlayerProfile,
+    owner_faction_slug: Option<&str>,
+    officer_health_bonus: f64,
+    static_health: StaticHealthPoolBonus,
+) -> (f64, f64) {
+    max_hp_pools(
+        &ProfileBonusLookup::new(profile, owner_faction_slug),
+        officer_health_bonus,
+        static_health,
+    )
+}
+
 /// Apply effective_bonuses to attacker Combatant (multipliers and additive bonuses).
 ///
 /// Officer-stat contributions (§2 of `docs/OFFICER_STAT_FORMULA.md`) are passed in precomputed via
@@ -2837,10 +2867,7 @@ pub fn apply_profile_to_attacker_with_health_pool_and_target_weapon_bonus(
     // +350% officer_bonus yielded ~94.6x vs ~98.1x weapon scaling, ratio 1.037x rather than
     // multiplicative 2.25x).
     let weapon = 1.0 + gb("weapon_damage") + osr.attack_bonus + extra_wd;
-    // Officer Health contributes to the same native MULT pool as HP research,
-    // buildings and technology, rather than multiplying the completed pool again.
-    let hull_hp = 1.0 + gb("hull_hp") + osr.health_bonus + static_health.hull_fraction;
-    let shield_hp = 1.0 + gb("shield_hp") + osr.health_bonus + static_health.shield_fraction;
+    let (hull_hp, shield_hp) = max_hp_pools(&bonus_lookup, osr.health_bonus, static_health);
     let hull_hp_flat = gb("hull_hp_flat");
     let shield_hp_flat = gb("shield_hp_flat");
     let isolytic_damage_add = gb("isolytic_damage");
@@ -3226,6 +3253,7 @@ mod tests {
             opponent_scope: OfficerStatOpponentScope::AllCrewed,
             runtime_condition: None,
             timing: TimingWindow::RoundStart,
+            cumulative: false,
         };
         assert_eq!(evaluate(&[own], &[dynamic]), None);
     }

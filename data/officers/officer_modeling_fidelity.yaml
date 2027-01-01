@@ -2,9 +2,8 @@
 # Keys must be LCARS officer ids (see officers.lcars.yaml). Regenerate the doc after edits:
 #   cargo run --bin generate_officer_scorecard
 
-harry-mudd-374d5f: "Captain shield mitigation is unsupported and diagnosed: the source's rank values [0.18, 0, 0] conflict with the advertised fixed 98% and their rank encoding is unverified."
 eurydice-18b643: "Captain reactive ShieldDamageTaken weapon-damage stacking (<= L70) and bridge chance-gated SelfShieldBreak 5% max-shield restore (<= L70, ChanceShieldRegenMaxFraction) are both modeled."
-chang-ecc238: "Bridge enemy_delay on crit (on_critical) when defender hull breach active; DefenderFireDelay skips counter-fire. Captain weapon bonus uses hull_hp <60% gate."
+chang-ecc238: "Bridge enemy_delay on every crit against a breached opponent, in any round; DefenderFireDelay skips counter-fire. Captain weapon bonus uses hull_hp <60% gate."
 damar-796eb0: "Captain and bridge effects require a qualifying critical hit and a weapon-scoped grant. Both are unsupported and diagnosed. The bridge effect reduces opponent critical damage for three rounds."
 gaila-3d387a: "Bridge additive opponent critical-damage reduction against hostiles through level 70 is modeled via HostileCritDamageReduction (additive percentage points); captain Parsteel reward is non-combat."
 gossa-dafefb: "Bridge RoundStart multiplicative opponent critical-damage reduction vs Borg Solo Armadas (faction 2943562711, 1R refreshed each round) and below-decks cumulative raw AllDefenses vs Assimilated players are both modeled."
@@ -32,12 +31,12 @@ nero-1aeca9: "Bridge burning state retains its source-declared two-round duratio
 harry-kim-a79fdf: "Native English identity binds source 497650232 to Harry Kim: below-decks Ashes to Ashes applies Burning (Tal-not-on-bridge gate); Voyager active-ability cost efficiency is non-combat. The prior catalog swapped this officer with Neelix."
 neelix-c8a380: "Native English identity binds source 1458469333 to Neelix: below-decks Morale, with non-combat reputation officer ability. The prior catalog swapped this officer with Harry Kim."
 tom-paris-3640cc: "Officer HitTaken CritDamage Add (2246984954, 1R) stacks per incoming enemy weapon attack via DamageTakenCritStack (verified alongside Byr Ch'Kelrer 2757146314). Below-decks CombatStart AllDefenses (3192273655, MultiplyBaseAdd, Defense, EnemyHostile) is modeled via the unified op 5 PRE_ALL crew-Defense formula: (ship_base_defense + coeff * effective_crew_defense) * (1 + launch_defense_pool + combat_start_defense_pool), verified against both the 2026-10-26 Realta captain swap (0.0000 pp gap) and 2026-11-26 Vi'Dar vs L57 capture (0.706674 vs 0.706690 observed). Requires saved officer levels; stays inert with diagnostics when crew levels are unknown."
-uhura-ea117c: "Captain shield-break enemy_delay: DefenderFireDelay skips defender counter-fire for N rounds; chance from rank scaling."
+uhura-ea117c: "Captain: when the own shields are depleted, one rank-scaled roll delays the opponent's next weapon fire by one round (value 1; DefenderFireDelay at SelfShieldBreak). Bridge raises raw Accuracy in the shared raw-stat pool."
 kuron-15cda2: "Captain self_recharge at combat start modeled as +100% shots round 1 (ShotsBonus proxy; recharge≈double-shots hypothesis). ModuleKinetic gate honored: bonus applies to kinetic weapons only (weapon_type from ships_extended/hostile components; untyped weapons match leniently)."
 pon-a2ddd4: "Captain enemy_delay 3R at combat begin vs player defender on Explorer is gated on SelfDefending (inert on default attack path; active when attacker_is_defending is set or defending in PvP); bridge TimedHostileCritChanceReduction 3R at round start on Explorer with Morale is modeled."
 rom-621ae3: "Captain enemy_delay 1R at combat begin vs station (EnemySentinel + SelfAttacking); inactive vs default NPC hostiles."
-strike-team-ortegas-d9df30: "Bridge AllReloadSpeed vs player on BB: canonical trigger RoundStart (ability_id 1842949267); tooltip 'weapons shot by them' is flavor. Sim uses on_round_start enemy_delay 1R — matches upstream."
-vixis-9eec06: "Captain enemy_delay 2R at round start; chance rank-scaled."
+strike-team-ortegas-d9df30: "Bridge AllReloadSpeed vs player on BB: canonical trigger RoundStart (ability_id 1842949267); tooltip 'weapons shot by them' is flavor. The simulator rolls a one-round enemy delay at every round start, which matches upstream."
+vixis-9eec06: "Captain rolls at every round start to delay the opponent weapon fire by one round (value 1; the text says one round, num_rounds=2 is not the delay); chance rank-scaled."
 zeph-21ee5c: "AddRandomState vs NPC hostiles at round start: rank-scaled proc chance; weighted 8:4:2 Morale / Hull Breach / Burning on defender; defender Morale boosts counter-fire primary pierce (BB/INT)."
 doctor-t-ana-b98f82: "AddRandomState vs player defenders only (PvP); same weighted states and rank proc as Zeph; inactive in default hostile optimize."
 kras-a47042: "PvP-only: captain Art of War debuffs opponent captain maneuver; bridge Know Your Enemy debuffs enemy bridge officer stats (no-op vs NPC hostiles)."
@@ -51,23 +50,23 @@ d-jaoki-baa18f: "Captain battle-won Health remains unsupported and diagnosed; br
 d-vana-tendi-9fabf0: "Bridge passive OfficerStatHealth; BD passive hull_hp."
 dezoc-381416: "Bridge OfficerStatAll at combat start (AND: solo_armadas + defender hull faction) via pending; BD Assimilate (on_round_start when defender hull <95%) applies to a player defender only (inert vs NPC hostiles)."
 harry-mudd-374d5f: "Captain CombatBegin ShieldMitigation (2186472721, +0.18 for R1-R2 vs hostiles <= L70) is modeled via ChanceAttackerShieldMitigationBonus with chance-synergy (0.40 base up to 0.80 with full synergy; verified across 2026-12-29 N1 captures #33-#35: 1.000 shield mitigation R1-R2, 0.800 R3+); bridge CombatBegin shots bonus uses the same <= L70 gate."
-javaid-fdff59: "Cap passive shield_piercing tag; bridge passive armor."
+javaid-fdff59: "Captain raises raw Shield Piercing and bridge raises raw Armor on a Battleship. Both percentages join the raw-stat pool and act through the mitigation curve."
 kang-55e67a: "Cap on_combat_start hull_breach; bridge CombatStart Accuracy (MultiplyBaseAdd, Attack) is modeled via unified op 5 PRE_ALL single-axis Accuracy."
 kathryn-janeway-bd4a19: "Cap reactive HullDamageTaken AttackerShieldMitigationBonus 1R vs NPC hostiles; bridge isolytic_cascade_damage at combat start."
-kerla-6cdf45: "Cap ShipDodge on_shield_break; bridge crit_damage at combat start."
+kerla-6cdf45: "Captain raises raw Dodge from the moment the own shields are depleted until the end of the fight (BaseDodgeBonus at SelfShieldBreak); bridge crit_damage at combat start."
 kira-nerys-a5253a: "Bridge enemy ShieldMitigation is gated on SelfAtAssault2 (engagement_includes: assaults; inert on default ship-vs-hostile path); BD crit_chance at combat start."
-kirk-1323b6: "Cap OfficerStatAll on_round_start when Morale active (1R) — Phase 4d 3-axis per-round path (attack/defense/health). Bridge on_round_start Morale proc separate."
-kumak-c5b0db: "Cap OfficerStatAll on_round_start via Phase 4d per-round path; bridge BaseMitigationStatsBonus on_round_start when defender burning (raw mitigation curve)."
+kirk-1323b6: "Captain OfficerStatAll holds in every round with Morale active (Phase 4d 3-axis per-round path: attack/defense/health). Bridge rolls Morale at every round start and each success lasts two rounds (TimedMorale)."
+kumak-c5b0db: "Captain OfficerStatAll adds one grant per round start (no num_rounds, so grants stack) via the Phase 4d per-round path; bridge BaseMitigationStatsBonus on_round_start when defender burning (raw mitigation curve)."
 l-nar-ae14f4: "Captain SelfBridge Health pool and bridge CombatStart AllDamage (MultiplyBaseAdd, Attack, vs Romulan) POST_ALL pre-crit flat weapon damage are both modeled."
-mara-bd3ca6: "Cap weapon_damage at combat start; bridge enemy ShipDodge on_round_end."
-marcus-073931: "Captain morale timing remains approximate; bridge CombatStart ShieldPiercing (MultiplyBaseAdd, Defense) is modeled via unified op 5 PRE_ALL single-axis Shield Piercing."
+mara-bd3ca6: "Captain weapon_damage at combat start; bridge removes raw Dodge from a breached non-armada opponent at every round end. Reductions add up and stop at zero Dodge (CumulativeHostileBaseDodgeReduction)."
+marcus-073931: "Captain rolls Morale at every round start while the opponent hull is below 80%, and each success lasts three rounds (TimedMorale); bridge CombatStart ShieldPiercing (MultiplyBaseAdd, Defense) is modeled via unified op 5 PRE_ALL single-axis Shield Piercing."
 martok-89ef39: "Cap weapon_damage at combat start; bridge CombatStart ShipDodge (MultiplyBaseAdd, Defense) is modeled via unified op 5 PRE_ALL single-axis Dodge."
 mitchell-0217f7: "Captain SelfBridge stat pool is gated on SelfAtStation (active when attacker_at_station is set or on the defending crew in pvp_station raids); bridge reactive CriticalShotTaken 1R BaseWeaponDamageBonus is modeled."
 nesmith-8d3e34: "Cap enemy ShieldMitigation (literal_false); bridge apex_barrier at combat start."
 next-gen-crusher-0de02d: "Captain SelfBridge Health pool is represented; bridge captain-maneuver effect uses the existing proxy."
 next-gen-data-5e7215: "Captain SelfBridge stat pool and bridge passive weapon damage are both represented."
 ro-mudd-21a89a: "Captain SelfCaptain stat pool and bridge CombatStart AllDamage (MultiplyBaseAdd, Attack, rank-scaled chance) POST_ALL pre-crit flat weapon damage are both modeled."
-seven-of-eleven-e45727: "Cap shots_per_attack at combat start; bridge passive OfficerStatHealth."
+seven-of-eleven-e45727: "Captain rolls once at combat start for two extra shots per weapon, kept for the whole fight (ShotsPerAttack Add is a shot count, not a percentage); bridge passive OfficerStatHealth."
 snw-hemmer-330aae: "Bridge CombatStart AllDefenses vs Survey hostiles (MultiplyBaseAdd, Health) is modeled via unified op 5 PRE_ALL defense; below-deck crew Health is represented."
 snw-james-kirk-6f6300: "Cap enemy ShieldMitigation at combat start; bridge weapon_damage at combat start."
 snw-pike-c94ac4: "Cap self + bridge enemy ShieldMitigation at combat start (AND gates)."
@@ -80,7 +79,7 @@ tos-uhura-44419b: "Captain RoundStart TimedHostileCritChanceReduction (1R while 
 vella-7ab77e: "Cap weapon_damage at combat start; bridge passive OfficerStatHealth."
 vil-winn-adami-6c42f3: "Bridge enemy ShieldMitigation lasts three rounds. Below-deck CombatStart additive opponent critical-damage reduction in PvP is modeled symmetrically on attacker and PvP defender crews."
 wesley-crusher-834fce: "Captain CombatStart AllDamage vs hostiles (MultiplyBaseAdd, Attack) is modeled as POST_ALL pre-crit flat weapon damage; bridge SelfOfficer stat pool folds into effective crew Attack at combat start."
-woteln-c67650: "Cap weapon_damage at combat start; bridge passive ShipDodge (ship-type gate)."
+woteln-c67650: "Captain weapon_damage at combat start; bridge raises raw Dodge on an Interceptor through the raw-stat pool."
 
 # June 2026 stfc.space refresh — Starfleet Academy / Emerald Chain batch (ROADMAP item 17).
 # These officers are predominantly Wave Defense / PvP / Outpost / economy-gated, so most rows are
@@ -94,8 +93,8 @@ deidamia-50f1da: "No captain (Chain of Command). Bridge isolytic_cascade_damage 
 
 # July 2026 Update 92 (IDIC) batch — Origin Sector [OGN] Spock trio (synergy group 54).
 # OGN gating uses EnemyHullFaction faction_id=3132466015 (shared by Quantum Adjudicator / Guardian / Tesseract).
-female-spock-c21a12: "Captain Enterprising Mind is Isogenite loot (economy → :non_combat; upstream rank 4-5 values unpublished, stored as 0). Bridge isolytic_damage at combat start is OGN-faction-gated: active only vs Origin Sector hostiles/armadas."
-cat-spock-61edec: "No captain (Chain of Command). Bridge base crit_damage at combat start is OGN-faction-gated (up to 25,000% at rank 5 — matches Update 92 notes). BD apex_barrier vs non-Armada hostiles is unconditional on the default hostile path."
+female-spock-c21a12: "Captain Enterprising Mind is Isogenite loot (economy → :non_combat; upstream rank 4-5 values unpublished, stored as 0). Bridge isolytic_cascade_damage at combat start (the text says Isolytic Cascade; the upstream modifier says IsolyticDamage) is OGN-faction-gated: active only vs Origin Sector hostiles/armadas."
+cat-spock-61edec: "No captain (Chain of Command). Bridge multiplies base Critical Damage by 1 + 250 at rank 5 (25,000%, matches Update 92 notes) at combat start, OGN-faction-gated. BD apex_barrier vs non-Armada hostiles is unconditional on the default hostile path."
 ambassador-spock-e7945f: "No captain (Chain of Command). Bridge isolytic_defense at combat start is OGN-faction-gated. BD My Mine to Your Mine is node-defense-only (SelfMining → literal_false): inert in all sim paths."
 
 # November 2026 Update 96 batch — Wave Defense, Ra'Ul Reaver PvP, and Planetfall (Infusion / Polaron).
@@ -114,7 +113,7 @@ planetfall-m-benga-31eae2: "Infusion Dissection grants +10% to +150% Infusion Ca
 
 # QA #413 quick wins — seat alignment and single-axis ArmorPiercing quarantine.
 fcm-data-3b9e4d: "Captain Plexurus of Borg (1610205778) is in its verified captain seat (+ShotsPerAttack for 2 rounds vs Group Armadas); bridge Through Space and Time (ArmadaLoot) is economy → :non_combat."
-azetbur-7eff22: "Captain kinetic-hit Hull Breach gate remains unmodeled; bridge EnemyTakesHit ArmorPiercing MultiplyAdd (3301945997) is modeled as cumulative post-volley single-axis Armor Piercing pool addition."
+azetbur-7eff22: "Captain rolls a two-round Hull Breach on landed kinetic weapon shots (untyped weapons match leniently; per-shot rolls follow the capture of the identical Arix text); bridge EnemyTakesHit ArmorPiercing MultiplyAdd (3301945997) is modeled as cumulative post-volley single-axis Armor Piercing pool addition."
 honorguard-worf-8ac58c: "Captain crew-Attack-scaled ArmorPiercing on crit vs players (2884241557) is quarantined as unsupported with diagnostics rather than mapped to damage-through shield_pierce."
 m-ral-986e7a: "Captain ShipLaunched ArmorPiercing MultiplyAdd (508362235) is modeled via single-axis base Armor Piercing pool addition (verified against 2026-11-26 Fight E Vi'Dar capture: +35% × 13,089 = +4,581.15 AP without touching Shield Piercing or Accuracy)."
 paul-stamets-4aa6ab: "Bridge CombatStart enemy ArmorPiercing MultiplySub vs players while defending (862911683) is modeled as single-axis opponent base Armor Piercing pool reduction."
@@ -122,7 +121,7 @@ paul-stamets-4aa6ab: "Bridge CombatStart enemy ArmorPiercing MultiplySub vs play
 # Unified op 5 (MultiplyBaseAdd) & op 6 (MultiplyBaseSub) verified unlocks (#423).
 beverly-crusher-74b2d7: "Captain RoundStart ShieldHPRepair (MultiplyBaseAdd, Health, EnemyHostile) is modeled as direct flat shield repair (verified against 2026-11-26 Fight 1 Vi'Dar capture: 193,144 SHP/round); bridge CombatStart AllDefenses (MultiplyBaseAdd, Defense, EnemyHostile) is modeled via unified op 5 PRE_ALL defense."
 mirek-953093: "Bridge CombatStart AllDamage vs Federation (MultiplyBaseAdd, Defense) is modeled as POST_ALL pre-crit flat weapon damage (verified against 2026-11-26 Fight 3 Vi'Dar, Fight 5 Realta, and Fight B Realta Pike×Mirek captures)."
-spock-c04738: "Bridge RoundStart ShieldHPRepair while Morale active (MultiplyBaseAdd, Defense) is modeled as direct flat shield repair (zero ship shield-HP pool multiplication)."
+spock-c04738: "Captain adds one raw Accuracy grant per round start (CumulativeBaseAccuracyBonus); bridge RoundStart ShieldHPRepair while Morale active (MultiplyBaseAdd, Defense) is modeled as direct flat shield repair (zero ship shield-HP pool multiplication)."
 the-doctor-327fc3: "Bridge HullDamageTaken AllDefenses (MultiplyBaseAdd, 2R, Health, EnemyHostile) is modeled as reactive PRE_ALL defense stacking per damaging volley."
 changeling-kira-666ebe: "Bridge EnemyTakesHit enemy AllDefenses MultiplyBaseSub vs Armadas (2108234991, Attack) is modeled as cumulative per-weapon-attack flat enemy defense subtraction via OnHitHostileAllDefensesFlatSub (verified against 2026-12-29 T9 L45 Stella vs L40 Exchange High Security Vault capture: mitigation steps once per sub-round attack from 0.160816 to 0.153832 across 8 weapon volleys, constant across all shots within each volley)."
 tal-c3e4eb: "Bridge RoundStart enemy HullHPRepair MultiplySub while defender Burning (3206018140, <= L60 non-Armada/non-InvadingEntity) is modeled via DefenderHullMaxDrainPerRound reducing effective max hull and current hull by X% of base max hull each round while round-end Burning ticks scale off effective max hull (verified to 0.00 HHP error across all 7 rounds against 2026-12-29 Realta Georgiou+Tal vs L38 Freebooter Interceptor capture)."
@@ -134,5 +133,16 @@ leslie-975ce0: "Captain Minor Damage Control (2079302126) is modeled as RoundEnd
 charvanek-0f1b5c: "Captain RoundStart Burning (3R, 3930256423) is gated on remaining hull below 80% of fight-start hull; bridge CombatStart ArmorPiercing (MultiplyBaseAdd, Health) is modeled via unified op 5 PRE_ALL single-axis Armor Piercing."
 michael-burnham-6c711c: "Bridge HullDamageTaken enemy ShieldHPRepair MultiplyBaseSub vs players (2958606151, Attack) is modeled via unified op 6 reactive flat enemy shield drain."
 byr-ch-kelrer-090eff: "Bridge HitTaken CritDamage Add (2757146314, num_rounds=4, +0.05..+0.25 per incoming enemy weapon volley) stacks per enemy attack via DamageTakenCritStack (verified against 2026-12-29 S.S. Revenant vs Borg Type 03.2 Solo Armada logs #29-#32: 12 active stacks -> 12.84x crit multiplier vs 12.80x live)."
-qa-ug-a165bf: "Captain RoundStart enemy AllDefenses MultiplySub (4197012360, SelfHasHullBreach, non-Armada/non-ASB) is modeled via CumulativeHostileBaseDefenseStatsReduction (verified against 2026-12-29 N8a/b captures #47-#49 vs Mirror Universe Hull-Breach hostiles: R1 mitigation drops 0.2507 -> 0.1920, R2 drops further; simulator retains the standard 0.16 mitigation floor)."
+qa-ug-a165bf: "Captain RoundStart enemy AllDefenses MultiplySub (4197012360, SelfHasHullBreach, non-Armada/non-ASB) is modeled via CumulativeHostileBaseDefenseStatsReduction (verified against 2026-12-29 N8a/b captures #47-#49 vs Mirror Universe Hull-Breach hostiles: R1 mitigation drops 0.2507 -> 0.1920, R2 drops further; simulator retains the standard 0.16 mitigation floor). Bridge Accuracy adds one raw-stat grant at every round start with an own Hull Breach."
 barot-2d7be0: "Bridge BattleWon HullRepair remains quarantined: live 2026-12-29 N4 capture (#39, Serene Squall mining and defending vs Suliban chaser, btype=9) confirmed Barot OA (2398413031) did not trigger during a mining-node defense."
+
+# Text corrections cross-checked against the stfc.phd officer library and the upstream descriptions.
+arkady-94c81b: "Captain rolls Morale once when the own shields are depleted; a success lasts three rounds (TimedMorale at SelfShieldBreak). Bridge passive shield health."
+chakotay-a1f5df: "Captain shot bonus vs Armadas is a percentage without a time limit and lasts the whole fight; bridge crit chance stacks per landed hit for two rounds."
+jaylah-857412: "Bridge adds one to five whole shots to every weapon of a Franklin against Swarm hostiles (ShotsPerAttack Add → FlatShotsBonus). Captain hostile loot is non-combat."
+masriad-vael-50cf64: "Below decks adds crit chance for four rounds per incoming weapon attack from an Armada or Hostile (ReactiveDamageTaken); a multi-shot weapon counts once. Bridge apex_barrier vs Invading Entities at combat start."
+mudd-32546a: "Bridge weapon damage starts when the own shields are depleted and stays for the rest of the fight, against opponents through level 70."
+snw-pelia-9d33f1: "Bridge subtracts percentage points from the isolytic damage of non-armada hostiles (HostileIsolyticDamageReduction); the text says damage received, so it is not own Isolytic Defense. Below decks adds own Isolytic Defense."
+v-ger-ilia-25aa9f: "Bridge isolytic_cascade_damage at round start while the target has any state (the text says Isolytic Cascade; the upstream modifier says IsolyticDamage). Whether the five-round grants of consecutive rounds overlap is unverified, so one grant is modeled."
+yan-agh-dd8637: "Captain weapon damage starts when the opponent shields are depleted and stays for the rest of the fight; bridge crew-Health-scaled weapon damage vs Romulan ships."
+zefram-cochrane-f8a1c2: "Bridge isolytic_cascade_damage applies to Group Armadas only, as the text says; below decks repairs hull damage of the previous round vs all Armadas."

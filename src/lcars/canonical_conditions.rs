@@ -33,6 +33,27 @@ fn lcars_defender_ship_type_is(slug: &str) -> LcarsCondition {
     c
 }
 
+fn lcars_engagement_includes(enemy_type: &str) -> LcarsCondition {
+    let mut c = lcars_cond_base("engagement_includes");
+    c.enemy_type = Some(enemy_type.to_string());
+    c
+}
+
+fn lcars_and(children: Vec<LcarsCondition>) -> LcarsCondition {
+    let mut c = lcars_cond_base("and");
+    c.conditions = Some(children);
+    c
+}
+
+/// Canonical armada target. Outpost Armadas use the armada hull class for mitigation but are not
+/// armadas for officer gates (cheat sheet and stfc.phd per-target status agree).
+fn lcars_target_is_armada() -> LcarsCondition {
+    lcars_and(vec![
+        lcars_defender_ship_type_is("armada"),
+        lcars_not(lcars_engagement_includes("outpost_armadas")),
+    ])
+}
+
 fn lcars_hostile_tag(tag: &str) -> LcarsCondition {
     let mut c = lcars_cond_base("defender_hostile_tag");
     c.tag = Some(tag.to_string());
@@ -144,9 +165,9 @@ pub fn map_canonical_condition_token(token: &str) -> Option<LcarsCondition> {
         "SelfOfficerTalNotOnBridge" => {
             return Some(lcars_cond_base("attacker_officer_tal_not_on_bridge"));
         }
-        // Kobayashi ship-vs-hostile scenario literal: non-ASB target.
+        // Alliance Assaults are the ASB fights.
         "TargetNotASB" => {
-            return Some(lcars_cond_base("literal_true"));
+            return Some(lcars_not(lcars_engagement_includes("assaults")));
         }
         // PvP/combat role gates (dynamic per perspective: attacking vs defending).
         "SelfAttacking" => {
@@ -223,36 +244,26 @@ pub fn map_canonical_condition_token(token: &str) -> Option<LcarsCondition> {
             retaliators.enemy_type = Some("outpost_retaliation_attackers".to_string());
             return Some(lcars_or(vec![outposts, retaliators]));
         }
-        // Non-Armada NPC hostiles OR Solo Outposts (Caleb Mir bridge: works on red hostiles,
-        // Wave Defense, Outpost Retaliators, and Outpost Armadas whose combat ship_type is Armada).
+        // Non-Armada moving hostiles (including Wave Defense), Solo Outposts and their
+        // Retaliation Attackers. Armadas, Invading Entities, Q's Trials, Mission Bosses and
+        // Assaults are all excluded (cheat sheet and stfc.phd per-target status).
         "EnemyNonArmadaHostileOrOutpost" => {
-            let mut outposts = lcars_cond_base("engagement_includes");
-            outposts.enemy_type = Some("outpost_armadas".to_string());
-            return Some(LcarsCondition {
-                weapon_scope: Default::default(),
-                condition_type: "and".to_string(),
-                stat: None,
-                threshold_pct: None,
-                min: None,
-                max: None,
-                faction: None,
-                group: None,
-                min_members: None,
-                tag: None,
-                ship_type: None,
-                faction_id: None,
-                ship_id: None,
-                enemy_type: None,
-                battle_types: None,
-                game_context: None,
-                conditions: Some(vec![
-                    lcars_cond_base("defender_is_npc_hostile"),
-                    lcars_or(vec![
+            return Some(lcars_and(vec![
+                lcars_cond_base("defender_is_npc_hostile"),
+                lcars_or(vec![
+                    lcars_engagement_includes("outpost_armadas"),
+                    lcars_engagement_includes("outpost_retaliation_attackers"),
+                    lcars_and(vec![
                         lcars_not(lcars_defender_ship_type_is("armada")),
-                        outposts,
+                        lcars_not(lcars_or(vec![
+                            lcars_engagement_includes("invading_entities"),
+                            lcars_engagement_includes("q_trial"),
+                            lcars_engagement_includes("mission_bosses"),
+                            lcars_engagement_includes("assaults"),
+                        ])),
                     ]),
                 ]),
-            });
+            ]));
         }
         // Station defense location gate (`ctx.attacker_at_station`); false on open-space attack,
         // true when defending a station (`PvpStation` defender perspective or explicit flag).
@@ -272,11 +283,12 @@ pub fn map_canonical_condition_token(token: &str) -> Option<LcarsCondition> {
             c.enemy_type = Some("invading_entities".to_string());
             return Some(c);
         }
-        // Armadas OR Invading Entities (`ShipType::Armada` OR `EnemyType::InvadingEntities`).
+        // Armadas (not Outpost Armadas) OR Invading Entities.
         "TargetIsArmadaOrInvadingEntity" => {
-            let mut inv = lcars_cond_base("engagement_includes");
-            inv.enemy_type = Some("invading_entities".to_string());
-            return Some(lcars_or(vec![lcars_defender_ship_type_is("armada"), inv]));
+            return Some(lcars_or(vec![
+                lcars_target_is_armada(),
+                lcars_engagement_includes("invading_entities"),
+            ]));
         }
         // True unless the engagement includes Invading Entities.
         "TargetNotInvadingEntity" => {
@@ -285,23 +297,32 @@ pub fn map_canonical_condition_token(token: &str) -> Option<LcarsCondition> {
             return Some(lcars_not(inv));
         }
         // Canonical opponent category: NPC hostile (ship-vs-hostile optimizer default).
-        "EnemyHostile" => return Some(lcars_cond_base("defender_is_npc_hostile")),
+        // An NPC hostile, except at Mission Bosses, Outpost Armadas, Outpost Retaliation and
+        // Assaults (cheat sheet and stfc.phd per-target status).
+        "EnemyHostile" => {
+            return Some(lcars_and(vec![
+                lcars_cond_base("defender_is_npc_hostile"),
+                lcars_not(lcars_or(vec![
+                    lcars_engagement_includes("mission_bosses"),
+                    lcars_engagement_includes("outpost_armadas"),
+                    lcars_engagement_includes("outpost_retaliation_attackers"),
+                    lcars_engagement_includes("assaults"),
+                ])),
+            ]));
+        }
         // Canonical opponent category: player ship (PvP-shaped API toggle).
         "EnemyPlayer" => return Some(lcars_cond_base("defender_is_player_ship")),
-        // Canonical armada target: modeled as defender combat ship-type Armada (same signal as mitigation / upstream ship_type).
-        "EnemyArmada" | "TargetIsArmada" => {
-            return Some(lcars_defender_ship_type_is("armada"));
-        }
+        // Canonical armada target: defender combat ship-type Armada (same signal as mitigation /
+        // upstream ship_type), except Outpost Armadas.
+        "EnemyArmada" | "TargetIsArmada" => return Some(lcars_target_is_armada()),
         // “Not solo armada” — group armada engagements only (same tag as [`EnemyGroupArmadas`]).
         "TargetNotSoloArmada" => {
             let mut c = lcars_cond_base("engagement_includes");
             c.enemy_type = Some("group_armadas".to_string());
             return Some(c);
         }
-        // Defender is not the Armada ship class (canonical alias used alongside other `Target*` tokens).
-        "TargetNotArmada" => {
-            return Some(lcars_not(lcars_defender_ship_type_is("armada")));
-        }
+        // Exact negation of `TargetIsArmada`, so true at Outpost Armadas.
+        "TargetNotArmada" => return Some(lcars_not(lcars_target_is_armada())),
         // STFC “group armada” / engagement tag; see [`crate::combat::EnemyType::GroupArmadas`].
         "EnemyGroupArmadas" => {
             let mut c = lcars_cond_base("engagement_includes");
@@ -311,7 +332,7 @@ pub fn map_canonical_condition_token(token: &str) -> Option<LcarsCondition> {
         // Weapon-type gates: compile-time scope extracted into `Ability.weapon_scope`
         // (condition-tree evaluation stays `true`; the engine applies the effect only to
         // weapons of the matching type — untyped weapons match leniently).
-        "ModuleKinetic" => {
+        "ModuleKinetic" | "HitEnemyWithKinetic" => {
             let mut c = lcars_cond_base("attacker_weapon_scope");
             c.weapon_scope = Some("kinetic".to_string());
             return Some(c);
@@ -324,8 +345,11 @@ pub fn map_canonical_condition_token(token: &str) -> Option<LcarsCondition> {
         "TargetStateAny" => return Some(lcars_target_state_any()),
         "SelfStateNone" => return Some(lcars_self_state_none_attacker_debuffs()),
         "SelfCloaked" | "SelfMining" => return Some(lcars_cond_base("literal_false")),
-        "CargoEmpty" | "EnemyNotToaTrialHostile" => return Some(lcars_cond_base("literal_true")),
-        "CargoFull" | "EnemyStronger" | "HitEnemyWithKinetic" => {
+        "CargoEmpty" => return Some(lcars_cond_base("literal_true")),
+        "EnemyNotToaTrialHostile" => {
+            return Some(lcars_not(lcars_engagement_includes("q_trial")));
+        }
+        "CargoFull" | "EnemyStronger" => {
             return Some(lcars_cond_base("literal_false"));
         }
         _ => {}
@@ -490,33 +514,33 @@ mod tests {
         assert_eq!(out.condition_type, "and");
         let kids = out.conditions.as_ref().expect("children");
         assert_eq!(kids.len(), 4);
-        assert_eq!(kids[0].condition_type, "defender_is_npc_hostile");
+        // `EnemyHostile` and `TargetNotArmada` are compound per-engagement gates.
+        assert_eq!(kids[0].condition_type, "and");
         assert_eq!(kids[1].condition_type, "not");
-        let not_inner = kids[1].conditions.as_ref().expect("not inner");
-        assert_eq!(not_inner.len(), 1);
-        assert_eq!(not_inner[0].condition_type, "defender_ship_type_is");
-        assert_eq!(not_inner[0].ship_type.as_deref(), Some("armada"));
         assert_eq!(kids[2].condition_type, "defender_ship_type_is");
         assert_eq!(kids[2].ship_type.as_deref(), Some("explorer"));
         assert_eq!(kids[3].condition_type, "attacker_officer_tal_not_on_bridge");
         lcars_condition_to_spec(&out).expect("spec adapter accepts combined and");
     }
 
-    #[test]
-    fn maps_enemy_armada_to_defender_ship_type_armada() {
-        let c = map_canonical_condition_token("EnemyArmada").expect("maps");
-        assert_eq!(c.condition_type, "defender_ship_type_is");
-        assert_eq!(c.ship_type.as_deref(), Some("armada"));
-        lcars_condition_to_spec(&c).expect("spec adapter accepts");
+    fn compile_token(token: &str) -> AbilityCondition {
+        let c = map_canonical_condition_token(token).expect(token);
+        compile_condition(&lcars_condition_to_spec(&c).expect(token)).expect(token)
+    }
+
+    fn armada_not_outpost() -> AbilityCondition {
+        AbilityCondition::And(vec![
+            AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+            AbilityCondition::Not(Box::new(AbilityCondition::EngagementIncludes(
+                EnemyType::OutpostArmadas,
+            ))),
+        ])
     }
 
     #[test]
-    fn maps_target_is_armada_same_as_enemy_armada() {
-        let a = map_canonical_condition_token("EnemyArmada").expect("maps");
-        let b = map_canonical_condition_token("TargetIsArmada").expect("maps");
-        assert_eq!(a.condition_type, b.condition_type);
-        assert_eq!(a.ship_type, b.ship_type);
-        lcars_condition_to_spec(&b).expect("spec adapter accepts");
+    fn armada_tokens_share_one_gate_that_excludes_outposts() {
+        assert_eq!(compile_token("EnemyArmada"), armada_not_outpost());
+        assert_eq!(compile_token("TargetIsArmada"), armada_not_outpost());
     }
 
     #[test]
@@ -536,20 +560,10 @@ mod tests {
     }
 
     #[test]
-    fn maps_target_not_armada_to_not_defender_armada() {
-        let c = map_canonical_condition_token("TargetNotArmada").expect("maps");
-        assert_eq!(c.condition_type, "not");
-        let inner = c.conditions.as_ref().expect("inner");
-        assert_eq!(inner.len(), 1);
-        assert_eq!(inner[0].condition_type, "defender_ship_type_is");
-        assert_eq!(inner[0].ship_type.as_deref(), Some("armada"));
-        let spec = lcars_condition_to_spec(&c).expect("spec adapter resolves");
-        let ac = compile_condition(&spec).expect("compile");
+    fn maps_target_not_armada_to_the_negated_armada_gate() {
         assert_eq!(
-            ac,
-            AbilityCondition::Not(Box::new(AbilityCondition::DefenderShipTypeIs(
-                ShipType::Armada
-            )))
+            compile_token("TargetNotArmada"),
+            AbilityCondition::Not(Box::new(armada_not_outpost()))
         );
     }
 
@@ -672,7 +686,12 @@ mod tests {
         assert!(map_canonical_condition_token("CombatGameContext").is_none());
         assert!(is_canonical_officer_condition_resolved("CombatGameContext"));
         for (tok, expected) in [
-            ("TargetNotASB", AbilityCondition::LiteralBool(true)),
+            (
+                "TargetNotASB",
+                AbilityCondition::Not(Box::new(AbilityCondition::EngagementIncludes(
+                    EnemyType::Assaults,
+                ))),
+            ),
             ("SelfAttacking", AbilityCondition::AttackerIsAttacking),
             ("SelfDefending", AbilityCondition::AttackerIsDefending),
             ("SelfAtStation", AbilityCondition::AttackerAtStation),
@@ -733,27 +752,8 @@ mod tests {
         assert_eq!(
             ac,
             AbilityCondition::Or(vec![
-                AbilityCondition::DefenderShipTypeIs(ShipType::Armada),
+                armada_not_outpost(),
                 AbilityCondition::EngagementIncludes(EnemyType::InvadingEntities),
-            ])
-        );
-    }
-
-    #[test]
-    fn enemy_non_armada_hostile_or_outpost_maps_cleanly() {
-        let lc = map_canonical_condition_token("EnemyNonArmadaHostileOrOutpost").expect("maps");
-        let spec = lcars_condition_to_spec(&lc).unwrap();
-        let ac = compile_condition(&spec).unwrap();
-        assert_eq!(
-            ac,
-            AbilityCondition::And(vec![
-                AbilityCondition::DefenderIsNpcHostile,
-                AbilityCondition::Or(vec![
-                    AbilityCondition::Not(Box::new(AbilityCondition::DefenderShipTypeIs(
-                        ShipType::Armada
-                    ))),
-                    AbilityCondition::EngagementIncludes(EnemyType::OutpostArmadas),
-                ]),
             ])
         );
     }

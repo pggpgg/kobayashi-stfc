@@ -40,17 +40,45 @@ pub const OUTPOST_NODE_FACTION_ID: i64 = 4_269_128_921;
 /// True when upstream hostile metadata identifies an Outpost Retaliation Attacker
 /// (`Galor-Class Warship`, `Controlled Galor-Class`, `Assimilated Galor-Class` and Elite variants —
 /// `count: 0`, 100% system overlap with Solo Outposts, paired ability `loca_id`s 84504–84507).
+///
+/// The three L51 `Galor-Class Warship` rows of `loca_id` 84504..=84506 carry no faction upstream
+/// (`faction.id` -1) but drop the "Outpost Retaliation Medal", so that exact pairing is accepted too.
 pub fn is_verified_outpost_retaliator(
     is_outpost: bool,
     faction_id: Option<i64>,
     loca_id: Option<u64>,
 ) -> bool {
     !is_outpost
-        && matches!(
+        && ((matches!(
             faction_id,
             Some(OUTPOST_CARDASSIAN_FACTION_ID | OUTPOST_BORG_FACTION_ID | OUTPOST_NODE_FACTION_ID)
+        ) && matches!(loca_id, Some(84_504..=84_515 | 85_503..=85_511)))
+            || (faction_id == Some(-1) && matches!(loca_id, Some(84_504..=84_506))))
+}
+
+/// True when upstream hostile metadata identifies a ship that only appears inside Wave Defense
+/// encounters: an empty `systems` list together with a curated `loca_id`.
+///
+/// Both halves are required. The same `loca_id`s 63050, 64053, 65100 and 67100..=67103 also exist
+/// on rows with systems (ordinary moving hostiles), and other families with empty `systems`
+/// (for example Surgewalkers, 83900) are not wave ships.
+pub fn is_verified_wave_defense_hostile(loca_id: Option<u64>, systems_is_empty: bool) -> bool {
+    systems_is_empty
+        && matches!(
+            loca_id,
+            Some(
+                90_504..=90_512
+                | 67_100..=67_103
+                | 61_300..=61_309
+                | 65_100
+                | 63_050
+                | 64_053
+                | 77_200
+                | 76_200
+                | 76_201
+                | 91_500,
+            )
         )
-        && matches!(loca_id, Some(84_504..=84_515 | 85_503..=85_511))
 }
 
 /// True when upstream hostile metadata identifies a curated Solo Armada target
@@ -70,8 +98,14 @@ pub fn is_verified_solo_armada_target(
             loca_id,
             // Dominion Solo Armadas: Jem'Hadar Flagship (47050), Vanguard Flagship (47051), Dreadnought Flagship (47052)
             Some(47_050..=47_052)
-                // Borg Solo Armadas: Borg Sphere (50050), Borg Recon Sphere (50051), Borg Expansion Cube (51050)
-                | Some(50_050..=50_051 | 51_050)
+                // Borg Solo Armadas: Borg Sphere (50050), Borg Recon Sphere (50051).
+                // Borg Expansion Cube (51050) is a Group Armada: Update 51 patch notes.
+                | Some(50_050..=50_051)
+                // Automated Shipyard (58052): "new Solo Armadas", Update 58 patch notes.
+                | Some(58_052)
+                // Starfleet Aegis Station, Klingon War Forge, Romulan Sedes Virtutis: G6 FKR Solo
+                // Armadas (Update 70 patch notes; they drop "G6 Solo Armada Credits").
+                | Some(66_101..=66_103 | 66_201..=66_203 | 66_301..=66_303)
                 // Q-Continuum Borg Type 03 Solo Armadas: Borg Type 03.0 (73050), 03.1 (73051), 03.2 (73052)
                 // Drop `Resource_SSRevenant_Single_Slot_SA_Credits` ("Borg Type 03 Solo Armada Credits").
                 | Some(73_050..=73_052)
@@ -129,6 +163,7 @@ pub fn is_verified_q_continuum_group_armada_target(
 /// Type 03 Solo Armadas and Borg Polygon Group Armadas), and remaining Q's Trials:
 /// 1. `is_outpost == true` → [`EnemyType::OutpostArmadas`] (strictly before solo heuristics)
 /// 2. Verified Outpost Retaliation Attackers → [`EnemyType::OutpostRetaliationAttackers`]
+///    then verified Wave Defense ships (empty `systems` + curated `loca_id`) → [`EnemyType::Waves`]
 /// 3. Verified Curated Solo Armadas → [`EnemyType::SoloArmadas`] (includes Borg Type 03.0–03.2)
 /// 4. Verified Q-Continuum Group Armadas → [`EnemyType::GroupArmadas`] (Borg Polygon 1.0–1.2)
 /// 5. Verified Invading Entities / Solo Squadrons → [`EnemyType::InvadingEntities`]
@@ -142,12 +177,16 @@ pub fn infer_hostile_engagement_enemy_type_from_fields(
     is_outpost: bool,
     faction_id: Option<i64>,
     loca_id: Option<u64>,
+    systems_is_empty: bool,
 ) -> EnemyType {
     if is_outpost {
         return EnemyType::OutpostArmadas;
     }
     if is_verified_outpost_retaliator(is_outpost, faction_id, loca_id) {
         return EnemyType::OutpostRetaliationAttackers;
+    }
+    if is_verified_wave_defense_hostile(loca_id, systems_is_empty) {
+        return EnemyType::Waves;
     }
     if is_verified_solo_armada_target(upstream_ship_type, is_outpost, loca_id) {
         return EnemyType::SoloArmadas;
@@ -389,6 +428,7 @@ impl HostileRecord {
             self.is_outpost,
             self.faction.as_ref().map(|f| f.id),
             self.loca_id,
+            self.systems.is_empty(),
         )
     }
 
@@ -457,7 +497,13 @@ impl HostileRecord {
 
     /// Tags for [`crate::combat::SimulationConfig::engagement_enemy_types`] when set; else [`EnemyTypes::default`].
     pub fn engagement_enemy_types_for_combat(&self) -> EnemyTypes {
-        self.engagement_enemy_types.clone().unwrap_or_default()
+        match self.engagement_enemy_types.clone() {
+            // Wave Defense is additive: a wave ship is still a moving hostile.
+            Some(tags) if tags.0 == [EnemyType::Waves] => {
+                EnemyTypes::new(vec![EnemyType::RedMovingSpace, EnemyType::Waves])
+            }
+            tags => tags.unwrap_or_default(),
+        }
     }
 
     pub fn to_defender_stats(&self) -> DefenderStats {
@@ -1084,7 +1130,8 @@ mod tests {
                     1,
                     false,
                     Some(Q_CONTINUUM_FACTION_ID),
-                    Some(loca)
+                    Some(loca),
+                    false
                 ),
                 EnemyType::QTrial,
                 "q_trial loca={loca}"
@@ -1096,7 +1143,8 @@ mod tests {
                 1,
                 true,
                 Some(OUTPOST_CARDASSIAN_FACTION_ID),
-                Some(84_501)
+                Some(84_501),
+                false
             ),
             EnemyType::OutpostArmadas
         );
@@ -1110,7 +1158,13 @@ mod tests {
             (OUTPOST_BORG_FACTION_ID, 85_511),
         ] {
             assert_eq!(
-                infer_hostile_engagement_enemy_type_from_fields(7, false, Some(fid), Some(loca)),
+                infer_hostile_engagement_enemy_type_from_fields(
+                    7,
+                    false,
+                    Some(fid),
+                    Some(loca),
+                    false
+                ),
                 EnemyType::OutpostRetaliationAttackers,
                 "fid={fid} loca={loca}"
             );
@@ -1122,7 +1176,10 @@ mod tests {
             (1_530_685_377, 47_052),          // Dreadnought Flagship
             (2_943_562_711, 50_050),          // Borg Sphere
             (2_943_562_711, 50_051),          // Borg Recon Sphere
-            (2_943_562_711, 51_050),          // Borg Expansion Cube
+            (2_796_195_869, 58_052),          // Automated Shipyard
+            (2_064_723_306, 66_201),          // Starfleet Aegis Station
+            (4_153_667_145, 66_302),          // Klingon War Forge
+            (669_838_839, 66_103),            // Romulan Sedes Virtutis
             (Q_CONTINUUM_FACTION_ID, 73_050), // Borg Type 03.0 Solo Armada
             (Q_CONTINUUM_FACTION_ID, 73_051), // Borg Type 03.1 Solo Armada
             (Q_CONTINUUM_FACTION_ID, 73_052), // Borg Type 03.2 Solo Armada
@@ -1131,14 +1188,23 @@ mod tests {
             (-1, 71_953),                     // Arena Solo Armada
         ] {
             assert_eq!(
-                infer_hostile_engagement_enemy_type_from_fields(1, false, Some(fid), Some(loca)),
+                infer_hostile_engagement_enemy_type_from_fields(
+                    1,
+                    false,
+                    Some(fid),
+                    Some(loca),
+                    false
+                ),
                 EnemyType::SoloArmadas,
                 "solo fid={fid} loca={loca}"
             );
         }
         // 5. Group & Formation Armadas stay GroupArmadas (including Borg Cubes and Arena Armada).
         for (fid, loca) in [
-            (2_943_562_711, 8_100),           // BORG CUBE
+            (2_943_562_711, 8_100), // BORG CUBE
+            // Previously pinned as Solo. The official Update 51 patch notes combine Vi'dar Talios
+            // "into a Group Armada capable of defeating the Expansion Cubes".
+            (2_943_562_711, 51_050),          // Borg Expansion Cube
             (Q_CONTINUUM_FACTION_ID, 73_053), // Borg Polygon 1.0 Group Armada
             (Q_CONTINUUM_FACTION_ID, 73_054), // Borg Polygon 1.1 Group Armada
             (Q_CONTINUUM_FACTION_ID, 73_055), // Borg Polygon 1.2 Group Armada
@@ -1150,7 +1216,13 @@ mod tests {
             (669_838_839, 97_302),            // Romulan Epic Polaron Raid Squadron
         ] {
             assert_eq!(
-                infer_hostile_engagement_enemy_type_from_fields(1, false, Some(fid), Some(loca)),
+                infer_hostile_engagement_enemy_type_from_fields(
+                    1,
+                    false,
+                    Some(fid),
+                    Some(loca),
+                    false
+                ),
                 EnemyType::GroupArmadas,
                 "group fid={fid} loca={loca}"
             );
@@ -1167,7 +1239,13 @@ mod tests {
             (669_838_839, 97_102),   // Romulan Polaron Solo Squadron
         ] {
             assert_eq!(
-                infer_hostile_engagement_enemy_type_from_fields(1, false, Some(fid), Some(loca)),
+                infer_hostile_engagement_enemy_type_from_fields(
+                    1,
+                    false,
+                    Some(fid),
+                    Some(loca),
+                    false
+                ),
                 EnemyType::InvadingEntities,
                 "invading entity fid={fid} loca={loca}"
             );
@@ -1178,7 +1256,8 @@ mod tests {
                     1,
                     false,
                     Some(KRENIM_FACTION_ID),
-                    Some(loca)
+                    Some(loca),
+                    false
                 ),
                 EnemyType::GroupArmadas,
                 "krenim temporal dreadnought loca={loca}"
@@ -1186,11 +1265,23 @@ mod tests {
         }
         // 6. Mission bosses (ust 3 & 6) vs regular moving reds.
         assert_eq!(
-            infer_hostile_engagement_enemy_type_from_fields(3, false, Some(-1), Some(12_321)),
+            infer_hostile_engagement_enemy_type_from_fields(
+                3,
+                false,
+                Some(-1),
+                Some(12_321),
+                false
+            ),
             EnemyType::MissionBosses
         );
         assert_eq!(
-            infer_hostile_engagement_enemy_type_from_fields(6, false, Some(-1), Some(12_322)),
+            infer_hostile_engagement_enemy_type_from_fields(
+                6,
+                false,
+                Some(-1),
+                Some(12_322),
+                false
+            ),
             EnemyType::MissionBosses
         );
         assert_eq!(
@@ -1198,10 +1289,55 @@ mod tests {
                 2,
                 false,
                 Some(2_064_723_306),
-                Some(10_003)
+                Some(10_003),
+                false
             ),
             EnemyType::RedMovingSpace
         );
+    }
+
+    #[test]
+    fn wave_defense_inference_needs_curated_loca_and_empty_systems() {
+        let infer = |faction, loca, systems_is_empty| {
+            infer_hostile_engagement_enemy_type_from_fields(
+                5,
+                false,
+                Some(faction),
+                Some(loca),
+                systems_is_empty,
+            )
+        };
+        for loca in [
+            90_504, 90_512, 67_100, 61_309, 65_100, 63_050, 64_053, 91_500,
+        ] {
+            assert_eq!(infer(-1, loca, true), EnemyType::Waves, "loca={loca}");
+            assert_eq!(
+                infer(-1, loca, false),
+                EnemyType::RedMovingSpace,
+                "moving hostile loca={loca}"
+            );
+        }
+        // Surgewalkers have no systems but are not wave ships.
+        assert_eq!(infer(-1, 83_900, true), EnemyType::RedMovingSpace);
+    }
+
+    #[test]
+    fn factionless_outpost_retaliators_are_limited_to_the_medal_rows() {
+        let infer = |faction, loca| {
+            infer_hostile_engagement_enemy_type_from_fields(
+                7,
+                false,
+                Some(faction),
+                Some(loca),
+                false,
+            )
+        };
+        for loca in [84_504, 84_505, 84_506] {
+            assert_eq!(infer(-1, loca), EnemyType::OutpostRetaliationAttackers);
+        }
+        for (faction, loca) in [(-1, 84_507), (-1, 84_600), (12_345, 84_504)] {
+            assert_eq!(infer(faction, loca), EnemyType::RedMovingSpace);
+        }
     }
 
     #[test]

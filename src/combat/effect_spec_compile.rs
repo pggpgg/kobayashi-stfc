@@ -343,6 +343,7 @@ fn effect_has_intrinsic_duration(effect: &AbilityEffect) -> bool {
             | AbilityEffect::HullBreach { .. }
             | AbilityEffect::Burning { .. }
             | AbilityEffect::ShotsBonus { .. }
+            | AbilityEffect::TimedFlatShotsBonus { .. }
             | AbilityEffect::OnHitCritDamageStack { .. }
             | AbilityEffect::OnHitTimedBonus { .. }
             | AbilityEffect::DamageTakenCritStack { .. }
@@ -403,11 +404,16 @@ pub fn compile_officer_combat_spec_full(
         && effect_has_intrinsic_duration(&effect))
         // Round-start shot grants each expire relative to their own proc.
         // Any trigger window is expressed by an explicit condition.
-        || (timing == TimingWindow::RoundStart && spec.modifier == AbilityModifierSpec::ShotsBonus)
+        || (timing == TimingWindow::RoundStart
+            && matches!(
+                spec.modifier,
+                AbilityModifierSpec::ShotsBonus | AbilityModifierSpec::FlatShotsBonus
+            ))
         // Non-cumulative RoundStart opponent weapon damage reductions (e.g. Lorca `num_rounds=1`),
         // opponent crit-damage reductions (e.g. Gossa, TOS Spock `num_rounds=1`), and
         // non-cumulative RoundStart raw defense/piercing bonuses (e.g. Kumak, Navi, Hendorff,
-        // Ikat'Ika) re-evaluate their condition each round rather than clipping to round 1 only.
+        // Ikat'Ika) and enemy shield-mitigation cuts (TOS Uhura) re-evaluate their condition each
+        // round rather than clipping to round 1 only.
         || (timing == TimingWindow::RoundStart
             && matches!(
                 effect,
@@ -418,11 +424,16 @@ pub fn compile_officer_combat_spec_full(
                     | AbilityEffect::BaseMitigationStatsBonus(_)
                     | AbilityEffect::BasePiercingStatsBonus(_)
                     | AbilityEffect::BaseArmorPiercingBonus(_)
+                    | AbilityEffect::BaseShieldPiercingBonus(_)
+                    | AbilityEffect::BaseAccuracyBonus(_)
+                    | AbilityEffect::BaseArmorBonus(_)
+                    | AbilityEffect::BaseDodgeBonus(_)
+                    | AbilityEffect::ShieldMitigationBonus(_)
             ))
-        // State durations describe each proc after it fires, not an expiry
+        // State and fire-delay durations describe each proc after it fires, not an expiry
         // window for the ability itself. In particular, a hit-triggered burn
         // with a two-round duration can still proc in round three or later.
-        || matches!(effect, AbilityEffect::Assimilated { .. } | AbilityEffect::HullBreach { .. } | AbilityEffect::Burning { .. } | AbilityEffect::RandomDefenderState { .. })
+        || matches!(effect, AbilityEffect::Morale(_) | AbilityEffect::TimedMorale { .. } | AbilityEffect::Assimilated { .. } | AbilityEffect::HullBreach { .. } | AbilityEffect::Burning { .. } | AbilityEffect::RandomDefenderState { .. } | AbilityEffect::DefenderFireDelay { .. })
         // On-hit and damage-taken stacks manage expiry per grant inside the engine; a RoundRange
         // gate would clip re-arming past `spec.duration` (the duration bounds each stack, not the
         // trigger).
@@ -513,13 +524,14 @@ fn try_compile_reactive_damage_taken(
     };
     // Preserve existing `HitTaken` pathways (Archer/Trip `DamageTakenCritStack` and legacy
     // `HitTaken` officers) — route verified `OpponentWeaponDamageReduction` (Mudd),
-    // flat `ApexBarrier` (Annorax, Batch B Fight D), and crew-scaled reactive `op 5`
-    // defenses/piercing (B'Elanna Torres, The Doctor) here.
+    // flat `ApexBarrier` (Annorax, Batch B Fight D), critical chance (Masriad Vael), and
+    // crew-scaled reactive `op 5` defenses/piercing (B'Elanna Torres, The Doctor) here.
     if trigger == DamageTakenTrigger::AnyDamage
         && !matches!(
             spec.modifier,
             AbilityModifierSpec::OpponentWeaponDamageReduction
                 | AbilityModifierSpec::ApexBarrier
+                | AbilityModifierSpec::CritChance
                 | AbilityModifierSpec::CrewScaledAllDefenses
                 | AbilityModifierSpec::CrewScaledAllPiercing
                 | AbilityModifierSpec::ReactiveBridgeOfficerDefense
@@ -1905,10 +1917,7 @@ fn compile_officer_combat_spec_impl(
             ))
         }
         AbilityModifierSpec::BaseMitigationStatsBonus | AbilityModifierSpec::BaseArmorBonus => {
-            if !matches!(timing, TimingWindow::CombatBegin | TimingWindow::RoundStart)
-                || (spec.modifier == AbilityModifierSpec::BaseArmorBonus
-                    && timing != TimingWindow::RoundStart)
-            {
+            if !matches!(timing, TimingWindow::CombatBegin | TimingWindow::RoundStart) {
                 return Err(EffectSpecCompileError::UnsupportedTrigger(spec.trigger));
             }
             if !matches!(
@@ -2096,6 +2105,59 @@ fn compile_officer_combat_spec_impl(
             };
             Ok((timing, effect, compiled_condition.clone()))
         }
+        AbilityModifierSpec::BaseShieldPiercingBonus
+        | AbilityModifierSpec::BaseAccuracyBonus
+        | AbilityModifierSpec::BaseDodgeBonus
+        | AbilityModifierSpec::CumulativeBaseAccuracyBonus
+        | AbilityModifierSpec::CumulativeHostileBaseDodgeReduction
+        | AbilityModifierSpec::HostileIsolyticDamageReduction => {
+            use AbilityModifierSpec as M;
+            use TimingWindow as T;
+            let timing_ok = match spec.modifier {
+                M::BaseDodgeBonus => {
+                    matches!(timing, T::CombatBegin | T::RoundStart | T::SelfShieldBreak)
+                }
+                M::CumulativeBaseAccuracyBonus => timing == T::RoundStart,
+                M::CumulativeHostileBaseDodgeReduction => timing == T::RoundEnd,
+                _ => matches!(timing, T::CombatBegin | T::RoundStart),
+            };
+            if !timing_ok {
+                return Err(EffectSpecCompileError::UnsupportedTrigger(spec.trigger));
+            }
+            let hits_opponent = matches!(
+                spec.modifier,
+                M::CumulativeHostileBaseDodgeReduction | M::HostileIsolyticDamageReduction
+            );
+            let target_ok = if hits_opponent {
+                spec.target == AbilityTargetSpec::DefenderOpponent
+            } else {
+                target_is_attacker_self(spec.target)
+            };
+            if !target_ok || spec.operation != AbilityOperationSpec::Add {
+                return Err(EffectSpecCompileError::UnsupportedModifierOperation {
+                    modifier: spec.modifier,
+                    operation: spec.operation,
+                });
+            }
+            let fraction = scalar_fraction(
+                spec.value
+                    .as_ref()
+                    .ok_or(EffectSpecCompileError::MissingScalarValue)?,
+            )?;
+            let effect = match spec.modifier {
+                M::BaseShieldPiercingBonus => AbilityEffect::BaseShieldPiercingBonus(fraction),
+                M::BaseAccuracyBonus => AbilityEffect::BaseAccuracyBonus(fraction),
+                M::BaseDodgeBonus => AbilityEffect::BaseDodgeBonus(fraction),
+                M::CumulativeBaseAccuracyBonus => {
+                    AbilityEffect::CumulativeBaseAccuracyBonus(fraction)
+                }
+                M::CumulativeHostileBaseDodgeReduction => {
+                    AbilityEffect::CumulativeHostileBaseDodgeReduction(fraction.max(0.0))
+                }
+                _ => AbilityEffect::HostileIsolyticDamageReduction(fraction.max(0.0)),
+            };
+            Ok((timing, effect, compiled_condition.clone()))
+        }
         AbilityModifierSpec::CumulativeBasePiercingStatsBonus => {
             if timing != TimingWindow::RoundStart {
                 return Err(EffectSpecCompileError::UnsupportedTrigger(spec.trigger));
@@ -2146,7 +2208,9 @@ fn compile_officer_combat_spec_impl(
                     .ok_or(EffectSpecCompileError::MissingScalarValue)?,
             )?;
             let bonus_pct = fold_operator_to_additive(op, v);
-            let duration_rounds = officer_spec_duration_rounds(spec, 1);
+            // No declared duration: the grant stays for the rest of the fight.
+            let duration_rounds =
+                officer_spec_duration_rounds(spec, crate::combat::types::MAX_COMBAT_ROUNDS);
             let chance = spec
                 .chance
                 .as_ref()
@@ -2164,6 +2228,46 @@ fn compile_officer_combat_spec_impl(
                 compiled_condition.clone(),
             ))
         }
+        AbilityModifierSpec::FlatShotsBonus => {
+            if !matches!(timing, TimingWindow::CombatBegin | TimingWindow::RoundStart) {
+                return Err(EffectSpecCompileError::UnsupportedTrigger(spec.trigger));
+            }
+            if !target_is_attacker_self(spec.target) || spec.operation != AbilityOperationSpec::Add
+            {
+                return Err(EffectSpecCompileError::UnsupportedModifierOperation {
+                    modifier: spec.modifier,
+                    operation: spec.operation,
+                });
+            }
+            let shots = scalar_fraction(
+                spec.value
+                    .as_ref()
+                    .ok_or(EffectSpecCompileError::MissingScalarValue)?,
+            )?;
+            let chance = spec
+                .chance
+                .as_ref()
+                .and_then(|c| c.scalar)
+                .filter(|c| c.is_finite())
+                .unwrap_or(1.0)
+                .clamp(0.0, 1.0);
+            let duration_rounds =
+                officer_spec_duration_rounds(spec, crate::combat::types::MAX_COMBAT_ROUNDS);
+            // A guaranteed combat-start bonus without a duration needs no per-grant bookkeeping.
+            let effect = if timing == TimingWindow::CombatBegin
+                && chance >= 1.0
+                && duration_rounds == crate::combat::types::MAX_COMBAT_ROUNDS
+            {
+                AbilityEffect::FlatShotsBonus(shots)
+            } else {
+                AbilityEffect::TimedFlatShotsBonus {
+                    chance,
+                    shots,
+                    duration_rounds,
+                }
+            };
+            Ok((timing, effect, compiled_condition.clone()))
+        }
         AbilityModifierSpec::StateMorale => {
             let chance = spec
                 .chance
@@ -2171,11 +2275,16 @@ fn compile_officer_combat_spec_impl(
                 .and_then(|c| c.scalar)
                 .filter(|c| c.is_finite())
                 .unwrap_or(0.0);
-            Ok((
-                timing,
-                AbilityEffect::Morale(chance),
-                compiled_condition.clone(),
-            ))
+            let duration_rounds = officer_spec_duration_rounds(spec, 1);
+            let effect = if duration_rounds > 1 {
+                AbilityEffect::TimedMorale {
+                    chance,
+                    duration_rounds,
+                }
+            } else {
+                AbilityEffect::Morale(chance)
+            };
+            Ok((timing, effect, compiled_condition.clone()))
         }
         AbilityModifierSpec::StateAssimilated => {
             let chance = spec
@@ -2335,10 +2444,10 @@ fn compile_officer_combat_spec_impl(
                 .and_then(|v| v.scalar)
                 .filter(|s| s.is_finite() && *s >= 1.0 && *s <= 10.0)
                 .map(|s| s.round() as u32);
-            let delay_from_duration = officer_spec_duration_rounds(spec, 1);
+            // The ability value is the delay in rounds ("delay the opponent's weapon fire by one
+            // round"). `num_rounds` is only a fallback for rows without a usable value.
             let delay_rounds = delay_from_value
-                .map(|v| v.max(delay_from_duration))
-                .unwrap_or(delay_from_duration)
+                .unwrap_or_else(|| officer_spec_duration_rounds(spec, 1))
                 .max(1);
             let chance = spec
                 .chance
@@ -2501,19 +2610,12 @@ pub struct StaticBuffContribution {
 impl StaticBuffContribution {
     /// Fold this contribution into a `BuffSet.static_buffs`-style map. New keys take the value
     /// directly (`*=` against an absent multiplicative entry would zero everything).
-    pub fn apply(self, buffs: &mut std::collections::HashMap<String, f64>) {
-        match self.op {
-            StaticBuffOp::Multiply => {
-                buffs
-                    .entry(self.stat_key)
-                    .and_modify(|x| *x *= self.value)
-                    .or_insert(self.value);
-            }
-            StaticBuffOp::Add => {
-                buffs
-                    .entry(self.stat_key)
-                    .and_modify(|x| *x += self.value)
-                    .or_insert(self.value);
+    pub fn apply(&self, buffs: &mut std::collections::HashMap<String, f64>) {
+        match (buffs.get_mut(&self.stat_key), self.op) {
+            (Some(total), StaticBuffOp::Multiply) => *total *= self.value,
+            (Some(total), StaticBuffOp::Add) => *total += self.value,
+            (None, _) => {
+                buffs.insert(self.stat_key.clone(), self.value);
             }
         }
     }
@@ -3053,12 +3155,17 @@ mod tests {
     }
 
     #[test]
-    fn round_start_finite_duration_adds_round_range_gate() {
+    fn round_start_finite_duration_adds_round_range_gate_unless_regranted_each_round() {
         let mut spec = shield_mitigation_spec(AbilityTargetSpec::DefenderOpponent, 0.7);
         spec.duration = Some(DurationSpec::Rounds { rounds: 1 });
         spec.trigger = AbilityTriggerSpec::RoundStart;
+        // TOS Uhura: "as long as the ship has Morale" cuts enemy shield mitigation every round.
         let (_, _, condition) =
             compile_officer_combat_spec(&spec).expect("round start shield mitigation");
+        assert_eq!(condition, None);
+
+        spec.modifier = AbilityModifierSpec::ShieldMitigationBypass;
+        let (_, _, condition) = compile_officer_combat_spec(&spec).expect("round start bypass");
         assert!(
             matches!(
                 condition,

@@ -19,7 +19,8 @@
 //!      finalist on a decorrelated confirmation seed so racing selection noise never leaks into
 //!      reported win rates or rankings.
 
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::Arc;
 use tracing::info;
 
 use super::OptimizationObjective;
@@ -51,14 +52,14 @@ use crate::optimizer::qd_archive::{
 };
 use crate::optimizer::racing::{run_hyperband_racing_with_shared, RacingConfig};
 use crate::optimizer::random_stratified::{StratifiedSampleParams, METHOD_RANDOM_STRATIFIED};
-use crate::optimizer::ranking::RankedCrewResult;
+use crate::optimizer::ranking::{rank_order, RankedCrewResult};
 use crate::optimizer::tiered::{
     apply_confirm_sims_budget_cap, confirm_ranking_uncertainty_width,
     confirm_sims_from_uncertainty_widths, tiered_top_k_for_workload, TieredScoutBudgetStats,
 };
 use crate::optimizer::{
-    apply_crew_constraints, scenario_support_buff_request, OptimizationScenario,
-    OptimizeCandidateFunnel, OptimizeProgressTick,
+    scenario_support_buff_request, CrewRules, OptimizationScenario, OptimizeCandidateFunnel,
+    OptimizeProgressTick,
 };
 use crate::parallel::{batch_ranges, monte_carlo_batch_count_for_candidates};
 
@@ -122,7 +123,9 @@ pub struct PortfolioOutcome {
     pub resolved_params: (usize, usize, usize),
     pub scout_budget: TieredScoutBudgetStats,
     pub random_exploration_hashes: HashSet<u64>,
+    /// Discovery lanes of every ranked crew. When local refinement follows, of every raced crew.
     pub proposing_methods_by_hash: HashMap<u64, Vec<String>>,
+    /// Behavioral cell label of the same crews.
     pub qd_cells_by_hash: HashMap<u64, String>,
     /// `Some` only when the opt-in deep search ran.
     pub deep_polish_report: Option<DeepPolishReport>,
@@ -130,10 +133,93 @@ pub struct PortfolioOutcome {
     pub local_optimum_certified_hashes: HashSet<u64>,
 }
 
-fn record_method(map: &mut HashMap<u64, Vec<String>>, hash: u64, label: &str) {
-    let entry = map.entry(hash).or_default();
-    if !entry.iter().any(|m| m == label) {
-        entry.push(label.to_string());
+/// The discovery lanes that proposed each crew, one bit per lane. A wide search records every crew
+/// but spells out the labels only for the crews it reports.
+#[derive(Default)]
+struct LaneRecord {
+    by_hash: HashMap<u64, u8>,
+}
+
+impl LaneRecord {
+    /// Lanes in the order a search runs them, which is also the order of a crew's labels.
+    const LANES: [&'static str; 6] = [
+        METHOD_PORTFOLIO_WARM_START,
+        METHOD_BEAM_DIVERSITY,
+        METHOD_RANDOM_STRATIFIED,
+        METHOD_PORTFOLIO_NEIGHBOR,
+        METHOD_DEEP_POLISH,
+        METHOD_QD_ARCHIVE,
+    ];
+
+    fn record(&mut self, hash: u64, lane: &'static str) {
+        let bit = Self::LANES.iter().position(|l| *l == lane);
+        debug_assert!(bit.is_some(), "unlisted lane {lane}");
+        *self.by_hash.entry(hash).or_default() |= bit.map_or(0, |b| 1 << b);
+    }
+
+    fn labels(&self, hash: u64) -> Vec<String> {
+        let bits = self.by_hash.get(&hash).copied().unwrap_or(0);
+        Self::LANES
+            .iter()
+            .enumerate()
+            .filter(|(bit, _)| bits & (1 << bit) != 0)
+            .map(|(_, lane)| lane.to_string())
+            .collect()
+    }
+
+    /// Labels of `reported` crews, or of every recorded crew when `reported` is `None`.
+    fn labels_by_hash(&self, reported: Option<&HashSet<u64>>) -> HashMap<u64, Vec<String>> {
+        let label = |hash: u64| (hash, self.labels(hash));
+        match reported {
+            Some(hashes) => hashes.iter().copied().map(label).collect(),
+            None => self.by_hash.keys().copied().map(label).collect(),
+        }
+    }
+}
+
+/// Results of one race with their crew hashes, in the same order.
+#[derive(Default)]
+struct RacedCrews {
+    results: Vec<SimulationResult>,
+    hashes: Vec<u64>,
+}
+
+impl RacedCrews {
+    fn extend(&mut self, results: Vec<SimulationResult>, hashes: Vec<u64>) {
+        self.results.extend(results);
+        self.hashes.extend(hashes);
+    }
+
+    /// Results in the exact order of [`OptimizationObjective::rank`], one per crew.
+    fn ranked(&self, objective: OptimizationObjective) -> Vec<&SimulationResult> {
+        rank_order(objective, &self.results, &self.hashes)
+            .into_iter()
+            .map(|idx| &self.results[idx])
+            .collect()
+    }
+}
+
+/// Captain group of a crew, resolved once per captain name.
+struct CaptainGroups<'a> {
+    lookup: &'a HashMap<String, String>,
+    by_captain: HashMap<String, Arc<str>>,
+}
+
+impl<'a> CaptainGroups<'a> {
+    fn new(lookup: &'a HashMap<String, String>) -> Self {
+        Self {
+            lookup,
+            by_captain: HashMap::new(),
+        }
+    }
+
+    fn of(&mut self, captain: &str) -> Arc<str> {
+        if let Some(group) = self.by_captain.get(captain) {
+            return group.clone();
+        }
+        let group: Arc<str> = resolve_captain_group(captain, self.lookup).into();
+        self.by_captain.insert(captain.to_string(), group.clone());
+        group
     }
 }
 
@@ -311,7 +397,7 @@ fn generate_elite_neighbors(
 /// Select up to `max_elites` diverse racing elites (top `leader_count` global + distinct
 /// captain-group leaders) as seeds for neighborhood expansion. Stage 3 uses 2 leaders.
 fn select_neighborhood_seed_elites(
-    sorted_raced: &[SimulationResult],
+    sorted_raced: &[&SimulationResult],
     group_lookup: &HashMap<String, String>,
     max_elites: usize,
     leader_count: usize,
@@ -361,38 +447,6 @@ fn select_neighborhood_seed_elites(
     seeds
 }
 
-/// Sort `SimulationResult` rows into the exact ranking order of [`OptimizationObjective::rank`], keeping the
-/// deepest evaluation per distinct stable crew hash.
-fn sort_simulation_results_by_rank(
-    objective: OptimizationObjective,
-    results: Vec<SimulationResult>,
-) -> Vec<SimulationResult> {
-    let mut by_hash: BTreeMap<u64, SimulationResult> = BTreeMap::new();
-    for row in results {
-        let h = crew_candidate_stable_hash(&row.candidate);
-        match by_hash.get(&h) {
-            Some(existing) if existing.trials_run > row.trials_run => {}
-            _ => {
-                by_hash.insert(h, row);
-            }
-        }
-    }
-    let deduped: Vec<SimulationResult> = by_hash.values().cloned().collect();
-    let ranked = objective.rank(deduped);
-    let mut ordered = Vec::with_capacity(ranked.len());
-    for r in ranked {
-        let h = crew_candidate_stable_hash(&CrewCandidate {
-            captain: r.captain,
-            bridge: r.bridge,
-            below_decks: r.below_decks,
-        });
-        if let Some(sim) = by_hash.remove(&h) {
-            ordered.push(sim);
-        }
-    }
-    ordered
-}
-
 /// Run the full multi-lane discovery portfolio using `DataRegistry` with cooperative progress and
 /// cancellation.
 pub(crate) fn run_portfolio_with_registry_with_progress<F, G>(
@@ -427,22 +481,17 @@ where
     let beam_target = ((target_total as f64) * 0.55).round().max(1.0) as usize;
     let random_target = target_total.saturating_sub(beam_target).max(1);
 
-    let mut proposing_methods_by_hash: HashMap<u64, Vec<String>> =
-        HashMap::with_capacity(target_total * 2);
+    let mut lanes = LaneRecord::default();
     let mut seen_hashes: HashSet<u64> = HashSet::with_capacity(target_total * 2);
     let mut initial_candidates: Vec<CrewCandidate> = Vec::with_capacity(target_total + 32);
 
     // Lane 1: Warm-start crews (eligibility + constraints filtered).
-    let warm_filtered =
-        apply_crew_constraints(scenario.warm_start.clone(), scenario, Some(registry));
+    let crew_rules = CrewRules::new(scenario, Some(registry));
+    let warm_filtered = crew_rules.apply(scenario.warm_start.clone());
     let warm_count = warm_filtered.len();
     for crew in warm_filtered {
         let h = crew_candidate_stable_hash(&crew);
-        record_method(
-            &mut proposing_methods_by_hash,
-            h,
-            METHOD_PORTFOLIO_WARM_START,
-        );
+        lanes.record(h, METHOD_PORTFOLIO_WARM_START);
         if seen_hashes.insert(h) {
             initial_candidates.push(crew);
         }
@@ -494,11 +543,11 @@ where
         ),
         None => (Vec::new(), RankedOfficerSeats::default()),
     };
-    let beam_crews = apply_crew_constraints(beam_crews, scenario, Some(registry));
+    let beam_crews = crew_rules.apply(beam_crews);
     let beam_count = beam_crews.len();
     for crew in beam_crews {
         let h = crew_candidate_stable_hash(&crew);
-        record_method(&mut proposing_methods_by_hash, h, METHOD_BEAM_DIVERSITY);
+        lanes.record(h, METHOD_BEAM_DIVERSITY);
         if seen_hashes.insert(h) {
             initial_candidates.push(crew);
         }
@@ -529,11 +578,11 @@ where
         }
         None => Vec::new(),
     };
-    let random_crews = apply_crew_constraints(random_crews, scenario, Some(registry));
+    let random_crews = crew_rules.apply(random_crews);
     let mut random_exploration_hashes: HashSet<u64> = HashSet::with_capacity(random_crews.len());
     for crew in random_crews {
         let h = crew_candidate_stable_hash(&crew);
-        record_method(&mut proposing_methods_by_hash, h, METHOD_RANDOM_STRATIFIED);
+        lanes.record(h, METHOD_RANDOM_STRATIFIED);
         random_exploration_hashes.insert(h);
         if seen_hashes.insert(h) {
             initial_candidates.push(crew);
@@ -566,7 +615,7 @@ where
             resolved_params: (n_initial, scout_cap, top_k),
             scout_budget: TieredScoutBudgetStats::default(),
             random_exploration_hashes,
-            proposing_methods_by_hash,
+            proposing_methods_by_hash: HashMap::new(),
             qd_cells_by_hash: HashMap::new(),
             deep_polish_report: None,
             local_optimum_certified_hashes: HashSet::new(),
@@ -604,7 +653,7 @@ where
     stage2_cfg.objective = scenario.objective;
     let stage2 = run_hyperband_racing_with_shared(
         &shared,
-        &initial_candidates,
+        initial_candidates,
         scenario.seed,
         scenario.chain_grind.as_ref(),
         &stage2_cfg,
@@ -637,21 +686,43 @@ where
             resolved_params: (n_initial, scout_cap, top_k),
             scout_budget: budget_stats,
             random_exploration_hashes,
-            proposing_methods_by_hash,
+            proposing_methods_by_hash: HashMap::new(),
             qd_cells_by_hash: HashMap::new(),
             deep_polish_report: None,
             local_optimum_certified_hashes: HashSet::new(),
         };
     }
 
-    let mut all_raced = stage2.all_results;
+    let mut raced = RacedCrews {
+        results: stage2.all_results,
+        hashes: stage2.result_hashes,
+    };
+    let mut captain_groups = CaptainGroups::new(&group_lookup);
     let mut archive =
         QualityDiversityArchive::with_objective(DEFAULT_ARCHIVE_MAX_CELLS, scenario.objective);
-    let mut qd_cells_by_hash: HashMap<u64, String> = HashMap::with_capacity(all_raced.len() * 2);
-    for sim in &all_raced {
-        let cell_label = archive.insert(sim, &group_lookup);
-        qd_cells_by_hash.insert(crew_candidate_stable_hash(&sim.candidate), cell_label);
-    }
+    // Cell labels go to the reported crews: the confirmed ones, plus crews that a later local
+    // refinement may add to them after this search raced them without confirming.
+    let refinement_follows = scenario.local_refinement.is_some();
+    let mut qd_cells_by_hash: HashMap<u64, String> = HashMap::new();
+    let mut archive_raced = |archive: &mut QualityDiversityArchive,
+                             cells: &mut HashMap<u64, String>,
+                             results: &[SimulationResult],
+                             hashes: &[u64]| {
+        for (sim, &hash) in results.iter().zip(hashes) {
+            let group = captain_groups.of(&sim.candidate.captain);
+            if refinement_follows {
+                let cell = BehaviorCell::from_result(sim, group.clone());
+                cells.insert(hash, cell.label());
+            }
+            archive.insert(sim, hash, group);
+        }
+    };
+    archive_raced(
+        &mut archive,
+        &mut qd_cells_by_hash,
+        &raced.results,
+        &raced.hashes,
+    );
 
     // Stage 3: Paired-CRN 1-slot elite neighborhood expansion around top diverse Stage-2 elites.
     let remaining_racing_budget = total_racing_budget
@@ -661,7 +732,7 @@ where
 
     let mut neighbor_count = 0usize;
     if can_expand_neighbors {
-        let sorted_stage2 = sort_simulation_results_by_rank(scenario.objective, all_raced.clone());
+        let sorted_stage2 = raced.ranked(scenario.objective);
         let max_elites = if target_total <= 24 { 2 } else { 4 };
         let seed_elites =
             select_neighborhood_seed_elites(&sorted_stage2, &group_lookup, max_elites, 2);
@@ -676,13 +747,13 @@ where
             &mut seen_hashes,
             max_neighbors,
         );
-        let neighbors = apply_crew_constraints(neighbors, scenario, Some(registry));
+        let neighbors = crew_rules.apply(neighbors);
         neighbor_count = neighbors.len();
 
         if !neighbors.is_empty() {
             for crew in &neighbors {
                 let h = crew_candidate_stable_hash(crew);
-                record_method(&mut proposing_methods_by_hash, h, METHOD_PORTFOLIO_NEIGHBOR);
+                lanes.record(h, METHOD_PORTFOLIO_NEIGHBOR);
             }
             let mut stage3_cfg = RacingConfig::for_workload(
                 neighbors.len(),
@@ -697,7 +768,7 @@ where
 
             let stage3 = run_hyperband_racing_with_shared(
                 &shared,
-                &neighbors,
+                neighbors,
                 scenario.seed, // Same CRN seed panel as Stage 2 for paired comparisons!
                 scenario.chain_grind.as_ref(),
                 &stage3_cfg,
@@ -714,16 +785,18 @@ where
             budget_stats.scout_trials_executed_total += stage3.executed_trials;
 
             if !stage3.cancelled {
-                for sim in &stage3.all_results {
-                    let cell_label = archive.insert(sim, &group_lookup);
-                    qd_cells_by_hash.insert(crew_candidate_stable_hash(&sim.candidate), cell_label);
-                }
-                all_raced.extend(stage3.all_results);
+                archive_raced(
+                    &mut archive,
+                    &mut qd_cells_by_hash,
+                    &stage3.all_results,
+                    &stage3.result_hashes,
+                );
+                raced.extend(stage3.all_results, stage3.result_hashes);
             }
         }
     }
 
-    budget_stats.scout_trials_final = all_raced.iter().map(|r| r.trials_run as u64).sum();
+    budget_stats.scout_trials_final = raced.results.iter().map(|r| r.trials_run as u64).sum();
     let total_screened = n_initial + neighbor_count;
 
     // Stage 3b (opt-in): deep polish of the top raced crews and each captain group's best crew.
@@ -732,8 +805,7 @@ where
     let mut polished_sims: Vec<SimulationResult> = Vec::new();
     if let Some(deep_params) = scenario.deep_polish.as_ref() {
         if eval_should_continue() {
-            let sorted_for_deep =
-                sort_simulation_results_by_rank(scenario.objective, all_raced.clone());
+            let sorted_for_deep = raced.ranked(scenario.objective);
             let seed_crews = select_neighborhood_seed_elites(
                 &sorted_for_deep,
                 &group_lookup,
@@ -742,7 +814,7 @@ where
             );
             let by_hash: HashMap<u64, &SimulationResult> = sorted_for_deep
                 .iter()
-                .map(|r| (crew_candidate_stable_hash(&r.candidate), r))
+                .map(|r| (crew_candidate_stable_hash(&r.candidate), *r))
                 .collect();
             let seed_sims: Vec<SimulationResult> = seed_crews
                 .iter()
@@ -755,8 +827,8 @@ where
             let polish = run_deep_polish(
                 &DeepPolishInputs {
                     objective: scenario.objective,
-                    registry,
                     scenario,
+                    crew_rules: &crew_rules,
                     shared: &shared,
                     ranked_seats: &ranked_seats,
                     group_lookup: &group_lookup,
@@ -769,7 +841,7 @@ where
             for sim in &polish.polished {
                 let h = crew_candidate_stable_hash(&sim.candidate);
                 if polish.provenance.contains_key(&h) {
-                    record_method(&mut proposing_methods_by_hash, h, METHOD_DEEP_POLISH);
+                    lanes.record(h, METHOD_DEEP_POLISH);
                 }
             }
             info!(
@@ -792,13 +864,13 @@ where
     }
 
     // Stage 4: Quality-Diversity archive promotion + independent-seed confirmation.
-    let sorted_raced = sort_simulation_results_by_rank(scenario.objective, all_raced);
+    let sorted_raced = raced.ranked(scenario.objective);
     let diverse_quota = (top_k / 3).clamp(1, 6);
     let (mut promoted_sims, archive_promoted_hashes) =
         archive.promote_for_confirmation(&sorted_raced, top_k, diverse_quota, &group_lookup);
 
     for h in &archive_promoted_hashes {
-        record_method(&mut proposing_methods_by_hash, *h, METHOD_QD_ARCHIVE);
+        lanes.record(*h, METHOD_QD_ARCHIVE);
     }
 
     // Deep polish: every polished crew joins the confirmation set (deduped by hash) so it is
@@ -813,7 +885,17 @@ where
                 promoted_sims.push(sim);
             }
         }
-        promoted_sims = sort_simulation_results_by_rank(scenario.objective, promoted_sims);
+        let mut promoted = RacedCrews::default();
+        let hashes = promoted_sims
+            .iter()
+            .map(|s| crew_candidate_stable_hash(&s.candidate))
+            .collect();
+        promoted.extend(promoted_sims, hashes);
+        promoted_sims = promoted
+            .ranked(scenario.objective)
+            .into_iter()
+            .cloned()
+            .collect();
     }
 
     let confirm_crews: Vec<CrewCandidate> =
@@ -863,8 +945,8 @@ where
                 resolved_params: (total_screened, scout_cap, top_k),
                 scout_budget: budget_stats,
                 random_exploration_hashes,
-                proposing_methods_by_hash,
-                qd_cells_by_hash,
+                proposing_methods_by_hash: HashMap::new(),
+                qd_cells_by_hash: HashMap::new(),
                 deep_polish_report,
                 local_optimum_certified_hashes,
             };
@@ -893,11 +975,17 @@ where
 
     // Refresh behavioral cell labels using the independent-seed confirmed metrics.
     for sim in &confirmed_results {
-        let g = resolve_captain_group(&sim.candidate.captain, &group_lookup);
-        let cell = BehaviorCell::from_result(sim, g);
+        let group = resolve_captain_group(&sim.candidate.captain, &group_lookup);
+        let cell = BehaviorCell::from_result(sim, group.into());
         qd_cells_by_hash.insert(crew_candidate_stable_hash(&sim.candidate), cell.label());
     }
 
+    let confirmed_hashes: HashSet<u64> = confirmed_results
+        .iter()
+        .map(|sim| crew_candidate_stable_hash(&sim.candidate))
+        .collect();
+    let proposing_methods_by_hash =
+        lanes.labels_by_hash((!refinement_follows).then_some(&confirmed_hashes));
     let trial_per_crew: Vec<usize> = confirmed_results.iter().map(|r| r.trials_run).collect();
     budget_stats.confirm_trials_total = trial_per_crew.iter().map(|t| *t as u64).sum();
     budget_stats.confirm_sims_alloc_min = trial_per_crew.iter().min().copied().unwrap_or(0);

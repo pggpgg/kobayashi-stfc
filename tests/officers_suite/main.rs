@@ -1,4 +1,4 @@
-// Consolidated integration test crate (33 modules) to reduce Cargo compile/link overhead.
+// Consolidated integration test crate (34 modules) to reduce Cargo compile/link overhead.
 
 mod kras_officer_fix;
 mod lcars_drop_report;
@@ -31,5 +31,6 @@ mod officer_shield_drain;
 mod officer_source_parity;
 mod officer_stat_building_profile_test;
 mod officer_stat_calibration_anchors;
+mod officer_text_corrections;
 mod officer_upstream_data_resilience;
 mod op5_crew_stat_scaling;

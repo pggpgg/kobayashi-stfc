@@ -3453,8 +3453,9 @@ pub struct OfficerSeatAbilities {
 }
 
 /// GET /api/eligibility: the officer eligibility matrix for the frontend (live crew badges).
-/// Returns ability-keyed per-scenario verdicts plus an officer→seat→ability_id index. The `matrix`
-/// is empty when the eligibility file is not loaded (badges then simply don't render).
+/// Returns ability-keyed per-scenario verdicts plus an officer→seat→ability_id index. Abilities the
+/// eligibility file does not list (or all of them, when it is not loaded) carry verdicts derived
+/// from their canonical conditions.
 pub fn eligibility_payload(registry: &DataRegistry) -> Result<String, serde_json::Error> {
     use crate::data::officer_eligibility::EligibilityScenario;
     let scenarios: Vec<&'static str> = EligibilityScenario::ALL
@@ -3482,11 +3483,23 @@ pub fn eligibility_payload(registry: &DataRegistry) -> Result<String, serde_json
         }
     }
 
-    let matrix_abilities = registry
+    let mut matrix_abilities = registry
         .eligibility_matrix()
         .map(|m| &m.abilities)
         .cloned()
         .unwrap_or_default();
+    // Same verdicts the optimizer uses for abilities the matrix does not list, so badges render.
+    for officer in registry.officers() {
+        for ability in &officer.abilities {
+            if let Some(row) =
+                crate::data::officer_eligibility::derived_ability_eligibility(officer, ability)
+            {
+                matrix_abilities
+                    .entry(row.ability_id.clone())
+                    .or_insert(row);
+            }
+        }
+    }
 
     serde_json::to_string(&serde_json::json!({
         "scenarios": scenarios,

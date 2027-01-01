@@ -82,13 +82,14 @@ pub(crate) fn prune_candidates_by_expected_hull_damage(
     seed: u64,
     hull_fraction: f64,
 ) -> (Vec<CrewCandidate>, usize) {
-    use crate::optimizer::monte_carlo::scenario::scenario_to_combat_input_from_shared;
+    use crate::optimizer::monte_carlo::scenario::CrewInputs;
 
     let n_before = candidates.len();
+    let crews = CrewInputs::new(shared, n_before);
     let filtered: Vec<CrewCandidate> = candidates
         .into_iter()
         .filter(|c| {
-            let input = scenario_to_combat_input_from_shared(shared, c, seed);
+            let input = crews.combat_input(c, seed);
             let damage = expected_damage(&input) as f64;
             let threshold = input.defender_hull * hull_fraction;
             damage >= threshold
@@ -113,13 +114,14 @@ pub(crate) fn prune_candidates_by_static_gates(
     seed: u64,
     max_gated_fraction: f64,
 ) -> (Vec<CrewCandidate>, usize) {
-    use crate::optimizer::monte_carlo::scenario::scenario_to_combat_input_from_shared;
+    use crate::optimizer::monte_carlo::scenario::CrewInputs;
 
     let n_before = candidates.len();
+    let crews = CrewInputs::new(shared, n_before);
     let filtered: Vec<CrewCandidate> = candidates
         .into_iter()
         .filter(|c| {
-            let input = scenario_to_combat_input_from_shared(shared, c, seed);
+            let input = crews.combat_input(c, seed);
             let frac =
                 crate::optimizer::matchup_priors::static_gate_fail_fraction(shared, &input.crew)
                     as f64;

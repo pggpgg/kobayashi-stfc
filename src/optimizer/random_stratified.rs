@@ -143,21 +143,55 @@ fn rng_index(rng: &mut Rng, n: usize) -> usize {
     }
 }
 
+/// An officer of a pool. Entries whose names match ignoring ASCII case share a number, so a
+/// crew's duplicate check compares numbers instead of names.
+type NumberedOfficer<'p> = (&'p str, usize);
+
+#[derive(Default)]
+struct OfficerNumbers {
+    by_name: HashMap<String, usize>,
+}
+
+impl OfficerNumbers {
+    fn number<'p>(&mut self, pool: &'p [String]) -> Vec<NumberedOfficer<'p>> {
+        pool.iter()
+            .map(|name| {
+                let next = self.by_name.len();
+                let number = *self
+                    .by_name
+                    .entry(name.to_ascii_lowercase())
+                    .or_insert(next);
+                (name.as_str(), number)
+            })
+            .collect()
+    }
+
+    fn number_cells<'p>(&mut self, cells: &'p [Vec<String>]) -> Vec<Vec<NumberedOfficer<'p>>> {
+        cells.iter().map(|cell| self.number(cell)).collect()
+    }
+}
+
 /// Random distinct pick: bounded random probes, then a deterministic linear sweep
 /// so small pools cannot livelock.
-fn choose_distinct(pool: &[String], used: &mut HashSet<String>, rng: &mut Rng) -> Option<String> {
+fn choose_distinct(
+    pool: &[NumberedOfficer<'_>],
+    used: &mut Vec<usize>,
+    rng: &mut Rng,
+) -> Option<String> {
+    let mut take = |&(name, number): &NumberedOfficer<'_>| {
+        let free = !used.contains(&number);
+        if free {
+            used.push(number);
+        }
+        free.then(|| name.to_string())
+    };
     for _ in 0..32 {
-        let value = pool.get(rng_index(rng, pool.len()))?;
-        if used.insert(value.to_ascii_lowercase()) {
-            return Some(value.clone());
+        let picked = take(pool.get(rng_index(rng, pool.len()))?);
+        if picked.is_some() {
+            return picked;
         }
     }
-    for value in pool {
-        if used.insert(value.to_ascii_lowercase()) {
-            return Some(value.clone());
-        }
-    }
-    None
+    pool.iter().find_map(take)
 }
 
 /// Sample up to `params.count` distinct legal crews, stratified by captain
@@ -213,10 +247,16 @@ pub(crate) fn sample_stratified_random_crews_from_pools(
     if captain_strata.is_empty() {
         return Vec::new();
     }
+    let mut numbers = OfficerNumbers::default();
+    let captain_strata = numbers.number_cells(&captain_strata);
+    let bd_family_strata = numbers.number_cells(&bd_family_strata);
+    let bridge_pool = numbers.number(&pools.bridge);
+    let below_decks_pool = numbers.number(&pools.below_decks);
 
     let mut rng = Rng::new(params.seed ^ RANDOM_STRATIFIED_SEED_SALT);
     let mut out: Vec<CrewCandidate> = Vec::with_capacity(params.count);
     let mut seen: HashSet<u64> = HashSet::new();
+    let mut used: Vec<usize> = Vec::new();
     let constraints_active = params.constraints.is_some_and(|c| !c.is_empty());
     let max_attempts = params.count.saturating_mul(64).max(256);
     for attempt in 0..max_attempts {
@@ -225,13 +265,13 @@ pub(crate) fn sample_stratified_random_crews_from_pools(
         }
         // Round-robin over captain (faction, rarity) cells; uniform inside a cell.
         let cell = &captain_strata[attempt % captain_strata.len()];
-        let captain = cell[rng_index(&mut rng, cell.len())].clone();
-        let mut used: HashSet<String> = HashSet::new();
-        used.insert(captain.to_ascii_lowercase());
+        let (captain, captain_number) = cell[rng_index(&mut rng, cell.len())];
+        used.clear();
+        used.push(captain_number);
 
         let mut bridge = Vec::with_capacity(BRIDGE_SLOTS);
         for _ in 0..BRIDGE_SLOTS {
-            let Some(value) = choose_distinct(&pools.bridge, &mut used, &mut rng) else {
+            let Some(value) = choose_distinct(&bridge_pool, &mut used, &mut rng) else {
                 break;
             };
             bridge.push(value);
@@ -252,7 +292,7 @@ pub(crate) fn sample_stratified_random_crews_from_pools(
                 None
             };
             let Some(value) =
-                family_pick.or_else(|| choose_distinct(&pools.below_decks, &mut used, &mut rng))
+                family_pick.or_else(|| choose_distinct(&below_decks_pool, &mut used, &mut rng))
             else {
                 break;
             };
@@ -263,7 +303,7 @@ pub(crate) fn sample_stratified_random_crews_from_pools(
         }
 
         let crew = CrewCandidate {
-            captain,
+            captain: captain.to_string(),
             bridge,
             below_decks,
         };

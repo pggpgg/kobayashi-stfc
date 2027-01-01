@@ -24,11 +24,8 @@
 use std::collections::{HashMap, HashSet};
 
 use super::OptimizationObjective;
-use crate::data::data_registry::DataRegistry;
 use crate::optimizer::beam::RankedOfficerSeats;
-use crate::optimizer::constraints::{
-    filter_candidates, normalize_officer_name, CrewSearchConstraints,
-};
+use crate::optimizer::constraints::normalize_officer_name;
 use crate::optimizer::crew_generator::{CrewCandidate, BRIDGE_SLOTS};
 use crate::optimizer::monte_carlo::scenario::SharedScenarioData;
 use crate::optimizer::monte_carlo::{
@@ -36,7 +33,7 @@ use crate::optimizer::monte_carlo::{
 };
 use crate::optimizer::racing::{run_hyperband_racing_with_shared, RacingConfig};
 
-use crate::optimizer::{apply_crew_constraints, OptimizationScenario, OptimizeProgressTick};
+use crate::optimizer::{CrewRules, OptimizationScenario, OptimizeProgressTick};
 
 /// Proposing-method label recorded for polished crews that differ from their seed crew.
 pub const METHOD_DEEP_POLISH: &str = "deep_polish";
@@ -143,8 +140,8 @@ pub struct DeepPolishOutcome {
 /// Everything the polish needs from the surrounding portfolio run.
 pub(crate) struct DeepPolishInputs<'a> {
     pub objective: OptimizationObjective,
-    pub registry: &'a DataRegistry,
     pub scenario: &'a OptimizationScenario<'a>,
+    pub crew_rules: &'a CrewRules<'a>,
     pub shared: &'a SharedScenarioData,
     pub ranked_seats: &'a RankedOfficerSeats,
     pub group_lookup: &'a HashMap<String, String>,
@@ -429,8 +426,6 @@ where
 {
     let mut outcome = DeepPolishOutcome::default();
     let scenario = inputs.scenario;
-    let constraints: Option<&CrewSearchConstraints> =
-        scenario.constraints.as_ref().filter(|c| !c.is_empty());
     let chain_grind = scenario.chain_grind.as_ref();
     let seed_count = seeds.len().min(params.max_seeds);
 
@@ -476,13 +471,7 @@ where
                 inputs.ranked_seats,
                 params,
                 &evaluated,
-                |batch| {
-                    let batch = match constraints {
-                        Some(c) => filter_candidates(batch, c),
-                        None => batch,
-                    };
-                    apply_crew_constraints(batch, scenario, Some(inputs.registry))
-                },
+                |batch| inputs.crew_rules.apply(batch),
             );
             if neighbors.is_empty() {
                 // Nothing left to test: stop without claiming a local optimum.
@@ -514,7 +503,7 @@ where
 
             let race = run_hyperband_racing_with_shared(
                 inputs.shared,
-                &batch,
+                batch,
                 race_seed(scenario.seed, seed_index, round),
                 chain_grind,
                 &cfg,
@@ -685,6 +674,7 @@ fn finish_seed(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::optimizer::constraints::{filter_candidates, CrewSearchConstraints};
 
     fn seats() -> RankedOfficerSeats {
         let mut synergy = HashMap::new();

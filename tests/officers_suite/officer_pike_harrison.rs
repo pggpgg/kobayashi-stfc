@@ -7,7 +7,7 @@ use kobayashi::combat::abilities::{
     ActiveAbilityEffect, CrewConfiguration, CrewSeat, CrewSeatContext, TimingWindow,
 };
 use kobayashi::combat::{
-    build_combat_setup, Combatant, OpponentFactionTag, ShipType, SimulationConfig,
+    build_combat_setup, Combatant, OpponentFactionTag, PreCombatSetup, ShipType, SimulationConfig,
 };
 use kobayashi::lcars::{
     build_officer_model_file_default, index_lcars_officers_by_id, resolve_crew_to_buff_set,
@@ -81,27 +81,26 @@ fn pike_captain_harrison_bridge_resolves_sabotage_at_eighty_four_percent() {
         false,
         &CrewConfiguration::default(),
     );
-    let bypass = setup
-        .attacker_crew
-        .seats
-        .iter()
-        .find(|s| {
-            s.seat == CrewSeat::Bridge
-                && s.ability.class == AbilityClass::BridgeAbility
-                && matches!(
-                    s.ability.effect,
-                    AbilityEffect::ShieldMitigationBypassFraction(_)
-                )
-        })
-        .map(|s| match s.ability.effect {
-            AbilityEffect::ShieldMitigationBypassFraction(v) => v,
-            _ => unreachable!(),
-        })
-        .expect("Harrison bridge bypass seat");
+    let bypass = bridge_shield_reduction(&setup);
     assert!(
         (bypass - 0.84).abs() < 1e-9,
         "Pike tier-1 + Harrison tier-1 bridge bypass should be 0.84, got {bypass}"
     );
+}
+
+/// Share of the hostile's shield mitigation that the bridge officer removes, from the effect rows
+/// that the fight reads.
+fn bridge_shield_reduction(setup: &PreCombatSetup) -> f64 {
+    setup
+        .combat_begin_effects
+        .iter()
+        .filter(|row| row.ability_class == AbilityClass::BridgeAbility)
+        .find_map(|row| match row.effect {
+            AbilityEffect::ShieldMitigationBypassFraction(v) => Some(v),
+            AbilityEffect::ShieldMitigationBonus(v) => Some(-v),
+            _ => None,
+        })
+        .expect("bridge officer lowers shield mitigation")
 }
 
 fn dummy_combatant() -> Combatant {
@@ -133,7 +132,7 @@ fn dummy_combatant() -> Combatant {
 }
 
 #[test]
-fn pike_boost_inactive_when_hostile_level_above_seventy() {
+fn pike_boost_stops_above_hostile_level_seventy() {
     let Ok(file) = build_officer_model_file_default() else {
         return;
     };
@@ -143,52 +142,40 @@ fn pike_boost_inactive_when_hostile_level_above_seventy() {
         officer_tiers: None,
         officer_levels: None,
     };
-    let buff_set = resolve_crew_to_buff_set(
-        "pike-1e7d0d",
-        &["harrison-56cc6c".to_string()],
-        &[],
-        &officers,
-        &opts,
-    );
-    let crew = buff_set.crew.clone();
-    let attacker = dummy_combatant();
-    let defender = attacker.clone();
-    let config = SimulationConfig {
-        defender_level: Some(71),
-        ..Default::default()
+    // Unlike Harrison's, SNW Pike's ability has no level limit of its own.
+    let reduction = |captain: &str, defender_level: u32| {
+        let crew = resolve_crew_to_buff_set(
+            captain,
+            &["snw-pike-c94ac4".to_string()],
+            &[],
+            &officers,
+            &opts,
+        )
+        .crew;
+        let config = SimulationConfig {
+            defender_level: Some(defender_level),
+            ..Default::default()
+        };
+        bridge_shield_reduction(&build_combat_setup(
+            &dummy_combatant(),
+            &dummy_combatant(),
+            &config,
+            &crew,
+            OpponentFactionTag::Unknown,
+            ShipType::Battleship,
+            ShipType::Explorer,
+            true,
+            false,
+            &CrewConfiguration::default(),
+        ))
     };
-    let setup = build_combat_setup(
-        &attacker,
-        &defender,
-        &config,
-        &crew,
-        OpponentFactionTag::Unknown,
-        ShipType::Battleship,
-        ShipType::Explorer,
-        true,
-        false,
-        &CrewConfiguration::default(),
-    );
-    let bypass = setup
-        .attacker_crew
-        .seats
-        .iter()
-        .find(|s| {
-            s.seat == CrewSeat::Bridge
-                && matches!(
-                    s.ability.effect,
-                    AbilityEffect::ShieldMitigationBypassFraction(_)
-                )
-        })
-        .map(|s| match s.ability.effect {
-            AbilityEffect::ShieldMitigationBypassFraction(v) => v,
-            _ => unreachable!(),
-        })
-        .expect("Harrison bypass");
+    let base = reduction("no-captain", 70);
+    let boosted = reduction("pike-1e7d0d", 70);
     assert!(
-        (bypass - 0.6).abs() < 1e-9,
-        "Pike boost should not apply vs level 71 hostile, expected 0.6 got {bypass}"
+        base > 0.0 && (boosted - base * 1.4).abs() < 1e-9,
+        "tier-1 Pike should add 40%: {base} became {boosted}"
     );
+    assert_eq!(reduction("pike-1e7d0d", 71), base);
 }
 
 #[test]
