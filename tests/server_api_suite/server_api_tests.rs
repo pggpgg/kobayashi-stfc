@@ -1448,10 +1448,12 @@ async fn optimize_recommendations_report_trials_run() {
 #[tokio::test]
 async fn optimize_estimate_scales_with_chain_kills_target() {
     // Sized so both estimates land inside the 0.1s–1h display clamp: below the floor every
-    // scenario reports 0.1s and the scaling would be invisible.
+    // scenario reports 0.1s and the scaling would be invisible. 200 crews all fight, with a chain
+    // or without. Above 400 crews a single-fight search drops the weakest ones first, and a chain
+    // would cost more than its number of kills.
     // Use the same full-catalog fixture as optimize tests, independent of the active roster.
     let base_path =
-        "/api/optimize/estimate?ship=saladin&hostile=2918121098&sims=100000&max_candidates=20000";
+        "/api/optimize/estimate?ship=saladin&hostile=2918121098&sims=10000&max_candidates=200";
     let single =
         route_request_ex("GET", base_path, "", None, SERVER_API_TEST_PROFILE_HEADERS).await;
     assert_eq!(single.status_code, 200);
@@ -1485,9 +1487,10 @@ async fn optimize_estimate_scales_with_chain_kills_target() {
         "both estimates must be inside the display clamp for the ratio below to mean anything \
          ({single_seconds}, {chained_seconds})"
     );
-    // Five fights per trial instead of one. Tolerance covers the 0.1s rounding on both sides only.
+    // Five fights per trial instead of one. The tolerance covers the 0.1s rounding and the little
+    // time that a search needs apart from its fights.
     assert!(
-        (chained_seconds - single_seconds * 5.0).abs() < 0.3,
+        (4.8..=5.1).contains(&(chained_seconds / single_seconds)),
         "a 5-kill chain should estimate ~5x one fight ({chained_seconds} vs {single_seconds})"
     );
 }
@@ -1521,6 +1524,54 @@ async fn portfolio_estimate_grows_with_the_crews_that_a_search_tests() {
     assert!(
         (5.0..60.0).contains(&wide),
         "a very wide search takes many seconds, not {wide}"
+    );
+}
+
+#[serial_test::serial]
+#[tokio::test]
+async fn estimates_follow_the_fights_of_each_method_and_their_length() {
+    let estimate = |target: &'static str, search: &'static str| async move {
+        let path = format!("/api/optimize/estimate?{target}&sims=5000&{search}");
+        let response =
+            route_request_ex("GET", &path, "", None, SERVER_API_TEST_PROFILE_HEADERS).await;
+        assert_eq!(response.status_code, 200);
+        let body: serde_json::Value = serde_json::from_str(&response.body).expect("json");
+        (
+            body["estimated_candidates"].as_u64().expect("crews"),
+            body["estimated_seconds"].as_f64().expect("seconds"),
+        )
+    };
+    // The margins hold for any number of threads.
+    let one_round = "ship=enterprise_nx_01&ship_tier=12&ship_level=49&hostile=3231977959";
+    let many_rounds = "ship=uss_kelvin&ship_tier=10&ship_level=44&hostile=731419826";
+
+    // Of 4,096 crews, 500 run all their fights. Tiered gives most crews a short look.
+    let exhaustive = "strategy=exhaustive&max_candidates=4096";
+    let (_, full) = estimate(many_rounds, exhaustive).await;
+    let (_, tiered) = estimate(many_rounds, "strategy=tiered&max_candidates=4096").await;
+    assert!(full > 4.0 * tiered, "{full} s and {tiered} s");
+    let (_, short_fights) = estimate(one_round, exhaustive).await;
+    assert!(full > 3.0 * short_fights, "{full} s and {short_fights} s");
+
+    // Every random crew fights.
+    let (crews, narrow) = estimate(
+        many_rounds,
+        "strategy=random_stratified&max_candidates=4096",
+    )
+    .await;
+    assert_eq!(crews, 4_096);
+    let (crews, wide) = estimate(
+        many_rounds,
+        "strategy=random_stratified&max_candidates=65536",
+    )
+    .await;
+    assert_eq!(crews, 65_536);
+    assert!(wide > 5.0 * narrow, "{wide} s and {narrow} s");
+
+    // Genetic breeds its own crews and ignores the limit.
+    assert_eq!(
+        estimate(many_rounds, "strategy=genetic&max_candidates=64").await,
+        estimate(many_rounds, "strategy=genetic&max_candidates=65536").await
     );
 }
 

@@ -20,12 +20,12 @@ hand-maintained table.
 - The cut is almost entirely the **eligibility matrix** (the per-ability "does this seat work vs this
   enemy?" gate, plus the below-decks heuristic). The **curation ban list** removes under 2% of the
   full-catalog space — it is a precision opt-out for weak-but-functional officers, not a bulk reducer.
-- **Feasibility verdict:** for structured PvE scenarios (assaults, mission bosses, armadas, invasions,
-  outposts) bans + eligibility alone bring full-catalog exhaustive search into reach — minutes to a
-  couple of hours. For the broad `red_moving_space` catch-all (and PvP) the residual space is still
-  13–26 B crews, too large to enumerate exhaustively at realistic confirm depth; there, tiered/genetic
-  search and the per-profile **owned-roster** narrowing (already shipped, not measured here) remain
-  the practical reducers.
+- **Feasibility verdict:** bans + eligibility alone bring full-catalog exhaustive search into reach
+  only for the narrowest scenarios (assaults, mission bosses, outposts), in about one to four hours
+  at 50 sims/crew. At realistic confirm depth even these take one to two days, armadas take weeks
+  and the 10–26 B crews of every other scenario take months. There, tiered/genetic search and the
+  per-profile **owned-roster** narrowing (already shipped, not measured here) remain the practical
+  reducers.
 
 ## What is measured
 
@@ -47,17 +47,18 @@ that ignores the small loss from crews reusing one officer across seats (the opt
 prunes those). It is computed in closed form, so it never saturates the way the estimate endpoint's
 2M-capped exact counter does, and stays comparable across stages.
 
-**Exhaustive time** projects the final stage as `crews × sims × 4e-9 s` (the
-`/api/optimize/estimate` cost model, [`EXHAUSTIVE_SEC_PER_CANDIDATE_SIM`](../src/optimizer/crew_generator.rs)).
-It models *simulation* cost only on a typical multi-core machine and is optimistic — it ignores the
-cost of enumerating billions of candidate tuples in the first place. Treat it as a lower bound on
-wall-clock.
+**Exhaustive time** projects the final stage with the cost model of `/api/optimize/estimate`
+([`time_estimate.rs`](../src/optimizer/time_estimate.rs)): the time to prepare every crew and to run
+its `sims` fights, divided by the threads of the machine. A fight counts as 3 rounds, the median of
+12 PvE matchups of different kinds; they range from 1 to 16 rounds, and the time grows with them. The
+projection models *simulation* cost only and ignores the cost of enumerating billions of candidate
+tuples in the first place. Treat it as a lower bound on wall-clock.
 
 Caveats: this is the **full catalog** (no `roster.imported.json` filter), so it reflects the worst
 case "owns everything"; a real roster is far smaller. Counts depend on the current officer catalog
 and will drift as officers are added.
 
-## Snapshot (2026-12-31, below-decks slots: 3, pool mode: strict)
+## Snapshot (2027-01-01, below-decks slots: 3, pool mode: strict, 10 threads)
 
 Catalog at time of capture: 209 captain-capable, 300 bridge-capable, 93 below-decks officers →
 **1.22 T** raw crews.
@@ -66,22 +67,22 @@ Catalog at time of capture: 209 captain-capable, 300 bridge-capable, 93 below-de
 
 | Scenario | Raw | + ban list | + eligibility | Reduction | Exhaustive time |
 |---|--:|--:|--:|--:|--:|
-| pvp_space | 1.22 T | 1.20 T | 12.65 B | 96.1× | 42.2 min |
-| pvp_station | 1.22 T | 1.20 T | 13.59 B | 89.5× | 45.3 min |
-| red_moving_space | 1.22 T | 1.20 T | 26.17 B | 46.5× | 87.2 min |
-| waves | 1.22 T | 1.20 T | 15.31 B | 79.5× | 51.0 min |
-| mission_bosses | 1.22 T | 1.20 T | 265.33 M | 4584.5× | 53.1 s |
-| q_trial | 1.22 T | 1.20 T | 10.35 B | 117.5× | 34.5 min |
-| solo_armadas | 1.22 T | 1.20 T | 3.86 B | 315.0× | 12.9 min |
-| group_armadas | 1.22 T | 1.20 T | 3.66 B | 332.3× | 12.2 min |
-| assaults | 1.22 T | 1.20 T | 195.55 M | 6220.2× | 39.1 s |
-| invading_entities | 1.22 T | 1.20 T | 9.93 B | 122.5× | 33.1 min |
-| outpost_armadas | 1.22 T | 1.20 T | 526.68 M | 2309.5× | 1.8 min |
-| outpost_retaliation_attackers | 1.22 T | 1.20 T | 512.04 M | 2375.6× | 1.7 min |
+| pvp_space | 1.22 T | 1.20 T | 12.65 B | 96.1× | 3.4 days |
+| pvp_station | 1.22 T | 1.20 T | 13.59 B | 89.5× | 3.6 days |
+| red_moving_space | 1.22 T | 1.20 T | 26.17 B | 46.5× | 7.0 days |
+| waves | 1.22 T | 1.20 T | 15.31 B | 79.5× | 4.1 days |
+| mission_bosses | 1.22 T | 1.20 T | 265.33 M | 4584.5× | 1.7 h |
+| q_trial | 1.22 T | 1.20 T | 10.35 B | 117.5× | 2.8 days |
+| solo_armadas | 1.22 T | 1.20 T | 3.86 B | 315.0× | 24.7 h |
+| group_armadas | 1.22 T | 1.20 T | 3.66 B | 332.3× | 23.4 h |
+| assaults | 1.22 T | 1.20 T | 195.55 M | 6220.2× | 75.0 min |
+| invading_entities | 1.22 T | 1.20 T | 9.93 B | 122.5× | 2.6 days |
+| outpost_armadas | 1.22 T | 1.20 T | 526.68 M | 2309.5× | 3.4 h |
+| outpost_retaliation_attackers | 1.22 T | 1.20 T | 512.04 M | 2375.6× | 3.3 h |
 
 At a realistic confirm depth of **1000 sims/crew**, the same final spaces project to: red_moving_space
-29 h · waves 17 h · pvp_space 14 h · q_trial and invading_entities ~11 h · solo/group armadas ~4 h ·
-outpost_* ~35 min · mission_bosses 18 min · assaults 13 min.
+119 days · waves 70 days · pvp_* ~60 days · q_trial and invading_entities ~46 days · solo/group armadas
+~17 days · outpost_* ~2.3 days · mission_bosses 29 h · assaults 21 h.
 
 ### Officer-pool sizes (raw → final)
 

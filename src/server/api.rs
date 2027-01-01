@@ -50,11 +50,10 @@ use crate::data::profile_index::{
 };
 use crate::data::research_summary::research_combat_summary_for_profile_with_scenario;
 use crate::data::support_buffs;
+use crate::optimizer::chain::{ChainGrindParams, ChainSecondaryObjective};
 use crate::optimizer::crew_generator::{
-    build_officer_pools_from_registry_for_tags, resolve_below_decks_slots_for_ship,
-    CandidateStrategy, CrewCandidate, CrewGenerator, BRIDGE_SLOTS,
+    resolve_below_decks_slots_for_ship, CrewCandidate, BRIDGE_SLOTS,
 };
-use crate::optimizer::enforce_candidate_legality_with_registry;
 use crate::optimizer::monte_carlo::scenario::{
     DefenderOpponent, PlayerDefenderOfficerCrewOverride, ScenarioEngagementOverride,
 };
@@ -62,6 +61,10 @@ use crate::optimizer::monte_carlo::{
     compare_crews_monte_carlo_with_registry_and_context,
     replay_optimize_iteration_with_registry_and_context, run_monte_carlo_with_registry_and_context,
     SimulationResult,
+};
+use crate::optimizer::time_estimate::estimate_search;
+use crate::optimizer::{
+    enforce_candidate_legality_with_registry, OptimizationScenario, OptimizerStrategy,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -3519,18 +3522,6 @@ pub fn forbidden_tech_catalog_payload(
     Ok(body)
 }
 
-/// Rough seconds per (candidate × sim) on a typical multi-core machine; used for time estimates.
-/// Shared with the `search-space-report` CLI so both projections use one cost model.
-const ESTIMATE_SEC_PER_CANDIDATE_SIM: f64 =
-    crate::optimizer::crew_generator::EXHAUSTIVE_SEC_PER_CANDIDATE_SIM;
-
-/// Seconds per fight of a Portfolio search, whose estimate counts the fights that the search
-/// runs. Measured as whole-search time divided by fights on 32 PvE matchups with a 10-core
-/// laptop: median 3 microseconds, and half of the matchups between 1.8 and 4.9. The other
-/// strategies cannot use it: their estimates charge every generated crew, also the many that the
-/// analytical prefilter drops before the first fight.
-const PORTFOLIO_SEC_PER_FIGHT: f64 = 3e-6;
-
 pub fn optimize_payload(
     registry: &DataRegistry,
     body: &str,
@@ -3621,105 +3612,55 @@ pub fn optimize_estimate_payload(
     let explicit_enemy_type = parse_optional_enemy_type(enemy_type.as_deref())
         .ok()
         .flatten();
-    let hostile_rec = registry.resolve_hostile(hostile.trim());
-    let resolved_ctx = resolve_combat_context(
+    let combat_context = resolve_combat_context(
         explicit_enemy_type,
         wave_defense,
         false,
-        hostile_rec.as_ref(),
+        registry.resolve_hostile(hostile.trim()).as_ref(),
         None,
     );
-    // Estimates must count the bounded run without allocating every CrewCandidate.
-    let portfolio = strategy == Some(crate::optimizer::OptimizerStrategy::Portfolio);
-    let (raw_candidates, seconds_per_trial) = if portfolio {
-        // Portfolio draws on every eligible officer, not on the generator's shortlist.
-        let limit = max_candidates.map_or(
-            crate::optimizer::portfolio::DEFAULT_PORTFOLIO_CANDIDATES,
-            |cap| cap as usize,
-        );
-        let mut tags = resolved_ctx.engagement_enemy_types.0;
-        if !tags.contains(&resolved_ctx.primary_enemy_type) {
-            tags.push(resolved_ctx.primary_enemy_type);
-        }
-        let crews = build_officer_pools_from_registry_for_tags(
-            registry,
-            below_decks_pool_mode,
-            Some(&tags),
-            profile_id,
-            below_decks_slots,
-            None,
-        )
-        .map_or(0, |pools| {
-            pools
-                .crew_combinations(below_decks_slots)
-                .min(limit as u128) as usize
-        });
-        (crews, PORTFOLIO_SEC_PER_FIGHT)
-    } else {
-        let generator = CrewGenerator::with_strategy(CandidateStrategy {
+    let estimate = estimate_search(
+        registry,
+        &OptimizationScenario {
+            ship: ship.trim(),
+            hostile: hostile.trim(),
+            ship_tier,
+            ship_level,
+            simulation_count: sims as usize,
             max_candidates: max_candidates.map(|cap| cap as usize),
+            strategy: strategy.unwrap_or(OptimizerStrategy::Exhaustive),
             below_decks_pool_mode,
-            pvp_mode: resolved_ctx.opponent_kind.is_player(),
-            enemy_type: resolved_ctx.primary_enemy_type,
-            engagement_enemy_types: Some(resolved_ctx.engagement_enemy_types.0),
             below_decks_slots,
-            ..CandidateStrategy::default()
-        });
-        let crews = generator
-            .effective_run_candidate_count_from_registry(registry, &ship, &hostile, 0, profile_id);
-        (crews, ESTIMATE_SEC_PER_CANDIDATE_SIM)
-    };
-    let (estimated_candidates, effective_trial_equivalents) = match strategy {
-        Some(crate::optimizer::OptimizerStrategy::Portfolio) => {
-            if raw_candidates == 0 {
-                (0usize, 0.0f64)
+            profile_id,
+            defender_opponent: if combat_context.opponent_kind.is_player() {
+                DefenderOpponent::Player
             } else {
-                let crews = raw_candidates;
-                let scout_cap =
-                    crate::optimizer::portfolio::default_portfolio_scout_cap(crews, sims as usize);
-                let top_k = crate::optimizer::portfolio::default_portfolio_top_k(crews);
-                let race_trials = crate::optimizer::portfolio::CrewPlan::new(crews)
-                    .expected_race_trials(scout_cap, top_k);
-                let trials = (race_trials as f64) + (top_k as f64) * (sims as f64);
-                (crews, trials)
-            }
-        }
-        Some(crate::optimizer::OptimizerStrategy::Tiered) => {
-            let scout_sims = 500usize.min(sims as usize);
-            let top_k = crate::optimizer::tiered::tiered_top_k_for_workload(raw_candidates)
-                .min(raw_candidates);
-            let trials = (raw_candidates as f64) * (scout_sims as f64) * 0.45
-                + (top_k as f64) * (sims as f64);
-            (raw_candidates, trials)
-        }
-        Some(crate::optimizer::OptimizerStrategy::LinearEval) => {
-            (raw_candidates, (raw_candidates as f64) * 0.05)
-        }
-        None
-        | Some(
-            crate::optimizer::OptimizerStrategy::Exhaustive
-            | crate::optimizer::OptimizerStrategy::Genetic
-            | crate::optimizer::OptimizerStrategy::RandomStratified,
-        ) => (raw_candidates, (raw_candidates as f64) * (sims as f64)),
-    };
-    // A chain-grind trial simulates consecutive fights against the same target until one is lost,
-    // so it costs up to `kills_target` fights where the default estimate assumes one. Scaling by
-    // the target is the upper bound rather than the mean — chains that fail early are cheaper — but
-    // an estimate that assumed one fight understated a 10-kill chain by an order of magnitude,
-    // which is the failure mode that matters when the number is there to warn about runtime.
-    let chain_fights_per_trial = chain_kills_target.unwrap_or(1).max(1);
-    let estimated_seconds =
-        effective_trial_equivalents * f64::from(chain_fights_per_trial) * seconds_per_trial;
-    let estimated_seconds = estimated_seconds.clamp(0.1, 3600.0); // clamp to 0.1s–1h for display
+                DefenderOpponent::Hostile
+            },
+            enemy_type: combat_context.primary_enemy_type,
+            engagement_enemy_types: Some(combat_context.engagement_enemy_types),
+            engagement_override: ScenarioEngagementOverride {
+                enemy_type: explicit_enemy_type,
+                wave_defense,
+                ..ScenarioEngagementOverride::default()
+            },
+            chain_grind: chain_kills_target.map(|kills_target| ChainGrindParams {
+                kills_target,
+                secondary: ChainSecondaryObjective::MinHullDamage,
+            }),
+            ..OptimizationScenario::default()
+        },
+    );
+    let estimated_seconds = estimate.seconds.clamp(0.1, 3600.0); // clamp to 0.1s–1h for display
     let mut payload = serde_json::json!({
-        "estimated_candidates": estimated_candidates,
+        "estimated_candidates": estimate.crews,
         "sims_per_crew": sims,
         "estimated_seconds": (estimated_seconds * 10.0).round() / 10.0,
     });
     if let Some(kt) = chain_kills_target {
         // Reported so a client can say *why* the estimate jumped, and label it as a worst case.
         payload["chain_kills_target"] = serde_json::json!(kt);
-        payload["chain_fights_per_trial_upper_bound"] = serde_json::json!(chain_fights_per_trial);
+        payload["chain_fights_per_trial_upper_bound"] = serde_json::json!(kt);
     }
     serde_json::to_string(&payload).map_err(OptimizePayloadError::Parse)
 }

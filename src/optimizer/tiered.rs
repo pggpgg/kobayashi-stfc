@@ -39,6 +39,7 @@ use crate::optimizer::monte_carlo::{
     run_monte_carlo_with_shared_variable_iterations, zeroed_loss_result, SimulationResult,
 };
 use crate::optimizer::ranking::RankedCrewResult;
+use crate::optimizer::time_estimate::FightPhase;
 use crate::optimizer::OptimizeProgressTick;
 use crate::parallel::{batch_ranges, monte_carlo_batch_count_for_candidates};
 
@@ -54,6 +55,11 @@ const SCOUT_REFINE_BAND_BUFFER: usize = 2;
 /// every batch, but the optional top-five payload is refreshed at most this often (and on the final
 /// batch) so UI reporting cannot dominate fast scout workloads.
 const PARTIAL_TOP_MIN_INTERVAL: Duration = Duration::from_millis(200);
+/// Priority-queue scout: trials of the quick pass over all crews when the client omits them.
+const DEFAULT_PQ_MINIMAL_SCOUT: usize = 100;
+/// Priority-queue scout: crews that scout at full depth, as a multiple of top-K, when the client
+/// omits it.
+const DEFAULT_PQ_SELECTION_MULT: usize = 4;
 
 /// Scouting sims per crew when the client omits `tiered_scout_sims`, scaled by how many crews
 /// survive into the tiered path (after constraints and optional analytical prefilter).
@@ -505,6 +511,31 @@ where
     true
 }
 
+/// Fights of [`run_tiered_with_registry_with_progress`] with the default scout: a quick pass over
+/// all crews, a deep scout and the confirmation. Crews that fall far behind stop early, so these
+/// are upper bounds.
+pub(crate) fn expected_phases(
+    crews: usize,
+    scout_sims: usize,
+    top_k: usize,
+    full_sims: usize,
+) -> [FightPhase; 3] {
+    let confirmed = top_k.min(crews);
+    [
+        (crews, DEFAULT_PQ_MINIMAL_SCOUT.min(scout_sims)),
+        (
+            (confirmed * DEFAULT_PQ_SELECTION_MULT).min(crews),
+            scout_sims,
+        ),
+        (confirmed, full_sims),
+    ]
+    .map(|(crews, fights_per_crew)| FightPhase {
+        crews,
+        fights_per_crew,
+        batches: 1,
+    })
+}
+
 /// Runs tiered optimization with registry: scouting pass then full MC on top K.
 /// Progress: `total_crews` = num_candidates + top_k; during scouting, `crews_done` is 0..num_candidates;
 /// after confirmation, `crews_done` reaches `total_crews`. Phases: `tiered_scout`, `tiered_scout_refine`, `tiered_confirm`.
@@ -593,8 +624,10 @@ where
         // ── Priority-queue scout: replaces coarse + refine with round-based trial allocation ──
         let min_scout = pq_minimal_scout
             .map(|m| m.max(64).min(scout_cap))
-            .unwrap_or(100);
-        let sel_mult = pq_selection_mult.unwrap_or(4).clamp(2, 16);
+            .unwrap_or(DEFAULT_PQ_MINIMAL_SCOUT);
+        let sel_mult = pq_selection_mult
+            .unwrap_or(DEFAULT_PQ_SELECTION_MULT)
+            .clamp(2, 16);
         let abandon = pq_abandon_margin.unwrap_or(0.05).clamp(0.0, 0.5);
 
         info!(
