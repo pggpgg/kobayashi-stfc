@@ -3,11 +3,11 @@
 # Refresh: see docs/PERFORMANCE.md § Regression gate.
 # baseline_env=CI=true KOBAYASHI_RAYON_THREADS=2 cargo bench --bench simulator --bench monte_carlo_parallel -- --noplot
 # runner_hint=ubuntu-24.04 (.github/workflows/bench-refresh-baseline.yml)
-# generated unix_1796159357
-# refresh_source=schedule_run_46743955316
-monte_carlo/parallel 53452533
-monte_carlo/sequential 78835702
-simulator/combat_100_rounds 1150
-simulator/combat_100_rounds_prev_round_hull_crew 1312
-simulator/combat_20_rounds 1148
-simulator/combat_3_rounds 1139
+# generated unix_1798801684
+# refresh_source=schedule_run_53129071957
+monte_carlo/parallel 69302340
+monte_carlo/sequential 104492830
+simulator/combat_100_rounds 1435
+simulator/combat_100_rounds_prev_round_hull_crew 1685
+simulator/combat_20_rounds 1431
+simulator/combat_3_rounds 1432
