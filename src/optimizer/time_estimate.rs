@@ -30,8 +30,12 @@ use crate::optimizer::tiered::{self, tiered_scout_sims_for_workload, tiered_top_
 const SECONDS_PER_ROUND: f64 = 1.3e-6;
 /// Thread time to prepare a crew for its fights.
 const SECONDS_PER_CREW: f64 = 35e-6;
-/// Time to generate a crew and score it with the analytical model, one crew after the other.
-const SECONDS_PER_SCORED_CREW: f64 = 11e-6;
+/// Time to draw a crew and to sort it by its score, one crew after the other.
+const SECONDS_PER_DRAWN_CREW: f64 = 2e-6;
+/// Thread time to score a crew with the analytical model.
+const SECONDS_PER_SCORED_CREW: f64 = 9e-6;
+/// Time to list a crew in the result of a linear evaluation, one crew after the other.
+const SECONDS_PER_LISTED_CREW: f64 = 4.5e-6;
 /// Time for what a search does once, such as loading the profile.
 const SECONDS_PER_SEARCH: f64 = 0.02;
 /// Rounds of a fight when the matchup is unknown. Median of the matchups.
@@ -79,11 +83,14 @@ pub(crate) fn typical_sweep_seconds(crews: u128, fights_per_crew: usize, threads
 }
 
 /// What a search does, as far as it takes time.
+#[derive(Default)]
 struct SearchWork {
     /// Crews that the search tests.
     crews: usize,
     /// Crews that the analytical model scores.
     scored_crews: usize,
+    /// Crews that a linear evaluation returns.
+    listed_crews: usize,
     phases: Vec<FightPhase>,
 }
 
@@ -130,10 +137,13 @@ pub fn estimate_search(
         .iter()
         .map(|phase| phase.seconds(rounds_per_trial, threads))
         .sum();
+    let scoring = work.scored_crews as f64
+        * (SECONDS_PER_DRAWN_CREW + SECONDS_PER_SCORED_CREW / threads as f64);
+    let listing = work.listed_crews as f64 * SECONDS_PER_LISTED_CREW;
     SearchEstimate {
         crews: work.crews,
         fights: trials * u64::from(fights_per_trial),
-        seconds: SECONDS_PER_SEARCH + work.scored_crews as f64 * SECONDS_PER_SCORED_CREW + fighting,
+        seconds: SECONDS_PER_SEARCH + scoring + fighting + listing,
     }
 }
 
@@ -150,7 +160,8 @@ fn shortlist_work(
         return SearchWork {
             crews,
             scored_crews: crews,
-            phases: Vec::new(),
+            listed_crews: crews,
+            ..SearchWork::default()
         };
     }
     let mut phases = Vec::new();
@@ -184,6 +195,7 @@ fn shortlist_work(
             0
         },
         phases,
+        ..SearchWork::default()
     }
 }
 
@@ -195,8 +207,8 @@ fn random_work(registry: &DataRegistry, scenario: &OptimizationScenario<'_>) -> 
     let crews = eligible_crews(registry, scenario, &[scenario.enemy_type], limit);
     SearchWork {
         crews,
-        scored_crews: 0,
         phases: tiered_phases(scenario, crews),
+        ..SearchWork::default()
     }
 }
 
@@ -205,8 +217,8 @@ fn genetic_work(scenario: &OptimizationScenario<'_>) -> SearchWork {
     let phases = GeneticConfig::default().expected_phases(scenario.simulation_count.max(1));
     SearchWork {
         crews: phases[0].crews,
-        scored_crews: 0,
         phases: phases.to_vec(),
+        ..SearchWork::default()
     }
 }
 
