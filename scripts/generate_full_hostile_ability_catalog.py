@@ -532,7 +532,7 @@ def classify_hostile_ability(_loca: int, text: str) -> tuple[dict, str]:
                 modeled(
                     "combat_begin",
                     "crit_chance",
-                    value_override=float(chance_m.group(1)),
+                    value_override=float(chance_m.group(1)) / 100.0,
                     round_cap=rc,
                     extra_seats=[
                         modeled(
@@ -655,7 +655,7 @@ def classify_hostile_ability(_loca: int, text: str) -> tuple[dict, str]:
                 "crit_chance",
                 value_is_percentage=False,
                 ignore_upstream_value_is_percentage=True,
-                value_override=1000.0,
+                value_override=10.0,
                 extra_seats=[
                     modeled(
                         "combat_begin",

@@ -132,15 +132,15 @@ fn critical_training_catalog_resolves_three_crit_seats() {
 
     assert!(
         crew.seats.iter().any(|s| {
-            matches!(s.ability.effect, AbilityEffect::CritChanceBonus(v) if (v - 1.0).abs() < 1e-9)
+            matches!(s.ability.effect, AbilityEffect::CritChanceBonus(v) if (v - 10.0).abs() < 1e-9)
         }),
-        "expected always-crit seat"
+        "expected +1000% (10.0) crit-chance seat"
     );
     assert!(
         crew.seats.iter().any(|s| {
-            matches!(s.ability.effect, AbilityEffect::CritDamageMultiplier(v) if (v - 51.0).abs() < 1e-9)
+            matches!(s.ability.effect, AbilityEffect::BaseCritDamageBonus(v) if (v - 50.0).abs() < 1e-9)
         }),
-        "expected x51 crit-damage seat"
+        "expected +5000% (50.0) additive crit-damage seat"
     );
     assert!(
         crew.seats.iter().any(|s| {
@@ -148,6 +148,87 @@ fn critical_training_catalog_resolves_three_crit_seats() {
         }),
         "expected x50 hostile crit-damage floor seat"
     );
+}
+
+#[test]
+fn critical_training_crits_through_phlox_and_uses_additive_crit_damage() {
+    let rec = resolve_hostile("3691381992").expect("Academy Training Drone L62");
+    let catalog = hostile_ability_catalog_for_default_path();
+    let mut def_crew = hostile_abilities_to_defender_crew(&rec.ability, catalog, rec.level);
+    def_crew
+        .seats
+        .retain(|seat| seat.ability.name == "2291206649");
+
+    // Base weapon crit 1.5 + additive 50.0 = 51.5; with -2.6 additive CDR and -7% mult CDR:
+    // (51.5 - 2.6) * 0.93 = 45.477 -> clamped up to the 50.0 floor.
+    // Meanwhile +1000% (10.0) crit chance survives Phlox (-1.0) and still crits 100% of shots.
+    let attacker = attacker(1_000_000.0);
+    let defender = defender(100.0, 0.1, 1.5, 50.0);
+    let attacker_crew = CrewConfiguration {
+        seats: vec![
+            CrewSeatContext {
+                seat: CrewSeat::Bridge,
+                ability: Ability {
+                    weapon_scope: Default::default(),
+                    name: "phlox_crit_chance_debuff".into(),
+                    class: AbilityClass::BridgeAbility,
+                    timing: TimingWindow::CombatBegin,
+                    boostable: false,
+                    effect: AbilityEffect::HostileCritChanceReduction(1.0),
+                    condition: None,
+                },
+                boosted: false,
+                officer_id: None,
+                contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+            },
+            CrewSeatContext {
+                seat: CrewSeat::Ship,
+                ability: Ability {
+                    weapon_scope: Default::default(),
+                    name: "additive_cdr".into(),
+                    class: AbilityClass::ShipAbility,
+                    timing: TimingWindow::CombatBegin,
+                    boostable: false,
+                    effect: AbilityEffect::HostileCritDamageReduction {
+                        reduction: 2.6,
+                        duration_rounds: 100,
+                        additive_percentage_points: true,
+                        stacks: false,
+                    },
+                    condition: None,
+                },
+                boosted: false,
+                officer_id: None,
+                contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+            },
+            CrewSeatContext {
+                seat: CrewSeat::Ship,
+                ability: Ability {
+                    weapon_scope: Default::default(),
+                    name: "mult_cdr".into(),
+                    class: AbilityClass::ShipAbility,
+                    timing: TimingWindow::CombatBegin,
+                    boostable: false,
+                    effect: AbilityEffect::HostileCritDamageReduction {
+                        reduction: 0.07,
+                        duration_rounds: 100,
+                        additive_percentage_points: false,
+                        stacks: false,
+                    },
+                    condition: None,
+                },
+                boosted: false,
+                officer_id: None,
+                contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+            },
+        ],
+    };
+
+    for seed in 1..=20_u64 {
+        let res = sim(&attacker, &defender, &attacker_crew, &def_crew, seed);
+        let taken = attacker.hull_health - res.attacker_hull_remaining;
+        approx_eq(taken, 5_000.0, 1e-6);
+    }
 }
 
 #[test]

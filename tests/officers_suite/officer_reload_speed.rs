@@ -754,3 +754,183 @@ fn fcm_data_shots_fires_in_captain_seat_vs_group_armadas_not_bridge_or_solo() {
         "FCM Data on bridge must not grant captain ShotsBonus vs Group Armadas"
     );
 }
+
+#[test]
+fn chang_per_weapon_reload_delay_matches_live_academy_drone_schedule() {
+    use kobayashi::combat::WeaponFiringSchedule;
+
+    // Mirror Enterprise-D (3 weapons: wu1/cd2 x6, wu2/cd2 x6, wu2/cd3 x2) vs
+    // Academy Training Drone (2 weapons: wu1/cd1 x3, wu1/cd1 x1) with guaranteed Chang proc.
+    let mut attacker = breaking_attacker(1.0);
+    attacker.hull_health = 1_000_000.0;
+    attacker.shield_health = 0.0;
+    attacker.weapons = vec![
+        WeaponStats {
+            attack: 10.0,
+            shots: Some(6),
+            firing_schedule: Some(WeaponFiringSchedule {
+                first_round: 1,
+                interval_rounds: 2,
+            }),
+            ..Default::default()
+        },
+        WeaponStats {
+            attack: 10.0,
+            shots: Some(6),
+            firing_schedule: Some(WeaponFiringSchedule {
+                first_round: 2,
+                interval_rounds: 2,
+            }),
+            ..Default::default()
+        },
+        WeaponStats {
+            attack: 10.0,
+            shots: Some(2),
+            firing_schedule: Some(WeaponFiringSchedule {
+                first_round: 2,
+                interval_rounds: 3,
+            }),
+            ..Default::default()
+        },
+    ];
+
+    let mut defender = shielded_defender();
+    defender.hull_health = 10_000_000.0;
+    defender.shield_health = 0.0;
+    defender.weapons = vec![
+        WeaponStats {
+            attack: 100.0,
+            shots: Some(3),
+            firing_schedule: Some(WeaponFiringSchedule {
+                first_round: 1,
+                interval_rounds: 1,
+            }),
+            ..Default::default()
+        },
+        WeaponStats {
+            attack: 200.0,
+            shots: Some(1),
+            firing_schedule: Some(WeaponFiringSchedule {
+                first_round: 1,
+                interval_rounds: 1,
+            }),
+            ..Default::default()
+        },
+    ];
+
+    let crew = CrewConfiguration {
+        seats: vec![
+            CrewSeatContext {
+                seat: CrewSeat::BelowDeck,
+                ability: Ability {
+                    weapon_scope: Default::default(),
+                    name: "test_hb".into(),
+                    class: AbilityClass::BelowDeck,
+                    timing: TimingWindow::RoundStart,
+                    boostable: false,
+                    effect: AbilityEffect::HullBreach {
+                        chance: 1.0,
+                        duration_rounds: 10,
+                        requires_critical: false,
+                    },
+                    condition: None,
+                },
+                boosted: false,
+                officer_id: None,
+                contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+            },
+            CrewSeatContext {
+                seat: CrewSeat::Bridge,
+                ability: Ability {
+                    weapon_scope: Default::default(),
+                    name: "chang_guaranteed".into(),
+                    class: AbilityClass::BridgeAbility,
+                    timing: TimingWindow::AttackPhase,
+                    boostable: false,
+                    effect: AbilityEffect::DefenderFireDelay {
+                        chance: 1.0,
+                        delay_rounds: 1,
+                        requires_critical: true,
+                    },
+                    condition: Some(AbilityCondition::DefenderHullBreach),
+                },
+                boosted: false,
+                officer_id: None,
+                contribution_batch: NO_EXPLICIT_CONTRIBUTION_BATCH,
+            },
+        ],
+    };
+
+    let setup = build_combat_setup(
+        &attacker,
+        &defender,
+        &sim_config(42, 8),
+        &crew,
+        kobayashi::combat::OpponentFactionTag::Unknown,
+        ShipType::Interceptor,
+        ShipType::Explorer,
+        true,
+        false,
+        &CrewConfiguration::default(),
+    );
+    let result = simulate_combat_from_setup(&setup, 42);
+
+    // At most 1 Chang proc per attacker weapon volley (11 volleys across 8 rounds:
+    // p1: R1,R3,R5,R7; p2: R2,R4,R6,R8; p3: R2,R5,R8 -> 11 total, not 52).
+    let triggered_delays: Vec<u32> = delay_events(&result.events)
+        .into_iter()
+        .filter(|e| event_bool(e, "triggered"))
+        .map(|e| e.round_index)
+        .collect();
+    assert_eq!(
+        triggered_delays,
+        vec![1, 2, 2, 3, 4, 5, 5, 6, 7, 8, 8],
+        "expected exactly one Chang trigger per firing attacker weapon volley"
+    );
+
+    // Exact firing rounds per defender weapon verified against live Academy Training Drone logs:
+    // w0 (3 shots): fires R1, R2, R3, R5, R6, R8 (skips R4, R7 -> 18 shots)
+    // w1 (1 shot):  fires R1, R3, R6, R8 (skips R2, R4, R5, R7 -> 4 shots)
+    let mut w0_rounds = std::collections::BTreeSet::new();
+    let mut w1_rounds = std::collections::BTreeSet::new();
+    let mut total_counter_shots = 0_usize;
+    for ev in &result.events {
+        if ev.event_type == "mitigation_calc" && ev.phase == "counter" {
+            total_counter_shots += 1;
+            match ev.weapon_index {
+                Some(0) => {
+                    w0_rounds.insert(ev.round_index);
+                }
+                Some(1) => {
+                    w1_rounds.insert(ev.round_index);
+                }
+                other => panic!("unexpected counter weapon_index: {other:?}"),
+            }
+        }
+    }
+    assert_eq!(
+        w0_rounds.into_iter().collect::<Vec<_>>(),
+        vec![1, 2, 3, 5, 6, 8]
+    );
+    assert_eq!(w1_rounds.into_iter().collect::<Vec<_>>(), vec![1, 3, 6, 8]);
+    assert_eq!(total_counter_shots, 22);
+}
+
+#[test]
+fn pike_scales_chang_defender_fire_delay_chance() {
+    let mut crew = resolve_crew("pike-1e7d0d", &["chang-ecc238".to_string()], 5);
+    // Rank-5 Chang has 0.50 chance; Pike +40% bridge effectiveness boosts to 0.70.
+    kobayashi::combat::abilities::scale_crew_bridge_ability_effects(&mut crew, 0.4);
+    let chang_chance = crew
+        .seats
+        .iter()
+        .find_map(|s| match s.ability.effect {
+            AbilityEffect::DefenderFireDelay { chance, .. } => Some(chance),
+            _ => None,
+        })
+        .expect("Chang DefenderFireDelay seat");
+    assert!(
+        (chang_chance - 0.70).abs() < 1e-9,
+        "expected Pike +40% to scale Chang chance 0.50 -> 0.70, got {chang_chance}"
+    );
+}
