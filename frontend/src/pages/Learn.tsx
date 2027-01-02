@@ -141,8 +141,8 @@ function PipelineFunnelDiagram() {
       width: 360,
     },
     {
-      label: "Analytical prefilter",
-      note: "closed-form proxy score keeps the plausible slice",
+      label: "Prefilter",
+      note: "a few fights per crew keep the promising slice",
       width: 280,
     },
     {
@@ -165,7 +165,7 @@ function PipelineFunnelDiagram() {
       height={height}
       viewBox={`0 0 ${svgWidth} ${height}`}
       role="img"
-      aria-label="Candidate funnel: officer catalog narrows through role pools, candidate generation, constraints, analytical prefilter, and scout simulation down to full confirmation of the top K crews"
+      aria-label="Candidate funnel: officer catalog narrows through role pools, candidate generation, constraints, prefilter, and scout simulation down to full confirmation of the top K crews"
       style={{ maxWidth: "100%", height: "auto" }}
     >
       <title>Kobayashi optimize pipeline funnel</title>
@@ -289,11 +289,11 @@ const IMPLEMENTED_METHODS: MethodEntry[] = [
   },
   {
     id: "analytical-prefilter",
-    title: "Analytical prefilter (proxy scoring)",
+    title: "Prefilter (a few fights per crew)",
     status: "implemented",
-    what: "A closed-form estimate of expected hull damage ranks every candidate without running combat. Only the most plausible slice moves on to Monte Carlo simulation.",
+    what: "Every candidate fights a handful of times. Only the crews that do best move on to the long Monte Carlo runs.",
     detail:
-      "The keep count auto-scales with workload, and learned priors (officer pair co-occurrence from your warm-start and history) can nudge the ranking. Proxy scores never reach the final results — they only decide who gets simulated.",
+      "The keep count auto-scales with workload. A closed-form estimate of expected hull damage breaks ties, and learned priors (officer pair co-occurrence from your warm-start and history) can nudge it. These short fights never reach the final results — they only decide who gets simulated in depth.",
     when: "Kicks in automatically on large candidate sets; skipped for chain grind.",
     docHref: `${DOCS_BASE}/OPTIMIZATION_SPECIAL_HEURISTICS.md`,
   },
@@ -369,7 +369,7 @@ const IMPLEMENTED_METHODS: MethodEntry[] = [
     status: "implemented",
     what: "Kobayashi remembers. Per-profile officer performance scores learned from past results bias below-decks sampling; confirmed crews are cached so repeat searches reuse their statistics instead of re-simulating.",
     detail:
-      "The analytical prefilter can also use a learned pair-co-occurrence prior from your warm-start and history crews. All learning stays advisory — the full simulator always has the final word.",
+      "The prefilter can also break ties with a learned pair-co-occurrence prior from your warm-start and history crews. All learning stays advisory — the full simulator always has the final word.",
     when: "Automatic with a profile; repeat searches on the same matchup get faster and smarter.",
     docHref: `${DOCS_BASE}/OPTIMIZATION_SPECIAL_HEURISTICS.md`,
   },

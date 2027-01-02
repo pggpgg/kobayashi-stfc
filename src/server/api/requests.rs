@@ -210,9 +210,9 @@ pub struct OptimizeRequest {
     pub heuristics_seeds: Option<Vec<String>>,
     pub heuristics_only: Option<bool>,
     pub below_decks_strategy: Option<String>,
-    /// Keep only this many crews after approximate analytical ranking (closed-form expected hull damage) before Monte Carlo. Omitted = evaluate all generated candidates unless auto-cap applies. Ignored for genetic strategy.
+    /// Keep only this many crews for the main Monte Carlo passes. A few fights of every crew decide which ones stay, and closed-form expected hull damage breaks ties. Omitted = automatic above 400 crews. Used by the tiered and exhaustive strategies, and not for a chain.
     pub analytical_prefilter_keep: Option<u32>,
-    /// Analytical prefilter only: disable learned pair co-occurrence prior from warm-start/history refs.
+    /// Prefilter tie-breaker only: disable learned pair co-occurrence prior from warm-start/history refs.
     /// Omitted defaults to enabled (backward compatible).
     #[serde(default)]
     pub enable_learned_pair_prior: Option<bool>,
@@ -227,7 +227,7 @@ pub struct OptimizeRequest {
     #[serde(default)]
     pub tiered_confirm_budget_cap_mult: Option<f64>,
     /// Tiered strategy: fraction (0, 0.5] of the scout candidate list replaced with
-    /// stratified-random crews that bypass the analytical prefilter (roadmap §1.1 exploration
+    /// stratified-random crews that bypass the prefilter (roadmap §1.1 exploration
     /// slice). Budget-neutral; injected crews are labeled `random_stratified` in results.
     /// Omitted or 0 = off.
     #[serde(default)]
@@ -284,7 +284,7 @@ pub struct OptimizeRequest {
     #[serde(default)]
     pub defender_crew: Option<DefenderOfficerCrewDto>,
     /// When true with non-empty `heuristics_seeds`, expanded heuristic crews are merged into the
-    /// optimizer warm-start list so they flow through analytical prefilter and tiered (or exhaustive)
+    /// optimizer warm-start list so they flow through the prefilter and tiered (or exhaustive)
     /// Monte Carlo instead of a separate full-sim pass on every seed crew first.
     #[serde(default)]
     pub fast_discovery: Option<bool>,

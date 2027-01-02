@@ -5,9 +5,9 @@
 //!
 //! - **Equal-budget planning** — turn one trial or wall-clock budget into per-lane knobs, so two
 //!   methods can be compared without one of them quietly buying more simulation.
-//! - **Reference sweep** — evaluate a bounded candidate set deeply, with no analytical prefilter
+//! - **Reference sweep** — evaluate a bounded candidate set deeply, with no prefilter
 //!   and no search heuristic, to get a ground truth for recall and regret.
-//! - **Prefilter false negatives** — how many reference top-K crews the analytical prefilter drops.
+//! - **Prefilter false negatives** — how many reference top-K crews the prefilter drops.
 //! - **Seed-panel stability** — spread and agreement of a lane's answer across a seed panel.
 //!
 //! Everything here is deterministic for a given seed: the reference sweep reuses the production
@@ -24,13 +24,15 @@ use crate::data::data_registry::DataRegistry;
 use crate::data::heuristics::BelowDecksPoolMode;
 use crate::data::support_buffs::SupportBuffScenarioRequest;
 use crate::optimizer::crew_generator::{CandidateStrategy, CrewCandidate, CrewGenerator};
-use crate::optimizer::monte_carlo::scenario::build_shared_scenario_data_from_registry;
+use crate::optimizer::monte_carlo::scenario::{
+    build_shared_scenario_data_from_registry, SharedScenarioData,
+};
 use crate::optimizer::monte_carlo::{
     crew_candidate_stable_hash, run_monte_carlo_parallel_with_registry, DefenderOpponent,
 };
 use crate::optimizer::portfolio::CrewPlan;
+use crate::optimizer::prefilter_candidates;
 use crate::optimizer::ranking::RankedCrewResult;
-use crate::optimizer::sort_and_analytical_prefilter;
 
 /// Smallest genetic population the equal-trial planner will propose. Below this a GA degenerates
 /// into a random walk, so the planner spends fewer generations rather than shrinking further.
@@ -329,6 +331,25 @@ pub struct ReferenceSweepParams<'a> {
     pub max_crews: usize,
 }
 
+impl ReferenceSweepParams<'_> {
+    fn shared_scenario_data(&self, registry: &DataRegistry) -> SharedScenarioData {
+        let mut shared = build_shared_scenario_data_from_registry(
+            registry,
+            self.ship,
+            self.hostile,
+            self.ship_tier,
+            self.ship_level,
+            self.profile_id,
+            SupportBuffScenarioRequest::default(),
+            DefenderOpponent::Hostile,
+            None,
+            None,
+        );
+        shared.single_fight_objective = self.objective;
+        shared
+    }
+}
+
 /// One crew in the reference ranking.
 #[derive(Debug, Clone, Serialize)]
 pub struct ReferenceCrew {
@@ -482,7 +503,7 @@ pub fn confirmation_seed(selection_seed: u64) -> u64 {
         ^ 0x5DEE_CE66_D000_0001
 }
 
-/// Evaluate a bounded candidate set deeply, with no analytical prefilter and no search strategy.
+/// Evaluate a bounded candidate set deeply, with no prefilter and no search strategy.
 ///
 /// The sweep is not exhaustive whenever the generator's own cap binds — `exhaustive` and
 /// `crews_generated` say which happened, so a recall number is never read as covering a space it
@@ -504,10 +525,9 @@ pub fn run_reference_sweep(
         learned_officer_scores: None,
         ..CandidateStrategy::default()
     });
-    let mut candidates = generator.generate_candidates_from_registry(
+    let mut candidates = generator.generate_candidates_for_fight(
         registry,
-        params.ship,
-        params.hostile,
+        &params.shared_scenario_data(registry),
         params.seed,
         params.profile_id,
     );
@@ -704,7 +724,7 @@ pub fn score_against_reference(
     }
 }
 
-/// What the analytical prefilter costs in reference top-K crews.
+/// What the prefilter costs in reference top-K crews.
 #[derive(Debug, Clone, Serialize)]
 pub struct PrefilterFalseNegativeScore {
     /// Candidates the prefilter was asked to keep.
@@ -723,7 +743,7 @@ pub struct PrefilterFalseNegativeScore {
     pub win_rate_loss_at_best: Option<f64>,
 }
 
-/// Run the production analytical prefilter over the reference's evaluated crews and report how many
+/// Run the production prefilter over the reference's evaluated crews and report how many
 /// known-good crews it deleted.
 ///
 /// This is the roadmap's "hard-filter false-negative test" for a soft filter: the prefilter is only
@@ -739,20 +759,8 @@ pub fn score_analytical_prefilter(
 ) -> PrefilterFalseNegativeScore {
     let top_k = top_k.max(1);
     let reference_hashes = reference.top_k_hashes(top_k);
-    let shared = build_shared_scenario_data_from_registry(
-        registry,
-        params.ship,
-        params.hostile,
-        params.ship_tier,
-        params.ship_level,
-        params.profile_id,
-        SupportBuffScenarioRequest::default(),
-        DefenderOpponent::Hostile,
-        None,
-        None,
-    );
-    let (kept, _) = sort_and_analytical_prefilter(
-        &shared,
+    let (kept, _) = prefilter_candidates(
+        &params.shared_scenario_data(registry),
         reference.evaluated.clone(),
         params.seed,
         Some(keep.max(1)),

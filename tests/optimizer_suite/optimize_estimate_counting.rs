@@ -1,9 +1,7 @@
 use kobayashi::data::data_registry::DataRegistry;
 use kobayashi::data::heuristics::BelowDecksPoolMode;
 use kobayashi::optimizer::chain::{ChainGrindParams, ChainSecondaryObjective};
-use kobayashi::optimizer::crew_generator::{
-    CandidateStrategy, CrewGenerator, NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS,
-};
+use kobayashi::optimizer::crew_generator::NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS;
 use kobayashi::optimizer::genetic::{run_genetic_optimizer_ranked_with_stats, GeneticConfig};
 use kobayashi::optimizer::time_estimate::estimate_search;
 use kobayashi::optimizer::{
@@ -12,67 +10,41 @@ use kobayashi::optimizer::{
 use kobayashi::server::api::optimize_estimate_payload;
 
 #[test]
-fn omitted_limit_estimate_matches_the_actual_safety_limit() {
-    let registry = DataRegistry::load().unwrap();
-    let generator = CrewGenerator::with_strategy(CandidateStrategy {
-        max_candidates: None,
-        below_decks_slots: 2,
-        ..CandidateStrategy::default()
-    });
-    let expected = generator.effective_run_candidate_count_from_registry(
-        &registry,
-        "realta",
-        "2918121098",
-        0,
-        Some(NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS),
-    );
-    let response = optimize_estimate_payload(
-        &registry,
-        "/api/optimize/estimate?ship=realta&hostile=2918121098&below_decks_slots=2",
-        Some(NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS),
-    )
-    .unwrap();
-    let body: serde_json::Value = serde_json::from_str(&response).unwrap();
-    assert_eq!(body["estimated_candidates"].as_u64(), Some(expected as u64));
-    assert!(expected <= 10_000);
-}
-
-#[test]
-fn estimate_matches_bounded_generation_without_materializing_every_crew() {
+fn the_endpoint_counts_the_crews_that_a_search_generates() {
     let registry = DataRegistry::load().unwrap();
     for mode in [
         BelowDecksPoolMode::Strict,
         BelowDecksPoolMode::Scored,
         BelowDecksPoolMode::Relaxed,
     ] {
-        for cap in [1, 17] {
-            let generator = CrewGenerator::with_strategy(CandidateStrategy {
-                max_candidates: Some(cap),
+        for (limit, expected) in [(Some(1), 1), (Some(17), 17), (None, 10_000)] {
+            // This search ranks every crew that it generates, without a fight.
+            let scenario = OptimizationScenario {
+                ship: "realta",
+                hostile: "2918121098",
+                max_candidates: limit,
+                strategy: OptimizerStrategy::LinearEval,
                 below_decks_pool_mode: mode,
                 below_decks_slots: 2,
-                ..CandidateStrategy::default()
-            });
-            let expected = generator
-                .generate_candidates_from_registry(
-                    &registry,
-                    "realta",
-                    "2918121098",
-                    0,
-                    Some(NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS),
-                )
-                .len();
+                profile_id: Some(NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS),
+                ..OptimizationScenario::default()
+            };
+            let run = optimize_scenario_with_progress_with_registry(
+                &registry,
+                &scenario,
+                |_| true,
+                || true,
+            );
+            let limit = limit.map_or(String::new(), |limit| format!("&max_candidates={limit}"));
             let path = format!(
-                "/api/optimize/estimate?ship=realta&hostile=2918121098&max_candidates={cap}&below_decks_pool_mode={}&below_decks_slots=2",
+                "/api/optimize/estimate?ship=realta&hostile=2918121098&strategy=linear_eval&below_decks_pool_mode={}&below_decks_slots=2{limit}",
                 mode.as_api_str()
             );
-            let response = optimize_estimate_payload(
-                &registry,
-                &path,
-                Some(NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS),
-            )
-            .unwrap();
+            let response =
+                optimize_estimate_payload(&registry, &path, scenario.profile_id).unwrap();
             let body: serde_json::Value = serde_json::from_str(&response).unwrap();
-            assert_eq!(body["estimated_candidates"].as_u64(), Some(expected as u64));
+            assert_eq!(body["estimated_candidates"], expected, "{path}");
+            assert_eq!(run.ranked.len(), expected, "{path}");
         }
     }
 }
@@ -119,7 +91,7 @@ fn estimates_count_the_crews_and_fights_of_real_searches() {
         let trials = match &run.tiered_scout_budget {
             Some(budget) => budget.scout_trials_executed_total + budget.confirm_trials_total,
             None => run.ranked.iter().map(|row| row.trials_run as u64).sum(),
-        };
+        } + run.candidate_funnel.prefilter_fights();
         let estimate = estimate_search(&registry, &scenario);
         assert_eq!(
             run.candidate_funnel.generated_candidates,

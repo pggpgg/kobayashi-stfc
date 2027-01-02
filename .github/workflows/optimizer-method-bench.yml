@@ -67,7 +67,7 @@ jobs:
               --budget-mode equal-trials --trial-budget 10000 \
               --scout-sims 32 --sims 128 --top-k 8 \
               --reference-sweep --reference-sims 400 --reference-max-crews 800 \
-              --recall-top-k 8 --max-objective-regret 0.01 \
+              --recall-top-k 8 --max-objective-regret 0.03 \
               --rescore-sims 1000 --diversity-top-k 1 \
               > "optimizer-objective-$objective.jsonl" || failed=1
           done

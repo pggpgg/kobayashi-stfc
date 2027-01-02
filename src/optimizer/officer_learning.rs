@@ -1,9 +1,8 @@
 //! Per-officer performance scores for learning-based warm start in crew generation.
 //!
 //! Maintains scores per `(officer_id, hostile_faction, ship_type)` derived from
-//! optimization history. Used by [`crate::optimizer::crew_generator::sampled_candidates`]
-//! to bias below-decks officer selection toward historically strong officers via
-//! epsilon-greedy weighted sampling.
+//! optimization history. [`crate::optimizer::crew_draw`] uses them to seat below-decks officers
+//! who were in strong crews of the same fight more often.
 
 use crate::data::optimize_history::OptimizeHistoryEntry;
 use crate::optimizer::ranking::{RankedCrewResult, RankingScore};
@@ -41,7 +40,7 @@ pub struct OfficerPerformanceScores {
     scores: HashMap<OfficerScoreKey, f64>,
     /// Minimum score assigned to officers with no history (ensures all have non-zero prob).
     floor: f64,
-    /// Exploration rate for epsilon-greedy sampling (fraction of time to sample uniformly).
+    /// Exploration rate: the share of crews that do not use the scores.
     /// Default: 0.20 (20% exploration).
     epsilon: f64,
     /// Exponential decay factor applied per update so old history fades.
@@ -159,64 +158,27 @@ impl OfficerPerformanceScores {
             .max(self.floor)
     }
 
-    /// Compute relative weights for a list of officer names (uniform across factions/ship types
-    /// when no specific context is available). Each weight is `score / sum(scores)`.
-    fn officer_weights(
+    /// Which officers of `pool` did well in earlier searches of a fight. `None` if it has none.
+    pub(crate) fn choice(
         &self,
-        names: &[String],
+        pool: &[String],
         hostile_faction: &str,
         ship_type: &str,
-    ) -> Vec<f64> {
-        let raw: Vec<f64> = names
-            .iter()
-            .map(|n| self.get_score(n, hostile_faction, ship_type))
-            .collect();
-        let total: f64 = raw.iter().sum();
-        if total <= 0.0 {
-            // Uniform fallback
-            let w = 1.0 / names.len().max(1) as f64;
-            return vec![w; names.len()];
-        }
-        raw.into_iter().map(|s| s / total).collect()
-    }
-
-    /// Select K distinct indices from `available_names` using epsilon-greedy weighted sampling.
-    ///
-    /// - With probability `epsilon`, each selection is uniform random.
-    /// - With probability `1 - epsilon`, selections are weighted by historical scores.
-    ///
-    /// Desired number of selections is `k`. Returns indices into `available_names`, or empty
-    /// if `available_names.len() < k`.
-    pub fn epsilon_greedy_sample(
-        &self,
-        available_names: &[String],
-        k: usize,
-        hostile_faction: &str,
-        ship_type: &str,
-        rng: &mut impl RngExt,
-    ) -> Vec<usize> {
-        let n = available_names.len();
-        if k == 0 || n < k {
-            return Vec::new();
-        }
-        if k == n {
-            return (0..n).collect();
-        }
-
-        let weights = self.officer_weights(available_names, hostile_faction, ship_type);
-
-        let use_weighted = rng.next_f64() >= self.epsilon;
-
-        if use_weighted {
-            // Weighted reservoir sampling: select k indices without replacement
-            weighted_sample_without_replacement(&weights, k, rng)
-        } else {
-            // Uniform random: shuffle indices and take first k
-            let mut indices: Vec<usize> = (0..n).collect();
-            fisher_yates_shuffle(&mut indices, rng);
-            indices.truncate(k);
-            indices
-        }
+    ) -> Option<LearnedChoice> {
+        let known = self
+            .scores
+            .keys()
+            .any(|key| key.hostile_faction == hostile_faction && key.ship_type == ship_type);
+        known.then(|| LearnedChoice {
+            epsilon: self.epsilon,
+            score_sums: pool
+                .iter()
+                .scan(0.0, |sum, name| {
+                    *sum += self.get_score(name, hostile_faction, ship_type);
+                    Some(*sum)
+                })
+                .collect(),
+        })
     }
 
     /// Number of entries in the score map.
@@ -235,52 +197,28 @@ impl OfficerPerformanceScores {
     }
 }
 
-/// Weighted random sampling without replacement using A-ES algorithm (Efraimidis & Spirakis).
-/// Selects `k` indices with probability proportional to `weights[i]`.
-fn weighted_sample_without_replacement(
-    weights: &[f64],
-    k: usize,
-    rng: &mut impl RngExt,
-) -> Vec<usize> {
-    let n = weights.len();
-    if k >= n {
-        return (0..n).collect();
-    }
-
-    // Compute keys: u^(1/w) where u ∈ (0,1)
-    let mut keys: Vec<(usize, f64)> = weights
-        .iter()
-        .enumerate()
-        .map(|(i, &w)| {
-            let u = rng.next_f64().max(1e-12);
-            let key = if w <= 0.0 {
-                f64::NEG_INFINITY
-            } else {
-                // u.powf(1.0 / w) but numerically stable
-                (u.ln() / w).exp()
-            };
-            (i, key)
-        })
-        .collect();
-
-    // Sort descending by key, take top k
-    keys.sort_by(|a, b| b.1.total_cmp(&a.1));
-    keys.truncate(k);
-    keys.into_iter().map(|(i, _)| i).collect()
+/// A choice of officers from one pool, weighted by their scores.
+pub(crate) struct LearnedChoice {
+    epsilon: f64,
+    /// For each officer, the scores of the pool added up to this officer.
+    score_sums: Vec<f64>,
 }
 
-/// Fisher-Yates in-place shuffle.
-fn fisher_yates_shuffle<T>(items: &mut [T], rng: &mut impl RngExt) {
-    for i in (1..items.len()).rev() {
-        let j = rng.index(i + 1);
-        items.swap(i, j);
+impl LearnedChoice {
+    /// Whether a crew uses the scores. A share of `epsilon` of all crews does not, so that the
+    /// search still tries other officers. `u` is a uniform number below 1, as for [`Self::place`].
+    pub(crate) fn applies(&self, u: f64) -> bool {
+        u >= self.epsilon
     }
-}
 
-/// Minimal RNG trait for weighted sampling (compatible with `crate::combat::rng::Rng`).
-pub trait RngExt {
-    fn index(&mut self, n: usize) -> usize;
-    fn next_f64(&mut self) -> f64;
+    /// Place of the officer that `u` picks.
+    pub(crate) fn place(&self, u: f64) -> usize {
+        let last = self.score_sums.len() - 1;
+        let target = u * self.score_sums[last];
+        self.score_sums
+            .partition_point(|&sum| sum <= target)
+            .min(last)
+    }
 }
 
 /// Build per-officer performance scores from a stored optimize-history entry.
@@ -345,38 +283,6 @@ pub fn build_from_history_entry(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Deterministic RNG for testing.
-    struct SeededRng {
-        state: u64,
-    }
-
-    impl SeededRng {
-        fn new(seed: u64) -> Self {
-            Self { state: seed }
-        }
-    }
-
-    impl RngExt for SeededRng {
-        fn index(&mut self, n: usize) -> usize {
-            if n == 0 {
-                return 0;
-            }
-            self.state = self
-                .state
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            (self.state as usize) % n
-        }
-
-        fn next_f64(&mut self) -> f64 {
-            self.state = self
-                .state
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            (self.state >> 11) as f64 / (u64::MAX as f64 + 1.0)
-        }
-    }
 
     #[test]
     fn empty_scores_return_floor() {
@@ -471,63 +377,40 @@ mod tests {
     }
 
     #[test]
-    fn epsilon_greedy_produces_k_indices() {
-        let scores = OfficerPerformanceScores::new();
-        let names: Vec<String> = (0..10).map(|i| format!("Officer{i}")).collect();
-        let mut rng = SeededRng::new(42);
+    fn officers_are_chosen_in_proportion_to_their_scores() {
+        let mut scores = OfficerPerformanceScores::with_params(1.0, 0.25, 1.0);
+        scores.scores.insert(
+            OfficerScoreKey {
+                officer_name: "Strong".into(),
+                hostile_faction: "swarm".into(),
+                ship_type: "enterprise".into(),
+            },
+            3.0,
+        );
+        let pool = ["New", "Strong", "Other"].map(String::from);
+        let choice = scores
+            .choice(&pool, "swarm", "enterprise")
+            .expect("the fight has scores");
 
-        for k in [2, 5, 8] {
-            let selected = scores.epsilon_greedy_sample(&names, k, "swarm", "enterprise", &mut rng);
-            assert_eq!(selected.len(), k);
-            // All indices should be distinct
-            let mut sorted = selected.clone();
-            sorted.sort_unstable();
-            sorted.dedup();
-            assert_eq!(sorted.len(), k);
-        }
+        let places = [0.0, 0.19, 0.2, 0.5, 0.79, 0.8, 0.99].map(|u| choice.place(u));
+        assert_eq!(places, [0, 0, 1, 1, 1, 2, 2]);
+        assert!(!choice.applies(0.24), "a quarter of the crews ignore them");
+        assert!(choice.applies(0.25));
     }
 
     #[test]
-    fn epsilon_greedy_favors_high_scoring_officers() {
-        let mut scores = OfficerPerformanceScores::with_params(0.01, 0.0, 1.0); // epsilon=0, always weighted
-                                                                                // Give "Officer9" a very high score
-        let key = OfficerScoreKey {
-            officer_name: "Officer9".into(),
-            hostile_faction: "swarm".into(),
-            ship_type: "enterprise".into(),
-        };
-        scores.scores.insert(key, 100.0);
-
-        let names: Vec<String> = (0..10).map(|i| format!("Officer{i}")).collect();
-        let mut rng = SeededRng::new(123);
-        let selected = scores.epsilon_greedy_sample(&names, 3, "swarm", "enterprise", &mut rng);
-
-        // With epsilon=0 and a dominant score, "Officer9" should be in the selection
-        assert!(
-            selected.iter().any(|&i| names[i] == "Officer9"),
-            "high-scoring officer should be selected: {:?}",
-            selected.iter().map(|&i| &names[i]).collect::<Vec<_>>()
+    fn a_fight_without_scores_has_no_learned_choice() {
+        let mut scores = OfficerPerformanceScores::new();
+        scores.scores.insert(
+            OfficerScoreKey {
+                officer_name: "Strong".into(),
+                hostile_faction: "swarm".into(),
+                ship_type: "enterprise".into(),
+            },
+            3.0,
         );
-    }
-
-    #[test]
-    fn weighted_sample_without_replacement_respects_weights() {
-        let weights = vec![0.1, 0.1, 0.1, 100.0, 0.1];
-        let mut rng = SeededRng::new(42);
-
-        // Run many trials and count how often index 3 (highest weight) is selected
-        let mut count_3 = 0;
-        let trials = 500;
-        for _ in 0..trials {
-            let selected = weighted_sample_without_replacement(&weights, 2, &mut rng);
-            if selected.contains(&3) {
-                count_3 += 1;
-            }
-        }
-        // Index 3 should be selected in >90% of trials with weight 100 vs 0.1
-        assert!(
-            count_3 > trials * 9 / 10,
-            "heaviest item selected {count_3}/{trials} times"
-        );
+        let pool = ["Strong".to_string()];
+        assert!(scores.choice(&pool, "swarm", "saladin").is_none());
+        assert!(scores.choice(&pool, "gorn", "enterprise").is_none());
     }
 }

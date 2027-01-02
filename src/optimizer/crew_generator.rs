@@ -21,10 +21,14 @@ use crate::data::officer_eligibility::{
 use crate::data::profile_index::{profile_path, resolve_profile_id_for_api, ROSTER_IMPORTED};
 use crate::data::ship::CrewSlotUnlock;
 use crate::lcars::LcarsOfficer;
+use crate::optimizer::beam::rank_officer_seats_from_pools;
 use crate::optimizer::constraints::{
     normalize_officer_name, CrewSearchConstraints, OfficerGroupConstraint,
 };
+use crate::optimizer::crew_draw::{count_crews, CrewDraw};
+use crate::optimizer::monte_carlo::scenario::SharedScenarioData;
 use crate::optimizer::officer_learning::OfficerPerformanceScores;
+use crate::optimizer::refinement::order_pools_by_rank;
 use crate::optimizer::time_estimate::{typical_sweep_seconds, TYPICAL_ROUNDS_PER_FIGHT};
 use crate::perf_log;
 
@@ -197,7 +201,7 @@ fn officer_lcars_power_for_default_level(
         .unwrap_or(0.0)
 }
 
-/// Sort below-decks pool names for optimizer enumeration priority.
+/// Sort below-decks pool names, most promising first.
 ///
 /// The top tier is the curated priority list (`data/optimizer/below_decks_priority.txt`, in list
 /// order); officers not on it fall back to the mode-specific ordering below:
@@ -221,9 +225,9 @@ fn sort_below_decks_by_rank_and_power(
         .copied()
         .map(|o| (pool_display_name_norm(&o.name), o))
         .collect();
-    // Curated priority: float community-proven below-decks officers to the front (in list order)
-    // so a limited `max_candidates` over a many-slot ship still reaches a strong lineup. Officers
-    // absent from the curated list keep today's combat-relevance/power ordering. See
+    // Curated priority: float community-proven below-decks officers to the front (in list order),
+    // where the proven warm-start crew takes its officers from. Officers absent from the curated
+    // list keep today's combat-relevance/power ordering. See
     // `data/optimizer/below_decks_priority.txt`.
     let curated_rank: HashMap<String, u32> =
         crate::data::below_decks_priority::curated_below_decks_priority()
@@ -465,7 +469,7 @@ fn constraint_pinned_officer_norms(constraints: Option<&CrewSearchConstraints>) 
 /// officers than required to form a legal crew.
 pub(crate) fn filter_officer_pools_for_scenario(
     registry: &DataRegistry,
-    shared: &crate::optimizer::monte_carlo::scenario::SharedScenarioData,
+    shared: &SharedScenarioData,
     pools: OfficerPools,
     below_decks_pool_mode: BelowDecksPoolMode,
     below_decks_slots: usize,
@@ -633,6 +637,29 @@ pub(crate) fn filter_officer_pools_for_scenario(
             filtered_below
         },
     }
+}
+
+/// The officers that [`filter_officer_pools_for_scenario`] leaves, those who suit the fight best first.
+pub(crate) fn rank_officer_pools_for_scenario(
+    registry: &DataRegistry,
+    shared: &SharedScenarioData,
+    pools: OfficerPools,
+    below_decks_pool_mode: BelowDecksPoolMode,
+    below_decks_slots: usize,
+    loot_objective_active: bool,
+    constraints: Option<&CrewSearchConstraints>,
+) -> OfficerPools {
+    let pools = filter_officer_pools_for_scenario(
+        registry,
+        shared,
+        pools,
+        below_decks_pool_mode,
+        below_decks_slots,
+        loot_objective_active,
+        constraints,
+    );
+    let ranked = rank_officer_seats_from_pools(registry, shared, &pools, loot_objective_active);
+    order_pools_by_rank(&pools, &ranked)
 }
 
 /// Registry officer name key (alphanumeric only, lowercase) — matches [`DataRegistry::officer_index`].
@@ -1091,12 +1118,8 @@ pub struct CrewCandidate {
 
 #[derive(Debug, Clone)]
 pub struct CandidateStrategy {
-    pub exhaustive_pool_threshold: usize,
-    /// When Some(n), generation stops after n candidates. When None, all combinations are generated.
+    /// Crews to generate at most. `None` means [`UNCAPPED_CANDIDATE_SAFETY_LIMIT`].
     pub max_candidates: Option<usize>,
-    pub large_pool_captain_limit: usize,
-    pub large_pool_bridge_limit: usize,
-    pub use_seeded_shuffle: bool,
     /// Below-decks pool sizing strategy. See [`BelowDecksPoolMode`].
     pub below_decks_pool_mode: BelowDecksPoolMode,
     /// True only when optimizing combat against a player ship.
@@ -1109,25 +1132,23 @@ pub struct CandidateStrategy {
     pub engagement_enemy_types: Option<Vec<EnemyType>>,
     /// Number of below-decks slots per generated crew (2–5).
     pub below_decks_slots: usize,
-    /// When set, officer pools are narrowed before enumeration (exclude, seat eligibility).
+    /// When set, officer pools are narrowed (exclude, seat eligibility) and every crew follows
+    /// the rules.
     pub constraints: Option<CrewSearchConstraints>,
     /// Profile id whose `roster.imported.json` restricts officer pools (`None` = API default profile).
     /// Unit tests may set a synthetic id with no roster file to use the full canonical officer list.
     pub roster_profile_id: Option<String>,
-    /// Optional per-officer performance scores for weighted below-decks officer sampling
-    /// (learning-based warm start). When set, `sampled_candidates` uses epsilon-greedy
-    /// weighted sampling instead of stride-based sampling for below-decks officers.
+    /// Optional per-officer performance scores (learning-based warm start). In a fight that has
+    /// some, most crews get their below-decks officers by these scores.
     pub learned_officer_scores: Option<OfficerPerformanceScores>,
+    /// The search looks for loot, so officers who only bring loot stay in the pools of its fight.
+    pub loot_objective_active: bool,
 }
 
 impl Default for CandidateStrategy {
     fn default() -> Self {
         Self {
-            exhaustive_pool_threshold: 12,
             max_candidates: Some(128),
-            large_pool_captain_limit: 10,
-            large_pool_bridge_limit: 12,
-            use_seeded_shuffle: true,
             below_decks_pool_mode: BelowDecksPoolMode::default(),
             pvp_mode: false,
             enemy_type: EnemyType::RedMovingSpace,
@@ -1136,6 +1157,7 @@ impl Default for CandidateStrategy {
             constraints: None,
             roster_profile_id: None,
             learned_officer_scores: None,
+            loot_objective_active: false,
         }
     }
 }
@@ -1290,12 +1312,12 @@ impl CrewGenerator {
         result
     }
 
+    /// Crews from all eligible officers, each of them equally likely.
     pub fn generate_candidates(&self, ship: &str, hostile: &str, seed: u64) -> Vec<CrewCandidate> {
-        let mut pools = match self.get_or_build_pools(false, None, None) {
-            Some(p) => p,
-            None => return Vec::new(),
-        };
-        self.generate_candidates_from_pools(&mut pools, ship, hostile, seed)
+        self.get_or_build_pools(false, None, None)
+            .map_or_else(Vec::new, |pools| {
+                self.draw_crews(pools, false, ship, hostile, seed)
+            })
     }
 
     /// Like [generate_candidates] but uses registry for officers (no reload).
@@ -1307,174 +1329,99 @@ impl CrewGenerator {
         seed: u64,
         profile_id: Option<&str>,
     ) -> Vec<CrewCandidate> {
-        let mut pools = match self.get_or_build_pools(true, Some(registry), profile_id) {
-            Some(p) => p,
-            None => return Vec::new(),
-        };
-        self.generate_candidates_from_pools(&mut pools, ship, hostile, seed)
+        self.get_or_build_pools(true, Some(registry), profile_id)
+            .map_or_else(Vec::new, |pools| {
+                self.draw_crews(pools, false, ship, hostile, seed)
+            })
     }
 
-    fn generate_candidates_from_pools(
+    /// The crews that a search of the fight tests. Officers who cannot help in it are left out, and
+    /// those who suit it best are in more crews than the others.
+    pub(crate) fn generate_candidates_for_fight(
         &self,
-        pools: &mut OfficerPools,
+        registry: &DataRegistry,
+        shared: &SharedScenarioData,
+        seed: u64,
+        profile_id: Option<&str>,
+    ) -> Vec<CrewCandidate> {
+        self.pools_for_fight(registry, shared, profile_id)
+            .map_or_else(Vec::new, |pools| {
+                self.draw_crews(pools, true, &shared.ship, &shared.hostile, seed)
+            })
+    }
+
+    /// How many crews [`Self::generate_candidates_for_fight`] finds. With constraints it can find
+    /// fewer.
+    pub(crate) fn count_candidates_for_fight(
+        &self,
+        registry: &DataRegistry,
+        shared: &SharedScenarioData,
+        profile_id: Option<&str>,
+    ) -> usize {
+        self.pools_for_fight(registry, shared, profile_id)
+            .map_or(0, |pools| {
+                count_crews(&pools, self.strategy.below_decks_slots, self.limit())
+            })
+    }
+
+    fn pools_for_fight(
+        &self,
+        registry: &DataRegistry,
+        shared: &SharedScenarioData,
+        profile_id: Option<&str>,
+    ) -> Option<OfficerPools> {
+        let pools = self.get_or_build_pools(true, Some(registry), profile_id)?;
+        Some(rank_officer_pools_for_scenario(
+            registry,
+            shared,
+            pools,
+            self.strategy.below_decks_pool_mode,
+            self.strategy.below_decks_slots,
+            self.strategy.loot_objective_active,
+            self.strategy.constraints.as_ref(),
+        ))
+    }
+
+    fn limit(&self) -> usize {
+        self.strategy
+            .max_candidates
+            .unwrap_or(UNCAPPED_CANDIDATE_SAFETY_LIMIT)
+    }
+
+    fn draw_crews(
+        &self,
+        mut pools: OfficerPools,
+        ranked: bool,
         ship: &str,
         hostile: &str,
         seed: u64,
     ) -> Vec<CrewCandidate> {
         let t0 = perf_log::perf_start();
-        if self.strategy.use_seeded_shuffle {
-            let base_seed = mix_seed(seed, ship, hostile);
-            deterministic_shuffle(&mut pools.captains, base_seed);
-            deterministic_shuffle(&mut pools.bridge, base_seed ^ 0x9E37_79B9_7F4A_7C15);
-            deterministic_shuffle(&mut pools.below_decks, base_seed ^ 0x517C_C1B7_2722_0A95);
+        let constraints = self.strategy.constraints.as_ref().filter(|c| !c.is_empty());
+        // A crew without the officers that the request asks for is useless, so draw them most often.
+        let pinned = constraint_pinned_officer_norms(constraints);
+        for pool in [
+            &mut pools.captains,
+            &mut pools.bridge,
+            &mut pools.below_decks,
+        ] {
+            pool.sort_by_cached_key(|name| !pinned.contains(&pool_display_name_norm(name)));
         }
-
-        let min_pool = pools
-            .captains
-            .len()
-            .min(pools.bridge.len())
-            .min(pools.below_decks.len());
-        let k = self.strategy.below_decks_slots;
-        let out = if min_pool <= self.strategy.exhaustive_pool_threshold {
-            exhaustive_candidates(
-                &pools.captains,
-                &pools.bridge,
-                &pools.below_decks,
-                self.strategy.max_candidates,
-                k,
-            )
-        } else {
-            sampled_candidates(
-                &pools.captains,
-                &pools.bridge,
-                &pools.below_decks,
-                &self.strategy,
-                mix_seed(seed ^ 0xA5A5_A5A5_A5A5_A5A5, ship, hostile),
-                k,
-                hostile,
-                ship,
-            )
-        };
-        perf_log::log_duration("crew_generator.generate_candidates_from_pools", t0);
-        out
-    }
-
-    /// Returns the number of crew combinations without allocating candidates.
-    /// Used for estimate when no cap is set. Uses same exhaustive/sampled branch as generate_candidates.
-    pub fn count_candidates(&self, ship: &str, hostile: &str, seed: u64) -> usize {
-        let mut pools = match self.get_or_build_pools(false, None, None) {
-            Some(p) => p,
-            None => return 0,
-        };
-        self.count_candidates_from_pools(&mut pools, ship, hostile, seed)
-    }
-
-    /// Like [count_candidates] but uses registry for officers (no reload).
-    pub fn count_candidates_from_registry(
-        &self,
-        registry: &DataRegistry,
-        ship: &str,
-        hostile: &str,
-        seed: u64,
-        profile_id: Option<&str>,
-    ) -> usize {
-        let mut pools = match self.get_or_build_pools(true, Some(registry), profile_id) {
-            Some(p) => p,
-            None => return 0,
-        };
-        self.count_candidates_from_pools(&mut pools, ship, hostile, seed)
-    }
-
-    /// How many candidates [`Self::generate_candidates_from_registry`] would produce for this
-    /// strategy (including `max_candidates` early-stop). Used for optimize auto-routing.
-    pub fn effective_run_candidate_count_from_registry(
-        &self,
-        registry: &DataRegistry,
-        ship: &str,
-        hostile: &str,
-        seed: u64,
-        profile_id: Option<&str>,
-    ) -> usize {
-        let mut pools = match self.get_or_build_pools(true, Some(registry), profile_id) {
-            Some(p) => p,
-            None => return 0,
-        };
-        self.effective_run_candidate_count_from_pools(&mut pools, ship, hostile, seed)
-    }
-
-    fn effective_run_candidate_count_from_pools(
-        &self,
-        pools: &mut OfficerPools,
-        ship: &str,
-        hostile: &str,
-        seed: u64,
-    ) -> usize {
-        if self.strategy.use_seeded_shuffle {
-            let base_seed = mix_seed(seed, ship, hostile);
-            deterministic_shuffle(&mut pools.captains, base_seed);
-            deterministic_shuffle(&mut pools.bridge, base_seed ^ 0x9E37_79B9_7F4A_7C15);
-            deterministic_shuffle(&mut pools.below_decks, base_seed ^ 0x517C_C1B7_2722_0A95);
+        let crews = CrewDraw {
+            pools: &pools,
+            below_decks_slots: self.strategy.below_decks_slots,
+            ranked,
+            constraints,
+            learned: self
+                .strategy
+                .learned_officer_scores
+                .as_ref()
+                .and_then(|scores| scores.choice(&pools.below_decks, hostile, ship)),
+            seed: mix_seed(seed, ship, hostile),
         }
-
-        let min_pool = pools
-            .captains
-            .len()
-            .min(pools.bridge.len())
-            .min(pools.below_decks.len());
-        let k = self.strategy.below_decks_slots;
-        let max_c = Some(
-            self.strategy
-                .max_candidates
-                .unwrap_or(UNCAPPED_CANDIDATE_SAFETY_LIMIT),
-        );
-        if min_pool <= self.strategy.exhaustive_pool_threshold {
-            exhaustive_count(&pools.captains, &pools.bridge, &pools.below_decks, max_c, k)
-        } else {
-            sampled_count(
-                &pools.captains,
-                &pools.bridge,
-                &pools.below_decks,
-                &self.strategy,
-                mix_seed(seed ^ 0xA5A5_A5A5_A5A5_A5A5, ship, hostile),
-                max_c,
-                k,
-            )
-        }
-    }
-
-    fn count_candidates_from_pools(
-        &self,
-        pools: &mut OfficerPools,
-        ship: &str,
-        hostile: &str,
-        seed: u64,
-    ) -> usize {
-        if self.strategy.use_seeded_shuffle {
-            let base_seed = mix_seed(seed, ship, hostile);
-            deterministic_shuffle(&mut pools.captains, base_seed);
-            deterministic_shuffle(&mut pools.bridge, base_seed ^ 0x9E37_79B9_7F4A_7C15);
-            deterministic_shuffle(&mut pools.below_decks, base_seed ^ 0x517C_C1B7_2722_0A95);
-        }
-
-        let min_pool = pools
-            .captains
-            .len()
-            .min(pools.bridge.len())
-            .min(pools.below_decks.len());
-        let k = self.strategy.below_decks_slots;
-        if min_pool <= self.strategy.exhaustive_pool_threshold {
-            exhaustive_count(&pools.captains, &pools.bridge, &pools.below_decks, None, k)
-        } else {
-            sampled_count(
-                &pools.captains,
-                &pools.bridge,
-                &pools.below_decks,
-                &self.strategy,
-                mix_seed(seed ^ 0xA5A5_A5A5_A5A5_A5A5, ship, hostile),
-                None,
-                k,
-            )
-        }
+        .crews(self.limit());
+        perf_log::log_duration("crew_generator.draw_crews", t0);
+        crews
     }
 }
 
@@ -1775,292 +1722,6 @@ fn is_captain_eligible(officer: &Officer) -> bool {
         && !crate::data::officer_ban::is_captain_banned_any_mode(&officer.id)
 }
 
-/// True if `name` equals captain or any bridge officer (distinct-officer checks).
-#[inline]
-fn name_conflicts_bridge_captain(name: &str, captain: &str, b1: &str, b2: &str) -> bool {
-    name == captain || name == b1 || name == b2
-}
-
-#[inline]
-fn below_selection_ok<'a>(
-    names: impl IntoIterator<Item = &'a str>,
-    captain: &str,
-    b1: &str,
-    b2: &str,
-) -> bool {
-    // Below-decks tuples are tiny (at most seven slots). Keep seen names on the stack so candidate
-    // generation and count-only estimates perform no per-combination allocation or hashing.
-    let mut seen = [""; MAX_BELOW_DECKS_SLOTS];
-    for (seen_len, n) in names.into_iter().enumerate() {
-        if seen_len >= seen.len() {
-            return false;
-        }
-        if name_conflicts_bridge_captain(n, captain, b1, b2) || seen[..seen_len].contains(&n) {
-            return false;
-        }
-        seen[seen_len] = n;
-    }
-    true
-}
-
-/// Index pairs over `0..n` in colexicographic order: (0,1), (0,2), (1,2), (0,3), (1,3), (2,3), …
-///
-/// Colex grows both indices together, so any prefix of the sequence covers a balanced prefix of
-/// the pool. Lexicographic order pins `i = 0` for the first `n - 1` pairs, which would re-create
-/// for bridge slot 1 the single-officer bias that cell round-robin exists to remove.
-fn colex_pairs(n: usize) -> impl Iterator<Item = (usize, usize)> {
-    (1..n).flat_map(|j| (0..j).map(move |i| (i, j)))
-}
-
-/// The `rank`-th k-combination of `0..m`, in lexicographic order. Inverse of the position a
-/// combination holds in [`for_each_combination_indices`]. `rank` must be below `C(m, k)`.
-fn unrank_combination(mut rank: u128, m: usize, k: usize) -> Vec<usize> {
-    let mut out = Vec::with_capacity(k);
-    let mut remaining = k;
-    let mut x = 0_usize;
-    while remaining > 0 && x < m {
-        // Combinations whose smallest unused element is exactly `x`.
-        let c = binomial(m - x - 1, remaining - 1);
-        if rank < c {
-            out.push(x);
-            remaining -= 1;
-        } else {
-            rank -= c;
-        }
-        x += 1;
-    }
-    out
-}
-
-/// Odd 64-bit constant near 2^64/φ. Multiplying a cell ordinal by it and reducing modulo the
-/// cell's combination count gives a low-discrepancy start rank — successive cells land far
-/// apart in combination space.
-const CELL_RANK_STEP: u128 = 0x9E37_79B9_7F4A_7C15;
-
-/// One (captain, bridge pair) cell of the candidate space, with a cursor over the cell's
-/// below-decks combinations.
-struct CandidateCell {
-    captain: usize,
-    b1: usize,
-    b2: usize,
-    /// Below-decks pool indices legal for this cell, in pool order.
-    available: Vec<usize>,
-    /// Number of k-combinations over `available`.
-    total: u128,
-    /// Rank of the next combination to try; wraps at `total`.
-    next_rank: u128,
-    /// Combinations this cell has already offered, legal or not.
-    tried: u128,
-}
-
-impl CandidateCell {
-    fn new(
-        captain: usize,
-        b1: usize,
-        b2: usize,
-        available: Vec<usize>,
-        k: usize,
-        ordinal: u64,
-        prefer_first_combination: bool,
-    ) -> Self {
-        let total = binomial(available.len(), k);
-        // Stagger the starting combination per cell. Without this, a pass that takes one crew per
-        // cell hands every cell its lowest-index below-decks tuple, so a budget spread across
-        // captains would collapse below-decks variety instead.
-        let next_rank = if total == 0 || prefer_first_combination {
-            0
-        } else {
-            (u128::from(ordinal).wrapping_mul(CELL_RANK_STEP)) % total
-        };
-        Self {
-            captain,
-            b1,
-            b2,
-            available,
-            total,
-            next_rank,
-            tried: 0,
-        }
-    }
-
-    /// The cell's next legal crew, or `None` once every combination has been offered.
-    fn next_crew(
-        &mut self,
-        captains: &[String],
-        bridge: &[String],
-        below_decks: &[String],
-        k: usize,
-    ) -> Option<CrewCandidate> {
-        let m = self.available.len();
-        while self.tried < self.total {
-            let positions = unrank_combination(self.next_rank, m, k);
-            self.next_rank = (self.next_rank + 1) % self.total;
-            self.tried += 1;
-
-            let captain = &captains[self.captain];
-            let b1 = &bridge[self.b1];
-            let b2 = &bridge[self.b2];
-            if !below_selection_ok(
-                positions
-                    .iter()
-                    .map(|&p| below_decks[self.available[p]].as_str()),
-                captain,
-                b1,
-                b2,
-            ) {
-                continue;
-            }
-            let bd: Vec<String> = positions
-                .iter()
-                .map(|&p| below_decks[self.available[p]].clone())
-                .collect();
-            return Some(CrewCandidate {
-                captain: captain.clone(),
-                bridge: vec![b1.clone(), b2.clone()],
-                below_decks: bd,
-            });
-        }
-        None
-    }
-}
-
-/// Fill a capped candidate budget by visiting (captain, bridge pair) cells round-robin.
-///
-/// Cells are ordered bridge-pair-major and captain-minor, and each pass takes at most one crew
-/// per cell, so a budget of N reaches `min(N, cells)` distinct (captain, bridge pair) cells
-/// before any cell contributes a second crew.
-///
-/// The nested captain-major walk this replaces spent the whole budget inside the first cell
-/// whenever that cell had more below-decks combinations than the budget — the normal case, since
-/// one cell over a 51-officer below-decks pool offers thousands of combinations against a default
-/// budget of 128. The optimizer therefore proposed crews for exactly one captain, which is why
-/// the stratified-random control beat tiered on the method benchmark. See
-/// `docs/CREW_OPTIMIZATION_METHODS.md`.
-///
-/// `bd_for_cell` supplies the below-decks pool indices legal for a cell, letting the exhaustive,
-/// stride-sampled, and learned-sampling callers share this ordering.
-fn round_robin_candidates(
-    captains: &[String],
-    bridge: &[String],
-    below_decks: &[String],
-    below_decks_slots: usize,
-    max_candidates: usize,
-    prefer_first_combination: bool,
-    bd_for_cell: &mut dyn FnMut(&str, &str, &str) -> Vec<usize>,
-) -> Vec<CrewCandidate> {
-    let mut out = Vec::with_capacity(max_candidates.min(4096));
-    if max_candidates == 0 || captains.is_empty() || bridge.len() < 2 {
-        return out;
-    }
-    let k = below_decks_slots;
-
-    // Pass 1 builds each cell and takes its first crew. Only cells that produced one are kept, so
-    // live cells never outnumber the budget and barren cells are never revisited.
-    let mut live: Vec<CandidateCell> = Vec::new();
-    let mut ordinal: u64 = 0;
-    'pass1: for (i, j) in colex_pairs(bridge.len()) {
-        let (b1, b2) = (&bridge[i], &bridge[j]);
-        if b1 == b2 {
-            continue;
-        }
-        for (ci, captain) in captains.iter().enumerate() {
-            if b1 == captain || b2 == captain {
-                continue;
-            }
-            let available = bd_for_cell(captain.as_str(), b1.as_str(), b2.as_str());
-            if available.len() < k {
-                continue;
-            }
-            let mut cell =
-                CandidateCell::new(ci, i, j, available, k, ordinal, prefer_first_combination);
-            ordinal += 1;
-            if let Some(crew) = cell.next_crew(captains, bridge, below_decks, k) {
-                out.push(crew);
-                live.push(cell);
-                if out.len() >= max_candidates {
-                    break 'pass1;
-                }
-            }
-        }
-    }
-
-    // Later passes take one more crew per still-productive cell, in the same cell order.
-    while out.len() < max_candidates && !live.is_empty() {
-        let mut progressed = false;
-        live.retain_mut(|cell| {
-            if out.len() >= max_candidates {
-                return true;
-            }
-            match cell.next_crew(captains, bridge, below_decks, k) {
-                Some(crew) => {
-                    out.push(crew);
-                    progressed = true;
-                    true
-                }
-                None => false,
-            }
-        });
-        if !progressed {
-            break;
-        }
-    }
-
-    out
-}
-
-#[cfg(test)]
-thread_local! {
-    static COMBINATION_LEAVES_VISITED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-/// All k-combinations of indices in `0..n` (strictly increasing index tuples).
-#[cfg(test)]
-fn for_each_combination_indices(n: usize, k: usize, mut visit: impl FnMut(&[usize])) {
-    for_each_combination_indices_while(n, k, |indices| {
-        visit(indices);
-        true
-    });
-}
-
-/// Return early when the visitor declines further combinations.
-fn for_each_combination_indices_while(
-    n: usize,
-    k: usize,
-    mut visit: impl FnMut(&[usize]) -> bool,
-) -> bool {
-    if k == 0 {
-        return visit(&[]);
-    }
-    if k > n || k > MAX_BELOW_DECKS_SLOTS {
-        return true;
-    }
-    let mut cur = [0usize; MAX_BELOW_DECKS_SLOTS];
-    fn rec(
-        n: usize,
-        k: usize,
-        start: usize,
-        depth: usize,
-        cur: &mut [usize; MAX_BELOW_DECKS_SLOTS],
-        visit: &mut impl FnMut(&[usize]) -> bool,
-    ) -> bool {
-        if depth == k {
-            #[cfg(test)]
-            COMBINATION_LEAVES_VISITED.with(|visits| visits.set(visits.get() + 1));
-            return visit(&cur[..k]);
-        }
-        // Leave enough remaining values to fill the suffix.
-        let remaining = k - depth;
-        for i in start..=n - remaining {
-            cur[depth] = i;
-            if !rec(n, k, i + 1, depth + 1, cur, visit) {
-                return false;
-            }
-        }
-        true
-    }
-    rec(n, k, 0, 0, &mut cur, &mut visit)
-}
-
 fn can_fill_position(officer: &Officer, position: Position) -> bool {
     let Some(slot) = officer.slot.as_deref() else {
         return true;
@@ -2071,276 +1732,6 @@ fn can_fill_position(officer: &Officer, position: Position) -> bool {
         "bridge" | "officer" => matches!(position, Position::Bridge),
         "below_decks" => matches!(position, Position::BelowDecks),
         _ => true,
-    }
-}
-
-fn exhaustive_candidates(
-    captains: &[String],
-    bridge: &[String],
-    below_decks: &[String],
-    max_candidates: Option<usize>,
-    below_decks_slots: usize,
-) -> Vec<CrewCandidate> {
-    let n_bd = below_decks.len();
-    if below_decks_slots > n_bd {
-        return Vec::new();
-    }
-    // Spread both explicit and implicit budgets across cells. An omitted maximum has a
-    // finite ceiling, so a large roster cannot materialize its entire combination space.
-    let max = max_candidates.unwrap_or(UNCAPPED_CANDIDATE_SAFETY_LIMIT);
-    let mut bd_for_cell = |captain: &str, b1: &str, b2: &str| -> Vec<usize> {
-        (0..n_bd)
-            .filter(|&i| !name_conflicts_bridge_captain(below_decks[i].as_str(), captain, b1, b2))
-            .collect()
-    };
-    round_robin_candidates(
-        captains,
-        bridge,
-        below_decks,
-        below_decks_slots,
-        max,
-        false,
-        &mut bd_for_cell,
-    )
-}
-
-fn exhaustive_count(
-    captains: &[String],
-    bridge: &[String],
-    below_decks: &[String],
-    max_count: Option<usize>,
-    below_decks_slots: usize,
-) -> usize {
-    const ESTIMATE_CAP: usize = 2_000_000;
-    if max_count == Some(0) {
-        return 0;
-    }
-    let mut count = 0_usize;
-    let n_bd = below_decks.len();
-    if below_decks_slots > n_bd {
-        return 0;
-    }
-
-    for captain in captains {
-        for (i, b1) in bridge.iter().enumerate() {
-            if b1 == captain {
-                continue;
-            }
-            for b2 in bridge.iter().skip(i + 1) {
-                if b2 == captain || b2 == b1 {
-                    continue;
-                }
-                // The cap is enforced inside the combination walk, not after it. Checking only at
-                // the cell boundary overshot to the end of the current (captain, bridge pair) —
-                // `Some(1)` reported a whole cell — and the optimize auto-router reads this count.
-                let hit_cap =
-                    !for_each_combination_indices_while(n_bd, below_decks_slots, |idxs| {
-                        if !below_selection_ok(
-                            idxs.iter().map(|&i| below_decks[i].as_str()),
-                            captain,
-                            b1,
-                            b2,
-                        ) {
-                            return true;
-                        }
-                        count += 1;
-                        max_count.is_none_or(|cap| count < cap)
-                    });
-                if hit_cap {
-                    return count;
-                }
-                if count >= ESTIMATE_CAP {
-                    return ESTIMATE_CAP;
-                }
-            }
-        }
-    }
-
-    count
-}
-
-#[allow(clippy::too_many_arguments)]
-fn sampled_candidates(
-    captains: &[String],
-    bridge: &[String],
-    below_decks: &[String],
-    strategy: &CandidateStrategy,
-    seed: u64,
-    below_decks_slots: usize,
-    hostile: &str,
-    ship: &str,
-) -> Vec<CrewCandidate> {
-    use crate::optimizer::officer_learning::RngExt as LearningRngExt;
-
-    let captain_limit = strategy.large_pool_captain_limit.max(1).min(captains.len());
-    let bridge_limit = strategy.large_pool_bridge_limit.max(2).min(bridge.len());
-
-    // RNG adapter for officer_learning::RngExt
-    struct CgRng {
-        state: u64,
-    }
-    impl LearningRngExt for CgRng {
-        fn index(&mut self, n: usize) -> usize {
-            if n == 0 {
-                return 0;
-            }
-            self.state = self
-                .state
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            (self.state as usize) % n
-        }
-        fn next_f64(&mut self) -> f64 {
-            self.state = self
-                .state
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            (self.state >> 11) as f64 / (u64::MAX as f64 + 1.0)
-        }
-    }
-    let mut rng = CgRng { state: seed };
-
-    let use_learning = strategy.learned_officer_scores.is_some();
-    let stride = ((seed as usize) % 5) + 1;
-
-    // Both explicit and implicit budgets are spread across cells. A learned sample is the
-    // first combination in its cell, followed by other legal combinations if budget remains.
-    let max = strategy
-        .max_candidates
-        .unwrap_or(UNCAPPED_CANDIDATE_SAFETY_LIMIT);
-    let mut bd_for_cell = |captain: &str, b1: &str, b2: &str| -> Vec<usize> {
-        if !use_learning {
-            return (0..below_decks.len())
-                .step_by(stride)
-                .filter(|&i| {
-                    !name_conflicts_bridge_captain(below_decks[i].as_str(), captain, b1, b2)
-                })
-                .collect();
-        }
-        let mut available_idx: Vec<usize> = Vec::new();
-        let mut available_names: Vec<String> = Vec::new();
-        for (i, name) in below_decks.iter().enumerate() {
-            if !name_conflicts_bridge_captain(name.as_str(), captain, b1, b2) {
-                available_idx.push(i);
-                available_names.push(name.clone());
-            }
-        }
-        if available_idx.len() < below_decks_slots {
-            return Vec::new();
-        }
-        let mut selected: Vec<usize> = strategy
-            .learned_officer_scores
-            .as_ref()
-            .expect("scores set when use_learning is true")
-            .epsilon_greedy_sample(&available_names, below_decks_slots, hostile, ship, &mut rng)
-            .iter()
-            .map(|&si| available_idx[si])
-            .collect();
-        // Keep the learned choice first, then make the rest of the legal pool available
-        // for later round-robin passes instead of limiting the cell to one crew.
-        selected.sort_unstable();
-        let selected_set: HashSet<usize> = selected.iter().copied().collect();
-        selected.extend(
-            available_idx
-                .into_iter()
-                .filter(|i| !selected_set.contains(i)),
-        );
-        selected
-    };
-    round_robin_candidates(
-        &captains[..captain_limit],
-        &bridge[..bridge_limit],
-        below_decks,
-        below_decks_slots,
-        max,
-        use_learning,
-        &mut bd_for_cell,
-    )
-}
-
-fn sampled_count(
-    captains: &[String],
-    bridge: &[String],
-    below_decks: &[String],
-    strategy: &CandidateStrategy,
-    seed: u64,
-    max_count: Option<usize>,
-    below_decks_slots: usize,
-) -> usize {
-    if max_count == Some(0) {
-        return 0;
-    }
-    let captain_limit = strategy.large_pool_captain_limit.max(1).min(captains.len());
-    let bridge_limit = strategy.large_pool_bridge_limit.max(2).min(bridge.len());
-    let mut count = 0_usize;
-    // Learned sampling makes the full legal pool available after its preferred first
-    // combination; count that same space instead of the legacy stride subset.
-    let stride = if strategy.learned_officer_scores.is_some() {
-        1
-    } else {
-        ((seed as usize) % 5) + 1
-    };
-    const ESTIMATE_CAP: usize = 2_000_000;
-
-    for captain in captains.iter().take(captain_limit) {
-        for (bi, b1) in bridge.iter().take(bridge_limit).enumerate() {
-            if b1 == captain {
-                continue;
-            }
-            for b2 in bridge.iter().take(bridge_limit).skip(bi + 1) {
-                if b2 == captain || b2 == b1 {
-                    continue;
-                }
-                let below_indices: Vec<usize> = (0..below_decks.len())
-                    .step_by(stride)
-                    .filter(|&i| {
-                        !name_conflicts_bridge_captain(below_decks[i].as_str(), captain, b1, b2)
-                    })
-                    .collect();
-                let m = below_indices.len();
-                if below_decks_slots > m {
-                    continue;
-                }
-                for_each_combination_indices_while(m, below_decks_slots, |pos| {
-                    if !below_selection_ok(
-                        pos.iter()
-                            .map(|&pi| below_decks[below_indices[pi]].as_str()),
-                        captain,
-                        b1,
-                        b2,
-                    ) {
-                        return true;
-                    }
-                    count += 1;
-                    max_count.is_none_or(|cap| count < cap)
-                });
-                if let Some(cap) = max_count {
-                    if count >= cap {
-                        return cap;
-                    }
-                }
-                if count >= ESTIMATE_CAP {
-                    return ESTIMATE_CAP;
-                }
-            }
-        }
-    }
-
-    count
-}
-
-fn deterministic_shuffle<T>(items: &mut [T], seed: u64) {
-    if items.len() < 2 {
-        return;
-    }
-
-    let mut state = seed;
-    for index in (1..items.len()).rev() {
-        state = state
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        let swap_index = (state as usize) % (index + 1);
-        items.swap(index, swap_index);
     }
 }
 
@@ -2360,14 +1751,22 @@ mod tests {
     use super::{
         build_officer_pools_from_registry, narrow_officer_pools_for_constraints,
         pool_display_name_norm, resolve_below_decks_slots, BelowDecksPoolMode, CandidateStrategy,
-        CrewGenerator, CrewSlotUnlock, MAX_BELOW_DECKS_SLOTS,
+        CrewCandidate, CrewGenerator, CrewSlotUnlock, MAX_BELOW_DECKS_SLOTS,
     };
     use crate::data::data_registry::DataRegistry;
     use crate::data::heuristics::{
         below_decks_combat_relevance_rank, has_loot_below_decks_slot_ability,
         has_pvp_below_decks_slot_ability, BelowDecksCombatRelevanceRank,
     };
+    use crate::data::profile_index::DEMO_PROFILE_ID;
+    use crate::data::support_buffs::SupportBuffScenarioRequest;
     use crate::optimizer::constraints::{CrewSearchConstraints, OfficerGroupConstraint};
+    use crate::optimizer::monte_carlo::scenario::{
+        build_shared_scenario_data_from_registry, DefenderOpponent, SharedScenarioData,
+    };
+    use crate::optimizer::officer_learning::OfficerPerformanceScores;
+    use crate::optimizer::ranking::rank_results_by_expected_damage;
+    use std::collections::HashSet;
 
     #[test]
     fn binomial_matches_known_values() {
@@ -2380,218 +1779,6 @@ mod tests {
         assert_eq!(super::binomial(3, 5), 0);
         // Symmetry C(n,k) == C(n,n-k).
         assert_eq!(super::binomial(50, 3), super::binomial(50, 47));
-    }
-
-    /// Named pools big enough that a capped budget cannot cover the space.
-    fn synthetic_pools(
-        captains: usize,
-        bridge: usize,
-        below: usize,
-    ) -> (Vec<String>, Vec<String>, Vec<String>) {
-        (
-            (0..captains).map(|i| format!("cap{i}")).collect(),
-            (0..bridge).map(|i| format!("br{i}")).collect(),
-            (0..below).map(|i| format!("bd{i}")).collect(),
-        )
-    }
-
-    #[test]
-    fn omitted_max_candidates_has_a_bounded_generation_ceiling() {
-        // 2 captains × C(5,2) bridge pairs × C(16,3) below-decks sets = 11,200.
-        // This scaled fixture reproduces the unbounded path without allocating a large roster.
-        let (captains, bridge, below) = synthetic_pools(2, 5, 16);
-        let crews = super::exhaustive_candidates(&captains, &bridge, &below, None, 3);
-        assert_eq!(crews.len(), 10_000);
-    }
-
-    #[test]
-    fn capped_exhaustive_count_stops_visiting_combinations_at_the_cap() {
-        let (captains, bridge, below) = synthetic_pools(1, 2, 20);
-        super::COMBINATION_LEAVES_VISITED.with(|visits| visits.set(0));
-        assert_eq!(
-            super::exhaustive_count(&captains, &bridge, &below, Some(10), 6),
-            10
-        );
-        super::COMBINATION_LEAVES_VISITED.with(|visits| {
-            assert_eq!(
-                visits.get(),
-                10,
-                "the cap must stop traversal, not only counting"
-            )
-        });
-    }
-
-    #[test]
-    fn capped_sampled_count_stops_visiting_combinations_at_the_cap() {
-        let (captains, bridge, below) = synthetic_pools(1, 2, 20);
-        let strategy = CandidateStrategy::default();
-        super::COMBINATION_LEAVES_VISITED.with(|visits| visits.set(0));
-        assert_eq!(
-            super::sampled_count(&captains, &bridge, &below, &strategy, 0, Some(10), 6),
-            10
-        );
-        super::COMBINATION_LEAVES_VISITED.with(|visits| {
-            assert_eq!(
-                visits.get(),
-                10,
-                "the cap must stop traversal, not only counting"
-            )
-        });
-    }
-
-    #[test]
-    fn learned_sampling_can_fill_beyond_one_crew_per_cell() {
-        let (captains, bridge, below) = synthetic_pools(2, 4, 6);
-        let strategy = CandidateStrategy {
-            max_candidates: Some(20),
-            learned_officer_scores: Some(
-                crate::optimizer::officer_learning::OfficerPerformanceScores::new(),
-            ),
-            ..CandidateStrategy::default()
-        };
-        let crews = super::sampled_candidates(
-            &captains, &bridge, &below, &strategy, 7, 2, "hostile", "ship",
-        );
-        assert_eq!(crews.len(), 20);
-        let unique: std::collections::HashSet<_> = crews
-            .iter()
-            .map(crate::optimizer::monte_carlo::crew_candidate_stable_hash)
-            .collect();
-        assert_eq!(unique.len(), crews.len());
-        assert_eq!(
-            super::sampled_count(&captains, &bridge, &below, &strategy, 7, Some(20), 2),
-            crews.len(),
-            "auto-routing must count the same learned candidate space"
-        );
-    }
-
-    #[test]
-    fn unrank_combination_walks_the_same_order_as_enumeration() {
-        for (m, k) in [(6_usize, 3_usize), (7, 2), (5, 5), (9, 1), (4, 0)] {
-            let mut enumerated: Vec<Vec<usize>> = Vec::new();
-            super::for_each_combination_indices(m, k, |idx| enumerated.push(idx.to_vec()));
-            assert_eq!(
-                enumerated.len() as u128,
-                super::binomial(m, k),
-                "C({m},{k}) should match the enumeration length"
-            );
-            for (rank, expected) in enumerated.iter().enumerate() {
-                assert_eq!(
-                    &super::unrank_combination(rank as u128, m, k),
-                    expected,
-                    "rank {rank} of C({m},{k})"
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn colex_pairs_cover_every_pair_once_and_grow_both_indices() {
-        let pairs: Vec<(usize, usize)> = super::colex_pairs(6).collect();
-        assert_eq!(pairs.len(), super::binomial(6, 2) as usize);
-        let unique: std::collections::HashSet<(usize, usize)> = pairs.iter().copied().collect();
-        assert_eq!(unique.len(), pairs.len(), "no pair repeats");
-        assert!(pairs.iter().all(|&(i, j)| i < j));
-        // A prefix uses a balanced prefix of the pool: the first three pairs touch officers 0..2,
-        // where lexicographic order would have pinned i = 0 across all of them.
-        assert_eq!(&pairs[..3], &[(0, 1), (0, 2), (1, 2)]);
-    }
-
-    /// Regression for the truncation bias: a capped budget must span the captain pool rather than
-    /// exhaust the first captain's below-decks combinations. Before stratified truncation this
-    /// returned crews for exactly one captain.
-    #[test]
-    fn capped_budget_spreads_across_captains_and_bridge() {
-        let (captains, bridge, below) = synthetic_pools(8, 10, 20);
-        let max = 64;
-        let crews = super::exhaustive_candidates(&captains, &bridge, &below, Some(max), 3);
-        assert_eq!(crews.len(), max, "budget should be filled");
-
-        let seen_captains: std::collections::BTreeSet<&str> =
-            crews.iter().map(|c| c.captain.as_str()).collect();
-        assert_eq!(
-            seen_captains.len(),
-            captains.len(),
-            "a budget of {max} over {} captains should reach every captain, saw {seen_captains:?}",
-            captains.len()
-        );
-
-        let seen_bridge: std::collections::BTreeSet<&str> = crews
-            .iter()
-            .flat_map(|c| c.bridge.iter().map(|s| s.as_str()))
-            .collect();
-        assert!(
-            seen_bridge.len() >= 4,
-            "bridge slots should vary, saw {seen_bridge:?}"
-        );
-
-        // Staggered start ranks keep below-decks variety: every cell handing back its lowest-index
-        // tuple would collapse this to exactly the slot count.
-        let seen_below: std::collections::BTreeSet<&str> = crews
-            .iter()
-            .flat_map(|c| c.below_decks.iter().map(|s| s.as_str()))
-            .collect();
-        assert!(
-            seen_below.len() > 3,
-            "below-decks officers should vary beyond one tuple, saw {seen_below:?}"
-        );
-    }
-
-    #[test]
-    fn capped_candidates_are_legal_and_distinct() {
-        let (captains, bridge, below) = synthetic_pools(6, 8, 12);
-        let crews = super::exhaustive_candidates(&captains, &bridge, &below, Some(200), 3);
-        let mut seen = std::collections::HashSet::new();
-        for crew in &crews {
-            assert_eq!(crew.bridge.len(), 2);
-            assert_eq!(crew.below_decks.len(), 3);
-            let mut all: Vec<&str> = vec![crew.captain.as_str()];
-            all.extend(crew.bridge.iter().map(|s| s.as_str()));
-            all.extend(crew.below_decks.iter().map(|s| s.as_str()));
-            let unique: std::collections::HashSet<&&str> = all.iter().collect();
-            assert_eq!(unique.len(), all.len(), "no officer twice in {crew:?}");
-            // Below-decks indices are strictly increasing, so the tuple is canonical and the whole
-            // crew should appear at most once.
-            let mut key = all.clone();
-            key.sort_unstable();
-            assert!(seen.insert(key), "duplicate crew {crew:?}");
-        }
-    }
-
-    #[test]
-    fn capped_generation_is_deterministic_and_counts_match_the_cap() {
-        let (captains, bridge, below) = synthetic_pools(5, 7, 9);
-        for max in [1_usize, 17, 128] {
-            let a = super::exhaustive_candidates(&captains, &bridge, &below, Some(max), 3);
-            let b = super::exhaustive_candidates(&captains, &bridge, &below, Some(max), 3);
-            assert_eq!(a, b, "same inputs should give the same order");
-            assert_eq!(
-                a.len(),
-                super::exhaustive_count(&captains, &bridge, &below, Some(max), 3),
-                "generated count should match the counter at cap {max}"
-            );
-        }
-    }
-
-    /// A budget past the size of the space must still return the whole space, exactly once each.
-    #[test]
-    fn capped_budget_beyond_the_space_returns_every_crew() {
-        let (captains, bridge, below) = synthetic_pools(3, 4, 5);
-        let uncapped = super::exhaustive_candidates(&captains, &bridge, &below, None, 3);
-        let capped =
-            super::exhaustive_candidates(&captains, &bridge, &below, Some(uncapped.len() * 4), 3);
-        assert_eq!(capped.len(), uncapped.len());
-
-        let key = |c: &super::CrewCandidate| {
-            let mut k = vec![c.captain.clone()];
-            k.extend(c.bridge.iter().cloned());
-            k.extend(c.below_decks.iter().cloned());
-            k.sort();
-            k
-        };
-        let left: std::collections::BTreeSet<Vec<String>> = uncapped.iter().map(key).collect();
-        let right: std::collections::BTreeSet<Vec<String>> = capped.iter().map(key).collect();
-        assert_eq!(left, right, "same crews, only the order differs");
     }
 
     #[test]
@@ -2942,22 +2129,124 @@ mod tests {
     }
 
     #[test]
-    fn generation_produces_minimum_candidate_breadth() {
+    fn omitted_max_candidates_has_a_bounded_generation_ceiling() {
         let generator = CrewGenerator::with_strategy(CandidateStrategy {
-            exhaustive_pool_threshold: 8,
-            max_candidates: Some(24),
-            large_pool_captain_limit: 5,
-            large_pool_bridge_limit: 6,
+            max_candidates: None,
             roster_profile_id: Some(super::NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS.into()),
             ..CandidateStrategy::default()
         });
-
-        let candidates = generator.generate_candidates("defiant", "romulan", 11);
-        assert!(
-            candidates.len() >= 10,
-            "expected at least 10 candidates, got {}",
-            candidates.len()
+        assert_eq!(
+            generator
+                .generate_candidates("defiant", "romulan", 11)
+                .len(),
+            super::UNCAPPED_CANDIDATE_SAFETY_LIMIT
         );
+    }
+
+    const FIGHT_SHIP: &str = "uss_kelvin";
+    const FIGHT_HOSTILE: &str = "4129778299";
+
+    fn shared_data_of_the_fight(registry: &DataRegistry) -> SharedScenarioData {
+        build_shared_scenario_data_from_registry(
+            registry,
+            FIGHT_SHIP,
+            FIGHT_HOSTILE,
+            Some(10),
+            Some(44),
+            Some(DEMO_PROFILE_ID),
+            SupportBuffScenarioRequest::default(),
+            DefenderOpponent::Hostile,
+            None,
+            None,
+        )
+    }
+
+    fn generator_for_the_fight(
+        max_candidates: usize,
+        constraints: Option<CrewSearchConstraints>,
+        learned_officer_scores: Option<OfficerPerformanceScores>,
+    ) -> CrewGenerator {
+        CrewGenerator::with_strategy(CandidateStrategy {
+            max_candidates: Some(max_candidates),
+            constraints,
+            learned_officer_scores,
+            roster_profile_id: Some(DEMO_PROFILE_ID.into()),
+            ..CandidateStrategy::default()
+        })
+    }
+
+    #[test]
+    fn crews_for_a_fight_use_every_officer_who_can_help() {
+        let registry = DataRegistry::load().expect("registry");
+        let shared = shared_data_of_the_fight(&registry);
+        let generator = generator_for_the_fight(4_096, None, None);
+        let pools = generator
+            .pools_for_fight(&registry, &shared, Some(DEMO_PROFILE_ID))
+            .expect("pools");
+        assert!(pools.captains.len() > 40 && pools.bridge.len() > 80);
+
+        let crews =
+            generator.generate_candidates_for_fight(&registry, &shared, 0, Some(DEMO_PROFILE_ID));
+        assert_eq!(crews.len(), 4_096);
+        let seated = |officers: fn(&CrewCandidate) -> &[String]| -> HashSet<String> {
+            crews.iter().flat_map(officers).cloned().collect()
+        };
+        let as_set = |pool: Vec<String>| -> HashSet<String> { pool.into_iter().collect() };
+        assert_eq!(
+            seated(|crew| std::slice::from_ref(&crew.captain)),
+            as_set(pools.captains)
+        );
+        assert_eq!(seated(|crew| &crew.bridge), as_set(pools.bridge));
+        assert_eq!(seated(|crew| &crew.below_decks), as_set(pools.below_decks));
+    }
+
+    #[test]
+    fn crews_for_a_fight_have_the_officers_that_the_request_asks_for() {
+        let registry = DataRegistry::load().expect("registry");
+        let shared = shared_data_of_the_fight(&registry);
+        let pools = generator_for_the_fight(1, None, None)
+            .pools_for_fight(&registry, &shared, Some(DEMO_PROFILE_ID))
+            .expect("pools");
+        let last = |pool: &[String]| vec![pool.last().expect("officer").clone()];
+        for constraints in [
+            CrewSearchConstraints {
+                bridge_must_include: last(&pools.bridge),
+                ..Default::default()
+            },
+            CrewSearchConstraints {
+                captain_must_be: last(&pools.captains),
+                below_decks_must_include: last(&pools.below_decks),
+                ..Default::default()
+            },
+        ] {
+            let crews = generator_for_the_fight(1_000, Some(constraints.clone()), None)
+                .generate_candidates_for_fight(&registry, &shared, 0, Some(DEMO_PROFILE_ID));
+            assert_eq!(crews.len(), 1_000, "{constraints:?}");
+            assert!(crews.iter().all(|crew| constraints.satisfies(crew)));
+        }
+    }
+
+    #[test]
+    fn learned_scores_steer_only_the_fight_that_they_come_from() {
+        let registry = DataRegistry::load().expect("registry");
+        let shared = shared_data_of_the_fight(&registry);
+        let crews = |scores| {
+            generator_for_the_fight(200, None, scores).generate_candidates_for_fight(
+                &registry,
+                &shared,
+                0,
+                Some(DEMO_PROFILE_ID),
+            )
+        };
+        let unsteered = crews(None);
+        let scores_from = |hostile| {
+            let mut scores = OfficerPerformanceScores::new();
+            let results = rank_results_by_expected_damage(vec![(unsteered[0].clone(), 1.0)]);
+            scores.update_from_results(&results, hostile, FIGHT_SHIP);
+            Some(scores)
+        };
+        assert_eq!(crews(scores_from("2918121098")), unsteered);
+        assert_ne!(crews(scores_from(FIGHT_HOSTILE)), unsteered);
     }
 
     #[test]

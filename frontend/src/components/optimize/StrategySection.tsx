@@ -172,7 +172,7 @@ export default function StrategySection({
                 style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
               >
                 Favor officer pairs that worked before
-                <HelpHint text="Analytical prefilter only: gives a small boost to crews whose officer pairs frequently co-occur in warm-start/history reference crews. Turn off to remove this learned tie-breaker while keeping other priors." />
+                <HelpHint text="Prefilter tie-breaker: when two crews do equally well in the first short fights, prefer the one whose officer pairs often appear together in warm-start or earlier crews. Turn off to remove it while keeping the other tie-breakers." />
               </span>
             </label>
           )}
@@ -299,7 +299,7 @@ export function TrialsSection({ settings, onChange }: TrialsProps) {
         <div style={{ fontSize: "0.85rem" }}>
           <FieldLabelWithHint
             hint={
-              "Fraction of scout candidates (0–50%) swapped for random legal crews stratified by captain faction/rarity and below-decks family. These bypass the analytical prefilter, so surprising crews the proxy would discard still get scouted. Rows they produce are labeled random_stratified. Leave blank to disable."
+              "Fraction of scout candidates (0–50%) swapped for random legal crews stratified by captain faction/rarity and below-decks family. These bypass the prefilter, so surprising crews that it would discard still get scouted. Rows they produce are labeled random_stratified. Leave blank to disable."
             }
           >
             <span>Random exploration % (optional)</span>

@@ -1119,6 +1119,7 @@ fn run_optimizer_lane(
             .scout_trials_executed_total
             .saturating_add(b.confirm_trials_total);
     }
+    record.realized_trials += outcome.candidate_funnel.prefilter_fights();
     LaneRun {
         record,
         ranked: outcome.ranked,

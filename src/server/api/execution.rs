@@ -305,7 +305,8 @@ fn resolve_effective_optimize_strategy(
         learned_officer_scores: learned_officer_scores.cloned(),
         ..CandidateStrategy::default()
     };
-    // Must match crews after generation, warm-start prepend, and constraint filter.
+    // Crews after generation, warm-start prepend, and constraint filter. The search itself also
+    // leaves out officers who cannot help in this fight.
     let n = count_effective_optimize_candidates(
         registry,
         request.ship.trim(),
@@ -629,10 +630,10 @@ pub struct OptimizerFunnelTelemetry {
     /// Candidate count after explicit optimize constraints.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub after_constraints: Option<u32>,
-    /// Analytical prefilter input count when truncation ran.
+    /// Prefilter input count when truncation ran.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub analytical_prefilter_from: Option<u32>,
-    /// Analytical prefilter kept count when truncation ran.
+    /// Prefilter kept count when truncation ran.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub analytical_prefilter_kept: Option<u32>,
     /// Candidate count entering scout / cheap-evaluation phase.
@@ -881,13 +882,13 @@ pub struct ScenarioSummary {
     pub below_decks_slots: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub optimize_constraints: Option<OptimizeConstraintsSummary>,
-    /// Requested cap on crews after analytical ranking (if any).
+    /// Requested number of crews that the prefilter keeps (if any).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub analytical_prefilter_keep: Option<u32>,
-    /// Crew count before analytical truncation (only when truncation ran).
+    /// Crew count before the prefilter (only when it dropped crews).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub analytical_prefilter_from: Option<u32>,
-    /// Crew count after analytical truncation (only when truncation ran).
+    /// Crew count after the prefilter (only when it dropped crews).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub analytical_prefilter_kept: Option<u32>,
     /// Candidate-count funnel for this optimize run.
@@ -1111,7 +1112,7 @@ struct OptimizeGatherMeta {
     /// True when heuristic warm-start merge hit [`FAST_DISCOVERY_MAX_HEURISTIC_WARM`].
     fast_discovery_heuristic_cap_hit: bool,
     using_placeholder_combatants: bool,
-    /// `Some((generated, kept))` when analytical pre-filter truncated the candidate list.
+    /// `Some((generated, kept))` when the prefilter truncated the candidate list.
     analytical_prefilter: Option<(usize, usize)>,
     optimizer_funnel: OptimizerFunnelTelemetry,
     heuristic_hashes: HashSet<u64>,
@@ -2627,7 +2628,7 @@ fn build_optimize_response(
     } else if meta.fast_discovery {
         notes.insert(
             0,
-            "Fast discovery: heuristic seed crews were merged into the main optimize warm-start list (approximate analytical rank, then Monte Carlo with your chosen strategy).",
+            "Fast discovery: heuristic seed crews were merged into the main optimize warm-start list (pre-filter, then Monte Carlo with your chosen strategy).",
         );
     } else if meta.heuristics_seeds_nonempty {
         notes.insert(0, "Heuristics crews were evaluated first.");
@@ -2641,13 +2642,13 @@ fn build_optimize_response(
     let mut approximate_notes = Vec::new();
     if meta.fast_discovery {
         approximate_notes.push(
-            "fast_discovery: seed template crews skip the standalone all-seed Monte Carlo pass; they compete with generated candidates through the same approximate rank then Monte Carlo path."
+            "fast_discovery: seed template crews skip the standalone all-seed Monte Carlo pass; they compete with generated candidates through the same pre-filter and Monte Carlo path."
                 .to_string(),
         );
     }
     if let Some((generated, kept)) = meta.analytical_prefilter {
         approximate_notes.push(format!(
-            "Approximate analytical pre-filter (closed-form expected hull damage to defender, not win rate) kept {kept} of {generated} crews before Monte Carlo."
+            "A pre-filter kept {kept} of {generated} crews for the main Monte Carlo passes: those that did best in a few fights each, with ties broken by closed-form expected hull damage."
         ));
     } else if request.analytical_prefilter_keep.is_some()
         && matches!(meta.strategy, OptimizerStrategy::Genetic)
@@ -2678,8 +2679,7 @@ fn build_optimize_response(
         && !request.chain.as_ref().is_some_and(|c| c.enabled)
     {
         approximate_notes.push(
-            "analytical_prefilter_keep was derived automatically from candidate count (closed-form hull-damage proxy, not win rate)."
-                .to_string(),
+            "analytical_prefilter_keep was derived automatically from candidate count.".to_string(),
         );
     }
     if request.novelty_lambda.is_some() {

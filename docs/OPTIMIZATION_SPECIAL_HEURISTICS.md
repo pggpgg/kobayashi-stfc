@@ -75,16 +75,16 @@ The primary scenario-eligibility filter is **data-driven**, not hand-coded. It a
 
 ---
 
-## Candidate generation (exhaustive / sampled)
+## Candidate generation (tiered, exhaustive, linear eval)
 
-[`CrewGenerator`](../src/optimizer/crew_generator.rs) enumerates or samples crews from the pools.
+[`CrewGenerator`](../src/optimizer/crew_generator.rs) picks the crews from the pools. If all crews fit into `max_candidates`, the search gets all of them. Otherwise [`crew_draw.rs`](../src/optimizer/crew_draw.rs) draws that many. [Why every seat is drawn from its whole pool](CREW_OPTIMIZATION_METHODS.md#a-budget-must-reach-the-whole-pool).
 
 | Heuristic | When | Detail |
 | --- | --- | --- |
-| Exhaustive vs sampled | pool size vs `exhaustive_pool_threshold` (default 12) | Small pools: full cartesian product; large pools: capped captain/bridge slices + stride sampling |
-| Large-pool caps | sampled path | `large_pool_captain_limit` (10), `large_pool_bridge_limit` (12) |
-| Seeded shuffle | sampled path | deterministic shuffle of pool order from seed |
-| Learned BD sampling | sampled path + `learned_officer_scores` | epsilon-greedy weighted below-decks picks ([`officer_learning.rs`](../src/optimizer/officer_learning.rs)) |
+| Fight filter | all crews of a fight | officers whose abilities cannot act in the fight leave the pools ([`filter_officer_pools_for_scenario`](../src/optimizer/crew_generator.rs)) |
+| Ranked draw | more crews than `max_candidates` | the scorer of the diversity beam ranks each pool for the fight; half of the draws go to the first sixteenth, and the last officer keeps a quarter of an even share |
+| Learned BD draw | `learned_officer_scores` for this hostile and ship | four out of five crews choose their below-decks officers in proportion to the scores ([`officer_learning.rs`](../src/optimizer/officer_learning.rs)) |
+| Requested officers | search constraints | the officers that the request asks for go to the front of their pools; only crews that follow all rules count towards `max_candidates` |
 | Warm-start prepend | all non-genetic paths | [`prepend_warm_start_dedupe`](../src/optimizer/mod.rs) — client / history crews first, deduped by stable hash |
 | Crew constraints | post-generation | [`filter_candidates`](../src/optimizer/constraints.rs) |
 
@@ -92,10 +92,10 @@ The primary scenario-eligibility filter is **data-driven**, not hand-coded. It a
 
 ## Below-decks priority & proven-crew seed (reachability guarantee)
 
-For ships with many below-decks slots, a low `max_candidates` (or a tightened eligibility pool) can leave candidate generation unable to *produce* a winning crew even when one exists in the pool. Two mechanisms guarantee a strong below-decks lineup is always **reachable**:
+For ships with many below-decks slots, a low `max_candidates` can leave a search without a winning crew even when one exists in the pool. Two mechanisms make sure that a strong below-decks lineup is tried:
 
-- **Curated priority ordering.** [`data/optimizer/below_decks_priority.txt`](../data/optimizer/below_decks_priority.txt) lists community-proven below-decks officers, strongest first. [`sort_below_decks_by_rank_and_power`](../src/optimizer/crew_generator.rs) floats these to the front of the below-decks pool (above the combat-relevance/power tiers), so the first enumerated/sampled combinations use proven officers. Officers not on the list keep the existing ordering; an unmatched or renamed entry is simply skipped (graceful — use the canonical catalog name).
-- **Proven-crew warm-start.** [`curated_proven_warm_start_crew`](../src/server/api/execution.rs) builds one crew — strongest eligible captain + two bridge + the top curated below-decks officers, from the same `Relaxed`, scenario/roster/constraint-filtered pools used by legality enforcement — and prepends it to the warm-start set. It is then eligibility-validated and deduped like any client warm-start crew, and survives the analytical prefilter (which is blind to timed below-decks abilities). Returns nothing (no behavior change) when no legal crew can be formed (e.g. 0 below-decks slots, or too few eligible officers).
+- **Curated priority ordering.** [`data/optimizer/below_decks_priority.txt`](../data/optimizer/below_decks_priority.txt) lists community-proven below-decks officers, strongest first. [`sort_below_decks_by_rank_and_power`](../src/optimizer/crew_generator.rs) floats these to the front of the below-decks pool (above the combat-relevance/power tiers), and the proven crew below takes its officers from there. When a search ranks the pools for its fight, they get a bonus, so more crews have them. Officers not on the list keep the existing ordering; an unmatched or renamed entry is simply skipped (graceful — use the canonical catalog name).
+- **Proven-crew warm-start.** [`curated_proven_warm_start_crew`](../src/server/api/execution.rs) builds one crew — strongest eligible captain + two bridge + the top curated below-decks officers, from the same `Relaxed`, scenario/roster/constraint-filtered pools used by legality enforcement — and prepends it to the warm-start set. It is then eligibility-validated and deduped like any client warm-start crew, and competes in the prefilter like every other crew. Returns nothing (no behavior change) when no legal crew can be formed (e.g. 0 below-decks slots, or too few eligible officers).
 
 This is a **search-quality / reachability nudge only** — it changes candidate ordering and seeding, never combat math or officer eligibility. The optimizer still searches freely and ranks the seeded crew against all others.
 
@@ -121,11 +121,15 @@ Parsed in [`src/data/heuristics.rs`](../src/data/heuristics.rs). Expanded before
 
 ---
 
-## Analytical prefilter
+## Prefilter
 
-**Purpose:** Rank crews by a closed-form damage proxy before expensive Monte Carlo; optionally truncate to top `keep`.
+**Purpose:** Put promising crews first, and keep only the top `keep` of them for the expensive Monte Carlo passes.
 
-**Code:** [`sort_and_analytical_prefilter`](../src/optimizer/mod.rs), scoring in [`matchup_priors::analytical_prefilter_rank_score`](../src/optimizer/matchup_priors.rs) and [`analytical::expected_damage`](../src/optimizer/analytical.rs).
+**Code:** [`prefilter_candidates`](../src/optimizer/mod.rs), scoring in [`matchup_priors::analytical_prefilter_rank_score`](../src/optimizer/matchup_priors.rs) and [`analytical::expected_damage`](../src/optimizer/analytical.rs).
+
+**When crews have to go,** every crew first fights six times with the same seeds (`PREFILTER_FIGHTS`). The crews that do best for the objective of the request stay. Among crews that do equally well, the one that leaves the enemy less hull comes first, and then the one with the higher analytical score. The analytical score alone is not a safe cut: it only sees damage, and in three of five studied fights it ranked the winning crews between place 2,200 and 3,200 of 4,097. Four to sixteen fights per crew led to equally strong results in 22 PvE fights.
+
+**The analytical score** orders the crews before that, and is the whole prefilter when all crews stay:
 
 | Component | Effect |
 | --- | --- |
@@ -137,7 +141,7 @@ Parsed in [`src/data/heuristics.rs`](../src/data/heuristics.rs). Expanded before
 
 **Auto keep** when client omits `analytical_prefilter_keep`: [`analytical_prefilter_keep_auto`](../src/optimizer/mod.rs) — scales with candidate count, `max_candidates`, tiered top-K, and per-crew sim workload. Skipped for chain grind and genetic strategy.
 
-**Chain grind:** prefilter disabled when `chain_grind` is set ([`analytical_prefilter_unless_chain`](../src/optimizer/mod.rs)).
+**Chain grind:** prefilter disabled when `chain_grind` is set.
 
 ---
 
@@ -204,4 +208,4 @@ Prior reference crews from history (not prepended as candidates): [`prior_refere
 ## Related docs
 
 - [`OPTIMIZATION_HEURISTICS.md`](OPTIMIZATION_HEURISTICS.md) — research backlog of additional search-space reductions and vulnerability heuristics **not** listed above.
-- [`docs/DESIGN.md`](DESIGN.md) §6–7 — analytical prefilter and synergy design notes.
+- [`docs/DESIGN.md`](DESIGN.md) §6–7 — prefilter and synergy design notes.

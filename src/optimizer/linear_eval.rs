@@ -7,13 +7,11 @@ use rayon::prelude::*;
 use crate::data::data_registry::DataRegistry;
 use crate::optimizer::analytical::expected_damage;
 use crate::optimizer::crew_generator::{CrewCandidate, CrewGenerator};
-use crate::optimizer::monte_carlo::scenario::{
-    build_shared_scenario_data_from_registry_with_context, CrewInputs,
-};
+use crate::optimizer::monte_carlo::scenario::CrewInputs;
 use crate::optimizer::ranking::{rank_results_by_expected_damage, RankedCrewResult};
 use crate::optimizer::{
     apply_crew_constraints, candidate_strategy_from_scenario, prepend_warm_start_dedupe,
-    scenario_support_buff_request, OptimizationScenario, OptimizeProgressTick,
+    shared_scenario_data, OptimizationScenario, OptimizeProgressTick,
 };
 use crate::parallel::batch_ranges;
 
@@ -31,29 +29,11 @@ where
     F: FnMut(OptimizeProgressTick) -> bool,
     G: FnMut() -> bool,
 {
-    let generator = CrewGenerator::with_strategy(candidate_strategy_from_scenario(scenario));
-    let candidates = generator.generate_candidates_from_registry(
-        registry,
-        scenario.ship,
-        scenario.hostile,
-        scenario.seed,
-        scenario.profile_id,
-    );
+    let shared = shared_scenario_data(registry, scenario);
+    let candidates = CrewGenerator::with_strategy(candidate_strategy_from_scenario(scenario))
+        .generate_candidates_for_fight(registry, &shared, scenario.seed, scenario.profile_id);
     let candidates = prepend_warm_start_dedupe(&scenario.warm_start, candidates);
     let candidates = apply_crew_constraints(candidates, scenario, Some(registry));
-    let shared = build_shared_scenario_data_from_registry_with_context(
-        registry,
-        scenario.ship,
-        scenario.hostile,
-        scenario.ship_tier,
-        scenario.ship_level,
-        scenario.profile_id,
-        scenario_support_buff_request(scenario),
-        scenario.defender_opponent,
-        scenario.player_defender_officer_crew.clone(),
-        scenario.pvp.clone(),
-        scenario.effective_engagement_override(),
-    );
 
     let total = candidates.len();
     if total == 0 {

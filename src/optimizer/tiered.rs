@@ -62,7 +62,7 @@ const DEFAULT_PQ_MINIMAL_SCOUT: usize = 100;
 const DEFAULT_PQ_SELECTION_MULT: usize = 4;
 
 /// Scouting sims per crew when the client omits `tiered_scout_sims`, scaled by how many crews
-/// survive into the tiered path (after constraints and optional analytical prefilter).
+/// survive into the tiered path (after constraints and optional prefilter).
 /// Large pools spend enough to rank reliably; very large pools trim scout cost so total scouting
 /// work does not grow linearly without bound.
 pub fn tiered_scout_sims_for_workload(n_candidates: usize) -> usize {
