@@ -743,7 +743,7 @@
       "effect_type": "crit_chance",
       "value_is_percentage": false,
       "ignore_upstream_value_is_percentage": true,
-      "value_override": 100.0,
+      "value_override": 1.0,
       "round_cap": 4,
       "extra_seats": [
         {
@@ -4353,7 +4353,7 @@
       "effect_type": "crit_chance",
       "value_is_percentage": false,
       "ignore_upstream_value_is_percentage": true,
-      "value_override": 1000.0,
+      "value_override": 10.0,
       "extra_seats": [
         {
           "timing": "combat_begin",

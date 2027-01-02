@@ -768,6 +768,13 @@ impl Combatant {
                 .is_none_or(|schedule| schedule.fires_in_round(round))
     }
 
+    /// Explicit warm-up / cooldown schedule for `weapon_index`, when present.
+    pub fn weapon_firing_schedule(&self, weapon_index: usize) -> Option<WeaponFiringSchedule> {
+        self.weapons
+            .get(weapon_index)
+            .and_then(|weapon| weapon.firing_schedule)
+    }
+
     /// Base shots per weapon per round (n_w,0). Default 1 when not set.
     pub fn weapon_base_shots(&self, weapon_index: usize) -> u32 {
         if self.weapons.is_empty() {

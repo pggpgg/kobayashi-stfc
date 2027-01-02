@@ -550,6 +550,15 @@ pub(crate) fn hostile_ability_effect_from_catalog(
             }
             Some(AbilityEffect::HostileLethalOnWeaponHitIfAttackerOfficer)
         }
+        // Hostile crit chance bonus is an additive decimal fraction (`1.0` = +100%,
+        // `10.0` = +1000% Critical Training). Do not pass through `normalize_probability`,
+        // which clamps bonuses > 1.0 down to 1.0 and lets player crit-chance debuffs
+        // (Phlox, research) suppress +1000% hostile crit chance.
+        "crit_chance" => Some(AbilityEffect::CritChanceBonus(value.max(0.0))),
+        // Hostile critical-damage bonuses add percentage points directly to the weapon's
+        // base critical multiplier (`1.5 + 50.0 = 51.5`), matching native `ModCritDamage`
+        // `op=Add` semantics rather than multiplying `weapon_crit * (1 + bonus)`.
+        "crit_damage" => Some(AbilityEffect::BaseCritDamageBonus(value.max(0.0))),
         "crit_mitigation_rating" => {
             if timing != TimingWindow::CombatBegin {
                 return None;
@@ -968,7 +977,7 @@ mod tests {
         let catalog: HostileAbilityCatalog = serde_json::from_str(
             r#"{
               "entries": {
-                "88": {"timing":"combat_begin","effect_type":"crit_chance","value_is_percentage":false,"ignore_upstream_value_is_percentage":true,"value_override":100,"round_cap":4}
+                "88": {"timing":"combat_begin","effect_type":"crit_chance","value_is_percentage":false,"ignore_upstream_value_is_percentage":true,"value_override":1.0,"round_cap":4}
               }
             }"#,
         )
@@ -987,6 +996,56 @@ mod tests {
             crew.seats[0].ability.condition,
             Some(AbilityCondition::RoundRange { min: 1, max: 4 })
         );
+    }
+
+    #[test]
+    fn hostile_crit_chance_preserves_over_100_percent_and_crit_damage_is_additive() {
+        let catalog: HostileAbilityCatalog = serde_json::from_str(
+            r#"{
+              "entries": {
+                "2291206649": {
+                  "timing": "combat_begin",
+                  "effect_type": "crit_chance",
+                  "value_is_percentage": false,
+                  "ignore_upstream_value_is_percentage": true,
+                  "value_override": 10.0,
+                  "extra_seats": [
+                    {
+                      "timing": "combat_begin",
+                      "effect_type": "crit_damage",
+                      "value_is_percentage": false,
+                      "ignore_upstream_value_is_percentage": true
+                    },
+                    {
+                      "timing": "combat_begin",
+                      "effect_type": "hostile_crit_damage_floor",
+                      "value_is_percentage": false,
+                      "ignore_upstream_value_is_percentage": true
+                    }
+                  ]
+                }
+              }
+            }"#,
+        )
+        .unwrap();
+        let raw: Vec<Value> = vec![serde_json::from_str(
+            r#"{"id":2291206649,"value_is_percentage":false,"values":[{"chance":1,"value":50}]}"#,
+        )
+        .unwrap()];
+        let crew = hostile_abilities_to_defender_crew(&raw, Some(&catalog), 1);
+        assert_eq!(crew.seats.len(), 3);
+        assert!(matches!(
+            crew.seats[0].ability.effect,
+            AbilityEffect::CritChanceBonus(v) if (v - 10.0).abs() < 1e-9
+        ));
+        assert!(matches!(
+            crew.seats[1].ability.effect,
+            AbilityEffect::BaseCritDamageBonus(v) if (v - 50.0).abs() < 1e-9
+        ));
+        assert!(matches!(
+            crew.seats[2].ability.effect,
+            AbilityEffect::HostileCritDamageFloorBonus(v) if (v - 50.0).abs() < 1e-9
+        ));
     }
 
     #[test]

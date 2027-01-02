@@ -395,7 +395,16 @@ pub const OPTIMIZE_REUSE_FINGERPRINT_SCHEMA: u32 = 1;
 ///   change per round share the setup pools and no longer heal the ship at each renewal. Canaries
 ///   `aw_officer_text_corrections` and `ax_round_officer_stats` cover the new engine paths; catalog,
 ///   gate and officer-stat resolution precede them.
-pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 75;
+/// * 75 → 76: Preserve hostile `crit_chance` bonuses above 100% (e.g. Academy `Critical Training`
+///   +1000% = `10.0`, resisting Phlox/research crit-chance debuffs) and route hostile `crit_damage`
+///   to additive `BaseCritDamageBonus` (`1.5 + 50.0 = 51.5`, clamping to the `50.0` floor under
+///   player CDR rather than `1.5 × 51.0 = 76.5`). Model `DefenderFireDelay` with per-weapon
+///   next-fire scheduling (`AllLoadSpeed` shifts combat-begin warm-up; `AllReloadSpeed` extends
+///   cooldown on fire without stunlocking reloading weapons; attack-phase procs trigger at most
+///   once per weapon volley, activate at the next sub-round, and scale proc chance with Pike
+///   `OffAbilityEffect`). Canary `ay_academy_crit_training_and_chang_reload` covers both paths;
+///   hostile catalog normalization precedes it.
+pub const COMBAT_ENGINE_BEHAVIOR_VERSION: u32 = 76;
 
 /// Env vars that change simulated outcomes. Their values go into the `engine` segment because they
 /// alter stored numbers with nothing else recording them.
@@ -2275,6 +2284,7 @@ fn canary_fight_summaries() -> Vec<String> {
         officer_text_correction_seats(),
     ));
     summaries.push(round_officer_stats_canary(true));
+    summaries.push(academy_crit_training_and_chang_reload_canary());
     summaries
 }
 
@@ -2499,6 +2509,167 @@ fn round_officer_stats_canary(with_round_bonuses: bool) -> String {
         result.defender_hull_remaining,
         result.attacker_hull_remaining,
         result.attacker_shield_remaining,
+        result.rounds_simulated
+    )
+}
+
+/// Academy `Critical Training` (+1000% crit chance, +5000% additive crit damage, 5000% floor)
+/// against Phlox crit-chance reduction + CDR + Critical Mitigation, paired with Chang per-weapon
+/// `AllReloadSpeed` delay on a multi-weapon schedule (scaled by Pike `OffAbilityEffect`).
+fn academy_crit_training_and_chang_reload_canary() -> String {
+    use crate::combat::{WeaponFiringSchedule, WeaponStats};
+    let mut attacker = canary_combatant("canary_ay_att");
+    attacker.hull_health = 100_000.0;
+    attacker.shield_health = 0.0;
+    attacker.crit_chance = 1.0;
+    attacker.crit_multiplier = 2.0;
+    attacker.weapons = vec![
+        WeaponStats {
+            attack: 100.0,
+            shots: Some(6),
+            firing_schedule: Some(WeaponFiringSchedule {
+                first_round: 1,
+                interval_rounds: 2,
+            }),
+            ..Default::default()
+        },
+        WeaponStats {
+            attack: 100.0,
+            shots: Some(6),
+            firing_schedule: Some(WeaponFiringSchedule {
+                first_round: 2,
+                interval_rounds: 2,
+            }),
+            ..Default::default()
+        },
+        WeaponStats {
+            attack: 100.0,
+            shots: Some(2),
+            firing_schedule: Some(WeaponFiringSchedule {
+                first_round: 2,
+                interval_rounds: 3,
+            }),
+            ..Default::default()
+        },
+    ];
+
+    let mut defender = canary_combatant("canary_ay_def");
+    defender.hull_health = 1_000_000.0;
+    defender.shield_health = 0.0;
+    defender.crit_chance = 0.1;
+    defender.crit_multiplier = 1.5;
+    defender.crit_damage_floor = 50.0;
+    defender.weapons = vec![
+        WeaponStats {
+            attack: 10.0,
+            shots: Some(3),
+            crit_chance: Some(0.1),
+            crit_multiplier: Some(1.5),
+            ..Default::default()
+        },
+        WeaponStats {
+            attack: 20.0,
+            shots: Some(1),
+            crit_chance: Some(0.1),
+            crit_multiplier: Some(1.5),
+            ..Default::default()
+        },
+    ];
+
+    let attacker_crew = CrewConfiguration {
+        seats: vec![
+            canary_seat(
+                CrewSeat::Captain,
+                AbilityClass::CaptainManeuver,
+                TimingWindow::CombatBegin,
+                AbilityEffect::BridgeAbilityEffectivenessBonus(0.4),
+            ),
+            canary_seat(
+                CrewSeat::Bridge,
+                AbilityClass::BridgeAbility,
+                TimingWindow::CombatBegin,
+                AbilityEffect::HostileCritChanceReduction(0.75),
+            ),
+            canary_seat(
+                CrewSeat::Bridge,
+                AbilityClass::BridgeAbility,
+                TimingWindow::AttackPhase,
+                AbilityEffect::DefenderFireDelay {
+                    chance: 0.5,
+                    delay_rounds: 1,
+                    requires_critical: true,
+                },
+            ),
+            canary_seat(
+                CrewSeat::Ship,
+                AbilityClass::ShipAbility,
+                TimingWindow::CombatBegin,
+                AbilityEffect::HostileCritDamageReduction {
+                    reduction: 2.6,
+                    duration_rounds: 100,
+                    additive_percentage_points: true,
+                    stacks: false,
+                },
+            ),
+            canary_seat(
+                CrewSeat::Ship,
+                AbilityClass::ShipAbility,
+                TimingWindow::CombatBegin,
+                AbilityEffect::HostileCritDamageReduction {
+                    reduction: 0.07,
+                    duration_rounds: 100,
+                    additive_percentage_points: false,
+                    stacks: false,
+                },
+            ),
+            canary_seat(
+                CrewSeat::Ship,
+                AbilityClass::ShipAbility,
+                TimingWindow::CombatBegin,
+                AbilityEffect::CritMitigationRating(50_000.0),
+            ),
+        ],
+    };
+
+    let defender_crew = CrewConfiguration {
+        seats: vec![
+            canary_seat(
+                CrewSeat::Ship,
+                AbilityClass::ShipAbility,
+                TimingWindow::CombatBegin,
+                AbilityEffect::CritChanceBonus(10.0),
+            ),
+            canary_seat(
+                CrewSeat::Ship,
+                AbilityClass::ShipAbility,
+                TimingWindow::CombatBegin,
+                AbilityEffect::BaseCritDamageBonus(50.0),
+            ),
+        ],
+    };
+    let config = SimulationConfig {
+        rounds: 8,
+        seed: 76,
+        trace_mode: TraceMode::Off,
+        ..Default::default()
+    };
+    let result = crate::combat::simulate_combat_with_defender_faction_and_defender_crew(
+        &attacker,
+        &defender,
+        &config,
+        &attacker_crew,
+        crate::combat::OpponentFactionTag::Unknown,
+        crate::combat::ShipType::Interceptor,
+        crate::combat::ShipType::Explorer,
+        true,
+        false,
+        &defender_crew,
+    );
+    format!(
+        "ay_academy_crit_training_and_chang_reload:dmg={:.6};dhull={:.6};ahull={:.6};rounds={};",
+        result.total_damage,
+        result.defender_hull_remaining,
+        result.attacker_hull_remaining,
         result.rounds_simulated
     )
 }
@@ -4738,7 +4909,10 @@ mod tests {
     #[test]
     fn canary_fights_are_not_degenerate() {
         let summaries = canary_fight_summaries();
-        assert_eq!(summaries.len(), 60);
+        assert_eq!(summaries.len(), 61);
+        assert!(summaries
+            .iter()
+            .any(|s| s.starts_with("ay_academy_crit_training_and_chang_reload:")));
         assert!(summaries
             .iter()
             .any(|s| s.starts_with("ax_round_officer_stats:")));

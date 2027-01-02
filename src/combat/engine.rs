@@ -72,16 +72,16 @@ fn apply_defender_fire_delay(
     delay_rounds: u32,
     requires_critical: bool,
     is_crit: bool,
-    defender_weapon_fire_delayed_rounds: &mut u32,
-) {
+    defender_reload_delay_target: &mut u32,
+) -> bool {
     if requires_critical && !is_crit {
-        return;
+        return false;
     }
     let roll = (rng.next_u64() as f64) / (u64::MAX as f64);
     let triggered = roll < chance.clamp(0.0, 1.0);
     if triggered {
-        *defender_weapon_fire_delayed_rounds =
-            (*defender_weapon_fire_delayed_rounds).max(delay_rounds.max(1));
+        *defender_reload_delay_target =
+            defender_reload_delay_target.saturating_add(delay_rounds.max(1));
     }
     trace.record_if(|| CombatEvent {
         event_type: "defender_fire_delay_trigger".to_string(),
@@ -104,6 +104,7 @@ fn apply_defender_fire_delay(
             ),
         ]),
     });
+    triggered
 }
 
 #[inline]
@@ -1318,7 +1319,17 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
         defender_reactive_stacks: std::mem::take(&mut scratch.defender_reactive_stacks),
         attacker_timed_crit_red: std::mem::take(&mut scratch.attacker_timed_crit_red),
         defender_timed_crit_red: std::mem::take(&mut scratch.defender_timed_crit_red),
-        defender_weapon_fire_delayed_rounds: 0,
+        defender_weapon_next_fire_round: std::array::from_fn(|slot| {
+            match defender.weapon_firing_schedule(slot) {
+                Some(schedule) if schedule.first_round > 0 && schedule.interval_rounds > 0 => {
+                    schedule.first_round
+                }
+                Some(_) => u32::MAX,
+                None => 1,
+            }
+        }),
+        defender_reload_delay_this_round: 0,
+        defender_reload_delay_pending: 0,
         defender_kemocite_stacks: 0,
         defender_denticle_blade_active: false,
         attacker_hull_hp_multiplier_factor: 1.0,
@@ -1457,6 +1468,7 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
             }
         }
     }
+    let mut combat_begin_defender_load_delay = 0_u32;
     apply_combat_begin_phase(
         &mut trace,
         &mut rng,
@@ -1464,9 +1476,16 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
         combat_begin_filtered,
         combat_begin_assimilated,
         &mut st.defender_burning_rounds,
-        &mut st.defender_weapon_fire_delayed_rounds,
+        &mut combat_begin_defender_load_delay,
         &mut st.shots_bonus_entries,
     );
+    if combat_begin_defender_load_delay > 0 {
+        for (slot, next_round) in st.defender_weapon_next_fire_round.iter_mut().enumerate() {
+            if *next_round < u32::MAX && defender.weapon_type(slot) != WeaponType::Polaron {
+                *next_round = next_round.saturating_add(combat_begin_defender_load_delay);
+            }
+        }
+    }
 
     if setup.defender_has_denticle_blade {
         if let Some(active) = roll_hostile_denticle_blade_at_combat_begin(defender_crew, &mut rng) {
@@ -1788,11 +1807,10 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
             .min(defender.shield_health.max(0.0));
         }
 
-        let conventional_weapons_delayed = st.defender_weapon_fire_delayed_rounds > 0;
-        if st.defender_weapon_fire_delayed_rounds > 0 {
-            st.defender_weapon_fire_delayed_rounds =
-                st.defender_weapon_fire_delayed_rounds.saturating_sub(1);
-        }
+        // Previous round's `AllReloadSpeed` debuffs (num_rounds=1) expire at round end;
+        // procs triggered in the final sub-round of the prior round remain queued in
+        // `defender_reload_delay_pending` and activate at sub-round 0 of this round.
+        st.defender_reload_delay_this_round = 0;
 
         let DefenderRoundStartVitals {
             attacker_hull_pct_round,
@@ -1958,7 +1976,7 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
             &mut st.defender_assimilated_rounds_remaining,
             &mut st.defender_morale_rounds_remaining,
             &mut st.shots_bonus_entries,
-            &mut st.defender_weapon_fire_delayed_rounds,
+            &mut st.defender_reload_delay_this_round,
         );
 
         if setup.defender_has_shots_bonus {
@@ -3110,6 +3128,12 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
             {
                 break;
             }
+            if st.defender_reload_delay_pending > 0 {
+                st.defender_reload_delay_this_round = st
+                    .defender_reload_delay_this_round
+                    .saturating_add(st.defender_reload_delay_pending);
+                st.defender_reload_delay_pending = 0;
+            }
             phase_effects.copy_from(&weapon_round_base);
             if after_subround_carry_filled {
                 phase_effects.merge_carry_additive(&after_subround_carry);
@@ -3318,10 +3342,13 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
             let mut counter_crit_hit_this_subround = false;
             let attacker_weapon_fires = attacker.weapon_fires_in_round(weapon_index, round_index);
             let defender_weapon = defender.weapon_attack(weapon_index);
+            let defender_weapon_ready = if weapon_index < MAX_TRACKED_WEAPON_SLOTS {
+                round_index >= st.defender_weapon_next_fire_round[weapon_index]
+            } else {
+                defender.weapon_fires_in_round(weapon_index, round_index)
+            };
             let skip_defender_weapon = defender_weapon.is_some()
-                && (!defender.weapon_fires_in_round(weapon_index, round_index)
-                    || (conventional_weapons_delayed
-                        && defender.weapon_type(weapon_index) != WeaponType::Polaron)
+                && (!defender_weapon_ready
                     || (setup.defender_has_borg_cutting_beam
                         && setup.attacker_suppresses_borg_cutting_beam
                         && weapon_index == 1)
@@ -3421,6 +3448,25 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                         defender_polaron_damage_bonus: setup.defender_polaron_damage_bonus,
                         lethal_on_weapon_hit_officer: setup.lethal_on_weapon_hit_officer,
                     });
+                    // Schedule this weapon's next fire round from its cooldown interval plus any
+                    // active `AllReloadSpeed` debuff (including Uhura self-shield-break procs
+                    // triggered during this volley). Weapons that did not fire keep their existing
+                    // recharge countdown and cannot be pushed back further while reloading.
+                    if weapon_index < MAX_TRACKED_WEAPON_SLOTS {
+                        let base_interval = defender
+                            .weapon_firing_schedule(weapon_index)
+                            .map(|s| s.interval_rounds)
+                            .unwrap_or(1);
+                        let reload_delay =
+                            if defender.weapon_type(weapon_index) == WeaponType::Polaron {
+                                0
+                            } else {
+                                st.defender_reload_delay_this_round
+                            };
+                        st.defender_weapon_next_fire_round[weapon_index] = round_index
+                            .saturating_add(base_interval)
+                            .saturating_add(reload_delay);
+                    }
                 }
             }
             if st.total_attacker_hull_damage >= attacker.hull_health {
@@ -4060,7 +4106,7 @@ pub(crate) fn simulate_combat_from_setup_with_damage(
                     weapon_base,
                     &mut phase_effects_round,
                     &mut st.defender_burning_rounds,
-                    &mut st.defender_weapon_fire_delayed_rounds,
+                    &mut st.defender_reload_delay_pending,
                     &mut st.defender_shield_remaining,
                     &mut st.total_hull_damage,
                     defender_shield_break_carry,
@@ -5272,19 +5318,21 @@ fn grant_own_shield_break_effect(
             chance,
             delay_rounds,
             requires_critical,
-        } => apply_defender_fire_delay(
-            trace,
-            rng,
-            round_index,
-            "self_shield_break",
-            attacker_id,
-            &effect.ability_name,
-            chance,
-            delay_rounds,
-            requires_critical,
-            false,
-            &mut st.defender_weapon_fire_delayed_rounds,
-        ),
+        } => {
+            apply_defender_fire_delay(
+                trace,
+                rng,
+                round_index,
+                "self_shield_break",
+                attacker_id,
+                &effect.ability_name,
+                chance,
+                delay_rounds,
+                requires_critical,
+                false,
+                &mut st.defender_reload_delay_this_round,
+            );
+        }
         AbilityEffect::TimedMorale {
             chance,
             duration_rounds,
@@ -6012,6 +6060,9 @@ fn fire_attacker_weapon(p: FireAttackerWeapon) {
         defender.mitigation
     };
     let mitigation_multiplier = (1.0 - effective_mitigation).max(0.0);
+    // At most one `DefenderFireDelay` proc per effect seat per weapon volley (live Chang captures
+    // show 0/35 repeat triggers on remaining shots of a multi-shot volley after the first proc).
+    let mut attack_delay_triggered_mask: u64 = 0;
 
     for hit_index in 0..effective_shots {
         // The caller has already checked that the defender is alive before this
@@ -6331,7 +6382,7 @@ fn fire_attacker_weapon(p: FireAttackerWeapon) {
 
             if attack_phase_has_per_shot_triggers {
                 let weapon_type = attacker.weapon_type(weapon_index);
-                for effect in attack_phase_filtered.iter() {
+                for (effect_idx, effect) in attack_phase_filtered.iter().enumerate() {
                     if !effect.weapon_scope.matches(weapon_type) {
                         continue;
                     }
@@ -6442,19 +6493,24 @@ fn fire_attacker_weapon(p: FireAttackerWeapon) {
                         requires_critical,
                     } = effective_effect
                     {
-                        apply_defender_fire_delay(
-                            &mut *trace,
-                            &mut *rng,
-                            round_index,
-                            "attack",
-                            &attacker.id,
-                            &effect.ability_name,
-                            chance,
-                            delay_rounds,
-                            requires_critical,
-                            is_crit,
-                            &mut st.defender_weapon_fire_delayed_rounds,
-                        );
+                        let bit = 1u64 << effect_idx.min(63);
+                        if (attack_delay_triggered_mask & bit) == 0
+                            && apply_defender_fire_delay(
+                                &mut *trace,
+                                &mut *rng,
+                                round_index,
+                                "attack",
+                                &attacker.id,
+                                &effect.ability_name,
+                                chance,
+                                delay_rounds,
+                                requires_critical,
+                                is_crit,
+                                &mut st.defender_reload_delay_pending,
+                            )
+                        {
+                            attack_delay_triggered_mask |= bit;
+                        }
                     }
 
                     roll_burning_triggers(
@@ -8827,7 +8883,17 @@ struct CombatRunState {
     defender_reactive_stacks: Vec<ReactiveDamageTakenStack>,
     attacker_timed_crit_red: Vec<TimedCritChanceReduction>,
     defender_timed_crit_red: Vec<TimedCritChanceReduction>,
-    defender_weapon_fire_delayed_rounds: u32,
+    /// Next combat round on which each defender weapon slot may fire (initialized from
+    /// `WeaponFiringSchedule::first_round`, default `1`). Combat-begin `AllLoadSpeed` delays
+    /// (Pon, Rom) shift the initial warm-up round; active `AllReloadSpeed` delays (Chang,
+    /// Strike Team Ortegas, Uhura, Vixis) add to a weapon's cooldown interval when it fires.
+    defender_weapon_next_fire_round: [u32; MAX_TRACKED_WEAPON_SLOTS],
+    /// Sum of active `AllReloadSpeed` delay rounds for the current combat round (expires at
+    /// round end).
+    defender_reload_delay_this_round: u32,
+    /// `AllReloadSpeed` delay rounds triggered during the current sub-round (Chang on
+    /// `CriticalShotFired` / attacker shield break), applied at the start of the next sub-round.
+    defender_reload_delay_pending: u32,
     /// Successful Kemocite Weaponry round-end stacks (Xindi group armadas).
     defender_kemocite_stacks: u32,
     /// Denticle Blade heavy-artillery proc succeeded at combat begin (gates weapon slot 5).

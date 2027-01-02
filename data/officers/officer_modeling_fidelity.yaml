@@ -3,7 +3,7 @@
 #   cargo run --bin generate_officer_scorecard
 
 eurydice-18b643: "Captain reactive ShieldDamageTaken weapon-damage stacking (<= L70) and bridge chance-gated SelfShieldBreak 5% max-shield restore (<= L70, ChanceShieldRegenMaxFraction) are both modeled."
-chang-ecc238: "Bridge enemy_delay on every crit against a breached opponent, in any round; DefenderFireDelay skips counter-fire. Captain weapon bonus uses hull_hp <60% gate."
+chang-ecc238: "Bridge enemy_delay rolls per crit against a breached opponent (at most once per weapon volley, scaled by Pike OffAbilityEffect); activates on the next sub-round for the remainder of that round and adds +1 round to the cooldown of defender weapons that fire while active (verified against 2027-01-02 Academy Training Drone logs). Captain weapon bonus uses hull_hp <60% gate."
 damar-796eb0: "Captain and bridge effects require a qualifying critical hit and a weapon-scoped grant. Both are unsupported and diagnosed. The bridge effect reduces opponent critical damage for three rounds."
 gaila-3d387a: "Bridge additive opponent critical-damage reduction against hostiles through level 70 is modeled via HostileCritDamageReduction (additive percentage points); captain Parsteel reward is non-combat."
 gossa-dafefb: "Bridge RoundStart multiplicative opponent critical-damage reduction vs Borg Solo Armadas (faction 2943562711, 1R refreshed each round) and below-decks cumulative raw AllDefenses vs Assimilated players are both modeled."

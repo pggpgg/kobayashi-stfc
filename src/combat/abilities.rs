@@ -2169,10 +2169,10 @@ pub fn scale_bridge_officer_ability_effect(effect: &mut AbilityEffect, bonus_add
         // out of band at the per-shot crit site (not amplified by assimilation), so leave as-is.
         AbilityEffect::BreachCumulativeCritChancePerHit(_)
         | AbilityEffect::BreachCumulativeCritDamagePerCrit(_) => {}
+        AbilityEffect::DefenderFireDelay { chance, .. } => *chance = cap_one(*chance),
         AbilityEffect::BridgeAbilityEffectivenessBonus(_)
         | AbilityEffect::OpponentCaptainManeuverMultiplier(_)
         | AbilityEffect::CaptainManeuverMultiplier(_)
-        | AbilityEffect::DefenderFireDelay { .. }
         | AbilityEffect::IncomingShotDeflection(_)
         | AbilityEffect::RandomDefenderState { .. }
         | AbilityEffect::HostileIsolyticVulnerability
