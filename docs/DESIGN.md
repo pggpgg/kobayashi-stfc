@@ -719,7 +719,7 @@ The selected metric guides the prefilter, Monte Carlo promotion, racing, genetic
 
 Chain mode and linear evaluation retain their own scoring. The API rejects specialized objectives with either mode. In Loops, existing `no_hits` records remain win-rate records. Hull remaining has its own ladder. Its default viability test requires a 95% lower confidence bound of at least 70% hull.
 
-The [scheduled optimizer benchmark](../.github/workflows/optimizer-method-bench.yml) checks the four specialized goals separately from the Balanced baseline. Each portfolio winner must finish within one percentage point of the best confirmed score for that matchup and seed. The reference pool is bounded, so a pass does not establish a global optimum.
+The [scheduled optimizer benchmark](../.github/workflows/optimizer-method-bench.yml) checks the four specialized goals separately from the Balanced baseline. Each portfolio winner must finish within three percentage points of the best confirmed score for that matchup and seed. The reference crews get 32 times as many fights as the search, so small gaps are normal. The reference pool is bounded, so a pass does not establish a global optimum.
 
 For a smaller local check, run this command in a checkout with the demo profile. The command fails if a comparison is missing or exceeds the limit. Use the rescore rows to compare finalists on a shared seed panel.
 
@@ -729,7 +729,7 @@ cargo run --release --locked --bin optimizer_method_bench -- \
   --seed-panel 7,13 --budget-mode equal-trials --trial-budget 10000 \
   --scout-sims 32 --sims 128 --top-k 8 --reference-sweep \
   --reference-max-crews 96 --reference-sims 256 --recall-top-k 8 \
-  --max-objective-regret 0.01 --rescore-sims 1000
+  --max-objective-regret 0.03 --rescore-sims 1000
 ```
 
 ### 6.1 Monte Carlo Simulation

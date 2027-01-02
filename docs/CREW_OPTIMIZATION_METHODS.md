@@ -743,9 +743,8 @@ case needs **both** halves: the ranking score separates lanes, *and* every gated
 seed. The built-in harness enforces the first row: a built-in case cannot be declared without a
 tier and level.
 
-A lane can sit on the cliff in a case that is still useful for the others. On
-`eviscerator_t10_acrocanth_l63` only `portfolio` and `portfolio_deep` win reliably; `tiered`,
-`warm_start_tiered`, `genetic` and the random control flip between seeds. Those lanes are listed
+A lane can sit on the cliff in a case that is still useful for the others. In
+`eviscerator_t10_acrocanth_l63`, `genetic` and the random control flip between seeds. They are listed
 under that case in `config.ungated_methods`: they still run and appear in the report as "not
 gated", their winners still join the confirmation pass, and the random control still anchors the
 control-ordering rule, but the gate writes no expectations for them there. It is a denylist so

@@ -146,6 +146,8 @@ Four findings came out of building it and running it since:
 
    Rebaselined 2026-12-31, after the gate had failed on `main` in every weekly run since: the portfolio's climbing rounds lower its regret to 0.013 on `eviscerator_t10_acrocanth_l63`, 0.012 on `nx01_t8_l58_interceptor` and 0.0003 on `saladin_t9_corvus`, against 0.041, 0.022 and 0.001 on `main` at that date. The baseline note separates the drift from the officer corrections and the new search.
 
+   Rebaselined 2027-01-01 for the whole-pool generator of finding 2. The regret of tiered falls from 0.584 to 0.042 on `eviscerator_t10_acrocanth_l63`, from 0.080 to 0.022 on `nx01_t8_l58_interceptor` and from 0.009 to 0.001 on `saladin_t9_corvus`. Tiered and warm-start tiered now win on every seed of the Eviscerator case, so that case gates them too.
+
    One known limit remains: regret is relative to the best crew in the confirmation pass, so a regression shared by every lane, `portfolio_deep` included, lowers the optimum along with each pick and can leave regret flat. A second one was fixed on 2027-01-01: the generator used to step through the below-decks pool with a seed-derived stride of 1–5, which could leave a 7-slot ship with fewer below-decks officers than slots and a search without any crew.
 
 Still open on this item: method-specific subphase timings (lane records carry total elapsed plus tiered scout/confirm trial counts, not a per-phase breakdown); the diversity metrics are computed per run but not yet aggregated across the seed panel; and both gated cases still run against the **same demo profile**, so the harness shows that a change generalizes across matchups but not yet across rosters.
