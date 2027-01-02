@@ -57,10 +57,11 @@ gh attestation verify kobayashi-vX.Y.Z-windows-x86_64.zip \
 
 Check the reported source commit and tag as well. The workflow requires the tagged commit
 to belong to `main`, audits the locked Rust dependencies, pins the compiler and action
-revisions, and attests the uploaded archives and checksum manifest. It does not require
-maintainers to possess a GPG signing key. `git tag -v vX.Y.Z` is useful only for an actually
-signed tag; an annotated tag alone is not a signature. The historical `v0.1.0` tag is
-unsigned and its release predates this attestation workflow, so these commands cannot
+revisions, and attests the uploaded archives and checksum manifest. Before it packs an
+archive, it makes sure that all files come from the repository or the build. It does not
+require maintainers to possess a GPG signing key. `git tag -v vX.Y.Z` is useful only for an
+actually signed tag; an annotated tag alone is not a signature. The historical `v0.1.0` tag
+is unsigned and its release predates this attestation workflow, so these commands cannot
 retroactively authenticate that release. See GitHub's
 [attestation action](https://github.com/actions/attest-build-provenance) for the verification model.
 

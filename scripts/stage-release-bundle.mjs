@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, "..");
 
-const EXAMPLES = ["examples/crew.json", "examples/search.json"];
+export const EXAMPLES = ["examples/crew.json", "examples/search.json"];
 const EXCLUDED_DATA_ENTRIES = new Set(["import", "import_logs", "raw", "upstream"]);
 const RUNTIME_UPSTREAM_ENTRIES = [
   "hostile_ability_catalog.json",
