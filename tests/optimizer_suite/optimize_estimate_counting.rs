@@ -115,19 +115,26 @@ fn the_genetic_estimate_is_close_to_the_crews_that_evolve() {
         sims_per_eval: 100,
         ..GeneticConfig::default()
     };
-    let (_, stats) = run_genetic_optimizer_ranked_with_stats(
-        scenario.ship,
-        scenario.hostile,
-        &config,
-        scenario.seed,
-        scenario.simulation_count,
-        Some(&registry),
-        |_, _, _| true,
-        || true,
-    );
+    // One search can evolve half or twice as many crews as the next, so look at the average.
+    const SEARCHES: u64 = 8;
+    let evolved: u64 = (0..SEARCHES)
+        .map(|seed| {
+            let (_, stats) = run_genetic_optimizer_ranked_with_stats(
+                scenario.ship,
+                scenario.hostile,
+                &config,
+                seed,
+                scenario.simulation_count,
+                Some(&registry),
+                |_, _, _| true,
+                || true,
+            );
+            stats.unique_crews_evaluated as u64
+        })
+        .sum();
     // The statistics count a crew once, also when it returns in a later generation and fights
     // again.
-    let share =
-        stats.unique_crews_evaluated as f64 / estimate_search(&registry, &scenario).crews as f64;
+    let estimate = estimate_search(&registry, &scenario).crews as f64;
+    let share = evolved as f64 / SEARCHES as f64 / estimate;
     assert!((0.4..=1.1).contains(&share), "{share}");
 }
