@@ -17,8 +17,9 @@ use crate::data::support_buffs;
 use crate::optimizer::chain::ChainGrindParams;
 use crate::optimizer::constraints::CrewSearchConstraints;
 use crate::optimizer::crew_generator::{
-    build_officer_pools, build_officer_pools_with_constraints_from_registry, CrewCandidate,
-    OfficerPools, BRIDGE_SLOTS, DEFAULT_BELOW_DECKS_SLOTS,
+    build_officer_pools, build_officer_pools_from_registry_for_tags,
+    filter_officer_pools_for_scenario, CrewCandidate, OfficerPools, BRIDGE_SLOTS,
+    DEFAULT_BELOW_DECKS_SLOTS,
 };
 use crate::optimizer::monte_carlo::scenario::{
     build_shared_scenario_data_from_registry_with_context,
@@ -402,7 +403,6 @@ fn candidate_respects_pools(
     let below_pool: HashSet<&str> = pools.below_decks.iter().map(String::as_str).collect();
 
     if !captain_pool.contains(candidate.captain.as_str())
-        || !bridge_pool.contains(candidate.captain.as_str())
         || candidate
             .bridge
             .iter()
@@ -721,35 +721,20 @@ fn run_genetic_optimizer_with_shared_result(
     let scenario_registry = registry.or(loaded.as_deref());
     let shared = build_shared_for_genetic(ship, hostile, config, scenario_registry);
 
-    // Loot proposals need the same roster, encounter eligibility and native
-    // synergy partners as Portfolio. Keep legacy non-loot sampling unchanged.
-    let registry = if loot_objective_active {
-        scenario_registry
-    } else {
-        registry
-    };
+    // Every objective uses the seat rules of the other searches: no officer sits where the ability
+    // does nothing in this fight.
+    let registry = scenario_registry;
     let pools = match registry {
-        Some(reg) => (if loot_objective_active {
-            super::crew_generator::build_officer_pools_from_registry_for_tags(
-                reg,
-                config.below_decks_pool_mode,
-                Some(&shared.engagement_enemy_types.0),
-                config.roster_profile_id.as_deref(),
-                bd_slots,
-                config.constraints.as_ref(),
-            )
-        } else {
-            build_officer_pools_with_constraints_from_registry(
-                reg,
-                config.below_decks_pool_mode,
-                config.pvp_mode,
-                bd_slots,
-                config.roster_profile_id.as_deref(),
-                None,
-            )
-        })
+        Some(reg) => build_officer_pools_from_registry_for_tags(
+            reg,
+            config.below_decks_pool_mode,
+            Some(&shared.engagement_enemy_types.0),
+            config.roster_profile_id.as_deref(),
+            bd_slots,
+            config.constraints.as_ref(),
+        )
         .map(|p| {
-            crate::optimizer::crew_generator::filter_officer_pools_for_scenario(
+            filter_officer_pools_for_scenario(
                 reg,
                 &shared,
                 p,
@@ -1224,13 +1209,18 @@ mod tests {
     use super::{
         crew_candidate_ordered_hash, crew_candidate_stable_hash, crossover, init_population_seeded,
         mutate, random_crew, reassemble_sim_results_in_population_order, repair_crew,
-        should_promote_offspring, zeroed_loss_result, GeneticConfig, SimulationResult,
+        run_genetic_optimizer, should_promote_offspring, zeroed_loss_result, GeneticConfig,
+        SimulationResult,
     };
     use crate::combat::rng::Rng;
+    use crate::data::data_registry::DataRegistry;
+    use crate::data::profile_index::DEMO_PROFILE_ID;
     use crate::optimizer::chain::{ChainSecondaryObjective, ChainSimulationSummary};
+    use crate::optimizer::constraints::CrewSearchConstraints;
     use crate::optimizer::crew_generator::{
         CrewCandidate, OfficerPools, BRIDGE_SLOTS, DEFAULT_BELOW_DECKS_SLOTS,
     };
+    use crate::optimizer::{apply_crew_constraints, OptimizationScenario};
     use std::collections::HashMap;
 
     fn small_pools() -> OfficerPools {
@@ -1632,6 +1622,93 @@ mod tests {
                 "below-decks size"
             );
         }
+    }
+
+    /// Winning crews of `genetic` used to seat captains whose ability does nothing in the fight.
+    #[test]
+    fn crews_follow_the_seat_rules_of_the_other_searches() {
+        let registry = DataRegistry::load().expect("registry");
+        for (ship, ship_tier, ship_level, below_decks_slots, hostile) in [
+            ("uss_enterprise", 9, 45, 7, "3388186365"),
+            ("uss_kelvin", 10, 44, 4, "4129778299"),
+        ] {
+            let scenario = OptimizationScenario {
+                ship,
+                ship_tier: Some(ship_tier),
+                ship_level: Some(ship_level),
+                below_decks_slots,
+                hostile,
+                profile_id: Some(DEMO_PROFILE_ID),
+                ..OptimizationScenario::default()
+            };
+            let config = GeneticConfig {
+                population_size: 40,
+                generations: 3,
+                sims_per_eval: 4,
+                elitism_count: 20,
+                ship_tier: scenario.ship_tier,
+                ship_level: scenario.ship_level,
+                below_decks_slots,
+                roster_profile_id: Some(DEMO_PROFILE_ID.into()),
+                ..GeneticConfig::default()
+            };
+            let (crews, _, _) = run_genetic_optimizer(
+                ship,
+                hostile,
+                &config,
+                7,
+                Some(&registry),
+                |_, _, _| true,
+                || true,
+            );
+            assert!(!crews.is_empty());
+            let allowed = apply_crew_constraints(crews.clone(), &scenario, Some(&registry));
+            assert_eq!(crews, allowed, "{ship}");
+        }
+    }
+
+    #[test]
+    fn crews_have_the_officers_that_the_request_asks_for() {
+        let registry = DataRegistry::load().expect("registry");
+        let constraints = CrewSearchConstraints {
+            bridge_must_include: vec!["Kirk".into(), "Spock".into()],
+            ..Default::default()
+        };
+        let config = GeneticConfig {
+            population_size: 40,
+            generations: 3,
+            sims_per_eval: 4,
+            elitism_count: 20,
+            ship_tier: Some(10),
+            ship_level: Some(44),
+            below_decks_slots: 4,
+            roster_profile_id: Some(DEMO_PROFILE_ID.into()),
+            constraints: Some(constraints.clone()),
+            ..GeneticConfig::default()
+        };
+        let (crews, _, _) = run_genetic_optimizer(
+            "uss_kelvin",
+            "4129778299",
+            &config,
+            7,
+            Some(&registry),
+            |_, _, _| true,
+            || true,
+        );
+        assert!(!crews.is_empty());
+        for crew in &crews {
+            assert!(constraints.satisfies(crew), "{crew:?}");
+        }
+    }
+
+    #[test]
+    fn a_seed_captain_does_not_need_a_bridge_ability() {
+        let mut pools = small_pools();
+        pools.bridge.retain(|name| name != "CapA");
+        let seed = make_crew("CapA", &["B1", "B2"], &["D1", "D2", "D3"]);
+        let population =
+            init_population_seeded(&pools, 1, std::slice::from_ref(&seed), 42, 3, None);
+        assert_eq!(population, [seed]);
     }
 }
 

@@ -19,9 +19,19 @@ const CAPTAIN_STEP: f64 = 0.618_033_988_749_894_9;
 /// Draws per wanted crew. Repeated crews and the rules of the request use some of them up.
 const DRAWS_PER_CREW: usize = 32;
 
+/// Officers who sit in the same place in every crew, because the request asks for them there.
+#[derive(Debug, Default)]
+pub(crate) struct ReservedSeats {
+    pub bridge: Vec<String>,
+    pub below_decks: Vec<String>,
+}
+
 /// The officers for a fight, and how to pick crews from them.
 pub(crate) struct CrewDraw<'a> {
+    /// The officers for the other seats. Nobody in them has a reserved seat.
     pub pools: &'a OfficerPools,
+    pub reserved: &'a ReservedSeats,
+    /// Below-decks seats of the ship, with the reserved ones.
     pub below_decks_slots: usize,
     /// Each pool starts with the officers that suit the fight best.
     pub ranked: bool,
@@ -36,6 +46,9 @@ impl CrewDraw<'_> {
     /// `wanted` different crews, or all crews of the pools if there are fewer. With constraints it
     /// can miss some crews that follow them.
     pub(crate) fn crews(&self, wanted: usize) -> Vec<CrewCandidate> {
+        let Some(seats) = self.free_seats() else {
+            return Vec::new();
+        };
         let officers = NumberedPools::new(self.pools);
         let mut found = Found {
             draw: self,
@@ -44,13 +57,13 @@ impl CrewDraw<'_> {
             crews: Vec::new(),
         };
         // If all crews fit, draws would only repeat them.
-        if officers.count(self.below_decks_slots, wanted.saturating_add(1)) > wanted {
-            self.draw_crews(&officers, &mut found);
+        if officers.count(seats, wanted.saturating_add(1)) > wanted {
+            self.draw_crews(&officers, seats, &mut found);
         }
         // Add crews that the draws missed, or all crews of a small space. Fewer than `wanted` are
         // known by now, so among twice as many there are enough new ones.
         let mut visits = 0..wanted.saturating_mul(2);
-        officers.for_each_crew(self.below_decks_slots, |captain, bridge, below_decks| {
+        officers.for_each_crew(seats, |captain, bridge, below_decks| {
             if found.is_full() || visits.next().is_none() {
                 return false;
             }
@@ -60,7 +73,24 @@ impl CrewDraw<'_> {
         found.crews
     }
 
-    fn draw_crews(&self, officers: &NumberedPools<'_>, found: &mut Found<'_>) {
+    /// How many crews [`Self::crews`] finds without constraints when it wants `limit` of them.
+    pub(crate) fn count(&self, limit: usize) -> usize {
+        self.free_seats().map_or(0, |seats| {
+            NumberedPools::new(self.pools).count(seats, limit)
+        })
+    }
+
+    /// The seats that are not reserved. `None` if more officers are reserved than there are seats.
+    fn free_seats(&self) -> Option<FreeSeats> {
+        Some(FreeSeats {
+            bridge: BRIDGE_SLOTS.checked_sub(self.reserved.bridge.len())?,
+            below_decks: self
+                .below_decks_slots
+                .checked_sub(self.reserved.below_decks.len())?,
+        })
+    }
+
+    fn draw_crews(&self, officers: &NumberedPools<'_>, seats: FreeSeats, found: &mut Found<'_>) {
         let NumberedPools {
             captains,
             bridge,
@@ -79,7 +109,7 @@ impl CrewDraw<'_> {
             );
             used.clear();
             used.push(captains[captain].1);
-            let Some(bridge_places) = choose_places(bridge, BRIDGE_SLOTS, &mut used, || {
+            let Some(bridge_places) = choose_places(bridge, seats.bridge, &mut used, || {
                 self.place(uniform(&mut rng), bridge.len())
             }) else {
                 continue;
@@ -89,7 +119,7 @@ impl CrewDraw<'_> {
                 .as_ref()
                 .filter(|learned| learned.applies(uniform(&mut rng)));
             let Some(below_decks_places) =
-                choose_places(below_decks, self.below_decks_slots, &mut used, || {
+                choose_places(below_decks, seats.below_decks, &mut used, || {
                     let u = uniform(&mut rng);
                     learned.map_or_else(
                         || self.place(u, below_decks.len()),
@@ -114,9 +144,10 @@ impl CrewDraw<'_> {
     }
 }
 
-/// How many crews [`CrewDraw::crews`] finds without constraints when it wants `limit` of them.
-pub(crate) fn count_crews(pools: &OfficerPools, below_decks_slots: usize, limit: usize) -> usize {
-    NumberedPools::new(pools).count(below_decks_slots, limit)
+#[derive(Clone, Copy)]
+struct FreeSeats {
+    bridge: usize,
+    below_decks: usize,
 }
 
 fn uniform(rng: &mut Rng) -> f64 {
@@ -157,14 +188,17 @@ impl Found<'_> {
         if !self.seen.insert([&[captain], bridge, below_decks].concat()) {
             return;
         }
-        let pools = self.draw.pools;
-        let names = |pool: &[String], places: &[usize]| {
-            places.iter().map(|&place| pool[place].clone()).collect()
+        let CrewDraw {
+            pools, reserved, ..
+        } = self.draw;
+        let names = |reserved: &[String], pool: &[String], places: &[usize]| {
+            let drawn = places.iter().map(|&place| &pool[place]);
+            reserved.iter().chain(drawn).cloned().collect()
         };
         let crew = CrewCandidate {
             captain: pools.captains[captain].clone(),
-            bridge: names(&pools.bridge, bridge),
-            below_decks: names(&pools.below_decks, below_decks),
+            bridge: names(&reserved.bridge, &pools.bridge, bridge),
+            below_decks: names(&reserved.below_decks, &pools.below_decks, below_decks),
         };
         if self.draw.constraints.is_none_or(|c| c.satisfies(&crew)) {
             self.crews.push(crew);
@@ -189,9 +223,9 @@ impl<'a> NumberedPools<'a> {
     }
 
     /// Number of crews, but at most `limit`.
-    fn count(&self, below_decks_slots: usize, limit: usize) -> usize {
+    fn count(&self, seats: FreeSeats, limit: usize) -> usize {
         let mut count = 0;
-        self.for_each_crew(below_decks_slots, |_, _, _| {
+        self.for_each_crew(seats, |_, _, _| {
             let more = count < limit;
             count += usize::from(more);
             more
@@ -202,31 +236,33 @@ impl<'a> NumberedPools<'a> {
     /// Visit the crews one after the other, as places in the pools, until `visit` returns false.
     fn for_each_crew(
         &self,
-        below_decks_slots: usize,
+        seats: FreeSeats,
         mut visit: impl FnMut(usize, &[usize], &[usize]) -> bool,
     ) {
-        for (captain, (_, captain_number)) in self.captains.iter().enumerate() {
-            for (first, (_, first_number)) in self.bridge.iter().enumerate() {
-                for (second, (_, second_number)) in self.bridge.iter().enumerate().skip(first + 1) {
-                    if captain_number == first_number
-                        || captain_number == second_number
-                        || first_number == second_number
-                    {
-                        continue;
+        // Places in `pool` of everyone who is not `used`.
+        let free = |pool: &[NumberedOfficer<'_>], used: &[usize]| -> Vec<usize> {
+            (0..pool.len())
+                .filter(|&place| !used.contains(&pool[place].1))
+                .collect()
+        };
+        for (captain, &(_, captain_number)) in self.captains.iter().enumerate() {
+            let free_bridge = free(&self.bridge, &[captain_number]);
+            let all_visited = for_each_choice(&free_bridge, seats.bridge, |bridge| {
+                let mut used = vec![captain_number];
+                for &place in bridge {
+                    let number = self.bridge[place].1;
+                    if used.contains(&number) {
+                        return true;
                     }
-                    let free: Vec<usize> = (0..self.below_decks.len())
-                        .filter(|&place| {
-                            ![captain_number, first_number, second_number]
-                                .contains(&&self.below_decks[place].1)
-                        })
-                        .collect();
-                    let all_visited = for_each_choice(&free, below_decks_slots, |below_decks| {
-                        visit(captain, &[first, second], below_decks)
-                    });
-                    if !all_visited {
-                        return;
-                    }
+                    used.push(number);
                 }
+                let free_below_decks = free(&self.below_decks, &used);
+                for_each_choice(&free_below_decks, seats.below_decks, |below_decks| {
+                    visit(captain, bridge, below_decks)
+                })
+            });
+            if !all_visited {
+                return;
             }
         }
     }
@@ -271,9 +307,15 @@ mod tests {
         }
     }
 
+    const NOBODY: &ReservedSeats = &ReservedSeats {
+        bridge: Vec::new(),
+        below_decks: Vec::new(),
+    };
+
     fn draw(pools: &OfficerPools, below_decks_slots: usize) -> CrewDraw<'_> {
         CrewDraw {
             pools,
+            reserved: NOBODY,
             below_decks_slots,
             ranked: true,
             constraints: None,
@@ -385,7 +427,7 @@ mod tests {
             let crews = draw(&pools, 3).crews(wanted);
             let expected = wanted.min(180);
             assert_eq!((crews.len(), different(&crews)), (expected, expected));
-            assert_eq!(count_crews(&pools, 3, wanted), expected);
+            assert_eq!(draw(&pools, 3).count(wanted), expected);
         }
     }
 
@@ -400,7 +442,7 @@ mod tests {
     #[test]
     fn counting_stops_at_the_limit() {
         // There are far too many crews to count them all.
-        assert_eq!(count_crews(&pools(300, 300, 300), 7, 1_000), 1_000);
+        assert_eq!(draw(&pools(300, 300, 300), 7).count(1_000), 1_000);
     }
 
     #[test]
@@ -419,6 +461,41 @@ mod tests {
         assert_eq!(crews.len(), 500);
         assert_eq!(crews_with(&crews, "bridge0"), 500);
         assert_eq!(crews_with(&crews, "below1"), 0);
+    }
+
+    #[test]
+    fn reserved_officers_are_in_every_crew() {
+        let names = |names: &[&str]| names.iter().map(ToString::to_string).collect::<Vec<_>>();
+        // With 20 captains, 30 bridge and 10 below-decks officers and 3 seats below decks.
+        for (bridge, below_decks, all) in [
+            (names(&["Kirk"]), names(&[]), 20 * 30 * 120),
+            (names(&["Kirk", "Spock"]), names(&[]), 20 * 120),
+            (names(&["Kirk", "Spock"]), names(&["Scotty"]), 20 * 45),
+            (names(&[]), names(&["Scotty", "Sulu", "Uhura"]), 20 * 435),
+            (names(&["Kirk", "Spock", "McCoy"]), names(&[]), 0),
+        ] {
+            let reserved = ReservedSeats {
+                bridge,
+                below_decks,
+            };
+            let pools = pools(20, 30, 10);
+            let draw = CrewDraw {
+                reserved: &reserved,
+                ..draw(&pools, 3)
+            };
+            let crews = draw.crews(1_500);
+            let expected = all.min(1_500);
+            assert_eq!((crews.len(), different(&crews)), (expected, expected));
+            assert_eq!(draw.count(1_500), expected);
+            for crew in &crews {
+                assert_eq!((crew.bridge.len(), crew.below_decks.len()), (2, 3));
+                assert!(reserved.bridge.iter().all(|n| crew.bridge.contains(n)));
+                assert!(reserved
+                    .below_decks
+                    .iter()
+                    .all(|n| crew.below_decks.contains(n)));
+            }
+        }
     }
 
     #[test]

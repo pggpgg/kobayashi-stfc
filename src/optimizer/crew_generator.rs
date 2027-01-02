@@ -25,7 +25,7 @@ use crate::optimizer::beam::rank_officer_seats_from_pools;
 use crate::optimizer::constraints::{
     normalize_officer_name, CrewSearchConstraints, OfficerGroupConstraint,
 };
-use crate::optimizer::crew_draw::{count_crews, CrewDraw};
+use crate::optimizer::crew_draw::{CrewDraw, ReservedSeats};
 use crate::optimizer::monte_carlo::scenario::SharedScenarioData;
 use crate::optimizer::officer_learning::OfficerPerformanceScores;
 use crate::optimizer::refinement::order_pools_by_rank;
@@ -447,6 +447,43 @@ fn constraint_pinned_officer_norms(constraints: Option<&CrewSearchConstraints>) 
         }
     }
     pinned
+}
+
+/// Take the officers whose seat the request names out of the pools, and give them that seat.
+///
+/// [`narrow_officer_pools_for_constraints`] has already turned down requests for officers who are
+/// missing from the pool of their seat.
+fn reserve_seats(
+    pools: &mut OfficerPools,
+    constraints: Option<&CrewSearchConstraints>,
+) -> ReservedSeats {
+    let Some(constraints) = constraints else {
+        return ReservedSeats::default();
+    };
+    let mut reserved_norms = HashSet::new();
+    let mut reserve = |names: &[String], pool: &[String]| -> Vec<String> {
+        let mut seats = Vec::new();
+        for norm in names.iter().map(|name| pool_display_name_norm(name)) {
+            // The pools spell the name like the catalog does.
+            let name = pool.iter().find(|n| pool_display_name_norm(n) == norm);
+            if let Some(name) = name.filter(|_| reserved_norms.insert(norm)) {
+                seats.push(name.clone());
+            }
+        }
+        seats
+    };
+    let reserved = ReservedSeats {
+        bridge: reserve(&constraints.bridge_must_include, &pools.bridge),
+        below_decks: reserve(&constraints.below_decks_must_include, &pools.below_decks),
+    };
+    for pool in [
+        &mut pools.captains,
+        &mut pools.bridge,
+        &mut pools.below_decks,
+    ] {
+        pool.retain(|name| !reserved_norms.contains(&pool_display_name_norm(name)));
+    }
+    reserved
 }
 
 /// Refine scenario-eligible [`OfficerPools`] against a concrete combat matchup (`SharedScenarioData`).
@@ -1350,8 +1387,8 @@ impl CrewGenerator {
             })
     }
 
-    /// How many crews [`Self::generate_candidates_for_fight`] finds. With constraints it can find
-    /// fewer.
+    /// How many crews [`Self::generate_candidates_for_fight`] finds. It can find fewer if the
+    /// request asks for officers without naming their seat.
     pub(crate) fn count_candidates_for_fight(
         &self,
         registry: &DataRegistry,
@@ -1359,8 +1396,18 @@ impl CrewGenerator {
         profile_id: Option<&str>,
     ) -> usize {
         self.pools_for_fight(registry, shared, profile_id)
-            .map_or(0, |pools| {
-                count_crews(&pools, self.strategy.below_decks_slots, self.limit())
+            .map_or(0, |mut pools| {
+                let reserved = reserve_seats(&mut pools, self.strategy.constraints.as_ref());
+                CrewDraw {
+                    pools: &pools,
+                    reserved: &reserved,
+                    below_decks_slots: self.strategy.below_decks_slots,
+                    ranked: true,
+                    constraints: None,
+                    learned: None,
+                    seed: 0,
+                }
+                .count(self.limit())
             })
     }
 
@@ -1398,7 +1445,8 @@ impl CrewGenerator {
     ) -> Vec<CrewCandidate> {
         let t0 = perf_log::perf_start();
         let constraints = self.strategy.constraints.as_ref().filter(|c| !c.is_empty());
-        // A crew without the officers that the request asks for is useless, so draw them most often.
+        let reserved = reserve_seats(&mut pools, constraints);
+        // Other officers that the request asks for can take several seats, so draw them most often.
         let pinned = constraint_pinned_officer_norms(constraints);
         for pool in [
             &mut pools.captains,
@@ -1409,6 +1457,7 @@ impl CrewGenerator {
         }
         let crews = CrewDraw {
             pools: &pools,
+            reserved: &reserved,
             below_decks_slots: self.strategy.below_decks_slots,
             ranked,
             constraints,
@@ -2207,8 +2256,29 @@ mod tests {
         let pools = generator_for_the_fight(1, None, None)
             .pools_for_fight(&registry, &shared, Some(DEMO_PROFILE_ID))
             .expect("pools");
-        let last = |pool: &[String]| vec![pool.last().expect("officer").clone()];
+        let last_few = |pool: &[String], count| pool[pool.len() - count..].to_vec();
+        let last = |pool: &[String]| last_few(pool, 1);
         for constraints in [
+            CrewSearchConstraints {
+                bridge_must_include: last_few(&pools.bridge, 2),
+                ..Default::default()
+            },
+            // These also rank high as captains, where they would be in the wrong seat.
+            CrewSearchConstraints {
+                bridge_must_include: pools
+                    .captains
+                    .iter()
+                    .filter(|name| pools.bridge.contains(name))
+                    .take(2)
+                    .cloned()
+                    .collect(),
+                ..Default::default()
+            },
+            CrewSearchConstraints {
+                bridge_must_include: last_few(&pools.bridge, 2),
+                below_decks_must_include: last_few(&pools.below_decks, 2),
+                ..Default::default()
+            },
             CrewSearchConstraints {
                 bridge_must_include: last(&pools.bridge),
                 ..Default::default()
@@ -2219,9 +2289,34 @@ mod tests {
                 ..Default::default()
             },
         ] {
-            let crews = generator_for_the_fight(1_000, Some(constraints.clone()), None)
-                .generate_candidates_for_fight(&registry, &shared, 0, Some(DEMO_PROFILE_ID));
-            assert_eq!(crews.len(), 1_000, "{constraints:?}");
+            let generator = generator_for_the_fight(4_096, Some(constraints.clone()), None);
+            let crews = generator.generate_candidates_for_fight(
+                &registry,
+                &shared,
+                0,
+                Some(DEMO_PROFILE_ID),
+            );
+            // One seat is free if the request fills the bridge and two of three below-decks seats.
+            let expected = if constraints.below_decks_must_include.len() == 2 {
+                let asked_for = |name: &&String| {
+                    constraints.bridge_must_include.contains(name)
+                        || constraints.below_decks_must_include.contains(name)
+                };
+                let captains = pools.captains.iter().filter(|n| !asked_for(n));
+                captains
+                    .map(|captain| {
+                        let free = |n: &&String| !asked_for(n) && *n != captain;
+                        pools.below_decks.iter().filter(free).count()
+                    })
+                    .sum()
+            } else {
+                4_096
+            };
+            assert_eq!(crews.len(), expected, "{constraints:?}");
+            assert_eq!(
+                generator.count_candidates_for_fight(&registry, &shared, Some(DEMO_PROFILE_ID)),
+                expected
+            );
             assert!(crews.iter().all(|crew| constraints.satisfies(crew)));
         }
     }
