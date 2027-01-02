@@ -54,6 +54,17 @@ impl ScratchProfile {
     fn write_profile_json(&self, contents: &str) {
         std::fs::write(self.dir().join("profile.json"), contents).expect("write profile.json");
     }
+
+    fn learned_scores(&self) -> PathBuf {
+        self.dir().join("officer_learning.json")
+    }
+
+    /// Search again with the same crews. Each search saves learned officer scores, which would give
+    /// the next one other crews, so this forgets them first.
+    async fn optimize_again(&self, body: &str) -> serde_json::Value {
+        std::fs::remove_file(self.learned_scores()).expect("the last search saved scores");
+        optimize(&self.id, body).await
+    }
 }
 
 impl Drop for ScratchProfile {
@@ -136,7 +147,7 @@ async fn identical_rerun_reuses_stored_confirmations() {
         "the stored entry must carry the fingerprint the run reported"
     );
 
-    let second = optimize(&profile.id, TIERED_BODY).await;
+    let second = profile.optimize_again(TIERED_BODY).await;
     assert!(
         second["scenario"]["optimize_history_confirm_hits"]
             .as_u64()
@@ -179,7 +190,7 @@ async fn an_auto_derived_confirm_cap_does_not_invalidate_the_entry_it_came_from(
 
     // No pinned cap anywhere in this test: whatever the auto-tuner derives on the rerun must not
     // stand between the run and the entry it just read.
-    let second = optimize(&profile.id, TIERED_BODY).await;
+    let second = profile.optimize_again(TIERED_BODY).await;
     assert!(
         second["scenario"]["optimize_history_confirm_hits"]
             .as_u64()
@@ -191,7 +202,7 @@ async fn an_auto_derived_confirm_cap_does_not_invalidate_the_entry_it_came_from(
 
     // A cap the request carries is still significant: the stored entry was written under no
     // requested cap, so it cannot answer a run that asks for 2.0.
-    let third = optimize(&profile.id, TIERED_BODY_WITH_PINNED_CAP).await;
+    let third = profile.optimize_again(TIERED_BODY_WITH_PINNED_CAP).await;
     assert_eq!(
         third["scenario"]["optimize_history_confirm_hits"]
             .as_u64()
@@ -221,7 +232,7 @@ async fn tampered_fingerprint_refuses_reuse() {
     let entry = entry.clone();
     optimize_history::upsert_entry(&profile.id, CACHE_KEY, entry).expect("upsert");
 
-    let second = optimize(&profile.id, TIERED_BODY).await;
+    let second = profile.optimize_again(TIERED_BODY).await;
     assert_eq!(
         second["scenario"]["optimize_history_confirm_hits"]
             .as_u64()
@@ -264,7 +275,7 @@ async fn editing_the_profile_refuses_reuse() {
 
     profile.write_profile_json(r#"{"bonuses":{"weapon_damage":0.25}}"#);
 
-    let second = optimize(&profile.id, TIERED_BODY).await;
+    let second = profile.optimize_again(TIERED_BODY).await;
     assert_eq!(
         second["scenario"]["optimize_history_confirm_hits"]
             .as_u64()
@@ -296,7 +307,7 @@ async fn unfingerprinted_entries_lose_metrics_but_keep_identities() {
     assert!(stored_crews > 0, "the first run should have stored crews");
     optimize_history::upsert_entry(&profile.id, CACHE_KEY, entry).expect("upsert");
 
-    let second = optimize(&profile.id, TIERED_BODY).await;
+    let second = profile.optimize_again(TIERED_BODY).await;
     assert_eq!(
         second["scenario"]["optimize_history_confirm_hits"]
             .as_u64()
@@ -321,6 +332,57 @@ async fn unfingerprinted_entries_lose_metrics_but_keep_identities() {
             .min(optimize_history::MAX_PRIOR_REFERENCE_CREWS_FROM_HISTORY),
         "crew identities must stay reusable without a fingerprint"
     );
+}
+
+/// Number of recommended crews that have `officer` below decks.
+fn crews_with(response: &serde_json::Value, officer: &serde_json::Value) -> usize {
+    let crews = response["recommendations"].as_array().expect("crews");
+    let seated = |crew: &&serde_json::Value| {
+        let below_decks = crew["below_decks"].as_array().expect("below decks");
+        below_decks.contains(officer)
+    };
+    crews.iter().filter(seated).count()
+}
+
+/// A search saves which officers did well. The next search of the same fight seats them more often,
+/// even the one that the fewest crews had. So the same request with the same seed gives other crews
+/// until the file is gone.
+#[serial_test::serial]
+#[tokio::test]
+async fn a_search_saves_officer_scores_and_the_next_one_uses_them() {
+    for (name, opponent) in [
+        ("learn_pve", r#""hostile":"2918121098""#),
+        (
+            "learn_pvp",
+            r#""hostile":"","defender_profile_id":"demo","defender_ship":"rotarran","defender_ship_tier":5,"defender_ship_level":25"#,
+        ),
+    ] {
+        let profile = ScratchProfile::new(name);
+        let body = format!(
+            r#"{{"ship":"uss_saladin","ship_tier":9,"ship_level":45,{opponent},"sims":20,"seed":5,"max_candidates":64,"strategy":"exhaustive"}}"#
+        );
+
+        let first = optimize(&profile.id, &body).await;
+        let second = optimize(&profile.id, &body).await;
+        let best_crew = first["recommendations"][0]["below_decks"].as_array();
+        let (officer, crews) = best_crew
+            .expect("below decks")
+            .iter()
+            .map(|officer| (officer, crews_with(&first, officer)))
+            .min_by_key(|(_, crews)| *crews)
+            .expect("the ship has seats below decks");
+        let crews_now = crews_with(&second, officer);
+        assert!(crews_now > crews, "{name}: {officer} {crews} {crews_now}");
+
+        let third = profile.optimize_again(&body).await;
+        assert_eq!(third["recommendations"], first["recommendations"], "{name}");
+
+        // A file that cannot be read does not stop the search, and it is not replaced.
+        let file = profile.learned_scores();
+        std::fs::write(&file, "{").expect("damage the file");
+        optimize(&profile.id, &body).await;
+        assert_eq!(std::fs::read(&file).expect("file"), b"{", "{name}");
+    }
 }
 
 #[serial_test::serial]

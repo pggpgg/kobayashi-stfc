@@ -27,8 +27,20 @@ fn run(args: &[&str], input: &str) -> Output {
     child.wait_with_output().unwrap()
 }
 
+/// The example search for the win rate objective. With the default objective, a search saves learned
+/// officer scores in the profile, and the next one gives other crews.
+fn repeatable_search() -> Value {
+    let mut request: Value = serde_json::from_str(SEARCH).unwrap();
+    request["objective"] = "win_rate".into();
+    request
+}
+
 fn json(args: &[&str]) -> Value {
-    let result = run(args, "");
+    json_from(args, "")
+}
+
+fn json_from(args: &[&str], input: &str) -> Value {
+    let result = run(args, input);
     assert!(
         result.status.success(),
         "{}",
@@ -115,9 +127,11 @@ fn example_matches_the_server_including_warnings_context_and_seed() {
 #[test]
 fn search_matches_the_optimizer_with_the_requested_limit_and_profile() {
     let registry = DataRegistry::load().unwrap();
+    let request = repeatable_search().to_string();
     let mut expected: Value =
-        serde_json::from_str(&optimize_payload(&registry, SEARCH, Some("demo")).unwrap()).unwrap();
-    let mut result = json(&["search", "--input", "docs/examples/search.json"]);
+        serde_json::from_str(&optimize_payload(&registry, &request, Some("demo")).unwrap())
+            .unwrap();
+    let mut result = json_from(&["search"], &request);
     // The two processes load separate registries. Even the reuse fingerprint
     // must match. Only wall-clock measurements can differ.
     for response in [&mut expected, &mut result] {
@@ -135,7 +149,7 @@ fn search_matches_the_optimizer_with_the_requested_limit_and_profile() {
 
 #[test]
 fn search_returns_field_errors_and_continues_the_batch() {
-    let mut req: Value = serde_json::from_str(SEARCH).unwrap();
+    let mut req = repeatable_search();
     let valid = req.to_string();
     req["result_limit"] = 0.into();
     let input = format!("not-json\n{req}\r\n\n{valid}");

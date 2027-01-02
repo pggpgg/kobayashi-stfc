@@ -107,9 +107,16 @@ more trials. See [the request fields](#run-a-search) for details.
 For your own request, select **Download search JSON** after a Workspace search.
 The download includes the seed, warm-start crews and constraints from that run.
 It omits the profile ID and the local cache key. Results can differ if the
-original search used saved history. Check the crew details before you share
-the file. The link is unavailable after a page reload because the browser
-keeps only the job reference and tracking details.
+original search used saved history or learned officer scores. Check the crew
+details before you share the file. The link is unavailable after a page reload
+because the browser keeps only the job reference and tracking details.
+
+A search with the default objective saves which officers did well in
+`profiles/<id>/officer_learning.json`. Later `tiered` and `exhaustive` searches
+of the same fight seat these officers below decks more often, also if the
+request omits `strategy`. Thus the same request can return other crews. To
+repeat a result, start each run with the same copy of this file, or without it.
+Other strategies and objectives do not use the scores.
 
 Use the same `--profile`, standard input and `--jsonl` options as `evaluate`.
 Each response includes the optimizer's scenario and warnings when available.

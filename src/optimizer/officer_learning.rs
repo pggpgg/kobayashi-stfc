@@ -1,23 +1,13 @@
 //! Per-officer performance scores for learning-based warm start in crew generation.
 //!
-//! Maintains scores per `(officer_id, hostile_faction, ship_type)` derived from
-//! optimization history. [`crate::optimizer::crew_draw`] uses them to seat below-decks officers
-//! who were in strong crews of the same fight more often.
+//! Maintains scores per hostile, ship and officer derived from optimization history.
+//! [`crate::optimizer::crew_draw`] uses them to seat below-decks officers who were in strong
+//! crews of the same fight more often.
 
 use crate::data::optimize_history::OptimizeHistoryEntry;
 use crate::optimizer::ranking::{RankedCrewResult, RankingScore};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
-
-/// Composite key for per-officer scores: officer name, hostile faction, and ship type.
-/// Matches the grouping granularity recommended for learning which officers work well
-/// in specific matchups.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct OfficerScoreKey {
-    pub officer_name: String,
-    pub hostile_faction: String,
-    pub ship_type: String,
-}
+use std::collections::BTreeMap;
 
 /// On-disk shape version for `officer_learning.json`.
 pub const OFFICER_LEARNING_SCHEMA: u32 = 1;
@@ -36,15 +26,16 @@ pub struct OfficerPerformanceScores {
     /// only bias candidate sampling, they never become a reported metric.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     data_fingerprint: Option<String>,
-    /// Scores keyed by `(officer_name, hostile_faction, ship_type)`.
-    scores: HashMap<OfficerScoreKey, f64>,
+    /// Scores by hostile, ship and officer name. JSON only takes text as a key, and sorted maps
+    /// write the same scores as the same file.
+    scores: BTreeMap<String, BTreeMap<String, BTreeMap<String, f64>>>,
     /// Minimum score assigned to officers with no history (ensures all have non-zero prob).
     floor: f64,
     /// Exploration rate: the share of crews that do not use the scores.
     /// Default: 0.20 (20% exploration).
     epsilon: f64,
-    /// Exponential decay factor applied per update so old history fades.
-    /// Default: 0.95 (each update retains 95% of prior score).
+    /// Exponential decay factor for the scores of a fight that is searched again.
+    /// Default: 0.95 (each of its searches retains 95% of the prior scores).
     decay: f64,
 }
 
@@ -53,7 +44,7 @@ impl Default for OfficerPerformanceScores {
         Self {
             schema: OFFICER_LEARNING_SCHEMA,
             data_fingerprint: None,
-            scores: HashMap::new(),
+            scores: BTreeMap::new(),
             floor: 0.01,
             epsilon: 0.20,
             decay: 0.95,
@@ -72,7 +63,7 @@ impl OfficerPerformanceScores {
         Self {
             schema: OFFICER_LEARNING_SCHEMA,
             data_fingerprint: None,
-            scores: HashMap::new(),
+            scores: BTreeMap::new(),
             floor: floor.max(0.0),
             epsilon: epsilon.clamp(0.0, 1.0),
             decay: decay.clamp(0.0, 1.0),
@@ -111,49 +102,42 @@ impl OfficerPerformanceScores {
     /// a larger score increment. The increment for the K-th ranked crew is `1.0 / (K + 1)`,
     /// so the top-ranked crew's officers get +1.0, second gets +0.5, etc.
     ///
-    /// Scores are decayed by `self.decay` before adding new increments, so old history fades.
-    pub fn update_from_results(
-        &mut self,
-        ranked: &[RankedCrewResult],
-        hostile_faction: &str,
-        ship_type: &str,
-    ) {
-        // Decay existing scores
-        for score in self.scores.values_mut() {
+    /// The scores of the same fight are decayed by `self.decay` first, so that its old history
+    /// fades. Other fights keep theirs: once all scores of a fight are down at the floor, its crews
+    /// would get any below-decks officers, and the search would be weaker than without scores.
+    pub fn update_from_results(&mut self, ranked: &[RankedCrewResult], hostile: &str, ship: &str) {
+        let fight = self
+            .scores
+            .entry(hostile.to_string())
+            .or_default()
+            .entry(ship.to_string())
+            .or_default();
+        for score in fight.values_mut() {
             *score *= self.decay;
         }
 
         // Add increments from ranked results (higher rank = larger increment)
         for (rank, result) in ranked.iter().enumerate() {
             let increment = 1.0 / (rank as f64 + 1.0);
-            let officer_names: Vec<&str> = std::iter::once(result.captain.as_str())
-                .chain(result.bridge.iter().map(String::as_str))
-                .chain(result.below_decks.iter().map(String::as_str))
-                .collect();
-
-            for name in officer_names {
-                let key = OfficerScoreKey {
-                    officer_name: name.to_string(),
-                    hostile_faction: hostile_faction.to_string(),
-                    ship_type: ship_type.to_string(),
-                };
-                let entry = self.scores.entry(key).or_insert(0.0);
-                *entry += increment;
+            for name in std::iter::once(&result.captain)
+                .chain(&result.bridge)
+                .chain(&result.below_decks)
+            {
+                *fight.entry(name.clone()).or_insert(0.0) += increment;
             }
         }
     }
 
+    /// Scores of the officers in earlier searches of a fight.
+    fn fight(&self, hostile: &str, ship: &str) -> Option<&BTreeMap<String, f64>> {
+        self.scores.get(hostile)?.get(ship)
+    }
+
     /// Get the score for an officer in a specific matchup context.
     /// Returns at least `self.floor` so no officer has zero probability.
-    pub fn get_score(&self, officer_name: &str, hostile_faction: &str, ship_type: &str) -> f64 {
-        let key = OfficerScoreKey {
-            officer_name: officer_name.to_string(),
-            hostile_faction: hostile_faction.to_string(),
-            ship_type: ship_type.to_string(),
-        };
-        self.scores
-            .get(&key)
-            .copied()
+    pub fn get_score(&self, officer_name: &str, hostile: &str, ship: &str) -> f64 {
+        self.fight(hostile, ship)
+            .and_then(|fight| fight.get(officer_name).copied())
             .unwrap_or(self.floor)
             .max(self.floor)
     }
@@ -162,19 +146,16 @@ impl OfficerPerformanceScores {
     pub(crate) fn choice(
         &self,
         pool: &[String],
-        hostile_faction: &str,
-        ship_type: &str,
+        hostile: &str,
+        ship: &str,
     ) -> Option<LearnedChoice> {
-        let known = self
-            .scores
-            .keys()
-            .any(|key| key.hostile_faction == hostile_faction && key.ship_type == ship_type);
-        known.then(|| LearnedChoice {
+        self.fight(hostile, ship)?;
+        Some(LearnedChoice {
             epsilon: self.epsilon,
             score_sums: pool
                 .iter()
                 .scan(0.0, |sum, name| {
-                    *sum += self.get_score(name, hostile_faction, ship_type);
+                    *sum += self.get_score(name, hostile, ship);
                     Some(*sum)
                 })
                 .collect(),
@@ -183,7 +164,11 @@ impl OfficerPerformanceScores {
 
     /// Number of entries in the score map.
     pub fn len(&self) -> usize {
-        self.scores.len()
+        self.scores
+            .values()
+            .flat_map(BTreeMap::values)
+            .map(BTreeMap::len)
+            .sum()
     }
 
     /// Whether the score map is empty.
@@ -284,6 +269,22 @@ pub fn build_from_history_entry(
 mod tests {
     use super::*;
 
+    fn set_score(
+        scores: &mut OfficerPerformanceScores,
+        hostile: &str,
+        ship: &str,
+        officer: &str,
+        score: f64,
+    ) {
+        scores
+            .scores
+            .entry(hostile.into())
+            .or_default()
+            .entry(ship.into())
+            .or_default()
+            .insert(officer.into(), score);
+    }
+
     #[test]
     fn empty_scores_return_floor() {
         let scores = OfficerPerformanceScores::new();
@@ -377,16 +378,25 @@ mod tests {
     }
 
     #[test]
+    fn a_search_leaves_the_scores_of_other_fights_alone() {
+        let mut scores = OfficerPerformanceScores::new();
+        for (hostile, ship) in [
+            ("swarm", "enterprise"),
+            ("gorn", "enterprise"),
+            ("gorn", "saladin"),
+        ] {
+            set_score(&mut scores, hostile, ship, "Kirk", 2.0);
+        }
+        scores.update_from_results(&[], "gorn", "enterprise");
+        assert_eq!(scores.get_score("Kirk", "gorn", "enterprise"), 1.9);
+        assert_eq!(scores.get_score("Kirk", "gorn", "saladin"), 2.0);
+        assert_eq!(scores.get_score("Kirk", "swarm", "enterprise"), 2.0);
+    }
+
+    #[test]
     fn officers_are_chosen_in_proportion_to_their_scores() {
         let mut scores = OfficerPerformanceScores::with_params(1.0, 0.25, 1.0);
-        scores.scores.insert(
-            OfficerScoreKey {
-                officer_name: "Strong".into(),
-                hostile_faction: "swarm".into(),
-                ship_type: "enterprise".into(),
-            },
-            3.0,
-        );
+        set_score(&mut scores, "swarm", "enterprise", "Strong", 3.0);
         let pool = ["New", "Strong", "Other"].map(String::from);
         let choice = scores
             .choice(&pool, "swarm", "enterprise")
@@ -401,14 +411,7 @@ mod tests {
     #[test]
     fn a_fight_without_scores_has_no_learned_choice() {
         let mut scores = OfficerPerformanceScores::new();
-        scores.scores.insert(
-            OfficerScoreKey {
-                officer_name: "Strong".into(),
-                hostile_faction: "swarm".into(),
-                ship_type: "enterprise".into(),
-            },
-            3.0,
-        );
+        set_score(&mut scores, "swarm", "enterprise", "Strong", 3.0);
         let pool = ["Strong".to_string()];
         assert!(scores.choice(&pool, "swarm", "saladin").is_none());
         assert!(scores.choice(&pool, "gorn", "enterprise").is_none());

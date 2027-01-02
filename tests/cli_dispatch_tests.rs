@@ -3,6 +3,8 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use kobayashi::optimizer::crew_generator::NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS;
+
 fn bin() -> &'static str {
     env!("CARGO_BIN_EXE_kobayashi")
 }
@@ -88,6 +90,8 @@ fn simulate_command_dispatches_and_emits_json() {
     assert!(payload["total_damage"].is_number());
 }
 
+/// The profile has no folder. A profile with one saves learned officer scores after the first run,
+/// and the second run would use them.
 #[test]
 fn optimize_command_dispatches_and_emits_deterministic_json() {
     let crate_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -104,6 +108,8 @@ fn optimize_command_dispatches_and_emits_deterministic_json() {
             "20",
             "--max-candidates",
             "200",
+            "--profile",
+            NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS,
         ])
         .output()
         .expect("optimize should run");
@@ -119,6 +125,8 @@ fn optimize_command_dispatches_and_emits_deterministic_json() {
             "20",
             "--max-candidates",
             "200",
+            "--profile",
+            NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS,
         ])
         .output()
         .expect("optimize should run");

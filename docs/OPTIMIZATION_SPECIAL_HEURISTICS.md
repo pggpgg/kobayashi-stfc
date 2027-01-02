@@ -83,7 +83,7 @@ The primary scenario-eligibility filter is **data-driven**, not hand-coded. It a
 | --- | --- | --- |
 | Fight filter | all crews of a fight | officers whose abilities cannot act in the fight leave the pools ([`filter_officer_pools_for_scenario`](../src/optimizer/crew_generator.rs)) |
 | Ranked draw | more crews than `max_candidates` | the scorer of the diversity beam ranks each pool for the fight; half of the draws go to the first sixteenth, and the last officer keeps a quarter of an even share |
-| Learned BD draw | `learned_officer_scores` for this hostile and ship | four out of five crews choose their below-decks officers in proportion to the scores ([`officer_learning.rs`](../src/optimizer/officer_learning.rs)) |
+| Learned BD draw | `learned_officer_scores` for this hostile and ship, not for linear eval | four out of five crews choose their below-decks officers in proportion to the scores ([`officer_learning.rs`](../src/optimizer/officer_learning.rs)) |
 | Requested officers | search constraints | the officers that the request asks for go to the front of their pools; only crews that follow all rules count towards `max_candidates` |
 | Warm-start prepend | all non-genetic paths | [`prepend_warm_start_dedupe`](../src/optimizer/mod.rs) — client / history crews first, deduped by stable hash |
 | Crew constraints | post-generation | [`filter_candidates`](../src/optimizer/constraints.rs) |
@@ -191,7 +191,7 @@ When exhaustive path sets `exhaustive_scout_sims` + `exhaustive_scout_top_keep`,
 | Mechanism | File / API | Use |
 | --- | --- | --- |
 | **Optimize history** | `profiles/{id}/optimize_history.json` | Skip tiered/exhaustive MC for matching crews; inject prior reference crews into analytical ranking |
-| **Officer learning scores** | `profiles/{id}/officer_learning.json` | Bias below-decks sampling in large-pool generation |
+| **Officer learning scores** | `profiles/{id}/officer_learning.json` | Every search for the balanced objective saves them, except linear eval. They bias below-decks sampling in the next tiered or exhaustive search of the same fight, so an identical request can return other crews |
 | **Warm-start crews** | API `warm_start_crews` | Prepended deduped; legality enforced via [`enforce_candidate_legality_with_registry`](../src/optimizer/mod.rs) |
 | **Novelty MMR** | API `novelty_lambda` + history anchors | [`apply_novelty_mmr_if_configured`](../src/optimizer/ranking.rs) — diversify final ranking |
 

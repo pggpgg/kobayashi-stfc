@@ -1369,6 +1369,8 @@ fn cancelled_error(
 struct OptimizePersistenceContext<'a> {
     request: &'a OptimizeRequest,
     strategy: OptimizerStrategy,
+    /// Opponent that the search looked learned scores up under. In PvP, this is the defender's ship.
+    hostile: &'a str,
     profile_id: Option<&'a str>,
     cache_key: Option<&'a str>,
     sims: u32,
@@ -1441,13 +1443,15 @@ fn persist_optimizer_outcome(
     {
         if let Some(pid) = context.profile_id {
             if !outcome.ranked.is_empty() {
-                let _ = optimize_history::update_officer_scores_from_results(
+                if let Err(error) = optimize_history::update_officer_scores_from_results(
                     pid,
                     context.reuse_data_segment,
                     &outcome.ranked,
-                    &context.request.hostile,
+                    context.hostile,
                     &context.request.ship,
-                );
+                ) {
+                    warn!(profile_id = pid, %error, "officer_learning_save_failed");
+                }
             }
         }
     }
@@ -2254,6 +2258,7 @@ fn gather_optimize_simulation_results(
             OptimizePersistenceContext {
                 request,
                 strategy,
+                hostile: scenario.hostile,
                 profile_id,
                 cache_key: cache_key_normalized.as_deref(),
                 sims,
