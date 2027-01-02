@@ -132,6 +132,10 @@ jobs:
       - name: Smoke-test extracted-bundle layout
         run: node scripts/smoke-release-bundle.mjs --bundle-dir "stage/${{ env.STAGE_DIR }}"
 
+      # Keep this right before the packaging. A server run leaves private files in its folder.
+      - name: Check for files that do not belong in the bundle
+        run: node scripts/check-release-bundle.mjs --bundle-dir "stage/${{ env.STAGE_DIR }}"
+
       - name: Package (tar.gz)
         if: matrix.ext == 'tar.gz'
         shell: bash
