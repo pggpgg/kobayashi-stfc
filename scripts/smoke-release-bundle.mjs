@@ -3,7 +3,7 @@
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import net from "node:net";
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -57,13 +57,20 @@ async function assertNonEmptyCollection(url, key, child) {
 }
 
 async function main() {
-  const bundleDir = parseBundleDir(process.argv.slice(2));
+  const stagedDir = parseBundleDir(process.argv.slice(2));
   const binaryName = process.platform === "win32" ? "kobayashi.exe" : "kobayashi";
-  const binary = path.join(bundleDir, binaryName);
-  const binaryInfo = await stat(binary).catch(() => null);
-  if (!binaryInfo?.isFile()) throw new Error(`bundle binary missing: ${binary}`);
+  const stagedBinary = path.join(stagedDir, binaryName);
+  const binaryInfo = await stat(stagedBinary).catch(() => null);
+  if (!binaryInfo?.isFile()) throw new Error(`bundle binary missing: ${stagedBinary}`);
 
-  const outsideCwd = await mkdtemp(path.join(os.tmpdir(), "kobayashi-release-smoke-"));
+  // The server and the example search write files into the bundle's profiles, such as learned
+  // officer scores. Test a copy, so that no release ships them.
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), "kobayashi-release-smoke-"));
+  const bundleDir = path.join(tempDir, "bundle");
+  await cp(stagedDir, bundleDir, { recursive: true });
+  const binary = path.join(bundleDir, binaryName);
+  const outsideCwd = path.join(tempDir, "outside");
+  await mkdir(outsideCwd);
   const port = await reservePort();
   const baseUrl = `http://127.0.0.1:${port}`;
   let stderr = "";
@@ -141,9 +148,10 @@ async function main() {
       new Promise((resolve) => setTimeout(resolve, 5_000)),
     ]);
     if (child.exitCode == null) child.kill("SIGKILL");
-    await rm(outsideCwd, { recursive: true, force: true });
+    // Windows can keep the binary locked for a moment after the server exits.
+    await rm(tempDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
-  process.stdout.write(`Self-contained bundle smoke test passed (${bundleDir})\n`);
+  process.stdout.write(`Self-contained bundle smoke test passed (${stagedDir})\n`);
 }
 
 await main();

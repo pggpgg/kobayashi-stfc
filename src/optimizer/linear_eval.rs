@@ -6,7 +6,7 @@ use rayon::prelude::*;
 
 use crate::data::data_registry::DataRegistry;
 use crate::optimizer::analytical::expected_damage;
-use crate::optimizer::crew_generator::{CrewCandidate, CrewGenerator};
+use crate::optimizer::crew_generator::{CandidateStrategy, CrewCandidate, CrewGenerator};
 use crate::optimizer::monte_carlo::scenario::CrewInputs;
 use crate::optimizer::ranking::{rank_results_by_expected_damage, RankedCrewResult};
 use crate::optimizer::{
@@ -30,8 +30,17 @@ where
     G: FnMut() -> bool,
 {
     let shared = shared_scenario_data(registry, scenario);
-    let candidates = CrewGenerator::with_strategy(candidate_strategy_from_scenario(scenario))
-        .generate_candidates_for_fight(registry, &shared, scenario.seed, scenario.profile_id);
+    let strategy = CandidateStrategy {
+        // Every search changes the scores, and this ranking must stay repeatable.
+        learned_officer_scores: None,
+        ..candidate_strategy_from_scenario(scenario)
+    };
+    let candidates = CrewGenerator::with_strategy(strategy).generate_candidates_for_fight(
+        registry,
+        &shared,
+        scenario.seed,
+        scenario.profile_id,
+    );
     let candidates = prepend_warm_start_dedupe(&scenario.warm_start, candidates);
     let candidates = apply_crew_constraints(candidates, scenario, Some(registry));
 
@@ -110,6 +119,7 @@ mod tests {
     use crate::data::heuristics::BelowDecksPoolMode;
     use crate::optimizer::crew_generator::NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS;
     use crate::optimizer::monte_carlo::scenario::DefenderOpponent;
+    use crate::optimizer::officer_learning::OfficerPerformanceScores;
     use crate::optimizer::OptimizerStrategy;
 
     fn minimal_scenario<'a>(
@@ -196,5 +206,23 @@ mod tests {
         let scenario = minimal_scenario("saladin", "2918121098", Some(3));
         let ranked = run_linear_eval_with_registry(&registry, &scenario, |_| true, || true);
         assert!(ranked.len() <= 3);
+    }
+
+    #[test]
+    fn linear_eval_does_not_use_learned_officer_scores() {
+        let registry = DataRegistry::load().expect("registry");
+        let mut scenario = minimal_scenario("saladin", "2918121098", Some(8));
+        let before = run_linear_eval_with_registry(&registry, &scenario, |_| true, || true);
+        let mut scores = OfficerPerformanceScores::new();
+        scores.update_from_results(&before[..1], scenario.hostile, scenario.ship);
+        scenario.learned_officer_scores = Some(scores);
+        let after = run_linear_eval_with_registry(&registry, &scenario, |_| true, || true);
+        let crews = |ranked: Vec<RankedCrewResult>| -> Vec<_> {
+            ranked
+                .into_iter()
+                .map(|crew| (crew.captain, crew.bridge, crew.below_decks))
+                .collect()
+        };
+        assert_eq!(crews(after), crews(before));
     }
 }

@@ -370,7 +370,7 @@ const IMPLEMENTED_METHODS: MethodEntry[] = [
     what: "Kobayashi remembers. Per-profile officer performance scores learned from past results bias below-decks sampling; confirmed crews are cached so repeat searches reuse their statistics instead of re-simulating.",
     detail:
       "The prefilter can also break ties with a learned pair-co-occurrence prior from your warm-start and history crews. All learning stays advisory — the full simulator always has the final word.",
-    when: "Automatic with a profile; repeat searches on the same matchup get faster and smarter.",
+    when: "Automatic with a profile; repeat searches on the same matchup get smarter.",
     docHref: `${DOCS_BASE}/OPTIMIZATION_SPECIAL_HEURISTICS.md`,
   },
   {
@@ -611,8 +611,9 @@ export default function Learn() {
             combat simulator before being presented as best.
           </li>
           <li>
-            Fixed seeds make every search reproducible: same seed, same
-            recommendations.
+            Fixed seeds make searches reproducible: same inputs, same
+            recommendations. Learned officer scores are an input too, so a
+            repeated tiered or exhaustive search can find other crews.
           </li>
         </ul>
       </section>

@@ -1,5 +1,6 @@
 //! Exercise the same request validation and result assembly as the HTTP optimizer.
-use kobayashi::data::{data_registry::DataRegistry, profile_index::DEMO_PROFILE_ID};
+use kobayashi::data::data_registry::DataRegistry;
+use kobayashi::optimizer::crew_generator::NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS;
 use kobayashi::server::api::{
     parse_optimize_request_body, run_optimize, validate_request, OptimizePayloadError,
 };
@@ -16,7 +17,9 @@ fn run(registry: &DataRegistry, options: Value) -> Value {
         .extend(options.as_object().unwrap().clone());
     let request = parse_optimize_request_body(&body.to_string()).unwrap();
     validate_request(registry, &request, 64).unwrap();
-    let response = run_optimize(registry, &request, Some(DEMO_PROFILE_ID)).unwrap();
+    // This profile has no folder, so no search saves learned officer scores for the next one.
+    let profile = Some(NO_ROSTER_IMPORT_PROFILE_ID_FOR_TESTS);
+    let response = run_optimize(registry, &request, profile).unwrap();
     assert!(response.recommendations.len() > 1);
     serde_json::to_value(response).unwrap()
 }

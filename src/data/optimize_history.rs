@@ -1325,6 +1325,44 @@ mod tests {
     }
 
     #[test]
+    fn saved_officer_scores_can_be_loaded_and_give_the_same_file_again() {
+        let root =
+            std::env::temp_dir().join(format!("kobayashi-saved-learning-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("officer_learning.json");
+        let load = |fingerprint| load_officer_scores_checked_at(&path, Some(fingerprint)).unwrap();
+        assert!(load("catalog").is_empty(), "no file means no scores");
+
+        let crew = |captain: &str, second: &str| CrewCandidate {
+            captain: captain.into(),
+            bridge: vec![second.into(), "Uhura".into()],
+            below_decks: vec!["Scotty".into(), "McCoy".into(), "Chekov".into()],
+        };
+        let ranked = crate::optimizer::ranking::rank_results_by_expected_damage(vec![
+            (crew("Kirk", "Spock"), 2.0),
+            (crew("Spock", "Sulu"), 1.0),
+        ]);
+        let mut scores = OfficerPerformanceScores::new();
+        scores.set_data_fingerprint("catalog");
+        for hostile in ["swarm", "gorn", "jem'hadar"] {
+            scores.update_from_results(&ranked, hostile, "enterprise");
+        }
+        save_officer_scores_unlocked_at(&path, &scores).unwrap();
+        let file = std::fs::read(&path).unwrap();
+
+        let loaded = load("catalog");
+        for hostile in ["swarm", "gorn", "jem'hadar"] {
+            for (officer, score) in [("Kirk", 1.0), ("Spock", 1.5), ("Sulu", 0.5)] {
+                assert_eq!(loaded.get_score(officer, hostile, "enterprise"), score);
+            }
+        }
+        assert!(load("newer catalog").is_empty());
+        save_officer_scores_unlocked_at(&path, &loaded).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), file);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn isolated_officer_scores_update_refuses_to_replace_a_corrupt_prior_file() {
         let root = std::env::temp_dir().join(format!(
             "kobayashi-isolated-learning-{}",
